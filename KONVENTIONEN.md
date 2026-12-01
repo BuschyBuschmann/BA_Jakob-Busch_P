@@ -64,6 +64,9 @@ uv run pytest --cov --cov-fail-under=90
   vollständig ins Messprotokoll übernommen (Nutzerentscheidung 2026-11-09).
 - Benachrichtigungen (R-025) blockieren nie: Zustellfehler halten Messung und Durchgang
   nicht an (Nutzerentscheidung 2026-11-09).
+- Die Bandbreite einer Messung ist immer eine von PSV gemeldete Stufe (`AvailableBandwidths`);
+  Von = 0 und Bis = Bandbreite werden mitgesetzt und nach dem Setzen zurückgelesen; eine
+  Abweichung ist ein Fehler (fail-closed nach O1) (ADR-031, Nutzerentscheidung 2026-11-26).
 
 ## Messdaten
 - Messdaten werden in Dateien gespeichert, zusammen mit der Softwareversion (Git-Hash).
