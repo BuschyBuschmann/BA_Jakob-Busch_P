@@ -1,5 +1,10 @@
-"""R-080: Ein Durchgang aus dem Skript entspricht einem gleichen Durchgang direkt über die Sitzung
-(so wie ihn die Oberfläche startet); verglichen werden die normalisierten Protokolle."""
+"""R-080: Ein Durchgang aus dem Skript entspricht einem gleichen Durchgang direkt über die Sitzung;
+verglichen werden die normalisierten Protokolle.
+
+Die direkte Seite bildet die Oberfläche nach: ``Sitzung.starte`` ohne ``quelle`` (Standard
+``oberflaeche``), Einrichtung wie ``__main__.erzeuge_sitzung``. ``quelle`` und ``skript`` werden nur
+auf Protokoll- und ``durchgang_start``-Ebene herausgenommen (nicht rekursiv) und getrennt auf die
+erwarteten, unterschiedlichen Werte geprüft."""
 
 from __future__ import annotations
 
@@ -22,14 +27,15 @@ UUID_MUSTER = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 ZEIT_MUSTER = re.compile(
     r"\d{4}-\d{2}-\d{2}[T_]\d{2}[:]?\d{2}[:]?\d{2}(?:\.\d+)?(?:[+-]\d{2}:\d{2}|Z)?"
 )
-#: Schlüssel, die sich zwischen zwei Läufen unterscheiden dürfen oder sollen.
-VERSCHIEDEN = {"quelle", "skript"}
+#: Schlüssel, die sich zwischen den Läufen unterscheiden sollen (nur oberste Ebene eines
+#: Messprotokolls und Ereignis ``durchgang_start``; nicht rekursiv).
+VERSCHIEDEN = ("quelle", "skript")
 
 
 def _normal(wert: object, wurzel: Path, tmp_path: Path) -> object:
-    """Ersetzt UUIDs, Zeitangaben und Pfade durch Platzhalter und entfernt ``quelle``/``skript``."""
+    """Ersetzt UUIDs, Zeitangaben und Pfade durch Platzhalter (rekursiv; löscht keine Schlüssel)."""
     if isinstance(wert, dict):
-        return {k: _normal(v, wurzel, tmp_path) for k, v in wert.items() if k not in VERSCHIEDEN}
+        return {k: _normal(v, wurzel, tmp_path) for k, v in wert.items()}
     if isinstance(wert, list):
         return [_normal(v, wurzel, tmp_path) for v in wert]
     if isinstance(wert, str):
@@ -39,21 +45,29 @@ def _normal(wert: object, wurzel: Path, tmp_path: Path) -> object:
     return wert
 
 
-def _lies(ordner: Path, wurzel: Path, tmp_path: Path) -> dict[str, object]:
+def _lies(
+    ordner: Path, wurzel: Path, tmp_path: Path
+) -> tuple[dict[str, object], dict[str, list[object]]]:
+    """Normalisierter Inhalt eines Durchgangsordners und getrennt die Herkunftsangaben."""
     ereignisse = [
         json.loads(z) for z in (ordner / EREIGNISPROTOKOLL).read_text("utf-8").splitlines()
     ]
     protokolle = [json.loads(p.read_text("utf-8")) for p in sorted(ordner.glob("*.protokoll.json"))]
     kopie = json.loads((ordner / WARTESCHLANGENKOPIE).read_text("utf-8"))
+    herkunft: dict[str, list[object]] = {"protokolle": [], "start": []}
     for e in ereignisse:
         e.pop("zeit", None)
+        if e["art"] == "durchgang_start":
+            herkunft["start"].append({k: e.pop(k) for k in VERSCHIEDEN})
+    for p in protokolle:
+        herkunft["protokolle"].append({k: p.pop(k) for k in VERSCHIEDEN})
     inhalt = {
         "ereignisse": ereignisse,
         "protokolle": protokolle,
         "warteschlange": kopie,
         "dateien": sorted(p.name for p in ordner.iterdir()),
     }
-    return _normal(inhalt, wurzel, tmp_path)  # type: ignore[return-value]
+    return _normal(inhalt, wurzel, tmp_path), herkunft  # type: ignore[return-value]
 
 
 def _direkt(tmp_path: Path, betriebsart: Betriebsart) -> tuple[Path, Path]:
@@ -111,8 +125,15 @@ def test_skript_und_direkter_durchgang_stimmen_ueberein(
 ) -> None:
     direkt, w_direkt = _direkt(tmp_path, betriebsart)
     skript, w_skript = _skript(tmp_path, betriebsart, messen=messen)
-    a = _lies(direkt, w_direkt, tmp_path)
-    b = _lies(skript, w_skript, tmp_path)
+    a, herkunft_a = _lies(direkt, w_direkt, tmp_path)
+    b, herkunft_b = _lies(skript, w_skript, tmp_path)
+    assert herkunft_a["start"] == [{"quelle": "oberflaeche", "skript": None}]
+    assert [h["quelle"] for h in herkunft_b["start"]] == ["skript"]  # type: ignore[index]
+    assert all(h == {"quelle": "oberflaeche", "skript": None} for h in herkunft_a["protokolle"])
+    assert len(herkunft_b["protokolle"]) == 2 and all(
+        h["quelle"] == "skript" and h["skript"]["pfad"]  # type: ignore[index]
+        for h in herkunft_b["protokolle"]
+    )
     assert a["dateien"] == b["dateien"]
     assert a["warteschlange"] == b["warteschlange"]
     arten_a = [e["art"] for e in a["ereignisse"]]  # type: ignore[attr-defined]

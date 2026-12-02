@@ -82,3 +82,12 @@ def test_schema_3_ohne_quelle_ist_unvollstaendig(tmp_path: Path) -> None:
     del daten["quelle"]
     with pytest.raises(ValueError, match="quelle"):
         lese_messprotokoll(_schreibe(tmp_path / "x.json", daten))
+
+
+@pytest.mark.parametrize("version", [3.0, 2.0, True, "3", None])
+def test_schema_version_nur_als_int_2_oder_3(tmp_path: Path, version: object) -> None:
+    daten = {**_daten(3), "schema_version": version}
+    with pytest.raises(ValueError, match="nicht lesbar"):
+        lese_messprotokoll(_schreibe(tmp_path / "x.json", daten))
+    with pytest.raises(ValueError, match="schema_version muss 3"):
+        schreibe_messprotokoll(tmp_path / "y.json", daten)

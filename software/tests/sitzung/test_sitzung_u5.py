@@ -294,6 +294,9 @@ def test_b3_ungueltiges_zeitlimit(tmp_path: Path, wert: object) -> None:
 def test_b3_zeitlimit_nur_in_ruhe(tmp_path: Path) -> None:
     s, _f, _w = _sitzung(tmp_path)
     s.einfuegen(0, Pausenpunkt(text="Halt"))
+    s.einfuegen(
+        1, Messung(name="M", einstellungsdatei=_set(tmp_path))
+    )  # Start braucht eine Messung
     s.starte("x")
     s.verarbeite()
     with pytest.raises(ValueError, match="nicht möglich"):
@@ -441,6 +444,9 @@ def test_b7_schnappschuss_bindung(tmp_path: Path) -> None:
 def test_b7_start_in_laufendem_durchgang_abgelehnt(tmp_path: Path) -> None:
     s, _f, _w = _sitzung(tmp_path)
     s.einfuegen(0, Pausenpunkt(text="Halt"))
+    s.einfuegen(
+        1, Messung(name="M", einstellungsdatei=_set(tmp_path))
+    )  # Start braucht eine Messung
     s.starte("x")
     s.verarbeite()
     with pytest.raises(ValueError, match="bereit oder beendet"):
@@ -710,6 +716,9 @@ def test_k_u5b_einstellungen_beides_oder_nichts(tmp_path: Path) -> None:
 def test_k_u5b_einstellungen_nur_in_ruhe(tmp_path: Path) -> None:
     s, _f, wurzel = _sitzung(tmp_path)
     s.einfuegen(0, Pausenpunkt(text="Halt"))
+    s.einfuegen(
+        1, Messung(name="M", einstellungsdatei=_set(tmp_path))
+    )  # Start braucht eine Messung
     s.starte("x")
     s.verarbeite()
     with pytest.raises(ValueError, match="nicht möglich"):

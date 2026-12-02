@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
-from gui_hilfen import Z, echte_sitzung
+from gui_hilfen import Z, echte_sitzung, warte_bis
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
@@ -168,3 +168,62 @@ def test_simulator_betrieb_ist_nie_gesperrt(
     assert w.bild.verbunden and not bsperre.haelt
     assert w.hinweisband.hinweis is None or w.hinweisband.hinweis.fall != "9"
     assert w.act_messung_neu.isEnabled() and w.act_laden.isEnabled()
+
+
+def test_m2_schliesse_sitzung_gibt_die_sperre_erst_nach_trennen_und_threads_frei(
+    tmp_path: Path,
+) -> None:
+    from ldv_automation.gui.start import schliesse_sitzung
+
+    bsperre = Betriebssperre(tmp_path / "sperre" / "betrieb.sperre", ART_OBERFLAECHE)
+    s, _, _ = echte_sitzung(tmp_path, verbinden=False, betriebssperre=bsperre)
+    s.starte_threads()
+    s.verbinde()
+    assert warte_bis(lambda: s.zustandsbild().verbunden)
+    reihenfolge: list[str] = []
+    echt_beende, echt_frei = s.beende_threads, s.gib_sperre_frei
+
+    def beende(*a: object, **k: object) -> bool:
+        reihenfolge.append(f"threads(verbunden={s.zustandsbild().verbunden})")
+        return echt_beende(*a, **k)  # type: ignore[arg-type]
+
+    def frei() -> bool:
+        reihenfolge.append(f"frei(verbunden={s.zustandsbild().verbunden})")
+        return echt_frei()
+
+    s.beende_threads = beende  # type: ignore[method-assign]
+    s.gib_sperre_frei = frei  # type: ignore[method-assign]
+    meldungen: list[str] = []
+    schliesse_sitzung(s, meldungen.append)
+    assert reihenfolge == ["threads(verbunden=False)", "frei(verbunden=False)"]
+    assert not bsperre.haelt and meldungen == []
+
+
+def test_m2_schliesse_sitzung_warnt_wenn_die_sperre_gehalten_bleibt(tmp_path: Path) -> None:
+    from ldv_automation.gui.start import schliesse_sitzung
+
+    bsperre = Betriebssperre(tmp_path / "sperre" / "betrieb.sperre", ART_OBERFLAECHE)
+    s, _, _ = echte_sitzung(tmp_path, verbinden=False, betriebssperre=bsperre)
+    s.starte_threads()
+    s.gib_sperre_frei = lambda: False  # type: ignore[method-assign]  # Gerät unklar
+    meldungen: list[str] = []
+    schliesse_sitzung(s, meldungen.append)
+    assert len(meldungen) == 1 and "verwaist" in meldungen[0]
+    assert "sperre --aufheben" in meldungen[0]
+
+
+def test_m2_schliesse_sitzung_behaelt_die_sperre_wenn_trennen_nicht_geht(tmp_path: Path) -> None:
+    from ldv_automation.gui.start import schliesse_sitzung
+
+    bsperre = Betriebssperre(tmp_path / "sperre" / "betrieb.sperre", ART_OBERFLAECHE)
+    s, _, _ = echte_sitzung(tmp_path, verbinden=True, betriebssperre=bsperre)
+
+    def kaputt() -> None:
+        raise ValueError("Trennen ist im Zustand läuft nicht möglich")
+
+    s.trenne = kaputt  # type: ignore[method-assign]
+    meldungen: list[str] = []
+    schliesse_sitzung(s, meldungen.append)
+    assert any("Trennen beim Beenden nicht möglich" in m for m in meldungen)
+    assert any("bleibt gesetzt" in m for m in meldungen)
+    assert bsperre.haelt

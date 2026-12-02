@@ -205,9 +205,7 @@ class SperrStand:
                 f"läuft nicht mehr). Prüfen, dass die PSV "
                 f"in einem bekannten Zustand ist, dann gezielt aufheben: {AUFHEBEN_BEFEHL}"
             )
-        return (
-            f"Gesperrt: Sperre nicht prüfbar ({self.grund}). Im Zweifel bleibt das Gerät gesperrt."
-        )
+        return f"Gesperrt: Sperre nicht prüfbar ({self.grund})."
 
 
 class SperreBelegt(ValueError):  # noqa: N818  (fachlicher Name)

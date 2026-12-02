@@ -80,7 +80,6 @@ __all__ = [
     "SkriptSitzung",
     "SkriptTimeout",
     "an",
-    "hebe_sperre_auf",
     "oeffne",
 ]
 
@@ -309,8 +308,8 @@ class DurchgangBericht:
     bild : Zustandsbild
         Zustandsbild beim Ende.
     vollstaendig : bool
-        ``True`` nur, wenn der Durchgang ``VOLLSTAENDIG`` endete **und** keine Messung fehlschlug
-        oder übersprungen wurde.
+        ``True`` nur, wenn der Durchgang ``VOLLSTAENDIG`` endete, mindestens eine Messung fertig
+        wurde **und** keine Messung fehlschlug oder übersprungen wurde.
     """
 
     ergebnis: DurchgangErgebnis | None
@@ -371,33 +370,6 @@ def ermittle_skript(pfad: Path | None = None) -> dict[str, object]:
             "grund": f"Skriptdatei nicht lesbar: {fehler}",
         }
     return {"pfad": str(aufgeloest), "sha256": pruefsumme, "grund": None}
-
-
-def hebe_sperre_auf(sperrdatei: Path | None = None) -> str:
-    """Hebt eine **verwaiste** Betriebssperre gezielt auf (nie eine lebende).
-
-    Entspricht ``python -m ldv_automation sperre --aufheben``. Vorher prüfen, dass die PSV in
-    einem bekannten Zustand ist: Die Sperre wurde nicht ordnungsgemäß freigegeben (Absturz,
-    hart beendet oder Gerätezustand beim Beenden unklar).
-
-    Returns
-    -------
-    str
-        Meldung, was aufgehoben wurde.
-
-    Raises
-    ------
-    GeraetBelegt
-        Wenn ein lebender Prozess die Sperre hält oder die Sperrdatei nicht zugänglich ist.
-    """
-    sperre = _sperre.Betriebssperre(sperrdatei or _sperre.standard_pfad(), _sperre.ART_SKRIPT)
-    try:
-        alt = sperre.hebe_verwaiste_auf()
-    except _sperre.SperreBelegt as fehler:
-        raise GeraetBelegt(fehler.stand) from fehler
-    if alt is None:
-        return "Keine verwaiste Sperre vorhanden; nichts aufgehoben."
-    return f"Verwaiste Sperre aufgehoben (bisheriger Halter: {alt.beschreibung()})."
 
 
 # --- Hülle -----------------------------------------------------------------------------------
@@ -642,7 +614,12 @@ class Durchgang:
             messprotokolle=tuple(protokolle),
             messdateien=tuple(dateien),
             bild=bild,
-            vollstaendig=ergebnis is DurchgangErgebnis.VOLLSTAENDIG and fehlerfrei,
+            # Ein Durchgang ohne eine einzige fertige Messung gilt nie als vollständig.
+            vollstaendig=(
+                ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+                and fehlerfrei
+                and zusammenfassung.get("fertig", 0) >= 1
+            ),
         )
 
     def _abschluss(self, bild: Zustandsbild, streng: bool) -> DurchgangBericht:
@@ -659,7 +636,14 @@ class SkriptSitzung:
 
     Als Kontextmanager benutzen: ``__enter__`` startet die Threads (wenn die Hülle sie
     besitzt) und verbindet mit dem Gerät; ``__exit__`` bricht einen laufenden Durchgang ab,
-    trennt, gibt die Betriebssperre frei und beendet die Threads.
+    trennt, gibt die Betriebssperre frei und beendet die Threads. Nach dem Schließen ist die Hülle
+    nicht wiederverwendbar (erneutes ``with`` wirft :class:`SkriptFehler`).
+
+    .. warning::
+       ``sitzung`` (``s.sitzung``) ist **kein unterstützter Zugriff** für Skripte, sondern nur für
+       Tests und die Hülle selbst. Wer ihn benutzt, umgeht :class:`MessenGesperrt`, die Prüfungen
+       der Hülle und die Kennzeichnung ``quelle``/``skript`` im Protokoll. **Messen gegen die echte
+       PSV ist aus Skripten nicht freigegeben** (R-081/O13).
 
     Parameters
     ----------
@@ -706,6 +690,11 @@ class SkriptSitzung:
     # --- Lebenszyklus -------------------------------------------------------------------------
 
     def __enter__(self) -> SkriptSitzung:
+        if self._geschlossen:
+            raise SkriptFehler(
+                "Diese Sitzung ist geschlossen und nicht wiederverwendbar; "
+                "mit oeffne(...) eine neue öffnen"
+            )
         if self._besitzt_threads:
             self.sitzung.starte_threads()
         try:
@@ -986,20 +975,28 @@ class SkriptSitzung:
         sitzung = self.sitzung
         if sitzung.betriebsart is ziel and sitzung.zustandsbild().verbunden:
             return
-        with sitzung.sperre_gehalten():
-            if sitzung.betriebsart is not ziel:
-                sitzung.setze_betriebsart(ziel)
-                self._warte_bis(
-                    lambda b: b.betriebsart is ziel,
-                    was=f"Betriebsart {ziel.value}",
-                    timeout_s=VERBINDEN_TIMEOUT_S,
-                )
-            if not sitzung.zustandsbild().verbunden:
-                self._verbinde()
+        try:
+            with sitzung.sperre_gehalten():
+                if sitzung.betriebsart is not ziel:
+                    sitzung.setze_betriebsart(ziel)
+                    self._warte_bis(
+                        lambda b: b.betriebsart is ziel,
+                        was=f"Betriebsart {ziel.value}",
+                        timeout_s=VERBINDEN_TIMEOUT_S,
+                    )
+                if not sitzung.zustandsbild().verbunden:
+                    self._verbinde()
+        except _sperre.SperreBelegt as fehler:  # Wechsel zur echten PSV bei belegter Sperre
+            raise GeraetBelegt(fehler.stand) from fehler
 
     def _starte(self, name: str | None, politik: Politik, ziel: Betriebsart) -> Durchgang:
-        self._stelle_betriebsart(ziel)
         sitzung = self.sitzung
+        bild = sitzung.zustandsbild()
+        if not any(e.art == "messung" and e.zustand == "wartend" for e in bild.eintraege):
+            # Wie die Oberfläche: ohne wartende Messung kein Durchgang (kein „leerer Erfolg“);
+            # vor dem Betriebsartwechsel, damit nichts am Gerät geschieht.
+            raise ValueError("Start nicht möglich: keine wartende Messung")
+        self._stelle_betriebsart(ziel)
         bild = sitzung.zustandsbild()
         durchgangsname = name if name is not None else bild.durchgangsname
         sitzung.starte(durchgangsname, quelle=QUELLE_SKRIPT, skript=self._skript)
@@ -1102,8 +1099,9 @@ def an(
     synchron : bool
         ``True``: kein Thread, :meth:`Durchgang.warte` treibt die Sitzung (Tests).
     simulator : bool
-        ``True``, wenn das Gerät sicher der Simulator ist. Sonst gilt es als echtes Gerät und
-        das Messen ist gesperrt (fail-closed).
+        **Reine Testhilfe**, nicht für den normalen Einstieg (dafür :func:`oeffne`): ``True``, wenn
+        das Gerät sicher der Simulator ist. Sonst gilt es als echtes Gerät und das Messen ist
+        gesperrt (fail-closed).
     uhr : Uhr, optional
         Zeitquelle (dieselbe wie die der Sitzung; Standard: Echtzeituhr).
     skript_pfad : pathlib.Path, optional

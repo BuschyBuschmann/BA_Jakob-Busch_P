@@ -39,3 +39,17 @@ def test_beispiel_mit_eigenen_pfaden_und_unabhaengig_von_der_psv_sperre(
         oberflaeche.gib_frei()
     assert "Ergebnis: vollstaendig" in capsys.readouterr().out
     assert any(daten.glob("*_trockenlauf"))  # Ausgabe im angegebenen Ordner
+
+
+def test_beispiel_endet_mit_rueckgabe_2_wenn_das_geraet_belegt_ist(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from ldv_automation.skript import GeraetBelegt
+    from ldv_automation.sperre import SperrStand, SperrZustand
+
+    def belegt(*_a: object, **_k: object) -> int:
+        raise GeraetBelegt(SperrStand(zustand=SperrZustand.FREMD))
+
+    monkeypatch.setattr(beispiel, "lauf", belegt)
+    assert beispiel.main([]) == 2
+    assert "Abbruch: Gesperrt" in capsys.readouterr().err

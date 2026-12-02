@@ -17,7 +17,7 @@ from ldv_automation import __main__ as einstieg
 from ldv_automation import skript, sperre
 from ldv_automation.ablauf.uhr import Testuhr
 from ldv_automation.sitzung import Betriebsart, Sitzung
-from ldv_automation.skript import GeraetBelegt, hebe_sperre_auf
+from ldv_automation.skript import GeraetBelegt
 from ldv_automation.sperre import ART_OBERFLAECHE, ART_SKRIPT, Betriebssperre, SperrZustand
 
 
@@ -104,17 +104,17 @@ def test_verwaiste_sperre_blockiert_bis_sie_gezielt_aufgehoben_wird(tmp_path: Pa
     assert bild is not None and bild.zustand == "verwaist" and bild.gesperrt
     with pytest.raises(ValueError, match="verwaiste Sperre"):
         oberflaeche.verbinde()
-    # gezielt aufheben
-    meldung = hebe_sperre_auf(sperrdatei(tmp_path))
-    assert "aufgehoben" in meldung and "C:/m/abgestuerzt.py" in meldung
-    assert hebe_sperre_auf(sperrdatei(tmp_path)).startswith("Keine verwaiste Sperre")
+    # gezielt aufheben (nur über den Befehl, nicht aus der Skript-Schnittstelle)
+    assert not hasattr(skript, "hebe_sperre_auf")
+    alt = Betriebssperre(sperrdatei(tmp_path), ART_OBERFLAECHE).hebe_verwaiste_auf()
+    assert alt is not None and alt.skript == "C:/m/abgestuerzt.py"
     with psv_sync(tmp_path) as s:
         assert s.sitzung.zustandsbild().verbunden
 
 
 def test_lebende_sperre_laesst_sich_nicht_aufheben(tmp_path: Path) -> None:
-    with psv_sync(tmp_path), pytest.raises(GeraetBelegt, match="Skript läuft"):
-        hebe_sperre_auf(sperrdatei(tmp_path))
+    with psv_sync(tmp_path), pytest.raises(sperre.SperreBelegt, match="Skript läuft"):
+        Betriebssperre(sperrdatei(tmp_path), ART_OBERFLAECHE).hebe_verwaiste_auf()
 
 
 def test_sperre_liegt_standardmaessig_nicht_im_messdatenordner(tmp_path: Path) -> None:

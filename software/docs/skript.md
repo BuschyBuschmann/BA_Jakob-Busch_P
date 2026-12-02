@@ -22,7 +22,9 @@ with oeffne(messdaten=Path("D:/Messdaten")) as s:  # verbindet; Ende: abbrechen,
 synchron=False, uhr=None)`: `messdaten` ist Pflicht (kein stiller Standard; gleiche Regeln wie in der
 Oberfläche). Standard ist der Simulator; `psv=True` nutzt die echte PSV über COM (nur Windows mit
 pywin32, das Skript startet PSV nie selbst). `konfig` ist die JSON-Konfiguration des Messrechners.
-`an(sitzung, ...)` hüllt eine vorhandene `Sitzung` ein. Beim Betreten laufen Geräte- und
+`an(sitzung, ...)` hüllt eine vorhandene `Sitzung` ein und ist (vor allem mit `simulator=True`)
+eine **reine Testhilfe**, nicht der normale Einstieg; Skripte benutzen `oeffne(...)`. Auf die
+umhüllte Sitzung (`s.sitzung`) greift ein Skript **nicht** zu (siehe Abschnitt 8). Beim Betreten laufen Geräte- und
 Wächter-Thread im Hintergrund, das Skript im Hauptthread; `synchron=True` arbeitet ohne Threads
 mit simulierter Zeit (Tests).
 
@@ -56,12 +58,14 @@ Ungültige Werte werfen `ValueError` mit Schlüssel und Bereich. Das Speichern e
 `starte_trockenlauf(name=None, *, politik)` und `starte_messung(...)` starten **nicht blockierend**
 und geben einen `Durchgang` zurück; `trockenlauf(...)` und `messen(...)` starten und warten. Der
 Trockenlauf wechselt selbst in die Betriebsart TROCKENLAUF, das Messen in SIMULATOR (Trockenlauf
-und Messung nacheinander: dazwischen `s.zuruecksetzen()`).
+und Messung nacheinander: dazwischen `s.zuruecksetzen()`). Ohne **wartende Messung** gibt es keinen
+Durchgang: Der Start wirft `ValueError("Start nicht möglich: keine wartende Messung")`, wie in der
+Oberfläche (leere Warteschlange, nur Pausenpunkte oder bereits abgearbeitete Einträge).
 
 `Durchgang.warte(*, bei_ereignis, bei_pausenpunkt, bei_fehler, timeout_s, streng=True)` pollt etwa
 alle 0,05 s, leert die Ereignisse und liefert einen `DurchgangBericht`: `ergebnis`, `ordner`,
-`zusammenfassung`, `messprotokolle`, `messdateien`, `bild`, `vollstaendig` (nur wenn nichts
-fehlschlug oder übersprungen wurde); `lese_messprotokolle()` liest die JSON-Protokolle. Zustand:
+`zusammenfassung`, `messprotokolle`, `messdateien`, `bild`, `vollstaendig` (nur wenn
+mindestens eine Messung fertig wurde und nichts fehlschlug oder übersprungen wurde); `lese_messprotokolle()` liest die JSON-Protokolle. Zustand:
 `zustand`, `bild`, `offener_fehler`, `offener_pausenpunkt`.
 
 ## 4. Politik und Live-Eingriffe
@@ -72,7 +76,8 @@ Die Steuerung hält bei jedem Fehler und Pausenpunkt an; die Hülle antwortet wi
 * Fehler: `ANHALTEN` (Standard, wirft `EntscheidungNoetig`, der Durchgang bleibt stehen),
   `ABBRECHEN`, `UEBERSPRINGEN`, `WIEDERHOLEN`. Wiederholen **nur mit Obergrenze**
   `max_wiederholungen ≥ 1` je Messung, danach Abbruch.
-* Pausenpunkt: `ANHALTEN` (Standard) oder `BESTAETIGEN`.
+* Pausenpunkt: `ANHALTEN` (Standard) oder `BESTAETIGEN` (das Skript bestätigt selbst und übernimmt
+  damit die Verantwortung der Person, z. B. für das Umsetzen des Sensors; nur bewusst einsetzen).
 * Die Rückrufe `bei_fehler(anlass)` und `bei_pausenpunkt(anlass)` gehen der Politik vor und
   dürfen `d.wiederhole()`, `d.ueberspringe()`, `d.bestaetige()`, `d.brich_ab()` aufrufen. Weitere
   Live-Eingriffe: `d.pausiere()`, `d.setze_fort()`. Strg+C in `warte` bricht den Durchgang ab.
@@ -81,7 +86,7 @@ Die Steuerung hält bei jedem Fehler und Pausenpunkt an; die Hülle antwortet wi
 
 `EntscheidungNoetig(info, durchgang)`; `DurchgangFehlgeschlagen(bericht)` bei `streng` und nicht
 `VOLLSTAENDIG` (auch Abbruch, kein stiller Erfolg); `GeraetUnklar` (Unterklasse; PSV am Gerät
-prüfen); `SkriptTimeout` (der Durchgang läuft weiter); `MessenGesperrt`; `GeraetBelegt` (Sperre).
+prüfen); `SkriptTimeout` (der Durchgang läuft weiter); `MessenGesperrt`; `GeraetBelegt` (Sperre belegt: beim Betreten des `with` und beim Wechsel in eine PSV-Betriebsart).
 Fehler der Sitzung und der Domäne (`ValueError`, `KeyError`, `IndexError`, `FileExistsError`) werden
 unverändert durchgereicht; es gelten alle Prüfungen von `Sitzung.starte`.
 
@@ -100,7 +105,8 @@ verbunden**. Solange ein Skript mit der PSV verbunden ist (`psv=True`, Betriebsa
 TROCKENLAUF, MESSEN), zeigt die Oberfläche „Gesperrt: Skript läuft (Prozess-ID, Zeit, Skriptpfad)“ und
 deaktiviert Bedienelemente; umgekehrt wirft das Betreten (`with`) `GeraetBelegt`, solange die
 Oberfläche mit der PSV verbunden ist. Auch der Wechsel einer Simulator-Betriebsart in eine
-PSV-Betriebsart wird dann abgelehnt.
+PSV-Betriebsart wird dann abgelehnt (`GeraetBelegt`). Eine verwaiste Sperre hebt **nur** der Befehl
+unten auf, nicht die Skript-Schnittstelle.
 
 **Gegen den Simulator gibt es keine Sperre:** Skript und Oberfläche nehmen und prüfen sie nicht und
 stören sich nicht (auch nicht bei gehaltener PSV-Sperre).
@@ -119,6 +125,9 @@ python -m ldv_automation sperre --aufheben   # nur eine verwaiste Sperre; nie ei
 
 * **Messen gegen die echte PSV ist gesperrt** (`MessenGesperrt("R-081/O13: nicht freigegeben")`,
   nichts wird gestartet); der Simulator ist erlaubt. Freigabekonzept offen (R-081, O13).
+* **`s.sitzung` ist kein unterstützter Zugriff.** Wer darauf zugreift, umgeht `MessenGesperrt`, die
+  Prüfungen der Hülle und die Kennzeichnung `quelle`/`skript` im Protokoll. Messen gegen die echte
+  PSV ist aus Skripten **nicht freigegeben**.
 * Keine direkten PSV-Einstellungen, kein Skriptstart aus der Oberfläche, kein Jupyter-Bericht.
 * Am Messrechner arbeitet ein Windows-Konto (die Sperre liegt im Benutzerordner). Die Sperre schützt
   vor Versehen, nicht vor absichtlichem Umgehen. Gegen echte Hardware ist das Skript noch nicht

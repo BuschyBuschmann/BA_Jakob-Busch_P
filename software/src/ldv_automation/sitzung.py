@@ -769,9 +769,11 @@ class Sitzung:
         if sperre is None:
             return
         stand = self.steuerung.momentaufnahme()
-        belegt = (stand.verbindung is not None or stand.geraet_verloren) and self._sperre_noetig()
+        verbunden = stand.verbindung is not None or stand.geraet_verloren
+        belegt = verbunden and self._sperre_noetig()
         with self._sperre:
-            if self._bs_verbinden_offen and (belegt or art in ("fehler", "befehl_verworfen")):
+            # Das Verbinden ist entschieden, auch bei einer Simulator-Verbindung ohne Sperre.
+            if self._bs_verbinden_offen and (verbunden or art in ("fehler", "befehl_verworfen")):
                 self._bs_verbinden_offen = False
             if self._bs_verbinden_offen or self._bs_halten > 0:
                 return
@@ -1275,10 +1277,10 @@ class Sitzung:
             prüfbar ist.
         """
         self._pruefe_ruhe("Verbinden")
-        self._nimm_sperre()  # SperreBelegt (ValueError): Skript bzw. Oberfläche hält das Gerät
         with self._sperre:
-            self._bs_verbinden_offen = True
+            self._bs_verbinden_offen = True  # vor dem Nehmen: jeder Fehlerpfad setzt es zurück
         try:
+            self._nimm_sperre()  # SperreBelegt (ValueError): Skript bzw. Oberfläche hält das Gerät
             if self.steuerung.momentaufnahme().geraet_verloren:
                 # Nach GERAET_UNKLAR gilt das Gerät als verloren: neu erzeugen (Vertrag).
                 self._tausche(self.betriebsart)
@@ -1336,8 +1338,8 @@ class Sitzung:
             Wenn der Durchgang nicht ``BEREIT`` oder ``BEENDET`` ist, keine Verbindung
             besteht, kein geeigneter Messdaten-Ordner gesetzt ist, die Betriebsart
             ``NUR_LESEN`` ist, der Schnappschuss nicht mehr stimmt oder in ``MESSEN`` die
-            Bestätigung bzw. eine Voraussetzung fehlt, oder wenn ``quelle``/``skript``
-            nicht zusammenpassen.
+            Bestätigung bzw. eine Voraussetzung fehlt, keine Messung wartet, oder wenn
+            ``quelle``/``skript`` nicht zusammenpassen.
         """
         if quelle not in (QUELLE_OBERFLAECHE, QUELLE_SKRIPT):
             raise ValueError(f"Start nicht möglich: unbekannte Quelle {quelle!r}")
@@ -1382,6 +1384,11 @@ class Sitzung:
             fehlend = [v.text for v in self.messen_voraussetzungen() if not v.erfuellt]
             if fehlend:
                 raise ValueError("MESSEN nicht freigeschaltet: " + "; ".join(fehlend))
+        if not any(
+            isinstance(e, Messung) and e.zustand is MessungZustand.WARTEND
+            for e in self.warteschlange.eintraege()
+        ):
+            raise ValueError("Start nicht möglich: keine wartende Messung")
         startangaben = tuple(_startangabe(v) for v in self.zustandsbild().start_vorschau)
         if stand.durchgang is DurchgangZustand.BEENDET:
             self.steuerung.quittiere()

@@ -396,3 +396,46 @@ def test_braucht_sperre_nur_fuer_com_betriebsarten_mit_psv() -> None:
     assert braucht_sperre(True, Betriebsart.SIMULATOR) is False  # auch mit --psv
     for art in (Betriebsart.NUR_LESEN, Betriebsart.TROCKENLAUF, Betriebsart.MESSEN):
         assert braucht_sperre(True, art) is True
+
+
+def test_m4_verbinde_setzt_den_merker_vor_dem_nehmen_und_raeumt_den_fehlerpfad_auf(
+    tmp_path: Path,
+) -> None:
+    s, sperre = _sitzung(tmp_path)
+    fremder = Betriebssperre(sperre.pfad, ART_SKRIPT, "x.py")
+    fremder.halte()
+    with pytest.raises(SperreBelegt):
+        s.verbinde()
+    assert s._bs_verbinden_offen is False and not sperre.haelt  # sauber zurückgesetzt
+    fremder.gib_frei()
+    s.verbinde()
+    s.verarbeite()
+    assert s._bs_verbinden_offen is False and s.zustandsbild().verbunden and sperre.haelt
+
+
+def test_nit_merker_bleibt_nach_simulator_verbindung_nicht_haengen(tmp_path: Path) -> None:
+    uhr = Testuhr()
+    sperre = Betriebssperre(tmp_path / "sperre" / "betrieb.sperre", ART_OBERFLAECHE)
+    wurzel = tmp_path / "daten"
+    wurzel.mkdir()
+    s = Sitzung(
+        geraete_fabrik=Fabrik(uhr),
+        uhr=uhr,
+        build_info=GIT,
+        messdaten_wurzel=wurzel,
+        betriebssperre=sperre,
+        sperre_pflicht=lambda _art: False,  # Simulator: keine Sperre
+    )
+    s.verarbeite()
+    s.verbinde()
+    s.verarbeite()
+    assert s.zustandsbild().verbunden and s._bs_verbinden_offen is False
+    assert not sperre.haelt
+
+
+def test_sk5_start_ohne_wartende_messung_in_der_sitzung(tmp_path: Path) -> None:
+    s, _ = _sitzung(tmp_path)
+    s.verbinde()
+    s.verarbeite()
+    with pytest.raises(ValueError, match="keine wartende Messung"):
+        s.starte("x")

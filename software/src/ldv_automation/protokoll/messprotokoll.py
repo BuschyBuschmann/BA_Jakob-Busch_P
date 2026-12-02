@@ -419,7 +419,8 @@ def schreibe_messprotokoll(pfad: Path, daten: Mapping[str, object]) -> None:
     unbekannt = sorted(set(daten) - set(PFLICHTFELDER))
     if fehlend or unbekannt:
         raise ValueError(f"Messprotokoll: fehlend {fehlend}, unbekannt {unbekannt}")
-    if daten["schema_version"] != SCHEMA_VERSION:
+    version = daten["schema_version"]
+    if type(version) is not int or version != SCHEMA_VERSION:
         raise ValueError(f"Messprotokoll: schema_version muss {SCHEMA_VERSION} sein")
     geordnet = {feld: json_sicher(daten[feld]) for feld in PFLICHTFELDER}
     text = json.dumps(geordnet, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
@@ -457,7 +458,7 @@ def lese_messprotokoll(pfad: Path) -> dict[str, object]:
     if not isinstance(daten, dict):
         raise ValueError(f"Messprotokoll {pfad.name}: kein JSON-Objekt")
     version = daten.get("schema_version")
-    if isinstance(version, bool) or version not in LESBARE_SCHEMA_VERSIONEN:
+    if type(version) is not int or version not in LESBARE_SCHEMA_VERSIONEN:
         raise ValueError(
             f"Messprotokoll {pfad.name}: schema_version {version!r} nicht lesbar "
             f"(lesbar: {', '.join(str(v) for v in LESBARE_SCHEMA_VERSIONEN)})"
