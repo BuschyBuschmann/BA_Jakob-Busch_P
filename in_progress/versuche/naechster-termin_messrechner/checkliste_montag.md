@@ -49,7 +49,7 @@ Nichts gilt als bestanden, bevor Jakob es bestätigt hat. Ein Hardwaretest gilt 
 - [ ] T6 `konfig/T6_drei_messungen.warteschlange.json`; M3 mit 90 s muss auslösen [D5]
 
 ## Block 4a: Abgleich lesen (R-003a, `pruefanleitung_abgleich.md`, Dauer offen, [A] ca. 30 min)
-Voraussetzungen der Anleitung: `P1-6-abgleich` notiert (Block 1), Wheel mit dieser Funktion (neuer Build), I5 grün, keine Datei mit `"schema_version": 2` unter `$ARB\daten`. Nur lesen: Laser und Spiegel bewegen sich nicht, kein Scan, Generator aus. Eine Abweichung ist ein Befund, keine Korrektur vor Ort.
+Voraussetzungen der Anleitung: `P1-6-abgleich` notiert (Block 1), Wheel mit dieser Funktion (neuer Build), I5 grün, Messprotokolle tragen ab 0.3.0 `"schema_version": 3` (Schema 2 aus dem Termin 2026-11-23 bleibt lesbar, vorhandene Schema-2-Dateien stören nicht; Stand 2026-12-02). Nur lesen: Laser und Spiegel bewegen sich nicht, kein Scan, Generator aus. Eine Abweichung ist ein Befund, keine Korrektur vor Ort.
 - [ ] **AB1** Start mit Konfig-Kopie `konfig_abgleich_aus.json` (Modus `aus`, keine Grenze; in der Kopie `abgleich_pruefung` auf `aus` setzen, die Stick-Vorlage steht auf `warnen`), `Get-FileHash` notieren
 - [ ] **AB2** Trockenlauf mit einer Test-.set (T2, Generator aus): keine Bewegung, keine Dialogmeldung von PSV
 - [ ] **AB3** Feld `abgleich` im Messprotokoll lesen (gelesen, Grund, Anzahl 3D/2D, je Eintrag gültig, Qualität, Unsicherheiten, `nicht_lesbar`)

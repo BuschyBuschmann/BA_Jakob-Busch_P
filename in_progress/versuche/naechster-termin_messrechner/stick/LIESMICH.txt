@@ -1,5 +1,25 @@
 LIESMICH – Stick/Download-Paket nächster Termin am Messrechner
 =============================================================
+
+STAND FÜR DEN TERMIN 2026-12-03 (Paket TV-1, Stand dieses Blocks: 2026-12-02)
+-----------------------------------------------------------------------------
+Software: ldv-automation 0.3.0 (neue Versionsnummer, KONVENTIONEN: jeder ausgelieferte Stand). Neu gegenüber 0.2.0
+(Build cebac63, am 2026-11-23 installiert): Skriptschnittstelle (R-080) mit Betriebssperre und Befehl
+"python -m ldv_automation sperre", Messprotokoll schema_version 3 (Schema 2 bleibt lesbar), Bandbreite nur als PSV-Stufe
+mit Von/Bis (ADR-031). Keine neuen Abhängigkeiten; die Abhängigkeits-Wheels unten gelten unverändert.
+Git: [offen: Hash des Builds, trägt der Orchestrator nach dem Bau ein]   Build-Info git_dirty: [offen, erwartet false]
+Installation: installation_0.3.0.md (Wheel von GitHub, Branch claude/wizardly-carson-mii3uf). Ablauf: ablaufplan_2026-12-03.md.
+Prüfanleitungen: pruefanleitung_bandbreite.md (Ordner 2026-11-23_messrechner), pruefanleitung_skript.md.
+SHA-256 (nach dem Bau eintragen, mit Get-FileHash prüfen):
+[offen]  wheelhouse/ldv_automation-0.3.0-py3-none-any.whl
+593b4b67aa701eb29607227326cef2664e953bd5699cad191930f626b4e50763  tools/skript_messrechner_trockenlauf.py  (Messrechner-Skript, Stand 2026-12-02, Ziel am Rechner: $ARB\tools\; bei jeder Änderung neu berechnen)
+Das Wheel ldv_automation-0.2.0 (Build cebac63) wird aus wheelhouse/ entfernt (Vorschlag; bleibt in der Git-Historie, SHA-256
+c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d), damit nicht versehentlich der alte Stand installiert wird.
+Nicht am Messrechner geprüft. Der Text darunter ist der Stand für den Termin 2026-11-23 (Verlauf; Version 0.2.0).
+
+=====================================================================================================================
+(Verlauf) Stand für den Termin 2026-11-23
+=====================================================================================================================
 Software: ldv-automation 0.2.0 (Version bleibt 0.2.0, Nutzerentscheidung 2026-11-18; 0.2.0 wurde nie am
 Messrechner ausgeliefert), Git cebac63e5e9c25d66a76e3d87b073a64bbf1e177 (Build 2026-11-21; Build-Info git_dirty: false; Wheel-SHA-256 unten).
 Termin: Montag 2026-11-23, ganzer Tag (der Termin am 2026-11-09 ist ausgefallen). Stand dieses Textes: 2026-11-21.

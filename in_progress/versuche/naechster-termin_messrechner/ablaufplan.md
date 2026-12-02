@@ -273,7 +273,7 @@ Eingehängt am 2026-11-18 (Paket P-TERMIN-23). Die Zuordnung zu Muss/Soll/Kann h
 
 | Prüfung | Anleitung | Ort im Tag | Priorität | Voraussetzung |
 |---|---|---|---|---|
-| **Abgleich lesen AB1 bis AB6** | `pruefanleitung_abgleich.md` | Block 4a, nach Block 4 (T2 ohne Befund) | **Muss** | COM (Trockenlauf), `P1-6-abgleich` aus B1 notiert, I5 grün, neuer Build mit dieser Funktion, keine Datei mit `"schema_version": 2` unter `$ARB\daten` |
+| **Abgleich lesen AB1 bis AB6** | `pruefanleitung_abgleich.md` | Block 4a, nach Block 4 (T2 ohne Befund) | **Muss** | COM (Trockenlauf), `P1-6-abgleich` aus B1 notiert, I5 grün, neuer Build mit dieser Funktion, Messprotokolle tragen ab 0.3.0 `"schema_version": 3` (Schema 2 aus dem Termin 2026-11-23 bleibt lesbar, vorhandene Schema-2-Dateien stören nicht; Stand 2026-12-02) |
 | AB9 (`warnen` mit strenger Prüfgrenze) | dto. | Block 4a | Soll | AB3 liefert `qualitaet_ist_m` > 0, sonst entfällt AB9 mit Vermerk |
 | AB10 (ungültige Konfig) | dto. | Block 4a | Kann | – |
 | AB7, AB8, AB11 (`verweigern`) | dto. | Kann | – | siehe unten |

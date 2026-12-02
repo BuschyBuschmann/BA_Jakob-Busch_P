@@ -408,6 +408,10 @@ class Durchgang:
         self._ordner_vorher = ordner_vorher
         self._verwerfungen_vorher = len(huelle._verwerfungen)
         self._wiederholt: dict[UUID, int] = {}
+        # Anzahl der Zustandswechsel der Hülle beim letzten Senden einer Politik-Antwort: Im
+        # Thread-Betrieb steht der Zustand noch, bis die Steuerung den Befehl verarbeitet hat;
+        # ohne diesen Merker würde jede Warte-Runde denselben Befehl erneut senden.
+        self._gesendet_bei: int | None = None
 
     @property
     def bild(self) -> Zustandsbild:
@@ -571,7 +575,9 @@ class Durchgang:
             if sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_BESTAETIGUNG:
                 return
         if self.politik.pausenpunkt is PausenPolitik.BESTAETIGEN:
-            sitzung.bestaetige()
+            if not self._antwort_ausstehend():
+                sitzung.bestaetige()
+                self._gesendet_bei = self._huelle._zustandswechsel
             return
         raise EntscheidungNoetig(anlass, self)
 
@@ -586,6 +592,10 @@ class Durchgang:
         politik = self.politik.fehler
         if politik is FehlerPolitik.ANHALTEN:
             raise EntscheidungNoetig(anlass, self)
+        if (
+            self._antwort_ausstehend()
+        ):  # Antwort schon gesendet, Steuerung hat sie noch nicht verarbeitet
+            return
         if politik is FehlerPolitik.UEBERSPRINGEN:
             sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
         elif politik is FehlerPolitik.WIEDERHOLEN and anlass.eintrag_id is not None:
@@ -597,6 +607,17 @@ class Durchgang:
                 sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
         else:  # ABBRECHEN (und WIEDERHOLEN ohne bekannte Messung: fail-closed)
             sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
+        self._gesendet_bei = self._huelle._zustandswechsel
+
+    def _antwort_ausstehend(self) -> bool:
+        """Prüft, ob für den jetzigen Wartezustand schon eine Politik-Antwort gesendet wurde.
+
+        ``True``: Der Zustand hat sich seitdem nicht geändert (kein ``durchgang_zustand``-Ereignis
+        gesehen): Die Steuerung (Geräte-Thread) hat den Befehl noch nicht verarbeitet. Ein
+        zweiter, gleicher Befehl träfe sonst den schon weitergelaufenen oder beendeten Durchgang
+        und würde dort als ``befehl_verworfen`` gemeldet.
+        """
+        return self._gesendet_bei == self._huelle._zustandswechsel
 
     def _bericht(self, bild: Zustandsbild, *, offen: bool = False) -> DurchgangBericht:
         ordner = Path(bild.durchgangsordner) if bild.durchgangsordner else None
@@ -681,6 +702,7 @@ class SkriptSitzung:
         self._offen = False
         self._ereignisse_log: list[SitzungsEreignis] = []
         self._geschlossen = False
+        self._zustandswechsel = 0  # gezählte ``durchgang_zustand``-Ereignisse (siehe Durchgang)
 
     @property
     def parameter(self) -> Parameterkatalog:
@@ -734,16 +756,25 @@ class SkriptSitzung:
             if bild.durchgang in _ABBRECHBAR:
                 with contextlib.suppress(ValueError):
                     sitzung.brich_ab()
+            # Auch ein schon laufender Abbruch (ABBRUCH_LAEUFT, z. B. durch die Politik ABBRECHEN
+            # oder ``brich_ab()``) wird abgewartet; Trennen wäre davor verworfen. Ein zweiter
+            # 'abbrechen'-Befehl, der einen schon beendeten Durchgang trifft, ist unschädlich.
+            if bild.durchgang in (*_ABBRECHBAR, DurchgangZustand.ABBRUCH_LAEUFT):
                 self._warte_bis(
                     lambda b: b.durchgang not in (*_ABBRECHBAR, DurchgangZustand.ABBRUCH_LAEUFT),
                     was="Abbrechen",
                     timeout_s=AUFRAEUMEN_TIMEOUT_S,
+                    verworfen=(),
                 )
             bild = sitzung.zustandsbild()
             if bild.verbunden or bild.durchgang is DurchgangZustand.GERAET_UNKLAR:
                 sitzung.trenne()
+                # Nur eigene Fehler zählen: ältere Verwerfungen anderer Befehle sind nicht schuld.
                 self._warte_bis(
-                    lambda b: not b.verbunden, was="Trennen", timeout_s=AUFRAEUMEN_TIMEOUT_S
+                    lambda b: not b.verbunden,
+                    was="Trennen",
+                    timeout_s=AUFRAEUMEN_TIMEOUT_S,
+                    verworfen=("trennen",),
                 )
             sauber = True
         except (SkriptFehler, ValueError) as fehler:
@@ -779,19 +810,35 @@ class SkriptSitzung:
         for e in ereignisse:
             if e.art == "befehl_verworfen":
                 self._verwerfungen.append(e.text)
+            elif e.art == "durchgang_zustand":
+                self._zustandswechsel += 1
         self._ereignisse_log.extend(ereignisse)
         del self._ereignisse_log[:-200]  # nur die letzten für Fehlermeldungen
         return ereignisse
 
     def _warte_bis(
-        self, bedingung: Callable[[Zustandsbild], bool], *, was: str, timeout_s: float
+        self,
+        bedingung: Callable[[Zustandsbild], bool],
+        *,
+        was: str,
+        timeout_s: float,
+        verworfen: tuple[str, ...] | None = None,
     ) -> Zustandsbild:
+        """Wartet auf ``bedingung``; ``fehler`` und verworfene Befehle brechen mit Grund ab.
+
+        ``verworfen``: ``None`` zählt jeden verworfenen Befehl, sonst nur die genannten Befehle
+        (``daten["befehl"]``); andere stammen von früheren Befehlen und sagen nichts über dieses
+        Warten.
+        """
         ende_s = self._uhr.monotonic() + timeout_s
         fehlertexte: list[str] = []
         while True:
             self._treibe()
             for e in self._ziehe():
-                if e.art in ("fehler", "befehl_verworfen"):
+                if e.art == "fehler" or (
+                    e.art == "befehl_verworfen"
+                    and (verworfen is None or e.daten.get("befehl") in verworfen)
+                ):
                     fehlertexte.append(e.text)
             bild = self.sitzung.zustandsbild()
             if bedingung(bild):

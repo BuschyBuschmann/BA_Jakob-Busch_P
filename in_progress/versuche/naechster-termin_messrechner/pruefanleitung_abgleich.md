@@ -31,13 +31,11 @@ Zahl und Text notieren, keine Korrektur vor Ort.
 1. Schritt 0 des Plans: Erkundung `P1-6-abgleich` (in `erkundung.py --stufe 1`, Prüfzettel B1) lief
    und ihr Ergebnis ist notiert: `Alignments3D.Count`, `Valid`, `CurrentQuality`, Fehlerbild.
    Fehlt es, trotzdem weitermachen; die Software meldet „nicht lesbar“ mit Grund.
-2. Installierter Stand mit dieser Funktion. **[offen]** Die Versionsnummer und der Wheel-Build kommen
-   mit dem Auslieferungspaket des Orchestrators (KONVENTIONEN: jeder ausgelieferte Stand erhält eine
-   neue Versionsnummer). Der Plan-Beschluss F1 (Feld `abgleich` unter Schema 2) gilt nur, solange
-   Wheel 0.2.0 nie installiert wurde und kein Schema-2-Protokoll entstanden ist. Vor der
-   Installation prüfen und im Protokoll festhalten: `Get-ChildItem "$ARB\daten" -Recurse -Filter *.protokoll.json`
-   darf **keine** Datei mit `"schema_version": 2` zeigen. Gibt es eine, vorher Rücksprache (dann
-   Schema 3).
+2. Installierter Stand mit dieser Funktion (seit dem 2026-11-23 installiert: Version 0.2.0, Build
+   cebac63; für den Termin 2026-12-03 Version 0.3.0, `installation_0.3.0.md`). Das Feld `abgleich`
+   steht seit dem Messprotokoll-Schema 3 (ab 0.3.0) in `"schema_version": 3`; Dateien mit
+   `"schema_version": 2` (Termin 2026-11-23) bleiben lesbar und sind keine Voraussetzung mehr (Stand
+   2026-12-02, früher: „keine Schema-2-Datei unter `$ARB\daten`“, Plan-Beschluss F1 gilt nicht mehr).
 3. Selbsttest nach Installation (`ablaufplan.md`, I5) grün.
 4. Konfig-Kopie ohne Grenzwerte: Kopie von `beispiel_messrechner.json` nach `$T\konfig_abgleich_aus.json`
    (enthält `"abgleich_pruefung": "aus"`, **keine** Grenze). `Get-FileHash` notieren.

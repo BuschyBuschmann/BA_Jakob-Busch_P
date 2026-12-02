@@ -386,7 +386,7 @@ Nur lesen (kein Auslösen, kein Ungültigmachen, keine Bewegung), Modus `warnen`
 |---|---|
 | `P1-6-abgleich` (Stufe 1): `Alignments3D.Count`, `Valid`, `CurrentQuality`, Fehlerbild | |
 | Abgleichstatus in PSV vor dem Trockenlauf (Foto-Nr.) | |
-| Keine Datei mit `"schema_version": 2` unter `$ARB\daten` (`Get-ChildItem … *.protokoll.json`) | ☐ |
+| Neue Messprotokolle tragen `"schema_version": 3` (ab 0.3.0; Schema-2-Dateien vom 2026-11-23 bleiben lesbar, keine Voraussetzung mehr; Stand 2026-12-02) (`Get-ChildItem … *.protokoll.json`) | ☐ |
 | AB1 Start mit Konfig-Kopie `konfig_abgleich_aus.json` (Modus in der Kopie auf `aus` gesetzt; Stick-Vorlage steht auf `warnen`, Abweichung zur Anleitung vermerkt), SHA-256; Dialog „Gerät“ zeigt `abgleich_pruefung` und die Abgleichschlüssel | |
 | AB2 Trockenlauf (Test-.set, Generator aus): durchgelaufen / keine Bewegung / keine Dialogmeldung | |
 | AB3 Feld `abgleich`: `gelesen`, `grund`, `anzahl_3d`, `anzahl_2d`; je 3D-Eintrag `gueltig`, `qualitaet_ist_m`, `qualitaet_soll_m`, `positionsunsicherheit_m`, `winkelunsicherheit_rad`, `nicht_lesbar`; je 2D-Eintrag `gueltig`, `scankopfabstand_m`; `pruefung.modus`, `pruefung.ergebnis` | |
@@ -424,6 +424,23 @@ Nur Kopien, Ausgabe nur nach `$ARB`; nichts bestanden vor Bestätigung durch Jak
 | Sichtprüfung nach `in_progress/planung/plaene/2026-11-11_P-AUSW3_animation-plan.md` (Standbild nach Öffnen, Wiedergabe, Drehen, Zoom, ←/→, Pflichttexte, Kennzeichen M8, Modus ohne Phase gesperrt) | |
 | Prüfanleitung `pruefanleitung_animation.md` (AN9) vorhanden; Knopf „Werte als Tabelle“ sichtbar (Build mit AN8/AN9)? Messungen M1 bis M6 mit `animation_messen.py` (lokal und Remotedesktop; Tabellen `animation_*.md` sichern): durchführbar | |
 | UI-38: bleibt offen bis zur Bestätigung durch Jakob | |
+
+### 10.18 Skriptanbindung (SK1 bis SK24; R-080, `pruefanleitung_skript.md`, Termin 2026-12-03)
+
+Aus dem Skript nur Simulator, NUR_LESEN und TROCKENLAUF; echtes Messen aus dem Skript ist gesperrt (R-081). Voraussetzung: Wheel 0.3.0 installiert (`installation_0.3.0.md`), Bandbreiten-Prüfanleitung Abschnitt 0 erledigt. Hardwaretests gelten erst nach Jakobs Bestätigung.
+
+| Feld | Eintrag |
+|---|---|
+| SHA-256 `skript_messrechner_trockenlauf.py` (SK5) / Foto-Nr. Abgleichstatus vor dem Trockenlauf | |
+| SK1 bis SK5 Version, Import, Build-Info, Sperrdatei-Ort (`%LOCALAPPDATA%\ldv_automation\betrieb.sperre`, Pfad wörtlich) | |
+| SK6/SK7 Simulator-Lauf (Rückgabewert 0); Oberfläche im Simulator stört das Skript nicht | |
+| SK8 bis SK11 Skript verbunden (NUR_LESEN): `sperre` zeigt Skript (PID), Sperrdatei lesbar, Oberfläche „Gesperrt“; nach ENTER verbindet die Oberfläche (automatisch / erst per Knopf?) | |
+| SK12/SK13 Oberfläche verbunden: Skript abgelehnt (Rückgabewert 2), Simulator-Skript läuft; danach „Frei.“ | |
+| SK14/SK15 Trockenlauf aus dem Skript (PSV-Stand danach: Bandbreite, Von, Bis, Mittelung); Protokoll: `schema_version` 3, `quelle` `skript`, `skript.sha256` = SK5 | |
+| SK16/SK17 Pausenpunkt `anhalten` / `fragen` (ENTER, Strg+C, Rückgabewert 130) | |
+| SK18/SK19 Fehlerpolitik (`anhalten`, `ueberspringen`, `abbrechen`; Warnung „Beenden unvollständig“ bei `abbrechen`?) und falsche Parameter (fft.linien 0; Bandbreite 5600 Hz) | |
+| SK20 `starte_messung` gegen PSV: `MessenGesperrt` (R-081), nichts gestartet | |
+| SK21 bis SK24 verwaiste Sperre: lebende Sperre nicht aufhebbar; nach hartem Beenden „verwaist“; Skript abgelehnt; `--aufheben` danach „Frei.“ | |
 
 ## 11 Ersatzpläne, Abbruch und Auffälligkeiten
 
