@@ -376,6 +376,50 @@ def _eintrag_grund(e: EintragBild) -> str:
     }.get(e.zustand, "Eintrag ist nicht mehr wartend")
 
 
+_BEDIEN_SCHLUESSEL = (
+    "start",
+    "pause",
+    "abbrechen",
+    "messung_neu",
+    "pausenpunkt_neu",
+    "entfernen",
+    "hoch",
+    "runter",
+    "uebernehmen",
+    "laden",
+    "speichern",
+    "betriebsart",
+    "verbinden",
+    "geraet",
+    "einstellungen",
+)
+"""Schlüssel von :func:`bedienbarkeit` (alle Bedienelemente der Messen-Ansicht)."""
+
+SPERRE_GRUND = "Gesperrt: Skript oder andere Oberfläche hält das Gerät (siehe Hinweis oben)."
+"""Tooltip der gesperrten Bedienelemente (SK-2)."""
+
+
+def ist_gesperrt(bild: Zustandsbild) -> bool:
+    """Prüft, ob die Betriebssperre die Bedienung sperrt (fail-closed, SK-2).
+
+    Gesperrt ist bei einem Skript, einer anderen Oberfläche sowie bei verwaister oder nicht
+    prüfbarer Sperre.
+    """
+    return bild.sperre is not None and bild.sperre.gesperrt
+
+
+def _gesperrt(bild: Zustandsbild) -> dict[str, Knopf]:
+    """Alle Bedienelemente gesperrt; nur Speichern und das Geräte-Infofenster bleiben bedienbar."""
+    k = {name: Knopf(False, SPERRE_GRUND) for name in _BEDIEN_SCHLUESSEL}
+    k["speichern"] = Knopf(True)  # schreibt nur die eigene Warteschlange in eine Datei
+    k["geraet"] = Knopf(True)  # zeigt nur Gelesenes
+    k["start"] = Knopf(False, SPERRE_GRUND, "Start")
+    k["pause"] = Knopf(False, SPERRE_GRUND, "Pausieren (F6)")
+    k["abbrechen"] = Knopf(False, SPERRE_GRUND, "Abbrechen …")
+    k["verbinden"] = Knopf(False, SPERRE_GRUND, "Trennen" if bild.verbunden else "Verbinden")
+    return k
+
+
 def bedienbarkeit(bild: Zustandsbild, auswahl: UUID | None) -> dict[str, Knopf]:
     """Aktivierung aller Bedienelemente nach Tabelle 3.3 und 3.2.
 
@@ -393,6 +437,8 @@ def bedienbarkeit(bild: Zustandsbild, auswahl: UUID | None) -> dict[str, Knopf]:
         ``entfernen``, ``hoch``, ``runter``, ``uebernehmen``, ``laden``, ``speichern``,
         ``betriebsart``, ``verbinden``, ``geraet``, ``einstellungen``.
     """
+    if ist_gesperrt(bild):
+        return _gesperrt(bild)
     z = bild.durchgang
     k: dict[str, Knopf] = {}
     k["start"] = _start(bild)
@@ -657,7 +703,8 @@ class BandKnopf:
 class Hinweis:
     """Ein Hinweis im Band.
 
-    ``fall`` ist die Nummer aus Tabelle 3.5 (``"1"`` … ``"8"``, ``"6a"``, ``"6b"``),
+    ``fall`` ist die Nummer aus Tabelle 3.5 (``"1"`` … ``"8"``, ``"6a"``, ``"6b"``;
+    ``"9"``: Sperre durch Skript, SK-2),
     ``stil`` ist ``"fehler"``, ``"warn"``, ``"warn_rand"`` oder ``"neutral"``. ``alarm``
     fordert ``QApplication.alert`` an (Fälle 1, 4, 5).
     """
@@ -754,6 +801,10 @@ def hinweis(bild: Zustandsbild, *, beendet_quittiert: bool = False) -> Hinweis |
     """
     z = bild.durchgang
     nrn = nummern_bild(bild)
+    if bild.sperre is not None and bild.sperre.gesperrt:
+        # Fall 9 (SK-2): Skript oder andere Oberfläche hält das Gerät; Vorrang vor allem anderen,
+        # weil dann nichts bedient werden darf.
+        return Hinweis("9", f"{symbol('warnung')} {bild.sperre.text}", "warn", alarm=False)
     if z is Z.GERAET_UNKLAR:
         return Hinweis(
             "1",

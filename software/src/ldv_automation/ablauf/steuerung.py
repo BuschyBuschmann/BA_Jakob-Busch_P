@@ -96,6 +96,8 @@ from ldv_automation.protokoll.ablage import (
 )
 from ldv_automation.protokoll.messprotokoll import (
     MELDUNGEN_HINWEIS,
+    QUELLE_OBERFLAECHE,
+    QUELLE_SKRIPT,
     SCHEMA_VERSION,
     Ereignisprotokoll,
     abgleich_zu_dict,
@@ -228,6 +230,12 @@ class DurchgangsAuftrag:
     startangaben : tuple of mapping
         Angaben des Startdialogs je Messung (Messpunkte, Generator, Herkunft); stehen im
         Ereignis ``durchgang_start`` (K-U5b).
+    quelle : str
+        Woher der Durchgang gestartet wurde: ``"oberflaeche"`` oder ``"skript"`` (R-080); steht
+        im Ereignis ``durchgang_start`` und in jedem Messprotokoll (Schema 3).
+    skript : mapping or None
+        Bei ``quelle == "skript"``: ``pfad``, ``sha256`` und ``grund`` der Skriptdatei
+        (SK-2); sonst ``None``.
 
     Notes
     -----
@@ -243,6 +251,14 @@ class DurchgangsAuftrag:
     messfreigabe: bool
     messen_bestaetigt: bool = False
     startangaben: tuple[Mapping[str, object], ...] = ()
+    quelle: str = QUELLE_OBERFLAECHE
+    skript: Mapping[str, object] | None = None
+
+    def __post_init__(self) -> None:
+        if self.quelle not in (QUELLE_OBERFLAECHE, QUELLE_SKRIPT):
+            raise ValueError(f"DurchgangsAuftrag: unbekannte Quelle {self.quelle!r}")
+        if (self.quelle == QUELLE_SKRIPT) != (self.skript is not None):
+            raise ValueError("DurchgangsAuftrag: Skriptangaben gehören genau zur Quelle 'skript'")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1262,6 +1278,8 @@ class Steuerung:
             durchgang_id=str(self._durchgang_id),
             ordner=str(ordner),
             betriebsart=auftrag.betriebsart,
+            quelle=auftrag.quelle,
+            skript=dict(auftrag.skript) if auftrag.skript is not None else None,
             trockenlauf=auftrag.trockenlauf,
             paket_version=self._build.paket_version,
             git_hash=self._build.git_hash,
@@ -2058,6 +2076,8 @@ class Steuerung:
             "git_dirty": self._build.git_dirty,
             "psv_version": info.psv_version if info else None,
             "betriebsart": auftrag.betriebsart if auftrag else None,
+            "quelle": auftrag.quelle if auftrag else None,
+            "skript": dict(auftrag.skript) if auftrag and auftrag.skript is not None else None,
             "hardware": dict(info.hardware) if info else None,
             "messpunkte_anzahl": aktiv.messpunkte,
             "einstellungsdatei": {

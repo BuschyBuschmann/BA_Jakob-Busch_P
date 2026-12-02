@@ -5,17 +5,18 @@ Aufruf::
     python -m ldv_automation gui [--simulator | --psv] [--betriebsart ART] [--start-psv]
                                  [--messdaten ORDNER] [--konfig DATEI]
     python -m ldv_automation selbsttest [--ordner ORDNER] [--konfig DATEI]
+    python -m ldv_automation sperre [--aufheben]
 
 ``--konfig`` nennt die JSON-Konfigurationsdatei des Messrechners (:mod:`.konfig`, K-U5). Eine
 ungültige Datei bricht den Start mit Meldung und Rückgabewert 2 ab; ohne Datei gelten die
 Standardwerte.
 
-``__main__`` ist die Stelle, an der das Gerät zusammengesetzt wird (Simulator bzw.
-COM-Adapter); deshalb darf nur dieses Modul neben ``sitzung`` und ``gui`` auch
-``geraet.simulator`` und ``geraet.com`` importieren (Importtest). Hier steht auch die
-einzige Abbildung der Sitzungs-Betriebsart auf die Betriebsart des Geräts
-(:data:`SIMULATOR_BETRIEBSART`, :data:`COM_BETRIEBSART`; Entscheidung B9: kein gemeinsamer
-Aufzählungstyp in ``geraet/schnittstelle.py``).
+``__main__`` setzt die Sitzung für die Oberfläche zusammen. Der Gerätezusammenbau (Simulator
+bzw. COM-Adapter, :func:`erzeuge_fabrik`, :data:`SIMULATOR_BETRIEBSART`,
+:data:`COM_BETRIEBSART`) liegt seit SK-2 in :mod:`ldv_automation.zusammenbau`, damit auch die
+Skriptschnittstelle ihn nutzen kann; er wird hier erneut bereitgestellt (Verhalten unverändert).
+Nur ``zusammenbau`` und dieses Modul dürfen neben ``sitzung`` und ``gui`` auch
+``geraet.simulator`` und ``geraet.com`` importieren (Importtest).
 
 ``selbsttest`` (Paket U5, Plan 9 T0) führt ohne Oberfläche und ohne pywin32 zwei Durchgänge
 gegen den Simulator aus (Simulator und Trockenlauf, mit Pausenpunkt) und prüft Dateien,
@@ -28,16 +29,14 @@ import argparse
 import json
 import sys
 import tempfile
-import time
 import traceback
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from pathlib import Path
 
+from ldv_automation import sperre
 from ldv_automation.ablauf.uhr import Testuhr
 from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
-from ldv_automation.geraet.com.adapter import ComBetriebsart
-from ldv_automation.geraet.schnittstelle import Messgeraet
 from ldv_automation.geraet.simulator import SIMULATOR_KENNUNG, Simulator
 from ldv_automation.konfig import STANDARD, KonfigFehler, MessrechnerKonfig, lade_konfig
 from ldv_automation.protokoll.ablage import (
@@ -51,32 +50,20 @@ from ldv_automation.sitzung import (
     Betriebsart,
     DurchgangErgebnis,
     DurchgangZustand,
-    GeraeteFabrik,
     Sitzung,
 )
+
+# Erneut bereitgestellt (explizit, ``as``-Form): der Zusammenbau liegt seit SK-2 in ``zusammenbau``.
+from ldv_automation.zusammenbau import COM_BETRIEBSART as COM_BETRIEBSART
+from ldv_automation.zusammenbau import SIMULATOR_BETRIEBSART as SIMULATOR_BETRIEBSART
+from ldv_automation.zusammenbau import braucht_sperre
+from ldv_automation.zusammenbau import erzeuge_fabrik as erzeuge_fabrik
 
 START_BESTAETIGUNG = "JA"
 """Text, der für ``--start-psv`` eingetippt werden muss (Plan P2, V0)."""
 
 BETRIEBSARTEN_START = (Betriebsart.SIMULATOR, Betriebsart.NUR_LESEN, Betriebsart.TROCKENLAUF)
 """Zulässige Anfangsbetriebsarten; ``MESSEN`` nur über die Freischaltung in der Oberfläche."""
-
-SIMULATOR_BETRIEBSART: Mapping[Betriebsart, str] = {
-    Betriebsart.SIMULATOR: "simulator",
-    Betriebsart.NUR_LESEN: "nur_lesen",
-    Betriebsart.TROCKENLAUF: "trockenlauf",
-    Betriebsart.MESSEN: "messen",
-}
-"""Sitzungs-Betriebsart -> Betriebsart-Text des Simulators (``simulator.BETRIEBSARTEN``)."""
-
-COM_BETRIEBSART: Mapping[Betriebsart, ComBetriebsart | None] = {
-    Betriebsart.SIMULATOR: None,
-    Betriebsart.NUR_LESEN: ComBetriebsart.NUR_LESEN,
-    Betriebsart.TROCKENLAUF: ComBetriebsart.TROCKENLAUF,
-    Betriebsart.MESSEN: ComBetriebsart.MESSEN,
-}
-"""Sitzungs-Betriebsart -> Betriebsart des COM-Adapters; ``None``: immer Simulator."""
-
 
 KONFIG_HILFE = "Konfigurationsdatei des Messrechners (JSON, siehe konfig/beispiel_messrechner.json)"
 
@@ -122,52 +109,16 @@ def baue_parser() -> argparse.ArgumentParser:
         help="vorhandener Messdaten-Ordner für die Ergebnisse (Standard: temporär, wird gelöscht)",
     )
     test.add_argument("--konfig", metavar="DATEI", help=KONFIG_HILFE)
+    sp = unter.add_parser(
+        "sperre",
+        help="Betriebssperre Skript/Oberfläche anzeigen oder eine verwaiste Sperre aufheben",
+    )
+    sp.add_argument(
+        "--aufheben",
+        action="store_true",
+        help="verwaiste Sperre gezielt aufheben (eine lebende Sperre wird nie aufgehoben)",
+    )
     return parser
-
-
-def erzeuge_fabrik(
-    *,
-    psv: bool,
-    start_psv_erlaubt: bool,
-    messdaten_wurzel: Callable[[], Path | None],
-    konfig: MessrechnerKonfig = STANDARD,
-) -> GeraeteFabrik:
-    """Gerätefabrik: Simulator oder COM-Adapter je Betriebsart.
-
-    Parameters
-    ----------
-    psv : bool
-        ``False``: jede Betriebsart läuft gegen den Simulator. ``True``: ``SIMULATOR`` gegen
-        den Simulator, alle anderen über COM (``PsvComGeraet``, nur unter Windows).
-    start_psv_erlaubt : bool
-        ``--start-psv`` mit getipptem ``JA``.
-    messdaten_wurzel : callable
-        Liefert den aktuellen Messdaten-Ordner beim Erzeugen des Geräts (Pflicht für den
-        COM-Adapter in TROCKENLAUF und MESSEN; Prüfung im Adapter).
-    konfig : MessrechnerKonfig
-        Lademaske und Rückfallschalter S4 für den COM-Adapter.
-    """
-
-    def fabrik(art: Betriebsart) -> Messgeraet:
-        com_art = COM_BETRIEBSART[art]
-        if not psv or com_art is None:
-            return Simulator(time.monotonic, betriebsart=SIMULATOR_BETRIEBSART[art])
-        from ldv_automation.geraet.com.adapter import ComKonfiguration, PsvComGeraet
-        from ldv_automation.geraet.com.pywin32_bindung import Pywin32Bindung
-
-        wurzel = messdaten_wurzel()
-        return PsvComGeraet(
-            Pywin32Bindung(),
-            ComKonfiguration(
-                betriebsart=com_art,
-                messdaten_wurzel=str(wurzel) if wurzel is not None else None,
-                start_psv_erlaubt=start_psv_erlaubt,
-                lademaske=konfig.lademaske,
-                validator_rueckfall_direkt=konfig.validator_rueckfall_direkt,
-            ),
-        )
-
-    return fabrik
 
 
 def erzeuge_sitzung(
@@ -214,14 +165,46 @@ def erzeuge_sitzung(
         konfiguration=konfig.ablauf_konfiguration(),
         aufruf_warnung_s=konfig.aufruf_warnung_s,
         konfiguration_info=konfig.protokoll_info(),
+        # Skript und Oberfläche verbinden sich nie gleichzeitig mit dem Gerät (SK-2).
+        betriebssperre=sperre.Betriebssperre(sperre.standard_pfad(), sperre.ART_OBERFLAECHE),
+        sperre_pflicht=lambda art: braucht_sperre(args.psv, art),  # nur die echte PSV
     )
     halter.append(sitzung)
     return sitzung
 
 
+def sperre_befehl(aufheben: bool, ausgabe: Callable[[str], None] = print) -> int:
+    """Unterbefehl ``sperre``: Sperre anzeigen bzw. eine verwaiste gezielt aufheben.
+
+    Returns
+    -------
+    int
+        0, wenn die Sperre frei oder erfolgreich aufgehoben ist (bei ``--aufheben``), sonst 1
+        (Sperre belegt, verwaist oder nicht prüfbar).
+    """
+    betriebssperre = sperre.Betriebssperre(sperre.standard_pfad(), sperre.ART_OBERFLAECHE)
+    ausgabe(f"Sperrdatei: {betriebssperre.pfad}")
+    if aufheben:
+        try:
+            alt = betriebssperre.hebe_verwaiste_auf()
+        except sperre.SperreBelegt as fehler:
+            ausgabe(f"Nicht aufgehoben: {fehler}")
+            return 1
+        if alt is None:
+            ausgabe("Keine verwaiste Sperre vorhanden; nichts aufgehoben.")
+        else:
+            ausgabe(f"Verwaiste Sperre aufgehoben (bisheriger Halter: {alt.beschreibung()}).")
+        return 0
+    stand = betriebssperre.pruefe()
+    ausgabe("Frei." if stand.zustand is sperre.SperrZustand.FREI else stand.text())
+    return 0 if stand.zustand is sperre.SperrZustand.FREI else 1
+
+
 def main(argv: Sequence[str] | None = None, eingabe: Callable[[str], str] = input) -> int:
     """Einstieg; gibt den Rückgabewert des Prozesses zurück."""
     args = baue_parser().parse_args(argv)
+    if args.befehl == "sperre":
+        return sperre_befehl(args.aufheben)
     try:
         konfig = lade_konfig(Path(args.konfig)) if args.konfig else STANDARD
     except KonfigFehler as fehler:

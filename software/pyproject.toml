@@ -69,12 +69,14 @@ convention = "numpy"
 [tool.mypy]
 python_version = "3.11"
 strict = true
-mypy_path = ["src", "tools/erkundung", "tools/build_info", "tools/svd_analyse", "tools/auswertung", "tests/darstellung"]
-exclude = ["^\\.venv/"]
+mypy_path = ["src", "tools/erkundung", "tools/build_info", "tools/svd_analyse", "tools/auswertung", "tools/beispiele", "tests/darstellung"]
+# ``tests/conftest.py`` (Sperrdatei in ein Temp-Verzeichnis lenken, SK-2) heißt wie
+# ``tests/gui/conftest.py``; mypy bildet beide auf das Modul ``conftest`` ab (Duplikatfehler).
+exclude = ["^\\.venv/", "^tests/conftest\\.py$"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "tools/erkundung", "tools/build_info", "tools/svd_analyse", "tools/auswertung", "tests/darstellung"]
+pythonpath = ["src", "tools/erkundung", "tools/build_info", "tools/svd_analyse", "tools/auswertung", "tools/beispiele", "tests/darstellung"]
 addopts = "-ra --strict-markers -m 'not hardware and not gui'"
 # Das Constrained Layout darf nie wegen zu kleiner Achsen aussetzen (Oberfläche und Zeichenfunktionen).
 filterwarnings = ["error:constrained_layout not applied:UserWarning"]
@@ -91,6 +93,7 @@ source = [
     "tools/build_info",
     "tools/svd_analyse",
     "tools/auswertung",
+    "tools/beispiele",
 ]
 
 # Qt-Widget-Module der Oberfläche: Sie laufen nur in den GUI-Tests (`pytest -m gui`, offscreen,

@@ -36,5 +36,6 @@ def starte_gui(sitzung: Sitzung, argv: Sequence[str] = ()) -> int:
         return int(app.exec())
     finally:
         ausfuehrer.beende()
+        sitzung.gib_sperre_frei()  # Betriebssperre Skript/Oberfläche (SK-2)
         if not sitzung.beende_threads():
             print("Warnung: Geräte- oder Wächter-Thread endete nicht rechtzeitig.")

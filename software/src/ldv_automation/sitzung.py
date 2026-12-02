@@ -29,8 +29,9 @@ import math
 import os
 import queue
 import threading
+import time
 import traceback
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -72,7 +73,9 @@ from ldv_automation.protokoll.ablage import (
     pruefe_messdaten_ordner,
     sicherer_name,
 )
+from ldv_automation.protokoll.messprotokoll import QUELLE_OBERFLAECHE, QUELLE_SKRIPT
 from ldv_automation.protokoll.version import BuildInfo, ermittle_build_info
+from ldv_automation.sperre import Betriebssperre, SperreBelegt, SperrStand, SperrZustand
 
 __all__ = [
     "Betriebsart",
@@ -89,11 +92,16 @@ __all__ = [
     "GeraeteStand",
     "Sitzung",
     "SitzungsEreignis",
+    "SperrBild",
+    "SperreBelegt",
     "StartVorschau",
     "Voraussetzung",
     "Zustandsbild",
 ]
 """Öffentliche Namen; die Oberfläche importiert nur diese (Importregel ``gui -> sitzung``)."""
+
+SPERRE_PRUEFTAKT_S = 0.5
+"""Mindestabstand in s (reale Zeit) zwischen zwei Prüfungen einer fremden Sperre im Zustandsbild."""
 
 ZIELORDNER_PLATZHALTER = "<JJJJ-MM-TT_HHMMSS>"
 """Platzhalter für den Zeitstempel des Durchgangsordners im voraussichtlichen Zielpfad."""
@@ -221,6 +229,26 @@ class EintragBild:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SperrBild:
+    """Zustand der Betriebssperre für die Oberfläche (SK-2).
+
+    Parameters
+    ----------
+    zustand : str
+        ``"frei"``, ``"eigene"``, ``"fremd"``, ``"verwaist"`` oder ``"unklar"``
+        (:class:`ldv_automation.sperre.SperrZustand`).
+    gesperrt : bool
+        ``True``, wenn die Bedienung gesperrt ist (fremd, verwaist, unklar; fail-closed).
+    text : str
+        Meldung mit Halter (Prozess-ID, Zeitpunkt, Skriptpfad bzw. „Oberfläche“) und Hinweis.
+    """
+
+    zustand: str
+    gesperrt: bool
+    text: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class Zustandsbild:
     """Unveränderliches Bild des Sitzungszustands für die Oberfläche (R-031)."""
 
@@ -265,6 +293,8 @@ class Zustandsbild:
     """Prüfsumme über Definitionen, Zustände, Betriebsart und Messdaten-Ordner (B7)."""
     konfiguration: Mapping[str, object] | None = None
     """Herkunft und Werte der Konfigurationsdatei (K-U5); ``None``, wenn nicht angegeben."""
+    sperre: SperrBild | None = None
+    """Betriebssperre Skript ↔ Oberfläche (SK-2); ``None``, wenn die Sitzung keine Sperre nutzt."""
 
     @property
     def verbunden(self) -> bool:
@@ -344,6 +374,17 @@ class Sitzung:
     konfiguration_info : mapping or None
         Herkunft (Pfad, SHA-256) und Werte der Konfigurationsdatei (K-U5); erscheint in
         Protokollen, im Zustandsbild und im Dialog „Gerät“.
+    betriebssperre : Betriebssperre or None
+        Prozessübergreifende Sperre Skript ↔ Oberfläche (SK-2, :mod:`ldv_automation.sperre`).
+        Gesetzt: :meth:`verbinde` nimmt sie vorher (``SperreBelegt``, wenn ein anderer Prozess
+        sie hält); sie wird gehalten, solange die Sitzung verbunden ist oder sich verbindet,
+        und beim Trennen, nach einem gescheiterten Verbinden und in :meth:`gib_sperre_frei`
+        freigegeben. Eine fremde Sperre erscheint im Zustandsbild (``sperre``). ``None``: keine
+        Sperre (Tests, Selbsttest).
+    sperre_pflicht : callable
+        Sagt je Betriebsart, ob sie die Betriebssperre braucht. Die Sperre schützt die echte PSV;
+        Verbindungen zum Simulator nehmen und prüfen sie nicht (Standard: jede Betriebsart; der
+        Einstieg übergibt :func:`ldv_automation.zusammenbau.braucht_sperre`).
 
     Raises
     ------
@@ -366,6 +407,8 @@ class Sitzung:
         warteschlange: Warteschlange | None = None,
         ordner_pruefung: Callable[[Path], tuple[str, ...]] = pruefe_messdaten_ordner,
         konfiguration_info: Mapping[str, object] | None = None,
+        betriebssperre: Betriebssperre | None = None,
+        sperre_pflicht: Callable[[Betriebsart], bool] = lambda _art: True,
     ) -> None:
         if betriebsart is Betriebsart.MESSEN:
             raise ValueError("Sitzung: MESSEN nur über setze_betriebsart nach Freischaltung")
@@ -386,6 +429,12 @@ class Sitzung:
         self._waechter_fehler: str | None = None
         self._waechter_ende = threading.Event()
         self._waechter_thread: threading.Thread | None = None
+        self._bsperre = betriebssperre
+        self._sperre_pflicht = sperre_pflicht
+        self._bs_verbinden_offen = False
+        self._bs_halten = 0
+        self._bs_probe: SperrStand | None = None
+        self._bs_probe_s = 0.0
         self.steuerung = Steuerung(
             warteschlange=warteschlange or Warteschlange(),
             geraet=None,
@@ -538,6 +587,7 @@ class Sitzung:
             geraet_diagnose=self._diagnose(),
             warteschlangen_kennung=self._kennung(alle, art),
             konfiguration=self._konfig_info,
+            sperre=self._sperr_bild(),
         )
 
     def _start_vorschau(
@@ -654,7 +704,134 @@ class Sitzung:
             )
 
     def _bei_ablauf(self, ereignis: AblaufEreignis) -> None:
+        self._pflege_sperre(ereignis.art)
         self._neues_ereignis(ereignis.art, ereignis.text, ereignis.daten)
+
+    # --- Betriebssperre Skript <-> Oberfläche (SK-2) -------------------------------------
+
+    def _sperr_bild(self) -> SperrBild | None:
+        """Sperrzustand für das Zustandsbild (fremde Sperre höchstens alle 0,5 s gelesen)."""
+        sperre = self._bsperre
+        if sperre is None:
+            return None
+        if sperre.haelt:
+            stand = SperrStand(zustand=SperrZustand.EIGENE, halter=sperre.halter)
+        elif not self._sperre_noetig():
+            return SperrBild(
+                zustand=SperrZustand.FREI.value,
+                gesperrt=False,
+                text="Keine Sperre nötig: Simulator, nicht die echte PSV.",
+            )
+        else:
+            jetzt = time.monotonic()
+            probe = self._bs_probe
+            if probe is None or jetzt - self._bs_probe_s >= SPERRE_PRUEFTAKT_S:
+                probe = sperre.pruefe()
+                self._bs_probe = probe
+                self._bs_probe_s = jetzt
+            stand = probe
+        return SperrBild(zustand=stand.zustand.value, gesperrt=stand.gesperrt, text=stand.text())
+
+    def _sperre_noetig(self) -> bool:
+        """Prüft, ob das aktuelle Gerät die echte PSV ist und die Sperre braucht."""
+        return self._bsperre is not None and self._sperre_pflicht(self.betriebsart)
+
+    def pruefe_sperre(self) -> SperrBild | None:
+        """Liest die Betriebssperre sofort neu (sonst höchstens alle 0,5 s im Zustandsbild)."""
+        with self._sperre:
+            self._bs_probe = None
+            return self._sperr_bild()
+
+    def _nimm_sperre(self) -> None:
+        """Nimmt die Betriebssperre vor dem Verbinden (``SperreBelegt``, wenn nicht möglich)."""
+        sperre = self._bsperre
+        if sperre is None or not self._sperre_noetig():
+            return
+        try:
+            sperre.halte()
+        except SperreBelegt:
+            with self._sperre:
+                self._bs_probe = None
+            raise
+        with self._sperre:
+            self._bs_probe = None
+
+    def _pflege_sperre(self, art: str | None = None) -> None:
+        """Hält die Sperre genau so lange, wie die Sitzung verbunden ist oder sich verbindet.
+
+        Freigabe bei: Getrennt, gescheitertem Verbinden (Ereignis ``fehler`` bzw.
+        ``befehl_verworfen`` bei offenem Verbinden) und Gerätetausch, jeweils nur ohne Verlust
+        des Geräts (``GERAET_UNKLAR``/hängender Aufruf behält die Sperre: Zustand der PSV
+        unklar, fail-closed). Ist die Sitzung verbunden, ohne die Sperre zu halten (darf nicht
+        vorkommen), wird sie nachgeholt; gelingt das nicht, wird die Verbindung getrennt.
+        """
+        sperre = self._bsperre
+        if sperre is None:
+            return
+        stand = self.steuerung.momentaufnahme()
+        belegt = (stand.verbindung is not None or stand.geraet_verloren) and self._sperre_noetig()
+        with self._sperre:
+            if self._bs_verbinden_offen and (belegt or art in ("fehler", "befehl_verworfen")):
+                self._bs_verbinden_offen = False
+            if self._bs_verbinden_offen or self._bs_halten > 0:
+                return
+            self._bs_probe = None
+        if belegt and not sperre.haelt:
+            try:
+                sperre.halte()
+            except SperreBelegt as fehler:
+                self.steuerung.trenne()
+                self._neues_ereignis(
+                    "sperre_verloren",
+                    f"Verbindung getrennt: {fehler}",
+                    {"zustand": fehler.stand.zustand.value},
+                )
+        elif not belegt and sperre.haelt:
+            sperre.gib_frei()
+
+    @contextlib.contextmanager
+    def sperre_gehalten(self) -> Iterator[None]:
+        """Hält die Betriebssperre über einen Gerätewechsel hinweg (Trennen und Neuverbinden).
+
+        Innerhalb des Blocks gibt die Sitzung die Sperre nicht frei, auch wenn kurz keine
+        Verbindung besteht (Betriebsartwechsel eines Skripts, ohne dass ein anderer Prozess
+        dazwischen die Sperre nehmen kann). Am Ende gilt wieder die Regel von
+        :meth:`_pflege_sperre`.
+        """
+        with self._sperre:
+            self._bs_halten += 1
+        try:
+            yield
+        finally:
+            with self._sperre:
+                self._bs_halten -= 1
+            self._pflege_sperre()
+
+    def gib_sperre_frei(self) -> bool:
+        """Gibt die Betriebssperre frei (Ende von Skript oder Oberfläche).
+
+        Ist der Gerätezustand unklar (``GERAET_UNKLAR``, Gerät verloren), wird die Sperre **nicht**
+        freigegeben (fail-closed): Sie bleibt als „gehalten“ in der Sperrdatei stehen und gilt
+        nach Prozessende als verwaist, bis ein Mensch sie gezielt aufhebt.
+
+        Die Verbindung zum Gerät wird nicht getrennt; vorher :meth:`trenne` aufrufen.
+
+        Returns
+        -------
+        bool
+            ``True``, wenn die Sperre frei ist (auch ohne Sperre); ``False``, wenn sie wegen
+            unklaren Gerätezustands gehalten bleibt.
+        """
+        if self._bsperre is None:
+            return True
+        if self.steuerung.momentaufnahme().geraet_verloren:
+            return False
+        with self._sperre:
+            self._bs_verbinden_offen = False
+            self._bs_halten = 0
+            self._bs_probe = None
+        self._bsperre.gib_frei()
+        return True
 
     def hole_ereignisse(self) -> list[SitzungsEreignis]:
         """Alle seit dem letzten Abholen eingetroffenen Ereignisse, in Reihenfolge."""
@@ -834,9 +1011,11 @@ class Sitzung:
         self._neues_ereignis("einstellung", f"Messdaten-Wurzel: {pfad}", {"pfad": str(pfad)})
         if geaendert and self.steuerung.zustand is not DurchgangZustand.GERAET_UNKLAR:
             verbunden = self.steuerung.momentaufnahme().verbindung is not None
-            self._tausche(self.betriebsart)
-            if verbunden:
-                self.steuerung.verbinde()
+            with self.sperre_gehalten():  # kein Fremdzugriff zwischen Tausch und Neuverbinden
+                self._tausche(self.betriebsart)
+                if verbunden:
+                    self._bs_verbinden_offen = True
+                    self.steuerung.verbinde()
 
     @staticmethod
     def _zeitlimit_fehler(zeitlimit_s: object) -> str | None:
@@ -1062,7 +1241,9 @@ class Sitzung:
         ------
         ValueError
             Bei laufendem Durchgang oder, für ``MESSEN``, bei nicht erfüllten
-            Voraussetzungen (Meldung nennt jede fehlende einzeln).
+            Voraussetzungen (Meldung nennt jede fehlende einzeln); ``SperreBelegt``
+            (Unterklasse), wenn die neue Betriebsart die echte PSV braucht und die Betriebssperre
+            von einem anderen Prozess gehalten wird, verwaist oder nicht prüfbar ist.
         """
         if self.steuerung.zustand is not DurchgangZustand.GERAET_UNKLAR:
             self._pruefe_ruhe("Betriebsart wechseln")
@@ -1070,17 +1251,43 @@ class Sitzung:
             fehlend = [v.text for v in self.messen_voraussetzungen() if not v.erfuellt]
             if fehlend:
                 raise ValueError("MESSEN nicht freigeschaltet: " + "; ".join(fehlend))
+        sperre = self._bsperre
+        if sperre is not None and self._sperre_pflicht(neu) and not sperre.haelt:
+            stand = (
+                sperre.pruefe()
+            )  # Wechsel zur echten PSV: abgelehnt, solange die Sperre belegt ist
+            if stand.gesperrt:
+                raise SperreBelegt(stand)
         self._tausche(neu)
 
     # --- Befehle -----------------------------------------------------------------------
 
     def verbinde(self) -> None:
-        """Verbindet mit dem Gerät; ein nach ``GERAET_UNKLAR`` verlorenes wird neu erzeugt."""
+        """Verbindet mit dem Gerät; ein nach ``GERAET_UNKLAR`` verlorenes wird neu erzeugt.
+
+        Mit Betriebssperre (SK-2) wird sie vorher genommen.
+
+        Raises
+        ------
+        ValueError
+            Bei laufendem Durchgang; :class:`ldv_automation.sperre.SperreBelegt` (Unterklasse),
+            wenn ein Skript bzw. die Oberfläche das Gerät hält, die Sperre verwaist oder nicht
+            prüfbar ist.
+        """
         self._pruefe_ruhe("Verbinden")
-        if self.steuerung.momentaufnahme().geraet_verloren:
-            # Nach GERAET_UNKLAR gilt das Gerät als verloren: neu erzeugen (Vertrag).
-            self._tausche(self.betriebsart)
-        self.steuerung.verbinde()
+        self._nimm_sperre()  # SperreBelegt (ValueError): Skript bzw. Oberfläche hält das Gerät
+        with self._sperre:
+            self._bs_verbinden_offen = True
+        try:
+            if self.steuerung.momentaufnahme().geraet_verloren:
+                # Nach GERAET_UNKLAR gilt das Gerät als verloren: neu erzeugen (Vertrag).
+                self._tausche(self.betriebsart)
+            self.steuerung.verbinde()
+        except BaseException:
+            with self._sperre:
+                self._bs_verbinden_offen = False
+            self._pflege_sperre()
+            raise
 
     def trenne(self) -> None:
         """Trennt die Verbindung (auch in ``GERAET_UNKLAR``)."""
@@ -1095,6 +1302,8 @@ class Sitzung:
         messen_bestaetigt: bool = False,
         erwartete_betriebsart: Betriebsart | None = None,
         erwartete_kennung: str | None = None,
+        quelle: str = QUELLE_OBERFLAECHE,
+        skript: Mapping[str, object] | None = None,
     ) -> None:
         """Startet einen Durchgang, auch direkt aus ``BEENDET`` (B7).
 
@@ -1114,6 +1323,12 @@ class Sitzung:
             :attr:`Zustandsbild.warteschlangen_kennung` des Schnappschusses: Weicht die
             aktuelle Warteschlange (Definitionen, Zustände, Messdaten-Ordner) ab, wird nicht
             gestartet.
+        quelle : str
+            ``"oberflaeche"`` (Standard) oder ``"skript"``; erscheint im Ereignis
+            ``durchgang_start`` und in jedem Messprotokoll (Schema 3, R-080).
+        skript : mapping or None
+            Bei ``quelle == "skript"`` Pflicht: ``pfad``, ``sha256``, ``grund`` der Skriptdatei;
+            sonst ``None``.
 
         Raises
         ------
@@ -1121,8 +1336,13 @@ class Sitzung:
             Wenn der Durchgang nicht ``BEREIT`` oder ``BEENDET`` ist, keine Verbindung
             besteht, kein geeigneter Messdaten-Ordner gesetzt ist, die Betriebsart
             ``NUR_LESEN`` ist, der Schnappschuss nicht mehr stimmt oder in ``MESSEN`` die
-            Bestätigung bzw. eine Voraussetzung fehlt.
+            Bestätigung bzw. eine Voraussetzung fehlt, oder wenn ``quelle``/``skript``
+            nicht zusammenpassen.
         """
+        if quelle not in (QUELLE_OBERFLAECHE, QUELLE_SKRIPT):
+            raise ValueError(f"Start nicht möglich: unbekannte Quelle {quelle!r}")
+        if (quelle == QUELLE_SKRIPT) != (skript is not None):
+            raise ValueError("Start nicht möglich: Skriptangaben gehören genau zur Quelle 'skript'")
         with self._sperre:
             stand = self.steuerung.momentaufnahme()
             if stand.durchgang not in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET):
@@ -1174,6 +1394,8 @@ class Sitzung:
                 messfreigabe=art in (Betriebsart.SIMULATOR, Betriebsart.MESSEN),
                 messen_bestaetigt=art is Betriebsart.MESSEN and messen_bestaetigt,
                 startangaben=startangaben,
+                quelle=quelle,
+                skript=dict(skript) if skript is not None else None,
             )
         )
 

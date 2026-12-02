@@ -439,7 +439,8 @@ def _alle_protokolle(ordner: Path) -> list[dict[str, object]]:
 def _pruefe_schema(daten: dict[str, object]) -> None:
     assert fehlende_pflichtfelder(daten) == []
     assert tuple(daten) == PFLICHTFELDER
-    assert daten["schema_version"] == 2
+    assert daten["schema_version"] == 3
+    assert daten["quelle"] == "oberflaeche" and daten["skript"] is None
     fa = daten["frequenzachse"]  # R-023: immer vorhanden, auch bei fehler/abgebrochen
     assert isinstance(fa, dict)
     assert {"delta_f_psv_hz", "delta_f_berechnet_hz", "f_max_bandbreite_hz", "f_max_end_hz"} <= set(

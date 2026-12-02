@@ -48,6 +48,10 @@ AW = f"{PAKET}.auswertung"
 DAR = f"{PAKET}.darstellung"
 HG = f"{PAKET}.hintergrund"
 VERSION = f"{PAKET}.protokoll.version"
+SP = f"{PAKET}.sperre"
+ZB = f"{PAKET}.zusammenbau"
+SK = f"{PAKET}.skript"
+KF = f"{PAKET}.konfig"
 
 #: Externe Pakete, die ``auswertung`` außer der Standardbibliothek importieren darf.
 #: ``olefile``: der .svd-Leser (``svd_lesen``) liegt seit P-AUSW T1.1 im Paket.
@@ -72,17 +76,25 @@ REGELN: dict[str, tuple[str, ...]] = {
     PR: (D, S, PR),
     PE: (D, PE),
     AB: (D, S, PR, PE, AB),
-    SI: (D, S, f"{PAKET}.geraet", AB, PR, PE, SI),
+    SI: (D, S, f"{PAKET}.geraet", AB, PR, PE, SI, SP),
     # Auswertungsoberfläche (P-AUSW): zusätzlich Auswertung, Zeichenfunktionen, Hintergrund.
     GUI: (D, SI, GUI, AW, DAR, HG),
     # Einstieg = Kompositionswurzel: setzt Simulator bzw. COM-Adapter für die Sitzung
     # zusammen (die Sitzung hat keine eigene Gerätefabrik), U4.
     # Selbsttest (U5): simulierte Zeit (ablauf.uhr.Testuhr), Domäne für die Testeinträge,
     # Ablage- und Protokollkonstanten für die Prüfung der Ergebnisse.
-    f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, f"{PAKET}.konfig"),
+    f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, KF, ZB, SP),
+    # Gerätezusammenbau (SK-2): seit dem Umzug aus ``__main__`` gemeinsame Kompositionswurzel von
+    # Oberfläche und Skriptschnittstelle; als einziges Modul neben ``__main__`` mit Simulator/COM.
+    ZB: (SI, S, SIM, COM, KF),
+    # Skriptschnittstelle (SK-2, R-080): dünne Hülle über die Sitzung; kein gui, kein direkter
+    # Gerätezugriff (Simulator/COM nur über ``zusammenbau``), Sperre über ``sperre``.
+    SK: (SI, D, AB, PR, ZB, KF, SP),
+    # Betriebssperre (SK-2): nur Standardbibliothek.
+    SP: (SP,),
     # Konfigurationsdatei (K-U5): Werte für Steuerung (ablauf) und COM-Adapter (Lademaske
     # nur über die Richtlinie in geraet.com).
-    f"{PAKET}.konfig": (AB, COM, S, D, f"{PAKET}.konfig"),
+    KF: (AB, COM, S, D, KF),
     # Auswertung (W5-1): nur eigene Module und der Git-Hash für den Export.
     AW: (AW, VERSION),
     # Zeichenfunktionen (P-AUSW T2): Daten aus der Auswertung, kein gui, kein hintergrund.
@@ -577,6 +589,92 @@ def test_ui_33_laufzeit_animation_laedt_weder_qt_noch_pyplot(untermodul: str) ->
         ("PySide6", "shiboken6", "matplotlib.pyplot", "pylab"),
     )
     assert geladen == []
+
+
+def externe_verstoesse_sperre(wurzel: Path) -> list[str]:
+    """``sperre``: nur Standardbibliothek (kein Qt, kein NumPy, kein Paketmodul)."""
+    return externe_verstoesse(wurzel, "sperre", ())
+
+
+def test_sk2_sperre_nutzt_nur_die_standardbibliothek() -> None:
+    assert (SRC / "sperre.py").is_file()
+    assert externe_verstoesse_sperre(SRC) == []
+    geladen = _geladene_verbotene(
+        f"{PAKET}.sperre", ("PySide6", "shiboken6", "matplotlib", "numpy", "olefile")
+    )
+    assert geladen == []
+
+
+@pytest.mark.parametrize(
+    "inhalt",
+    ["import numpy\n", "from ldv_automation.sitzung import Sitzung\n", "import PySide6\n"],
+)
+def test_sk2_sperre_importverstoesse_werden_erkannt(tmp_path: Path, inhalt: str) -> None:
+    wurzel = _baum(tmp_path, {"__init__.py": "", "sitzung.py": "", "sperre.py": inhalt})
+    assert externe_verstoesse_sperre(wurzel) or finde_verstoesse(wurzel)
+
+
+_SK2_BAUM = {
+    "__init__.py": "",
+    "sitzung.py": "",
+    "sperre.py": "",
+    "konfig.py": "",
+    "zusammenbau.py": "",
+    "skript.py": "",
+    "domaene/__init__.py": "",
+    "ablauf/__init__.py": "",
+    "ablauf/uhr.py": "",
+    "protokoll/__init__.py": "",
+    "protokoll/ablage.py": "",
+    "gui/__init__.py": "",
+    "gui/g.py": "",
+    "geraet/__init__.py": "",
+    "geraet/simulator.py": "",
+    "geraet/schnittstelle.py": "",
+    "geraet/com/__init__.py": "",
+    "geraet/com/adapter.py": "",
+    "persistenz/__init__.py": "",
+}
+
+
+@pytest.mark.parametrize(
+    ("datei", "inhalt", "teil"),
+    [
+        ("skript.py", "from ldv_automation.gui import g\n", "gui"),
+        ("skript.py", "from ldv_automation.geraet import simulator\n", "simulator"),
+        ("skript.py", "from ldv_automation.geraet.com import adapter\n", "adapter"),
+        ("skript.py", "from ldv_automation.persistenz import x\n", "persistenz"),
+        ("gui/g.py", "from ldv_automation import skript\n", "skript"),
+        ("gui/g.py", "from ldv_automation import zusammenbau\n", "zusammenbau"),
+        ("gui/g.py", "from ldv_automation import sperre\n", "sperre"),
+        ("sitzung.py", "from ldv_automation import skript\n", "skript"),
+        ("sitzung.py", "from ldv_automation import zusammenbau\n", "zusammenbau"),
+        ("ablauf/uhr.py", "from ldv_automation import sperre\n", "sperre"),
+        ("zusammenbau.py", "from ldv_automation.gui import g\n", "gui"),
+        ("zusammenbau.py", "from ldv_automation import skript\n", "skript"),
+    ],
+)
+def test_sk2_skript_zusammenbau_und_sperre_importrichtung(
+    tmp_path: Path, datei: str, inhalt: str, teil: str
+) -> None:
+    verstoesse = finde_verstoesse(_baum(tmp_path, {**_SK2_BAUM, datei: inhalt}))
+    assert any(teil in v and v.startswith(datei) for v in verstoesse), verstoesse
+
+
+@pytest.mark.parametrize(
+    ("datei", "inhalt"),
+    [
+        ("skript.py", "from ldv_automation.sitzung import Sitzung\nfrom . import sperre\n"),
+        ("skript.py", "from ldv_automation.zusammenbau import erzeuge_fabrik\n"),
+        ("skript.py", "from ldv_automation.ablauf.uhr import Testuhr\n"),
+        ("skript.py", "from ldv_automation.protokoll.ablage import sha256_datei\n"),
+        ("sitzung.py", "from ldv_automation.sperre import Betriebssperre\n"),
+        ("zusammenbau.py", "from ldv_automation.geraet.simulator import Simulator\n"),
+        ("zusammenbau.py", "from ldv_automation.geraet.com import adapter\n"),
+    ],
+)
+def test_sk2_erlaubte_importe(tmp_path: Path, datei: str, inhalt: str) -> None:
+    assert finde_verstoesse(_baum(tmp_path, {**_SK2_BAUM, datei: inhalt})) == []
 
 
 def test_ausw_laufzeit_hintergrund_laedt_keine_drittpakete() -> None:
