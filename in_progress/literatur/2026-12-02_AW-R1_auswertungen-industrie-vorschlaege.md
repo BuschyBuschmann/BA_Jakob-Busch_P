@@ -137,3 +137,90 @@ Diese Titel stammen aus Suchtreffern, Autoren/Jahre sind nicht bestätigt; kein 
 1. Bitte V-B, V-C und V-A (Stufe A) gegen die Datenlage prüfen, insbesondere: Kohärenz und H1 aus gemittelten AP/CP (Gültigkeit der Ableitung, Konvention der Dateien), Pegelplanung für den Linearity Plot, Mindestanzahl Dateien für Statistik.
 2. Konvention klären: PSD-Skalierung (a 6 Nr. 2) und amplitudenbasierte Standardmittelung (a 6 Nr. 1).
 3. Entscheidung vorbereiten: Gewichtung von V-F (MDOF) gegen AN7; Quelle für Kreuzorthogonalität/MAC-Schwellen erst nach Volltext der ECSS-Norm.
+
+---
+
+# Nachtrag AW-R2 (2026-12-02): Prüfung der zuvor gesperrten Quellen
+
+**Anlass:** Netzfreigabe für `ecss.nl`, `elib.dlr.de`, `dlr.de`, `community.sw.siemens.com`, `blogs.sw.siemens.com` (alle Abrufe gelangen im ersten Versuch). Die Abschnitte 0 bis 6 oben bleiben **unverändert** stehen; wo sie durch diesen Nachtrag überholt sind, ist es hier benannt. Der Haupttext spricht weiter von „Treffer-Zusammenfassungen“ auch dort, wo jetzt gelesen wurde.
+
+## N1 Prüfstand-Änderungen
+
+| bibkey | vorher | jetzt | Grundlage |
+|---|---|---|---|
+| `ecss2008modalsurvey` | metadaten | **volltext (teilweise)** | PDF von ecss.nl gelesen (Abschnitte siehe bib-Eintrag); MD5 stimmt mit der Prüfsumme der ecss.nl-Seite überein |
+| `siemenstestlabvalidation` | metadaten | **volltext (Seitentext)** | Seite vollständig als Text gelesen, Abbildungen nicht |
+| `siemenstestlab2506` | metadaten | metadaten, Einleitung gelesen | Titel, Autor (Simone Manzato) und Datum (8.9.2025) bestätigt; Rest nicht gelesen. Der Titel im bib-Eintrag weicht von der Seitenüberschrift ab („Experience AI-assisted modal analysis with Simcenter Testlab 2506“) |
+| `goege2005linearity` | metadaten | metadaten (eLib-Katalog und Kurzfassung gelesen) | Autoren, Zeitschrift, Band 40, S. 27-48 bestätigt; kein Volltext im Archiv |
+| neu `volkmar2025ama`, `goege2003nonlinear`, `gloth2004swept`, `goege2007fast`, `boeswald2006review` | ungeprüfte Hinweise (Abschnitt 6) | metadaten | eLib-Katalogeinträge und Kurzfassungen gelesen, **kein** Volltext (Archiv stellt keinen bereit; nur für `volkmar2025ama` ist ein 38-MB-PDF abrufbar, nicht gelesen) |
+| `ecss2013loadshb` und alle anderen Einträge aus AW-R1 | metadaten | unverändert | nicht erneut geprüft |
+
+Abgerufen, aber **nicht** als Volltext gewertet: DLR-Technikbeitrag zur HARPYIE-GVT (Seite gelesen, siehe N3); Siemens-Blog 2506 (nur Einleitung).
+
+## N2 ECSS-E-ST-32-11C im Volltext: Befunde
+
+Fundstellen mit der **gedruckten Seitenzahl** der Norm; Wörtliches ist als Zitat gekennzeichnet (Original englisch).
+
+**Ausgabe/Revisionsstand.** Änderungsprotokoll (S. 3): „ECSS-E-30-11A First issue 20 September 2005; ECSS-E-30-11B Never issued; ECSS-E-ST-32-11C Second issue 31 July 2008, Editorial changes“. Die ecss.nl-Standardseite führt die Ausgabe als aktiven Standard und nennt keine neuere Revision (daraus folgt nicht, dass keine existiert; europäische Übernahme EN 16603-32-11:2014 weiter nur aus der Suche).
+
+**Definitionen.**
+- MAC (3.2.26, S. 15): definiert als \(\mathrm{MAC}=|\{\Phi\}_r^T\{\Phi\}_s|^2 / (\{\Phi\}_r^T\{\Phi\}_r\,\{\Phi\}_s^T\{\Phi\}_s)\); „MAC = 1 indicates perfect correlation“, „MAC = 0 indicates no correlation“.
+- AutoMAC (3.2.3, S. 10): „measure of the degree of correlation between two mode shapes of the same mode shape set“; Note 3: „particularly useful for assessing whether a given selection of DOFs is adequate for MAC evaluations employing two different sets of mode shapes (e.g. test and analysis)“. Das bestätigt die Aussage aus AW-R1.
+- Kohärenzfunktion (3.2.4, S. 10): \(\gamma^2(\omega)=|S_{xf}|^2/(S_{xx}S_{ff})\) (Bildformel nur teilweise im Text lesbar).
+
+**Linearität und Unversehrtheit (5.4.4, S. 41; Vorgabe mit „shall“).** Messungen zur Prüfung des linearen Verhaltens; Steifigkeits- und Dämpfungsnichtlinearitäten „by measuring the variation of natural frequencies and damping factors versus different input levels“; „Non-linearity curves shall be provided for each normal mode investigated, for both the frequency and damping variation“; Verzerrung der Schwingformen prüfen; „The structural integrity shall be checked by pre-test and post-test frequency response measurements.“ **Es steht dort keine Schwelle.** Das schließt die Lücke 2 (Vorher/Nachher) teilweise: das **Verfahren** steht in der Norm (FRF vor und nach dem Test), das **Kriterium** nicht.
+
+**Messfehler (5.4.5, S. 41):** Wirkung von Messfehlern auf die FRF-Schätzer bewerten, bei Zufallsfehlern mitteln, bei Bias-Fehlern einen gleichwertigen alternativen Schätzer wählen.
+
+**Erfolgskriterien (4.2.6, S. 30/31).** Genauigkeit und Vollständigkeit der Modalparameter „as stated in the test specification“ (Pflicht), nachzuweisen nach 5.4 und 5.7.1. Note 1 (informativ, „usual specifications“): Frequenzgenauigkeit ±0,5 %, Schwingformgenauigkeit ±5 % („to be verified by a modal assurance criterion (MAC) or an orthogonality check“), Vollständigkeit z. B. Summe der effektiven Massen der gemessenen Moden über einem fallspezifisch festzulegenden Anteil. Note 2: Genauigkeit der Schwingformen und Vollständigkeit „cannot be checked without a valid analytical mass matrix“.
+
+**Qualitätsprüfungen (5.7.1, S. 43-45).** Analytische Prüfungen („shall encompass“): Modenindikatorfunktion (MIF), Auto-Orthogonalität, MAC. MIF: „For tuned modes, the MIF values should not be less than 0,9 (Breitbach) and 0,98 (Hunt)“ (S. 43; bezieht sich auf **abgestimmte** Moden aus Phasenresonanz, für unsere Einzelanregung nicht ohne Weiteres anwendbar). Auto-Orthogonalität: „The off-diagonal elements shall be less than 10 %“ (S. 44; massengewichtet, braucht die analytische Massenmatrix, Messformen auf FE-Freiheitsgrade zu übertragen). MAC (S. 45): vergleicht das Formenmuster ohne Massenverteilung; „Two orthogonal modes do not always result in a zero MAC value.“ Visualisierung und Animation der Formen ist Pflicht (5.7.1.6, S. 45). **Hinweis zur Unterscheidung:** In 5.7.1.2 steht „Auto-orthogonality“ (massengewichtet) und „MAC“; der Begriff „AutoMAC“ steht nur in der Definition 3.2.3.
+
+**Test-Analyse-Korrelation (5.8, S. 47-49).** Tabelle 5-2 (S. 47): verbindlich („Mandatory“) sind MAC, Orthogonalität/Kreuzorthogonalität, „Modulus difference“ und „Frequency difference“; weitere (CoMAC, Koordinaten-Orthogonalität, FRAC, RVAC) nicht verbindlich. 5.8.1.3 (S. 48): Reduktion der Analyse-Freiheitsgrade, Modenpaarung nach höchstem MAC bzw. Kreuzorthogonalität mit Eigenfrequenzdifferenzen, Kreuzorthogonalitätsprüfung (Massenmatrix auf die Messfreiheitsgrade reduzieren oder Messformen erweitern). Tabelle 5-3 (S. 49), **Fußnote a: „The quality criteria given are not normative and are given as examples“**: Grundbiegemoden eines Raumfahrzeugs MAC > 0,9 und Eigenfrequenzabweichung < 3 %; Moden mit effektiver Masse > 10 % der Gesamtmasse MAC > 0,85, Abweichung < 5 %; übrige Moden im relevanten Bereich MAC > 0,8, Abweichung < 10 %; Kreuzorthogonalität Diagonale > 0,90, außerhalb der Diagonale < 0,10. Der relevante Frequenzbereich ist im Allgemeinen durch das Trägerraketen-Anregungsspektrum bis 100 Hz bestimmt (Fußnote b). Dämpfung: gemessene Werte als Eingang der Antwortanalyse verwenden. Tabelle 5-4 betrifft reduzierte Modelle, nicht unsere Auswertung.
+
+**Aufhängung (5.3.2.2, S. 36).** Frei-frei-Lagerung: Aufhängung weich gegenüber der Steifigkeit des Prüflings, ohne wesentlichen Einfluss auf Frequenzen und Formen, Starrkörperfrequenzen „much lower than the elastic frequencies of interest“. Note 1 („can be used“): „Define the suspension system such that the highest rigid body mode frequencies are less than 10 % to 20 % of the frequency of the lowest elastic mode“; Starrkörpermoden messen; Einfluss der Aufhängung auf die Dämpfung berücksichtigen. Note 3: bei freier Lagerung lassen sich aus den Starrkörpermoden Masse und Trägheit bestimmen. **Das schließt die Lücke 3** (Lagerungskriterium) mit einer zitierfähigen Quelle: Faustregel 10-20 % (informativ), nicht die ungeprüfte 1:10-Regel aus Abschnitt 6.
+
+**Identifikationsverfahren (5.5, S. 42).** Zwei Klassen: Phasenresonanz (Kraftabstimmung, mehrere Shaker, Sinusanregung) und Phasentrennung (ohne Kraftabstimmung). Unsere Datenlage entspricht Phasentrennung mit einer Referenz.
+
+**Nicht gelesen** (Lücke bleibt): Kapitel 6 (Pre-Test-Analyse) bis Anhänge, Abschnitte 5.1 bis 5.3.1, 5.3.3 bis 5.4.3, 5.6, 5.7.2 bis 5.7.4 (u. a. generalisierte Parameter, effektive Massen). Dort können weitere Kriterien (z. B. zu Kohärenz, Reproduzierbarkeit oder Anzahl Mittelungen) stehen; das Wort „repeatab“ kommt im gelesenen Text nur einmal vor (S. 28, Note 2 im Anschluss an die Verifikation von Konstruktionsänderungen, vermutlich Abschnitt 4.1.6, Zuordnung nicht geprüft: „Poor repeatability can cause difficulties in interpreting the changes that are revealed.“), eine Wiederholbarkeitsschwelle wurde nicht gefunden. Das stützt V-A inhaltlich (Vorher/Nachher-Vergleich), ohne Kriterium.
+
+## N3 DLR- und Siemens-Seiten
+
+- **DLR-eLib `213196`** (`volkmar2025ama`): Dissertation, DLR-FB-2025-4. Kurzfassung: In GVT analysieren mehrere Ingenieure parallel; unterschiedliche Erfahrung führt zu Inkonsistenzen besonders bei den Dämpfungswerten; autonome Modalanalyse (SSI plus LSCF, Clustering, Bayes-Optimierung) und Kalman-Filter-Tracking von Eigenfrequenzen und Dämpfung. **Bestätigt**, dass automatisiertes Tracking eigenes Thema der Luftfahrt-GVT ist (V-A, Reproduzierbarkeit). Methoden sind MDOF-Verfahren (V-F), nicht Teil unserer Datenlage.
+- **DLR-eLib `14385`/`14485`** (`goege2003nonlinear`, `goege2005linearity`): Kurzfassungen bestätigen Linearity Plots (Eigenfrequenz über Anregungspegel; Pegelmaß Amplitude an einem Punkt oder Eingangskraft) und die Aussage, dass Modalparameter beim Standardverfahren (Harmonic Balance) vom Anregungspegel abhängen. Gesperrte Hinweise aus AW-R1 Abschnitt 6 zu `gloth2004swept` (Aerospace Sci. Technol. 8(2), 111-120), `goege2007fast` (J. Aircraft 44(2), 399-409) und `boeswald2006review` (ISMA 2006) sind als `metadaten` bestätigt.
+- **DLR HARPYIE-Artikel (15.12.2022):** Seite gelesen: GVT eines Motorseglers in Göttingen, Zweck: experimentelle Eigenfrequenzen, Schwingformen und Dämpfungsgrade für den Abgleich des FE-Modells und die Flatterrechnung; Aufhängung mit Bungee-Seilen, um frei-frei zu erreichen und den Einfluss der Randbedingungen auf die Eigenfrequenzen zu vermeiden. Webartikel der Institution, kein Fachartikel; für die Thesis höchstens als Beispiel für die Praxis.
+- **Siemens-Validierungsartikel** (`siemenstestlabvalidation`, volltext): bestätigt die Funktionen aus Abschnitt 1.1 im Wortlaut der Seite: Kohärenz als Mittelwert auf der Geometrie („identify areas of the structure that were or were not well excited“); Modalsynthese mit Korrelation (Formähnlichkeit, möglichst nahe 100 %) und Fehler (Amplitudenunterschied, möglichst nahe 0 %); Auto-MAC innerhalb eines Modensatzes (Nebendiagonale „normally … close to zero“; hohe Werte können auf doppelt gewählte Moden oder zu wenige Messorte hinweisen); Komplexitätsprüfung mit MOV, Massensensitivität und Mode Participation. Die Seite nennt **keine Zahlenschwellen** und kein Datum.
+- **Siemens-Blog 2506:** nur Einleitung gelesen (Datum 8.9.2025). Die Token-Lizenzaussage bleibt ungeprüft.
+
+## N4 Belegstärke je Vorschlag (aktualisiert; ersetzt die Spalte „Quelle(n)“ nicht, ergänzt sie)
+
+| Nr. | Vorher | Jetzt | Begründung |
+|---|---|---|---|
+| V-A Messreihen/Vorher-Nachher | schwach, keine Quelle | **mittel** für das Verfahren, **schwach** für Kriterien | ECSS-E-ST-32-11C 5.4.4e (S. 41): Prüfung der Unversehrtheit durch FRF vor und nach dem Test („shall“); `volkmar2025ama` (Reproduzierbarkeit der GVT-Auswertung, Kurzfassung). Keine Schwelle gefunden |
+| V-B Linearität mehrere Pegel | mittel | **stark** | ECSS 5.4.4 a-d (S. 41): Nichtlinearitätskurven je Mode für Frequenz **und Dämpfung** über Eingangspegeln als Pflicht; DLR-Kurzfassungen zu Linearity Plots |
+| V-C Qualitäts-/Konsistenzmaße | mittel | **mittel bis stark** | ECSS 3.2.3 (AutoMAC), 5.7.1 (MIF, Auto-Orthogonalität, MAC), Siemens-Validierungsartikel (volltext). MPC/CMI (`pappa1993cmi`) weiter `metadaten`. Nicht alle Prüfungen der Norm sind für Einzelanregung ohne FE-Massenmatrix anwendbar (Auto-Orthogonalität, Kreuzorthogonalität, MIF für abgestimmte Moden) |
+| V-D Test-Analyse-Korrelation | mittel | **stark** für Verfahren und Beispielwerte | ECSS 5.8 (S. 47-49): verbindliche Techniken, Beispielkriterien (nicht normativ); Blocker FE-Daten unverändert |
+| V-E Starrkörper/Lagerung | keine Quelle | **mittel** | ECSS 5.3.2.2 (S. 36): Starrkörperfrequenzen unter 10-20 % der ersten Elastikfrequenz (informative Note) und Starrkörpermoden zur Bestimmung von Masse/Trägheit; DLR-Artikel (Praxisbeispiel Bungee) |
+| V-F MDOF als Brücke | mittel | mittel (unverändert) | ECSS 5.5 beschreibt Identifikationsklassen; Hersteller-Evidenz wie in Abschnitt 1.3; Projektrahmen unverändert |
+| V-G UFF-Export | mittel | mittel (unverändert) | nicht erneut geprüft |
+| V-H Energie/Verlustfaktor | schwach | schwach (unverändert) | keine neue Quelle; ECSS-Tabelle 5-3 verlangt nur, gemessene Dämpfung als Eingang zu verwenden |
+| V-I CMIF/Summenfunktion | schwach | schwach bis mittel | ECSS verlangt MIF-Prüfung für abgestimmte Moden (5.7.1.3); CMIF-Herkunft weiter `metadaten` |
+
+## N5 Fortschreibung Abschnitt 5 (Lücken) und 6 (Hinweise)
+
+**Abschnitt 5 (Stand nach AW-R2):**
+- Lücke 1 (Zahlenschwellen MAC/Kreuzorthogonalität/Frequenz): **geschlossen für ECSS** (Tabelle 5-3, S. 49, nicht normativ). **Offen** bleibt NASA-Seite (nur ungeprüfte Treffer) und die Frage, welche Schwellen für **unseren** Strukturtest gelten sollen (nach Fußnote a der Norm Beispielwerte für Raumfahrzeug-Modenkorrelation, keine Vorgabe für Flächenstrukturen).
+- Lücke 2 (Vorher/Nachher-Kriterien): **Verfahren belegt** (5.4.4e), **Kriterium offen**. Ob Kapitel 6 bis Anhänge oder `ecss2012testing`/`ecss2022testing` (ECSS-E-ST-10-03) eine Schwelle enthalten, ungeprüft.
+- Lücke 3 (Lagerungskriterium): **geschlossen für ECSS** (5.3.2.2, S. 36: 10-20 %, informativ). Die Hinweise aus Abschnitt 6 (OSTI, Avitabile) bleiben ungeprüft und sind damit entbehrlich.
+- Lücken 4 bis 8 (Leistungsbilanz, Strain, GVT-Berichte, PolyWave, CHM) unverändert.
+- Neu: Wiederholbarkeitsschwelle für Messreihen weder in den gelesenen ECSS-Abschnitten noch sonst gefunden.
+
+**Abschnitt 6 (Hinweise):** Die DLR-Einträge (Volkmar, Göge/Füllekrug/Sinapius, Gloth/Sinapius, Göge 2007, Böswald u. a., HARPYIE) sind jetzt `metadaten` bzw. geprüfte Webseite (N1, N3). Die NASA-, OSTI-, Avitabile-, Siemens-KB- (Bungee, Driving Point), Polytec-InFocus-, Sandia- und GARTEUR-Hinweise bleiben `ungeprüft`; die Siemens-KB-Seiten liegen auf dem jetzt freigegebenen Host und könnten nachgeprüft werden.
+
+## N6 Auswirkungen auf den Abgleich mit FA-B10 (Ergänzung, nichts ersetzt)
+
+- **FA-B10 §7 R-3/R-5** (ECSS für Prüfkriterien und Korrelation): die einschlägige Norm ist 32-11C, nicht 10-03; der Inhalt von 10-03 ist weiter ungelesen.
+- **V6 „jede Zahlenangabe zu ‚guter Korrelation‘ wäre unbelegt“** (FA-B10): für ECSS-Beispielwerte jetzt belegt, mit der Einschränkung „nicht normativ, Raumfahrzeugmodell“.
+- **V4 R-4** (Lagerungskriterium): belegt (S. 36), informativ.
+- **V2:** Die Norm verlangt Nichtlinearitätskurven für Frequenz **und Dämpfung** je Mode über mehrere Pegel (5.4.4c); FA-B10 nennt zwei Pegel und ζ-Änderung mit Methode und Band. Die Norm formuliert „different input levels“ ohne Anzahl.
+- **V5:** Die Norm trennt Auto-Orthogonalität (massengewichtet, Nebendiagonale < 10 %) von MAC; ein reiner AutoMAC ohne Massenmatrix ist in der Norm nur als Definition (3.2.3) beschrieben, nicht als Prüfpunkt mit Schwelle.

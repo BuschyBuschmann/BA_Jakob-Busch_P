@@ -273,7 +273,7 @@ Alle neuen Einträge in `literatur.bib` haben den Prüfstand `metadaten` (Websuc
 
 | Priorität | bibkey / Angabe | Grund | Zugang |
 |---|---|---|---|
-| A | ecss2008modalsurvey: ECSS-E-ST-32-11C, "Space engineering -- Modal survey assessment", 31. Juli 2008 (EN 16603-32-11:2014 ist die europäische Übernahme) | Definitionen MAC/AutoMAC/CoMAC, Kriterien für Modellqualität und Korrelation (Abschnitt 5.8.2 laut Treffer); Quelle für Schwellen und Vorher/Nachher-Kriterien (FA-B10 R-3, R-5). Prüfen, ob eine neuere Revision gilt | ecss.nl (laut Treffer frei, Host in der Sitzung nicht freigegeben) |
+| A (teilweise gelesen, AW-R2) | ecss2008modalsurvey: ECSS-E-ST-32-11C, "Space engineering -- Modal survey assessment", 31. Juli 2008 (EN 16603-32-11:2014 ist die europäische Übernahme) | Definitionen MAC/AutoMAC/CoMAC, Kriterien für Modellqualität und Korrelation (Abschnitt 5.8.2 laut Treffer); Quelle für Schwellen und Vorher/Nachher-Kriterien (FA-B10 R-3, R-5). Prüfen, ob eine neuere Revision gilt | ecss.nl (laut Treffer frei, Host in der Sitzung nicht freigegeben) |
 | A | goege2005linearity: Göge, Sinapius, Füllekrug, Link, "Detection and description of non-linear phenomena in experimental modal analysis via linearity plots", Int. J. Non-Linear Mechanics 40, 27-48, 2005 | Linearitätsprüfung über mehrere Pegel (V-B) | RWTH (Elsevier) bzw. DLR-eLib |
 | B | pappa1993cmi: Pappa, Elliott, Schenk, "Consistent-mode indicator for the eigensystem realization algorithm", J. Guidance, Control, Dynamics 16, 852-858, 1993, DOI 10.2514/3.21092 | MPC/CMI für Konsistenzmaße (V-C, FA-B10 R-7); NASA-NTRS-Fassung laut Treffer frei | NTRS bzw. RWTH |
 | B | allemang1998unified (J. Sound Vib. 211(3), 301-322, DOI 10.1006/jsvi.1997.1321); shih1988cmif (MSSP 2(4), 367-377) | CMIF und Einordnung der Identifikationsverfahren (V-I, FA-B10 R-6b) | RWTH |
@@ -285,3 +285,10 @@ Alle neuen Einträge in `literatur.bib` haben den Prüfstand `metadaten` (Websuc
 ## Lücken (AW-R1)
 
 Siehe Abschnitt 5 der Notiz `2026-12-02_AW-R1_auswertungen-industrie-vorschlaege.md` (Schwellen aus ECSS/NASA nicht gelesen, Vorher/Nachher-Kriterien, Lagerungskriterium, Industrienutzung von Leistungsbilanz, Strain, GVT-Berichte, PolyWave, CHM-Hilfen). Ungeprüfte Suchhinweise stehen in Abschnitt 6 derselben Notiz.
+
+## Nachtrag AW-R2 (2026-12-02)
+
+- **ecss2008modalsurvey** ist im Volltext gelesen (Abschnitte siehe bib-Eintrag); die PDF-Datei wurde wegen des ESA-Urheberrechts **nicht** im Repo abgelegt. Noch zu lesen (Priorität B): Kapitel 6 (Pre-Test-Analyse) bis Anhänge, Abschnitte 5.6 und 5.7.2 bis 5.7.4. Wer die Norm zitiert, sollte das PDF selbst von ecss.nl laden (MD5 2055fc2b13a3b373421eea24921a1d48 der Ausgabe vom 31.07.2008).
+- **goege2005linearity**, **goege2003nonlinear**, **gloth2004swept**, **goege2007fast**, **boeswald2006review**, **volkmar2025ama**: nur Katalogeintrag und Kurzfassung gelesen; Volltext für `goege2005linearity` (Priorität A) und `goege2003nonlinear` (B) weiter benötigt; `volkmar2025ama` hat ein frei abrufbares PDF auf elib.dlr.de (Priorität C, 138 Seiten).
+- **siemenstestlabvalidation** ist als Seitentext gelesen (Herstellerangabe).
+- Offen aus AW-R1: ECSS-E-ST-10-03C (`ecss2012testing`, `ecss2022testing`) auf Vorher/Nachher-Kriterien prüfen (Priorität B).
