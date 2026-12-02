@@ -47,8 +47,8 @@ Stand: offen · in Arbeit · umgesetzt · getestet · am Gerät bestätigt · do
 | R-072 | – | – | – | – | offen |
 | R-073 | `darstellung/achsen.py`, `gui/achsen_zustand.py`, `gui/achsenleiste.py`, `plotflaeche.py` (ADR-028) | `test_dar_achsen*.py`, `test_dar_regression_achsen.py`, `test_gui_achsen.py`, `test_achsen_zustand.py` | Laborbuch 2026-11-11_auswerten-etappe-a-achsen | 4.4/4.5 | getestet (offscreen); UI-38 am Gerät offen |
 | R-074 | – | – | – | – | offen |
-| R-080 | – | – | – | – | offen |
-| R-081 | – | – | – | – | offen |
+| R-080 | `skript.py`, `sperre.py`, `zusammenbau.py`, `sitzung.py` (quelle/skript), Messprotokoll Schema 3 (ADR-032, ADR-033) | `tests/skript/*`, `test_sperre.py`, `sitzung/test_sitzung_sperre.py`, `protokoll/test_protokoll_schema3.py`, `gui/test_gui_sperre.py`, Gleichheitstest | Laborbuch 2026-12-02_sk2-skript-schnittstelle | 3.5, 4.2 | getestet (Simulator); am Gerät offen |
+| R-081 | Andockstelle `skript._pruefe_messen_erlaubt` (gesperrt) | `MessenGesperrt`-Tests | SK-3 Sicherheitskonzept (Analyse 2026-12-01) | – | offen (Entscheidung nach F1–F12) |
 | R-060 | `pyproject.toml` (`requires-python >=3.11,<3.12`) | gesamte Testsuite unter Python 3.11 | Laborbuch 2026-10-27_u4 | – | umgesetzt |
 | R-061 | `geraet/simulator.py` (U2), COM-Fake (U3) | gesamte Testsuite | Laborbuch 2026-10-26_u2, _u3 | – | umgesetzt |
 | R-062 | Standard-Prüfung aus KONVENTIONEN | ruff, mypy --strict, pytest ≥ 90 % (97,95 %) | Laborbuch 2026-10-27_u5 | – | umgesetzt |

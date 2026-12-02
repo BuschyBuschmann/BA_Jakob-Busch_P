@@ -266,3 +266,22 @@ Neu in `literatur.bib`: 24 Einträge (insgesamt 80 Zeilen mit `@`); geändert: `
 ## Lücken (R-B10)
 
 Siehe Abschnitt 3 der Notiz `2026-11-09_R-B10_auswertungsverfahren.md` (u. a. Herleitung Flächennormale/lokales KOS, Unsicherheit der 3D-Zerlegung, aerospace-spezifische Auswerterichtlinie, Algorithmus von sdypy-EMA).
+
+## Volltext benötigt (AW-R1, 2026-12-02)
+
+Alle neuen Einträge in `literatur.bib` haben den Prüfstand `metadaten` (Websuche; direkter Abruf der Seiten war in der Cloud-Sitzung nicht möglich). Beschaffung: PDF nach `Input/literatur/` legen.
+
+| Priorität | bibkey / Angabe | Grund | Zugang |
+|---|---|---|---|
+| A | ecss2008modalsurvey: ECSS-E-ST-32-11C, "Space engineering -- Modal survey assessment", 31. Juli 2008 (EN 16603-32-11:2014 ist die europäische Übernahme) | Definitionen MAC/AutoMAC/CoMAC, Kriterien für Modellqualität und Korrelation (Abschnitt 5.8.2 laut Treffer); Quelle für Schwellen und Vorher/Nachher-Kriterien (FA-B10 R-3, R-5). Prüfen, ob eine neuere Revision gilt | ecss.nl (laut Treffer frei, Host in der Sitzung nicht freigegeben) |
+| A | goege2005linearity: Göge, Sinapius, Füllekrug, Link, "Detection and description of non-linear phenomena in experimental modal analysis via linearity plots", Int. J. Non-Linear Mechanics 40, 27-48, 2005 | Linearitätsprüfung über mehrere Pegel (V-B) | RWTH (Elsevier) bzw. DLR-eLib |
+| B | pappa1993cmi: Pappa, Elliott, Schenk, "Consistent-mode indicator for the eigensystem realization algorithm", J. Guidance, Control, Dynamics 16, 852-858, 1993, DOI 10.2514/3.21092 | MPC/CMI für Konsistenzmaße (V-C, FA-B10 R-7); NASA-NTRS-Fassung laut Treffer frei | NTRS bzw. RWTH |
+| B | allemang1998unified (J. Sound Vib. 211(3), 301-322, DOI 10.1006/jsvi.1997.1321); shih1988cmif (MSSP 2(4), 367-377) | CMIF und Einordnung der Identifikationsverfahren (V-I, FA-B10 R-6b) | RWTH |
+| B | stanbridge1999sldv (MSSP 13(2), 255-270, DOI 10.1006/mssp.1998.1209) | Modalprüfung mit scannendem LDV, Hintergrund zur Messmethode | RWTH |
+| B | bies1980power (J. Sound Vib. 70(2), 187-204) | Methode für V-H (nur falls Energie-/Verlustfaktor-Auswertung weiterverfolgt wird) | RWTH (ScienceDirect) |
+| C | ecss2013loadshb (ECSS-E-HB-32-26A, 19.02.2013) | nur Kontext, Relevanz vermutet | ecss.nl |
+| C | Hersteller-Seiten (`siemenstestlabvalidation`, `siemenstestlab2506`, `mpanalyzer`, `dewesoftmodal`, `hbkods`, `bkconnectstructural`, `polytecfevalidation`, `polytecmimoan`, `polytecaerospace`) | Seiten als PDF/Screenshot sichern, falls sie in der Thesis zitiert werden sollen (Herstellerangaben, kein Fachbeleg); die Hosts sind in der Cloud-Sitzung nicht freigegeben | Nutzer |
+
+## Lücken (AW-R1)
+
+Siehe Abschnitt 5 der Notiz `2026-12-02_AW-R1_auswertungen-industrie-vorschlaege.md` (Schwellen aus ECSS/NASA nicht gelesen, Vorher/Nachher-Kriterien, Lagerungskriterium, Industrienutzung von Leistungsbilanz, Strain, GVT-Berichte, PolyWave, CHM-Hilfen). Ungeprüfte Suchhinweise stehen in Abschnitt 6 derselben Notiz.
