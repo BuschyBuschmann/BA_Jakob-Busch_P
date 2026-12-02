@@ -1,6 +1,6 @@
 """Messprotokoll je Messung und Ereignisprotokoll je Durchgang (R-020, Plan P2 4.3).
 
-Messprotokoll: JSON, ``schema_version`` 2, eine Datei je Messversuch, Modus ``"x"``.
+Messprotokoll: JSON, ``schema_version`` 3, eine Datei je Messversuch, Modus ``"x"``.
 Pflichtfelder siehe :data:`PFLICHTFELDER`; jedes Feld ist immer vorhanden, auch bei
 ``fehler`` und ``abgebrochen`` (dann ggf. mit ``null``). Einheiten stehen im Feldnamen.
 
@@ -64,6 +64,13 @@ bei jedem Hänger als ``geraet_unklar``; der ursprüngliche Fehlertext steht im 
 Bei einer Messung, die vor dem Setzen der Parameter endet (z. B. Vorprüfung), sind alle
 ``ist``-Werte ``null``.
 
+Felder ``quelle`` und ``skript`` (ab ``schema_version`` 3, SK-2/R-080): ``quelle`` ist
+``"oberflaeche"`` oder ``"skript"`` und sagt, von wo der Durchgang gestartet wurde. Bei ``"skript"``
+steht in ``skript`` ein Objekt ``{"pfad", "sha256", "grund"}`` (Pfad und SHA-256 der
+Skriptdatei; fehlen sie, sind beide ``null`` und ``grund`` nennt die Ursache), bei
+``"oberflaeche"`` ist ``skript`` ``null``. Protokolle mit ``schema_version`` 2 haben diese
+Felder nicht; sie bleiben lesbar (:func:`lese_messprotokoll`).
+
 Zeitstempel sind Objekte ``{"lokal": "<ISO 8601 mit Zone>", "utc": "<ISO 8601, UTC>"}``.
 
 Ereignisprotokoll: JSON Lines, eine Zeile je Ereignis, nur anhängend.
@@ -86,15 +93,23 @@ from ldv_automation.geraet.schnittstelle import (
 )
 from ldv_automation.protokoll.ablage import haenge_an, schreibe_neu
 
-SCHEMA_VERSION = 2
-"""Version 2 (noch nicht ausgeliefert): Felder ``frequenzachse`` (R-023) und ``abgleich``
-(R-003a/b; Entscheidung F1 vom 2026-11-09: Wheel 0.2.0 wurde nie auf dem Messrechner
-installiert, es liegen keine Schema-2-Protokolle vor; wird 0.2.0 vorher installiert oder
-entsteht ein Schema-2-Protokoll, ist daraus Schema 3 zu machen). Vorbehalt der Einheit
-von ``blockdauer_s`` im Hinweistext; ``delta_f_berechnet_hz`` ist ``null`` (mit Grund in
+SCHEMA_VERSION = 3
+"""Version 3 (Paket SK-2, Nutzerentscheidung 2026-12-01): zusätzlich ``quelle`` und ``skript``.
+Version 2 (Felder ``frequenzachse`` und ``abgleich``) ist mit Wheel 0.2.0 auf dem Messrechner
+ausgeliefert; ihre Protokolle bleiben lesbar (:data:`LESBARE_SCHEMA_VERSIONEN`). Vorbehalt der
+Einheit von ``blockdauer_s`` im Hinweistext; ``delta_f_berechnet_hz`` ist ``null`` (mit Grund in
 ``nicht_lesbar``), wenn der Quotient nicht > 0 und endlich ist (Unterlauf bei sehr kleiner
 Bandbreite und sehr großer Linienzahl).
 """
+
+LESBARE_SCHEMA_VERSIONEN: tuple[int, ...] = (2, 3)
+"""Schema-Versionen, die :func:`lese_messprotokoll` akzeptiert."""
+
+QUELLE_OBERFLAECHE = "oberflaeche"
+"""Wert von ``quelle`` bei einem Start aus der Oberfläche."""
+
+QUELLE_SKRIPT = "skript"
+"""Wert von ``quelle`` bei einem Start aus einem Skript (R-080)."""
 
 PFLICHTFELDER: tuple[str, ...] = (
     "schema_version",
@@ -124,6 +139,9 @@ PFLICHTFELDER: tuple[str, ...] = (
     "git_dirty",
     "psv_version",
     "betriebsart",
+    # Herkunft des Starts (Schema 3, R-080)
+    "quelle",
+    "skript",
     # Gerät
     "hardware",
     "messpunkte_anzahl",
@@ -406,6 +424,49 @@ def schreibe_messprotokoll(pfad: Path, daten: Mapping[str, object]) -> None:
     geordnet = {feld: json_sicher(daten[feld]) for feld in PFLICHTFELDER}
     text = json.dumps(geordnet, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     schreibe_neu(pfad, text)
+
+
+#: Felder, die erst ab Schema 3 vorkommen (Schema-2-Protokolle haben sie nicht).
+FELDER_AB_SCHEMA_3: tuple[str, ...] = ("quelle", "skript")
+
+
+def lese_messprotokoll(pfad: Path) -> dict[str, object]:
+    """Liest ein Messprotokoll der Schema-Versionen 2 und 3.
+
+    Parameters
+    ----------
+    pfad : pathlib.Path
+        Protokolldatei (``*.protokoll.json``).
+
+    Returns
+    -------
+    dict
+        Das Protokoll unverändert (Schema 2 bleibt ohne ``quelle``/``skript``; es wird nichts
+        ergänzt oder erraten).
+
+    Raises
+    ------
+    ValueError
+        Bei ungültigem JSON, unbekannter ``schema_version`` oder fehlenden Pflichtfeldern der
+        jeweiligen Version.
+    """
+    try:
+        daten = json.loads(pfad.read_text(encoding="utf-8"))
+    except ValueError as fehler:
+        raise ValueError(f"Messprotokoll {pfad.name}: kein gültiges JSON ({fehler})") from fehler
+    if not isinstance(daten, dict):
+        raise ValueError(f"Messprotokoll {pfad.name}: kein JSON-Objekt")
+    version = daten.get("schema_version")
+    if isinstance(version, bool) or version not in LESBARE_SCHEMA_VERSIONEN:
+        raise ValueError(
+            f"Messprotokoll {pfad.name}: schema_version {version!r} nicht lesbar "
+            f"(lesbar: {', '.join(str(v) for v in LESBARE_SCHEMA_VERSIONEN)})"
+        )
+    erwartet = [f for f in PFLICHTFELDER if version >= 3 or f not in FELDER_AB_SCHEMA_3]
+    fehlend = [f for f in erwartet if f not in daten]
+    if fehlend:
+        raise ValueError(f"Messprotokoll {pfad.name}: Pflichtfelder fehlen: {fehlend}")
+    return daten
 
 
 class Ereignisprotokoll:

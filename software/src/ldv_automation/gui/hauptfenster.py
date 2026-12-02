@@ -70,6 +70,7 @@ from ldv_automation.gui.anzeige import (
     fortschritt_anzeige,
     hinweis,
     index_von,
+    ist_gesperrt,
     protokolltext,
     schliessen_entscheidung,
     start_dialog,
@@ -101,6 +102,7 @@ from ldv_automation.sitzung import (
     DurchgangZustand,
     EinstellungsFehler,
     Fehlerentscheidung,
+    SperreBelegt,
     Zustandsbild,
 )
 
@@ -201,6 +203,7 @@ class Hauptfenster(QMainWindow):
         self._sperre_revision: int | None = None
         self._sperre_seit = 0.0
         self._auto_verbinden_versucht = False
+        self._letzte_sperrmeldung: str | None = None
         self._war_verbunden = False
         self._letzte_betriebsart: Betriebsart | None = None
         self._neu_anker: UUID | None = None
@@ -703,10 +706,18 @@ class Hauptfenster(QMainWindow):
             and not bild.verbunden
             and bild.durchgang in (Z.BEREIT, Z.BEENDET)
             and not self._auto_verbinden_versucht
+            and not ist_gesperrt(bild)  # Skript hält das Gerät: später erneut versuchen (SK-2)
         ):
             self._auto_verbinden_versucht = True
             try:
                 self._sitzung.verbinde()
+            except SperreBelegt as fehler:
+                # Skript oder andere Oberfläche hält das Gerät: später erneut versuchen, sobald
+                # die Sperre frei ist (sonst bliebe der Simulator dauerhaft unverbunden).
+                self._auto_verbinden_versucht = False
+                if str(fehler) != self._letzte_sperrmeldung:
+                    self._letzte_sperrmeldung = str(fehler)
+                    self.protokolliere(f"Simulator nicht verbunden: {fehler}")
             except ValueError as fehler:
                 self.protokolliere(f"Fehler: Simulator nicht verbunden: {fehler}")
 

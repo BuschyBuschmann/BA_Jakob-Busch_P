@@ -223,7 +223,7 @@ def test_einstellungsstand_zu_dict() -> None:
 
 def test_messprotokoll_schema_wird_erzwungen(tmp_path: Path) -> None:
     daten: dict[str, object] = dict.fromkeys(PFLICHTFELDER)
-    daten["schema_version"] = 2
+    daten["schema_version"] = 3
     assert fehlende_pflichtfelder(daten) == []
     pfad = tmp_path / "p.protokoll.json"
     schreibe_messprotokoll(pfad, daten)
@@ -237,7 +237,7 @@ def test_messprotokoll_schema_wird_erzwungen(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="extra"):
         schreibe_messprotokoll(tmp_path / "c.json", {**daten, "extra": 1})
     with pytest.raises(ValueError, match="schema_version"):
-        schreibe_messprotokoll(tmp_path / "d.json", {**daten, "schema_version": 1})
+        schreibe_messprotokoll(tmp_path / "d.json", {**daten, "schema_version": 2})
 
 
 def test_ereignisprotokoll_nur_anhaengend(tmp_path: Path) -> None:
@@ -442,7 +442,7 @@ def test_abgleich_nicht_endliche_werte_werden_im_protokoll_zu_text(tmp_path: Pat
     """``json_sicher`` greift auch im Feld ``abgleich`` (Adapter liefert selbst nie NaN)."""
     stand = AbgleichStand(abgleich_3d=(Abgleich3D(index=0, qualitaet_ist_m=math.nan),), anzahl_3d=1)
     daten: dict[str, object] = dict.fromkeys(PFLICHTFELDER)
-    daten["schema_version"] = 2
+    daten["schema_version"] = 3
     daten["abgleich"] = abgleich_zu_dict(stand, None, None, _PRUEFUNG)
     pfad = tmp_path / "p.protokoll.json"
     schreibe_messprotokoll(pfad, daten)

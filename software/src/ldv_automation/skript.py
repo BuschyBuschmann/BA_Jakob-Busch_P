@@ -1,0 +1,1222 @@
+"""Skriptschnittstelle: Warteschlange und Durchgänge aus eigenen Python-Skripten (R-080, SK-2).
+
+Dünne Hülle über :class:`ldv_automation.sitzung.Sitzung`. Sie enthält **keine** eigene
+Ablauflogik: Jede Prüfung von :meth:`Sitzung.starte` (Verbindung, Messdaten-Ordner,
+Bandbreiten-Stufen, Betriebsart, Freischaltung) bleibt wirksam, Eingabefehler der Sitzung und
+der Domäne (``ValueError``, ``KeyError``, ``IndexError``) werden unverändert durchgereicht.
+Ein Durchgang aus dem Skript läuft durch dieselbe Steuerung wie einer aus der Oberfläche;
+Ablauf und Messprotokoll unterscheiden sich nur in den Feldern ``quelle`` und ``skript``.
+
+Kurzbeispiel (siehe ``software/docs/skript.md``)::
+
+    from pathlib import Path
+    from ldv_automation.skript import oeffne
+
+    with oeffne(messdaten=Path("D:/Messdaten")) as s:
+        m = s.messung("Platte_Mitte", "D:/psv/platte.set", parameter={"fft.linien": 800})
+        s.setze_parameter(m, fft__linien=1600)
+        bericht = s.trockenlauf()          # starten und auf das Ende warten
+        print(bericht.ordner, bericht.zusammenfassung)
+
+Threads: Das Skript läuft im Hauptthread; Geräte- und Wächter-Thread der Sitzung laufen im
+Hintergrund (``oeffne(synchron=False)``, Standard). Mit ``synchron=True`` gibt es keine Threads:
+:meth:`Durchgang.warte` treibt die Sitzung selbst voran (Tests mit Testuhr).
+
+Betriebssperre: Beim Verbinden mit der **echten PSV** nimmt die Hülle die prozessübergreifende
+Sperre (:mod:`ldv_automation.sperre`); solange sie gehalten wird, ist die Oberfläche gesperrt, und
+umgekehrt verbindet kein Skript mit der PSV, solange die Oberfläche verbunden ist
+(:class:`GeraetBelegt`). Gegen den Simulator gibt es keine Sperre.
+
+Messen: Gegen den Simulator ist :meth:`SkriptSitzung.starte_messung` erlaubt; gegen eine echte
+PSV wirft sie :class:`MessenGesperrt` und startet nichts (R-081/O13 offen).
+"""
+
+from __future__ import annotations
+
+import contextlib
+import sys
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path
+from types import TracebackType
+from uuid import UUID
+
+from ldv_automation import sperre as _sperre
+from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
+from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
+from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterWert
+from ldv_automation.konfig import STANDARD, MessrechnerKonfig, lade_konfig
+from ldv_automation.protokoll.ablage import ENDUNG_MESSDATEI, ENDUNG_PROTOKOLL, sha256_datei
+from ldv_automation.protokoll.messprotokoll import QUELLE_SKRIPT, lese_messprotokoll
+from ldv_automation.sitzung import (
+    Betriebsart,
+    DurchgangErgebnis,
+    DurchgangZustand,
+    EintragBild,
+    Fehlerentscheidung,
+    Sitzung,
+    SitzungsEreignis,
+    Zustandsbild,
+)
+from ldv_automation.zusammenbau import braucht_sperre, erzeuge_fabrik
+
+__all__ = [
+    "Anlass",
+    "Durchgang",
+    "DurchgangBericht",
+    "DurchgangFehlgeschlagen",
+    "EintragRef",
+    "EntscheidungNoetig",
+    "FehlerPolitik",
+    "GeraetBelegt",
+    "GeraetUnklar",
+    "MessenGesperrt",
+    "MessungRef",
+    "PausenPolitik",
+    "PausenpunktRef",
+    "Politik",
+    "SkriptFehler",
+    "SkriptSitzung",
+    "SkriptTimeout",
+    "an",
+    "hebe_sperre_auf",
+    "oeffne",
+]
+
+TAKT_S = 0.05
+"""Abfragetakt von :meth:`Durchgang.warte` in s (Zustandsbild lesen, Ereignisse leeren)."""
+
+VERBINDEN_TIMEOUT_S = 30.0
+"""Wie lange Verbinden und Betriebsartwechsel höchstens dauern dürfen (Zeit der Hülle-Uhr)."""
+
+AUFRAEUMEN_TIMEOUT_S = 15.0
+"""Wie lange das Beenden (Abbrechen, Trennen) höchstens wartet."""
+
+_STILLSTAND_RUNDEN = 3
+"""Synchroner Modus: so viele Runden ohne Zustandsänderung und Ereignis gelten als Stillstand."""
+
+_ABBRECHBAR = (
+    DurchgangZustand.LAEUFT,
+    DurchgangZustand.PAUSE_ANGEFORDERT,
+    DurchgangZustand.PAUSIERT,
+    DurchgangZustand.WARTET_AUF_BESTAETIGUNG,
+    DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG,
+)
+"""Zustände, in denen :meth:`Sitzung.brich_ab` erlaubt ist (wie in ``Sitzung``)."""
+
+
+# --- Fehlerklassen ---------------------------------------------------------------------------
+
+
+class SkriptFehler(Exception):  # noqa: N818  (fachlicher Name)
+    """Basisklasse der Fehler der Skriptschnittstelle (kein stiller Erfolg)."""
+
+
+class MessenGesperrt(SkriptFehler):
+    """Echte Messung aus dem Skript nicht freigegeben (R-081/O13); nichts wurde gestartet."""
+
+
+class GeraetBelegt(SkriptFehler):
+    """Die Betriebssperre ist nicht zu bekommen: Oberfläche oder anderes Skript hält das Gerät.
+
+    ``stand`` (:class:`ldv_automation.sperre.SperrStand`) nennt Halter (Prozess-ID, Zeitpunkt,
+    Skriptpfad bzw. „Oberfläche“) und Grund.
+    """
+
+    def __init__(self, stand: _sperre.SperrStand) -> None:
+        super().__init__(stand.text())
+        self.stand = stand
+
+
+@dataclass(frozen=True, kw_only=True)
+class Anlass:
+    """Worauf ein Durchgang wartet (Fehlerentscheidung oder Pausenpunkt).
+
+    Parameters
+    ----------
+    art : str
+        ``"fehler"`` oder ``"pausenpunkt"``.
+    eintrag_id : uuid.UUID or None
+        ID der betroffenen Messung bzw. des Pausenpunkts.
+    name : str
+        Name der Messung bzw. Text des Pausenpunkts.
+    text : str
+        Fehlertext bzw. Pausenpunkttext.
+    """
+
+    art: str
+    eintrag_id: UUID | None
+    name: str
+    text: str
+
+
+class EntscheidungNoetig(SkriptFehler):
+    """Der Durchgang wartet auf eine Entscheidung, die die Politik nicht trifft (``ANHALTEN``).
+
+    Der Durchgang bleibt stehen. ``info`` nennt den Anlass, ``durchgang`` erlaubt, ihn mit
+    :meth:`Durchgang.wiederhole`, :meth:`~Durchgang.ueberspringe`, :meth:`~Durchgang.bestaetige`
+    oder :meth:`~Durchgang.brich_ab` fortzusetzen und mit :meth:`~Durchgang.warte` weiter zu warten.
+    """
+
+    def __init__(self, info: Anlass, durchgang: Durchgang | None = None) -> None:
+        wer = "Fehler" if info.art == "fehler" else "Pausenpunkt"
+        super().__init__(f"Entscheidung nötig ({wer}): {info.name}: {info.text}")
+        self.info = info
+        self.durchgang = durchgang
+
+
+class DurchgangFehlgeschlagen(SkriptFehler):
+    """Durchgang endete nicht ``VOLLSTAENDIG`` (Abbruch, Gerät unklar); ``bericht`` hat Details."""
+
+    def __init__(self, bericht: DurchgangBericht) -> None:
+        ergebnis = bericht.ergebnis.value if bericht.ergebnis is not None else "offen"
+        super().__init__(
+            f"Durchgang nicht vollständig (Ergebnis: {ergebnis}); Ordner {bericht.ordner}; "
+            f"Zusammenfassung {dict(bericht.zusammenfassung)}"
+        )
+        self.bericht = bericht
+
+
+class GeraetUnklar(DurchgangFehlgeschlagen):
+    """Der Gerätezustand ist unklar (Hänger): PSV am Gerät prüfen, kein weiterer Gerätezugriff."""
+
+
+class SkriptTimeout(SkriptFehler):
+    """``timeout_s`` ist abgelaufen oder es geht nicht weiter. Der Durchgang läuft weiter."""
+
+
+# --- Politik ---------------------------------------------------------------------------------
+
+
+class FehlerPolitik(Enum):
+    """Wie :meth:`Durchgang.warte` einen Messfehler beantwortet (``WARTET_AUF_ENTSCHEIDUNG``)."""
+
+    ANHALTEN = "anhalten"
+    """Durchgang anhalten, :class:`EntscheidungNoetig` werfen (Standard, entspricht O1)."""
+    ABBRECHEN = "abbrechen"
+    """Durchgang abbrechen."""
+    UEBERSPRINGEN = "ueberspringen"
+    """Fehlgeschlagene Messung überspringen, mit der nächsten weitermachen."""
+    WIEDERHOLEN = "wiederholen"
+    """Messung wiederholen, höchstens ``max_wiederholungen`` Mal je Messung, danach abbrechen."""
+
+
+class PausenPolitik(Enum):
+    """Wie :meth:`Durchgang.warte` einen Pausenpunkt beantwortet."""
+
+    ANHALTEN = "anhalten"
+    """Am Pausenpunkt stehen bleiben, :class:`EntscheidungNoetig` werfen (Standard)."""
+    BESTAETIGEN = "bestaetigen"
+    """Pausenpunkt selbst bestätigen (das Skript übernimmt die Verantwortung der Person)."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class Politik:
+    """Entscheidungen, die :meth:`Durchgang.warte` anstelle einer Person trifft.
+
+    Die Steuerung bleibt unverändert (``PausierenUndNachfragen``): Der Durchgang hält bei jedem
+    Fehler und Pausenpunkt an; die Hülle beantwortet das über ``Sitzung.entscheide`` bzw.
+    ``bestaetige`` wie eine Person in der Oberfläche.
+
+    Parameters
+    ----------
+    fehler : FehlerPolitik
+        Verhalten bei einem Messfehler.
+    max_wiederholungen : int
+        Pflicht-Obergrenze bei ``WIEDERHOLEN`` (≥ 1, je Messung); danach wird abgebrochen. Bei
+        den anderen Politiken muss sie 0 sein.
+    pausenpunkt : PausenPolitik
+        Verhalten an einem Pausenpunkt.
+
+    Raises
+    ------
+    ValueError
+        Bei ``WIEDERHOLEN`` ohne Obergrenze ≥ 1, bei einer Obergrenze ohne ``WIEDERHOLEN`` oder
+        bei ungültigen Typen.
+    """
+
+    fehler: FehlerPolitik = FehlerPolitik.ANHALTEN
+    max_wiederholungen: int = 0
+    pausenpunkt: PausenPolitik = PausenPolitik.ANHALTEN
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.fehler, FehlerPolitik) or not isinstance(
+            self.pausenpunkt, PausenPolitik
+        ):
+            raise ValueError("Politik: fehler und pausenpunkt müssen Politik-Werte sein")
+        zahl = self.max_wiederholungen
+        if isinstance(zahl, bool) or not isinstance(zahl, int) or zahl < 0:
+            raise ValueError(f"Politik: max_wiederholungen muss eine Ganzzahl ≥ 0 sein: {zahl!r}")
+        if self.fehler is FehlerPolitik.WIEDERHOLEN and zahl < 1:
+            raise ValueError(
+                "Politik: WIEDERHOLEN braucht eine Obergrenze max_wiederholungen ≥ 1 "
+                "(endloses Wiederholen ist nicht erlaubt)"
+            )
+        if self.fehler is not FehlerPolitik.WIEDERHOLEN and zahl != 0:
+            raise ValueError("Politik: max_wiederholungen gilt nur bei FehlerPolitik.WIEDERHOLEN")
+
+
+STANDARD_POLITIK = Politik()
+"""Standardpolitik: bei Fehler und Pausenpunkt anhalten (:class:`EntscheidungNoetig`)."""
+
+
+# --- Verweise und Bericht --------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class EintragRef:
+    """Verweis auf einen Eintrag der Warteschlange (stabil über Umbenennen und Verschieben)."""
+
+    id: UUID
+
+
+@dataclass(frozen=True)
+class MessungRef(EintragRef):
+    """Verweis auf eine Messung; ``name`` ist der Name beim Anlegen (nur zur Anzeige)."""
+
+    name: str = ""
+
+
+@dataclass(frozen=True)
+class PausenpunktRef(EintragRef):
+    """Verweis auf einen Pausenpunkt; ``text`` ist der Text beim Anlegen."""
+
+    text: str = ""
+
+
+Ziel = EintragRef | UUID | str
+"""Ziel einer Änderung: Verweis, UUID oder Name einer Messung (eindeutig)."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class DurchgangBericht:
+    """Ergebnis eines beendeten (oder bei Gerät unklar abgebrochenen) Durchgangs.
+
+    Parameters
+    ----------
+    ergebnis : DurchgangErgebnis or None
+        ``VOLLSTAENDIG``, ``ABGEBROCHEN`` oder ``GERAET_UNKLAR``; ``None``, wenn der Durchgang
+        bei unklarem Gerät noch nicht beendet ist.
+    ordner : pathlib.Path or None
+        Durchgangsordner mit Ereignisprotokoll, Warteschlangenkopie, Mess- und Protokolldateien.
+    zusammenfassung : mapping
+        Anzahl je Zustand der Messungen des Durchgangs (wie in der Oberfläche).
+    messprotokolle : tuple of pathlib.Path
+        Messprotokolle (``*.protokoll.json``) in Reihenfolge der Messungen.
+    messdateien : tuple of pathlib.Path
+        Messdateien (``*.svd``); beim Trockenlauf leer.
+    bild : Zustandsbild
+        Zustandsbild beim Ende.
+    vollstaendig : bool
+        ``True`` nur, wenn der Durchgang ``VOLLSTAENDIG`` endete **und** keine Messung fehlschlug
+        oder übersprungen wurde.
+    """
+
+    ergebnis: DurchgangErgebnis | None
+    ordner: Path | None
+    zusammenfassung: Mapping[str, int]
+    messprotokolle: tuple[Path, ...]
+    messdateien: tuple[Path, ...]
+    bild: Zustandsbild
+    vollstaendig: bool
+
+    def lese_messprotokolle(self) -> list[dict[str, object]]:
+        """Liest die Messprotokolle (Schema 2 und 3, :func:`lese_messprotokoll`)."""
+        return [lese_messprotokoll(p) for p in self.messprotokolle]
+
+
+# --- Skriptangaben ---------------------------------------------------------------------------
+
+
+def ermittle_skript(pfad: Path | None = None) -> dict[str, object]:
+    """Pfad und SHA-256 des laufenden Skripts für das Messprotokoll (Feld ``skript``).
+
+    Parameters
+    ----------
+    pfad : pathlib.Path or None
+        Skriptdatei; ``None``: ``__main__.__file__``, sonst ``sys.argv[0]``.
+
+    Returns
+    -------
+    dict
+        ``pfad``, ``sha256`` und ``grund``. Ist die Datei nicht ermittelbar oder nicht lesbar,
+        sind ``pfad`` bzw. ``sha256`` ``None`` und ``grund`` nennt die Ursache; es wird nichts
+        erraten.
+    """
+    kandidat: str | None
+    if pfad is not None:
+        kandidat = str(pfad)
+    else:
+        kandidat = getattr(sys.modules.get("__main__"), "__file__", None)
+        if not isinstance(kandidat, str) and sys.argv and sys.argv[0] not in ("", "-c", "-m"):
+            kandidat = sys.argv[0]
+    if not isinstance(kandidat, str) or not kandidat:
+        return {
+            "pfad": None,
+            "sha256": None,
+            "grund": "Kein Skriptpfad ermittelbar (interaktive Sitzung oder Notebook)",
+        }
+    datei = Path(kandidat)
+    try:
+        aufgeloest = datei.resolve()
+    except OSError:  # pragma: no cover - Auflösen scheitert praktisch nie
+        aufgeloest = datei
+    try:
+        pruefsumme = sha256_datei(aufgeloest)
+    except OSError as fehler:
+        return {
+            "pfad": str(aufgeloest),
+            "sha256": None,
+            "grund": f"Skriptdatei nicht lesbar: {fehler}",
+        }
+    return {"pfad": str(aufgeloest), "sha256": pruefsumme, "grund": None}
+
+
+def hebe_sperre_auf(sperrdatei: Path | None = None) -> str:
+    """Hebt eine **verwaiste** Betriebssperre gezielt auf (nie eine lebende).
+
+    Entspricht ``python -m ldv_automation sperre --aufheben``. Vorher prüfen, dass die PSV in
+    einem bekannten Zustand ist: Die Sperre wurde nicht ordnungsgemäß freigegeben (Absturz,
+    hart beendet oder Gerätezustand beim Beenden unklar).
+
+    Returns
+    -------
+    str
+        Meldung, was aufgehoben wurde.
+
+    Raises
+    ------
+    GeraetBelegt
+        Wenn ein lebender Prozess die Sperre hält oder die Sperrdatei nicht zugänglich ist.
+    """
+    sperre = _sperre.Betriebssperre(sperrdatei or _sperre.standard_pfad(), _sperre.ART_SKRIPT)
+    try:
+        alt = sperre.hebe_verwaiste_auf()
+    except _sperre.SperreBelegt as fehler:
+        raise GeraetBelegt(fehler.stand) from fehler
+    if alt is None:
+        return "Keine verwaiste Sperre vorhanden; nichts aufgehoben."
+    return f"Verwaiste Sperre aufgehoben (bisheriger Halter: {alt.beschreibung()})."
+
+
+# --- Hülle -----------------------------------------------------------------------------------
+
+
+def _anlass_fehler(bild: Zustandsbild) -> Anlass:
+    e = next((x for x in bild.eintraege if x.id == bild.fehler_eintrag_id), None)
+    text = bild.fehlertext or (e.fehlertext if e is not None else None) or "unbekannter Fehler"
+    return Anlass(
+        art="fehler",
+        eintrag_id=bild.fehler_eintrag_id,
+        name=e.name if e is not None else "",
+        text=text,
+    )
+
+
+def _anlass_pausenpunkt(bild: Zustandsbild) -> Anlass:
+    p = next((x for x in bild.eintraege if x.id == bild.pausenpunkt_id), None)
+    text = p.text if p is not None else "(Pausenpunkt)"
+    return Anlass(art="pausenpunkt", eintrag_id=bild.pausenpunkt_id, name=text, text=text)
+
+
+class Durchgang:
+    """Ein gestarteter Durchgang: warten, Live-Eingriffe, Zustand (von ``starte_*`` erzeugt).
+
+    Nicht blockierend: Der Durchgang läuft im Hintergrund, bis :meth:`warte` aufgerufen wird.
+    Im synchronen Modus (``oeffne(synchron=True)``) läuft er erst in :meth:`warte`.
+    """
+
+    def __init__(
+        self, huelle: SkriptSitzung, name: str, politik: Politik, ordner_vorher: str | None
+    ) -> None:
+        self._huelle = huelle
+        self.name = name
+        self.politik = politik
+        self._ordner_vorher = ordner_vorher
+        self._verwerfungen_vorher = len(huelle._verwerfungen)
+        self._wiederholt: dict[UUID, int] = {}
+
+    @property
+    def bild(self) -> Zustandsbild:
+        """Aktuelles Zustandsbild der Sitzung."""
+        return self._huelle.sitzung.zustandsbild()
+
+    @property
+    def zustand(self) -> DurchgangZustand:
+        """Zustand des Durchgangs (``BEENDET``: auch noch der des vorherigen, bis dieser läuft)."""
+        return self.bild.durchgang
+
+    @property
+    def offener_fehler(self) -> Anlass | None:
+        """Der Fehler, auf dessen Entscheidung der Durchgang wartet, sonst ``None``."""
+        bild = self.bild
+        if bild.durchgang is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG:
+            return _anlass_fehler(bild)
+        return None
+
+    @property
+    def offener_pausenpunkt(self) -> Anlass | None:
+        """Der Pausenpunkt, auf dessen Bestätigung der Durchgang wartet, sonst ``None``."""
+        bild = self.bild
+        if bild.durchgang is DurchgangZustand.WARTET_AUF_BESTAETIGUNG:
+            return _anlass_pausenpunkt(bild)
+        return None
+
+    # --- Live-Eingriffe (wie die Knöpfe der Oberfläche; ValueError mit Grund bei falschem Zustand)
+
+    def pausiere(self) -> None:
+        """Pause nach der laufenden Messung anfordern."""
+        self._huelle.sitzung.pausiere()
+
+    def setze_fort(self) -> None:
+        """Einen pausierten Durchgang fortsetzen."""
+        self._huelle.sitzung.setze_fort()
+
+    def brich_ab(self) -> None:
+        """Durchgang abbrechen (laufende eigene Messung wird gestoppt)."""
+        self._huelle.sitzung.brich_ab()
+
+    def bestaetige(self) -> None:
+        """Erreichten Pausenpunkt bestätigen."""
+        self._huelle.sitzung.bestaetige()
+
+    def wiederhole(self) -> None:
+        """Fehlgeschlagene Messung wiederholen (zählt nicht auf ``max_wiederholungen``)."""
+        self._huelle.sitzung.entscheide(Fehlerentscheidung.WIEDERHOLEN)
+
+    def ueberspringe(self) -> None:
+        """Fehlgeschlagene Messung überspringen."""
+        self._huelle.sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
+
+    # --- Warten -------------------------------------------------------------------------------
+
+    def warte(
+        self,
+        *,
+        bei_ereignis: Callable[[SitzungsEreignis], None] | None = None,
+        bei_pausenpunkt: Callable[[Anlass], None] | None = None,
+        bei_fehler: Callable[[Anlass], None] | None = None,
+        timeout_s: float | None = None,
+        streng: bool = True,
+    ) -> DurchgangBericht:
+        """Wartet auf das Ende des Durchgangs und beantwortet Pausenpunkte und Fehler.
+
+        Parameters
+        ----------
+        bei_ereignis : callable, optional
+            Wird für jedes Ereignis der Sitzung aufgerufen (Fortschritt, Zustandswechsel, …).
+        bei_pausenpunkt : callable, optional
+            Wird aufgerufen, wenn ein Pausenpunkt erreicht ist; darf selbst
+            :meth:`bestaetige` oder :meth:`brich_ab` aufrufen. Wartet der Durchgang danach noch,
+            gilt ``politik.pausenpunkt``.
+        bei_fehler : callable, optional
+            Wird bei einer Fehlerentscheidung aufgerufen; darf :meth:`wiederhole`,
+            :meth:`ueberspringe` oder :meth:`brich_ab` aufrufen. Wartet der Durchgang danach
+            noch, gilt ``politik.fehler``.
+        timeout_s : float, optional
+            Höchstdauer in s (Zeit der Hülle-Uhr); ``None``: ohne Grenze (Strg+C bricht ab).
+        streng : bool
+            ``True`` (Standard): Endet der Durchgang nicht ``VOLLSTAENDIG`` (auch Abbruch), wird
+            :class:`DurchgangFehlgeschlagen` geworfen (:class:`GeraetUnklar` bei unklarem Gerät),
+            nie ein stiller Erfolg. ``False``: Der Bericht wird immer zurückgegeben.
+
+        Returns
+        -------
+        DurchgangBericht
+            Ergebnis des beendeten Durchgangs.
+
+        Raises
+        ------
+        EntscheidungNoetig
+            Bei Fehler oder Pausenpunkt mit Politik ``ANHALTEN``; der Durchgang bleibt stehen.
+        DurchgangFehlgeschlagen
+            Bei ``streng`` und nicht vollständigem Ende (auch Abbruch).
+        GeraetUnklar
+            Bei unklarem Gerätezustand (immer, auch bei ``streng=False``: der Durchgang ist dann
+            noch nicht beendet).
+        SkriptTimeout
+            Bei Ablauf von ``timeout_s`` (der Durchgang läuft weiter) oder, im synchronen Modus,
+            wenn nichts mehr weitergehen kann (z. B. pausierter Durchgang).
+        SkriptFehler
+            Wenn der Start von der Steuerung verworfen wurde.
+        KeyboardInterrupt
+            Bei Strg+C; der Durchgang wird vorher abgebrochen.
+        """
+        huelle = self._huelle
+        sitzung = huelle.sitzung
+        ende_s = None if timeout_s is None else huelle._uhr.monotonic() + timeout_s
+        letzter: tuple[object, ...] | None = None
+        still = 0
+        try:
+            while True:
+                huelle._treibe()
+                ereignisse = huelle._ziehe()
+                for e in ereignisse:
+                    if bei_ereignis is not None:
+                        bei_ereignis(e)
+                bild = sitzung.zustandsbild()
+                z = bild.durchgang
+                if z is DurchgangZustand.BEENDET and bild.durchgangsordner != self._ordner_vorher:
+                    return self._abschluss(bild, streng)
+                if z is DurchgangZustand.GERAET_UNKLAR:
+                    raise GeraetUnklar(self._bericht(bild, offen=True))
+                if z is DurchgangZustand.WARTET_AUF_BESTAETIGUNG:
+                    self._pausenpunkt(bild, bei_pausenpunkt)
+                    continue
+                if z is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG:
+                    self._fehler(bild, bei_fehler)
+                    continue
+                if z is DurchgangZustand.BEREIT and len(huelle._verwerfungen) > (
+                    self._verwerfungen_vorher
+                ):
+                    raise SkriptFehler(f"Start verworfen: {huelle._verwerfungen[-1]}")
+                if ende_s is not None and huelle._uhr.monotonic() >= ende_s:
+                    raise SkriptTimeout(
+                        f"Durchgang '{self.name}': nicht beendet nach {timeout_s} s "
+                        f"(Zustand {z.value}); der Durchgang läuft weiter"
+                    )
+                if huelle._synchron:
+                    signatur = (z, bild.revision, bool(ereignisse))
+                    still = still + 1 if signatur == letzter else 0
+                    letzter = signatur
+                    if still >= _STILLSTAND_RUNDEN:
+                        raise SkriptTimeout(
+                            f"Durchgang '{self.name}': im Zustand {z.value} geht es synchron "
+                            "nicht weiter (z. B. pausiert; fortsetzen oder abbrechen)"
+                        )
+                huelle._uhr.sleep(TAKT_S)
+        except KeyboardInterrupt:
+            huelle._abbrechen_still()
+            raise
+
+    def _pausenpunkt(self, bild: Zustandsbild, rueckruf: Callable[[Anlass], None] | None) -> None:
+        sitzung = self._huelle.sitzung
+        anlass = _anlass_pausenpunkt(bild)
+        if rueckruf is not None:
+            rueckruf(anlass)
+            self._huelle._treibe()
+            if sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_BESTAETIGUNG:
+                return
+        if self.politik.pausenpunkt is PausenPolitik.BESTAETIGEN:
+            sitzung.bestaetige()
+            return
+        raise EntscheidungNoetig(anlass, self)
+
+    def _fehler(self, bild: Zustandsbild, rueckruf: Callable[[Anlass], None] | None) -> None:
+        sitzung = self._huelle.sitzung
+        anlass = _anlass_fehler(bild)
+        if rueckruf is not None:
+            rueckruf(anlass)
+            self._huelle._treibe()
+            if sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG:
+                return
+        politik = self.politik.fehler
+        if politik is FehlerPolitik.ANHALTEN:
+            raise EntscheidungNoetig(anlass, self)
+        if politik is FehlerPolitik.UEBERSPRINGEN:
+            sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
+        elif politik is FehlerPolitik.WIEDERHOLEN and anlass.eintrag_id is not None:
+            bisher = self._wiederholt.get(anlass.eintrag_id, 0)
+            if bisher < self.politik.max_wiederholungen:
+                self._wiederholt[anlass.eintrag_id] = bisher + 1
+                sitzung.entscheide(Fehlerentscheidung.WIEDERHOLEN)
+            else:  # Obergrenze erreicht: abbrechen, nie endlos wiederholen
+                sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
+        else:  # ABBRECHEN (und WIEDERHOLEN ohne bekannte Messung: fail-closed)
+            sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
+
+    def _bericht(self, bild: Zustandsbild, *, offen: bool = False) -> DurchgangBericht:
+        ordner = Path(bild.durchgangsordner) if bild.durchgangsordner else None
+        protokolle = sorted(ordner.glob("*" + ENDUNG_PROTOKOLL)) if ordner is not None else []
+        dateien = sorted(ordner.glob("*" + ENDUNG_MESSDATEI)) if ordner is not None else []
+        zusammenfassung = dict(bild.zusammenfassung or {})
+        ergebnis = None if offen else bild.ergebnis
+        fehlerfrei = not (
+            set(zusammenfassung) - {"fertig"}
+        )  # fehler, abgebrochen, uebersprungen, wartend
+        return DurchgangBericht(
+            ergebnis=ergebnis,
+            ordner=ordner,
+            zusammenfassung=zusammenfassung,
+            messprotokolle=tuple(protokolle),
+            messdateien=tuple(dateien),
+            bild=bild,
+            vollstaendig=ergebnis is DurchgangErgebnis.VOLLSTAENDIG and fehlerfrei,
+        )
+
+    def _abschluss(self, bild: Zustandsbild, streng: bool) -> DurchgangBericht:
+        bericht = self._bericht(bild)
+        if streng and bericht.ergebnis is not DurchgangErgebnis.VOLLSTAENDIG:
+            if bericht.ergebnis is DurchgangErgebnis.GERAET_UNKLAR:
+                raise GeraetUnklar(bericht)
+            raise DurchgangFehlgeschlagen(bericht)
+        return bericht
+
+
+class SkriptSitzung:
+    """Eine Sitzung, wie sie ein Skript bedient (von :func:`oeffne` bzw. :func:`an` erzeugt).
+
+    Als Kontextmanager benutzen: ``__enter__`` startet die Threads (wenn die Hülle sie
+    besitzt) und verbindet mit dem Gerät; ``__exit__`` bricht einen laufenden Durchgang ab,
+    trennt, gibt die Betriebssperre frei und beendet die Threads.
+
+    Parameters
+    ----------
+    sitzung : Sitzung
+        Die umhüllte Sitzung.
+    besitzt_threads : bool
+        ``True``: Die Hülle startet und beendet Geräte- und Wächter-Thread.
+    synchron : bool
+        ``True``: keine Threads; :meth:`Durchgang.warte` treibt die Sitzung selbst voran.
+    uhr : Uhr
+        Zeitquelle für Warten und Zeitlimits der Hülle (dieselbe wie die der Sitzung).
+    skript : mapping or None
+        Angaben zum Skript für das Messprotokoll (:func:`ermittle_skript`).
+    echtes_geraet : bool
+        ``True``, wenn das Gerät eine echte PSV sein kann (dann ist Messen gesperrt).
+    """
+
+    def __init__(
+        self,
+        sitzung: Sitzung,
+        *,
+        besitzt_threads: bool,
+        synchron: bool,
+        uhr: Uhr,
+        skript: Mapping[str, object] | None,
+        echtes_geraet: bool,
+    ) -> None:
+        self.sitzung = sitzung
+        self._besitzt_threads = besitzt_threads
+        self._synchron = synchron
+        self._uhr = uhr
+        self._skript = dict(skript) if skript is not None else None
+        self._echtes_geraet = echtes_geraet
+        self._verwerfungen: list[str] = []
+        self._offen = False
+        self._ereignisse_log: list[SitzungsEreignis] = []
+        self._geschlossen = False
+
+    @property
+    def parameter(self) -> Parameterkatalog:
+        """Katalog der änderbaren Parameter (:data:`ldv_automation.domaene.parameter.KATALOG`)."""
+        return KATALOG
+
+    # --- Lebenszyklus -------------------------------------------------------------------------
+
+    def __enter__(self) -> SkriptSitzung:
+        if self._besitzt_threads:
+            self.sitzung.starte_threads()
+        try:
+            self._treibe()
+            self._verbinde()
+        except BaseException:
+            self._aufraeumen()
+            raise
+        self._offen = True
+        return self
+
+    def __exit__(
+        self,
+        exc_typ: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self._aufraeumen()
+
+    def _verbinde(self) -> None:
+        try:
+            self.sitzung.verbinde()
+        except _sperre.SperreBelegt as fehler:
+            raise GeraetBelegt(fehler.stand) from fehler
+        self._warte_bis(lambda b: b.verbunden, was="Verbinden", timeout_s=VERBINDEN_TIMEOUT_S)
+
+    def _aufraeumen(self) -> None:
+        """Bricht ab, trennt, gibt die Sperre frei, beendet die Threads (idempotent)."""
+        if self._geschlossen:
+            return
+        self._geschlossen = True
+        sitzung = self.sitzung
+        probleme: list[str] = []
+        sauber = False  # nur wenn Abbrechen und Trennen gelungen sind, wird die Sperre freigegeben
+        try:
+            bild = sitzung.zustandsbild()
+            if bild.durchgang in _ABBRECHBAR:
+                with contextlib.suppress(ValueError):
+                    sitzung.brich_ab()
+                self._warte_bis(
+                    lambda b: b.durchgang not in (*_ABBRECHBAR, DurchgangZustand.ABBRUCH_LAEUFT),
+                    was="Abbrechen",
+                    timeout_s=AUFRAEUMEN_TIMEOUT_S,
+                )
+            bild = sitzung.zustandsbild()
+            if bild.verbunden or bild.durchgang is DurchgangZustand.GERAET_UNKLAR:
+                sitzung.trenne()
+                self._warte_bis(
+                    lambda b: not b.verbunden, was="Trennen", timeout_s=AUFRAEUMEN_TIMEOUT_S
+                )
+            sauber = True
+        except (SkriptFehler, ValueError) as fehler:
+            probleme.append(str(fehler))
+        finally:
+            if not sauber:
+                probleme.append(
+                    "Beenden unvollständig (Gerät evtl. noch verbunden oder beschäftigt): Die "
+                    "Betriebssperre bleibt gesetzt und gilt nach dem Prozessende als verwaist. "
+                    f"PSV am Gerät prüfen, dann '{_sperre.AUFHEBEN_BEFEHL}' ausführen."
+                )
+            elif not sitzung.gib_sperre_frei():
+                probleme.append(
+                    "Gerätezustand unklar: Die Betriebssperre bleibt gesetzt und gilt danach als "
+                    "verwaist. PSV am Gerät prüfen, dann "
+                    f"'{_sperre.AUFHEBEN_BEFEHL}' ausführen."
+                )
+            if self._besitzt_threads and not sitzung.beende_threads():
+                probleme.append("Geräte- oder Wächter-Thread endete nicht rechtzeitig.")
+        for text in probleme:
+            print(f"Warnung (Skript beenden): {text}", file=sys.stderr)
+
+    # --- Hilfen zum Takten und Warten ---------------------------------------------------------
+
+    def _treibe(self) -> None:
+        """Treibt im synchronen Modus die Sitzung bis zur Ruhe voran; sonst nichts."""
+        if self._synchron:
+            self.sitzung.verarbeite()
+
+    def _ziehe(self) -> list[SitzungsEreignis]:
+        """Holt die Ereignisse (einziger Verbraucher) und merkt Verwerfungen und Fehler."""
+        ereignisse = self.sitzung.hole_ereignisse()
+        for e in ereignisse:
+            if e.art == "befehl_verworfen":
+                self._verwerfungen.append(e.text)
+        self._ereignisse_log.extend(ereignisse)
+        del self._ereignisse_log[:-200]  # nur die letzten für Fehlermeldungen
+        return ereignisse
+
+    def _warte_bis(
+        self, bedingung: Callable[[Zustandsbild], bool], *, was: str, timeout_s: float
+    ) -> Zustandsbild:
+        ende_s = self._uhr.monotonic() + timeout_s
+        fehlertexte: list[str] = []
+        while True:
+            self._treibe()
+            for e in self._ziehe():
+                if e.art in ("fehler", "befehl_verworfen"):
+                    fehlertexte.append(e.text)
+            bild = self.sitzung.zustandsbild()
+            if bedingung(bild):
+                return bild
+            if fehlertexte or self._synchron:
+                grund = "; ".join(fehlertexte) or "keine weitere Verarbeitung möglich"
+                raise SkriptFehler(f"{was} fehlgeschlagen: {grund}")
+            if self._uhr.monotonic() >= ende_s:
+                raise SkriptTimeout(f"{was}: nach {timeout_s:g} s nicht erreicht")
+            self._uhr.sleep(TAKT_S)
+
+    def _abbrechen_still(self) -> None:
+        """Bei Strg+C: Durchgang abbrechen, ohne eine weitere Ausnahme zu erzeugen."""
+        with contextlib.suppress(ValueError):
+            self.sitzung.brich_ab()
+
+    # --- Warteschlange ------------------------------------------------------------------------
+
+    def _id_von(self, ziel: Ziel) -> UUID:
+        if isinstance(ziel, EintragRef):
+            return ziel.id
+        if isinstance(ziel, UUID):
+            return ziel
+        if isinstance(ziel, str):
+            treffer = [
+                e
+                for e in self.sitzung.warteschlange.eintraege()
+                if isinstance(e, Messung) and e.name == ziel
+            ]
+            if not treffer:
+                raise KeyError(f"Keine Messung mit dem Namen {ziel!r}")
+            if len(treffer) > 1:
+                raise SkriptFehler(
+                    f"Name {ziel!r} ist mehrdeutig ({len(treffer)} Messungen); "
+                    "über den Verweis (MessungRef) oder die UUID ansprechen"
+                )
+            return treffer[0].id
+        raise TypeError(f"Ziel muss Verweis, UUID oder Name sein, erhalten {type(ziel).__name__}")
+
+    def _messung(self, ziel: Ziel) -> Messung:
+        eintrag = self.sitzung.warteschlange.hole(self._id_von(ziel))
+        if not isinstance(eintrag, Messung):
+            raise SkriptFehler("Das Ziel ist ein Pausenpunkt, keine Messung")
+        return eintrag
+
+    def _position(self, position: int | None) -> int:
+        return len(self.sitzung.warteschlange) if position is None else position
+
+    def messung(
+        self,
+        name: str,
+        einstellungsdatei: str | Path,
+        *,
+        parameter: Mapping[str, ParameterWert] | None = None,
+        zeitlimit_s: float | None = None,
+        notiz: str = "",
+        position: int | None = None,
+    ) -> MessungRef:
+        """Legt eine Messung an (am Ende, oder an ``position``, 0-basiert).
+
+        Parameters
+        ----------
+        name : str
+            Anzeigename (nicht leer).
+        einstellungsdatei : str or pathlib.Path
+            In PSV vorbereitete ``.set``.
+        parameter : mapping, optional
+            Gegenüber der ``.set`` geänderte Parameter (Schlüssel aus :attr:`parameter`).
+        zeitlimit_s : float, optional
+            Zeitlimit dieser Messung in s; ``None``: Standard-Zeitlimit.
+        notiz : str
+            Freitext.
+        position : int, optional
+            Einfügeposition.
+
+        Returns
+        -------
+        MessungRef
+            Verweis auf die neue Messung.
+
+        Raises
+        ------
+        ValueError
+            Bei ungültigen Angaben (z. B. Parameter außerhalb des Katalogbereichs).
+        """
+        eintrag = Messung(
+            name=name,
+            einstellungsdatei=str(einstellungsdatei),
+            parameter=dict(parameter or {}),
+            zeitlimit_s=zeitlimit_s,
+            notiz=notiz,
+        )
+        self.sitzung.einfuegen(self._position(position), eintrag)
+        return MessungRef(id=eintrag.id, name=eintrag.name)
+
+    def pausenpunkt(self, text: str, *, position: int | None = None) -> PausenpunktRef:
+        """Legt einen Pausenpunkt an (am Ende, oder an ``position``)."""
+        eintrag = Pausenpunkt(text=text)
+        self.sitzung.einfuegen(self._position(position), eintrag)
+        return PausenpunktRef(id=eintrag.id, text=eintrag.text)
+
+    def setze_parameter(self, ziel: Ziel, **werte: ParameterWert) -> None:
+        """Ändert Parameter einer wartenden Messung; andere Parameter bleiben erhalten.
+
+        Die Schlüssel des Katalogs enthalten einen Punkt (``fft.bandbreite_hz``); als
+        Schlüsselwort steht dafür ``__`` (``fft__bandbreite_hz=3125.0``), oder man übergibt
+        ein Wörterbuch mit ``**{"fft.bandbreite_hz": 3125.0}``.
+
+        Raises
+        ------
+        ValueError
+            Ohne Werte, bei unbekanntem Parameter, ungültigem Wert (Katalogprüfung) oder wenn
+            die Messung nicht mehr wartet.
+        KeyError
+            Bei unbekanntem Ziel.
+        SkriptFehler
+            Bei mehrdeutigem Namen oder wenn das Ziel keine Messung ist.
+        """
+        if not werte:
+            raise ValueError("setze_parameter: keine Werte angegeben")
+        eintrag = self._messung(ziel)
+        neu: dict[str, ParameterWert] = {
+            **eintrag.parameter,
+            **{k.replace("__", "."): v for k, v in werte.items()},
+        }
+        self.sitzung.bearbeiten(eintrag.id, parameter=neu)
+
+    def entferne_parameter(self, ziel: Ziel, *schluessel: str) -> None:
+        """Nimmt Parameter von einer wartenden Messung (zurück zum Wert der ``.set``).
+
+        Raises
+        ------
+        KeyError
+            Bei unbekanntem Ziel oder einem Schlüssel, der an der Messung nicht gesetzt ist.
+        ValueError
+            Ohne Schlüssel oder wenn die Messung nicht mehr wartet.
+        """
+        if not schluessel:
+            raise ValueError("entferne_parameter: keine Schlüssel angegeben")
+        eintrag = self._messung(ziel)
+        fehlend = [k for k in schluessel if k not in eintrag.parameter]
+        if fehlend:
+            raise KeyError(f"Parameter nicht gesetzt: {', '.join(fehlend)}")
+        rest = {k: v for k, v in eintrag.parameter.items() if k not in schluessel}
+        self.sitzung.bearbeiten(eintrag.id, parameter=rest)
+
+    def setze_zeitlimit(self, ziel: Ziel, zeitlimit_s: float | None) -> None:
+        """Setzt das Zeitlimit einer wartenden Messung in s (``None``: Standard-Zeitlimit)."""
+        eintrag = self._messung(ziel)
+        self.sitzung.bearbeiten(eintrag.id, zeitlimit_s=zeitlimit_s)
+
+    def entferne(self, ziel: Ziel) -> None:
+        """Entfernt einen wartenden Eintrag."""
+        self.sitzung.entfernen(self._id_von(ziel))
+
+    def verschiebe(self, ziel: Ziel, position: int) -> None:
+        """Verschiebt einen wartenden Eintrag an ``position`` (0-basiert)."""
+        self.sitzung.verschieben(self._id_von(ziel), position)
+
+    def eintraege(self) -> tuple[EintragBild, ...]:
+        """Die Einträge der Warteschlange (Anzeigedaten, unveränderlich)."""
+        return self.sitzung.zustandsbild().eintraege
+
+    def speichere(self, pfad: Path, *, ueberschreiben: bool = False) -> None:
+        """Speichert die Warteschlange (lädt sich in der Oberfläche mit „Laden …“)."""
+        self.sitzung.speichere_warteschlange(pfad, ueberschreiben=ueberschreiben)
+
+    def lade(self, pfad: Path) -> tuple[str, ...]:
+        """Lädt eine Warteschlange (ersetzt die aktuelle); gibt Warnungen zurück."""
+        return self.sitzung.lade_warteschlange(pfad)
+
+    def zuruecksetzen(self) -> None:
+        """Setzt alle Einträge auf wartend zurück (z. B. nach dem Trockenlauf vor dem Messen)."""
+        self._treibe()
+        self.sitzung.zuruecksetzen()
+
+    # --- Durchgänge ---------------------------------------------------------------------------
+
+    def _stelle_betriebsart(self, ziel: Betriebsart) -> None:
+        """Wechselt die Betriebsart und verbindet neu, ohne die Betriebssperre abzugeben."""
+        sitzung = self.sitzung
+        if sitzung.betriebsart is ziel and sitzung.zustandsbild().verbunden:
+            return
+        with sitzung.sperre_gehalten():
+            if sitzung.betriebsart is not ziel:
+                sitzung.setze_betriebsart(ziel)
+                self._warte_bis(
+                    lambda b: b.betriebsart is ziel,
+                    was=f"Betriebsart {ziel.value}",
+                    timeout_s=VERBINDEN_TIMEOUT_S,
+                )
+            if not sitzung.zustandsbild().verbunden:
+                self._verbinde()
+
+    def _starte(self, name: str | None, politik: Politik, ziel: Betriebsart) -> Durchgang:
+        self._stelle_betriebsart(ziel)
+        sitzung = self.sitzung
+        bild = sitzung.zustandsbild()
+        durchgangsname = name if name is not None else bild.durchgangsname
+        sitzung.starte(durchgangsname, quelle=QUELLE_SKRIPT, skript=self._skript)
+        return Durchgang(self, durchgangsname, politik, bild.durchgangsordner)
+
+    def starte_trockenlauf(
+        self, name: str | None = None, *, politik: Politik = STANDARD_POLITIK
+    ) -> Durchgang:
+        """Startet einen Trockenlauf (Betriebsart TROCKENLAUF), ohne zu warten.
+
+        Raises
+        ------
+        ValueError
+            Wenn :meth:`Sitzung.starte` den Start ablehnt (keine Verbindung, Messdaten-Ordner
+            ungeeignet, Bandbreite keine PSV-Stufe, ...).
+        """
+        return self._starte(name, politik, Betriebsart.TROCKENLAUF)
+
+    def _pruefe_messen_erlaubt(self) -> None:
+        """Einzige Prüfstelle, ob aus dem Skript echt gemessen werden darf (Andockstelle R-081).
+
+        Heute erlaubt nur der Simulator das Messen. Die künftige Freigabe (O13, Sicherheitskonzept
+        R-081) wird hier eingehängt, ohne die übrige Schnittstelle zu ändern.
+        """
+        if self._echtes_geraet:
+            raise MessenGesperrt("R-081/O13: nicht freigegeben")
+
+    def starte_messung(
+        self, name: str | None = None, *, politik: Politik = STANDARD_POLITIK
+    ) -> Durchgang:
+        """Startet eine Messung (Betriebsart SIMULATOR), ohne zu warten.
+
+        Gegen echte PSV gesperrt: :class:`MessenGesperrt`, es wird nichts gestartet, auch die
+        Betriebsart wird nicht gewechselt.
+        """
+        self._pruefe_messen_erlaubt()
+        return self._starte(name, politik, Betriebsart.SIMULATOR)
+
+    def trockenlauf(
+        self,
+        name: str | None = None,
+        *,
+        politik: Politik = STANDARD_POLITIK,
+        bei_ereignis: Callable[[SitzungsEreignis], None] | None = None,
+        bei_pausenpunkt: Callable[[Anlass], None] | None = None,
+        bei_fehler: Callable[[Anlass], None] | None = None,
+        timeout_s: float | None = None,
+        streng: bool = True,
+    ) -> DurchgangBericht:
+        """Trockenlauf starten und auf das Ende warten (:meth:`Durchgang.warte`)."""
+        return self.starte_trockenlauf(name, politik=politik).warte(
+            bei_ereignis=bei_ereignis,
+            bei_pausenpunkt=bei_pausenpunkt,
+            bei_fehler=bei_fehler,
+            timeout_s=timeout_s,
+            streng=streng,
+        )
+
+    def messen(
+        self,
+        name: str | None = None,
+        *,
+        politik: Politik = STANDARD_POLITIK,
+        bei_ereignis: Callable[[SitzungsEreignis], None] | None = None,
+        bei_pausenpunkt: Callable[[Anlass], None] | None = None,
+        bei_fehler: Callable[[Anlass], None] | None = None,
+        timeout_s: float | None = None,
+        streng: bool = True,
+    ) -> DurchgangBericht:
+        """Messung starten und auf das Ende warten (gegen echte PSV: :class:`MessenGesperrt`)."""
+        return self.starte_messung(name, politik=politik).warte(
+            bei_ereignis=bei_ereignis,
+            bei_pausenpunkt=bei_pausenpunkt,
+            bei_fehler=bei_fehler,
+            timeout_s=timeout_s,
+            streng=streng,
+        )
+
+
+# --- Einstieg --------------------------------------------------------------------------------
+
+
+def an(
+    sitzung: Sitzung,
+    *,
+    besitzt_threads: bool = False,
+    synchron: bool = False,
+    simulator: bool = False,
+    uhr: Uhr | None = None,
+    skript_pfad: Path | None = None,
+) -> SkriptSitzung:
+    """Hüllt eine vorhandene :class:`Sitzung` für ein Skript ein.
+
+    Parameters
+    ----------
+    sitzung : Sitzung
+        Die Sitzung (am besten mit Betriebssperre, sonst gilt die gegenseitige Sperre nicht).
+    besitzt_threads : bool
+        ``True``: Die Hülle startet und beendet die Threads der Sitzung.
+    synchron : bool
+        ``True``: kein Thread, :meth:`Durchgang.warte` treibt die Sitzung (Tests).
+    simulator : bool
+        ``True``, wenn das Gerät sicher der Simulator ist. Sonst gilt es als echtes Gerät und
+        das Messen ist gesperrt (fail-closed).
+    uhr : Uhr, optional
+        Zeitquelle (dieselbe wie die der Sitzung; Standard: Echtzeituhr).
+    skript_pfad : pathlib.Path, optional
+        Skriptdatei für das Protokoll (Standard: laufendes Skript, :func:`ermittle_skript`).
+    """
+    return SkriptSitzung(
+        sitzung,
+        besitzt_threads=besitzt_threads,
+        synchron=synchron,
+        uhr=uhr or Echtzeituhr(),
+        skript=ermittle_skript(skript_pfad),
+        echtes_geraet=not simulator,
+    )
+
+
+def oeffne(
+    *,
+    messdaten: Path,
+    simulator: bool | None = None,
+    psv: bool = False,
+    betriebsart: Betriebsart = Betriebsart.SIMULATOR,
+    konfig: Path | MessrechnerKonfig | None = None,
+    synchron: bool = False,
+    uhr: Uhr | None = None,
+    skript_pfad: Path | None = None,
+    sperrdatei: Path | None = None,
+) -> SkriptSitzung:
+    """Baut eine Sitzung für ein Skript (als ``with`` benutzen).
+
+    Parameters
+    ----------
+    messdaten : pathlib.Path
+        Messdaten-Ordner (Pflicht, kein stiller Standard; Regeln wie in der Oberfläche).
+    simulator : bool, optional
+        ``True``: Gerät ist der Simulator. Standard: ``not psv``.
+    psv : bool
+        ``True``: NUR_LESEN, TROCKENLAUF und MESSEN über COM an der echten PSV (nur unter
+        Windows mit pywin32). Das Skript startet PSV nie selbst. Messen bleibt gesperrt.
+    betriebsart : Betriebsart
+        Anfangsbetriebsart (nicht ``MESSEN``).
+    konfig : pathlib.Path or MessrechnerKonfig, optional
+        Konfigurationsdatei des Messrechners (JSON) bzw. geladene Konfiguration.
+    synchron : bool
+        ``True``: keine Threads, simulierte Zeit möglich (Tests); :meth:`Durchgang.warte` treibt
+        die Sitzung.
+    uhr : Uhr, optional
+        Zeitquelle (Standard: Echtzeituhr; ``Testuhr`` mit ``synchron=True``).
+    skript_pfad : pathlib.Path, optional
+        Skriptdatei für Protokoll und Sperre; normalerweise automatisch das laufende Skript.
+    sperrdatei : pathlib.Path, optional
+        Ort der Betriebssperre; nur für Tests (Standard: ``sperre.standard_pfad()``).
+
+    Returns
+    -------
+    SkriptSitzung
+        Noch nicht verbunden; ``with`` verbindet.
+
+    Raises
+    ------
+    ValueError
+        Bei widersprüchlichen ``simulator``/``psv`` oder ungeeignetem Messdaten-Ordner.
+    ldv_automation.konfig.KonfigFehler
+        Bei ungültiger Konfigurationsdatei.
+    """
+    if simulator is None:
+        simulator = not psv
+    if simulator == psv:
+        raise ValueError(
+            "oeffne: genau eines von simulator und psv muss True sein "
+            f"(simulator={simulator}, psv={psv})"
+        )
+    if isinstance(konfig, Path):
+        konf = lade_konfig(konfig)
+    else:
+        konf = konfig if konfig is not None else STANDARD
+    zeit = uhr or Echtzeituhr()
+    meta = ermittle_skript(skript_pfad)
+    halter: list[Sitzung] = []
+
+    def aktuelle_wurzel() -> Path | None:
+        text = halter[0].zustandsbild().messdaten_wurzel if halter else None
+        return Path(text) if text else messdaten
+
+    sitzung = Sitzung(
+        geraete_fabrik=erzeuge_fabrik(
+            psv=psv,
+            start_psv_erlaubt=False,
+            messdaten_wurzel=aktuelle_wurzel,
+            konfig=konf,
+            monotonic=zeit.monotonic,
+        ),
+        betriebsart=betriebsart,
+        uhr=zeit,
+        messdaten_wurzel=messdaten,
+        konfiguration=konf.ablauf_konfiguration(),
+        aufruf_warnung_s=konf.aufruf_warnung_s,
+        konfiguration_info=konf.protokoll_info(),
+        betriebssperre=_sperre.Betriebssperre(
+            sperrdatei or _sperre.standard_pfad(),
+            _sperre.ART_SKRIPT,
+            skript=meta["pfad"] if isinstance(meta["pfad"], str) else None,
+        ),
+        sperre_pflicht=lambda art: braucht_sperre(psv, art),  # nur die echte PSV
+    )
+    halter.append(sitzung)
+    probleme = sitzung.zustandsbild().messdaten_wurzel_probleme
+    if probleme:
+        raise ValueError("Messdaten-Ordner ungeeignet: " + "; ".join(probleme))
+    return SkriptSitzung(
+        sitzung,
+        besitzt_threads=not synchron,
+        synchron=synchron,
+        uhr=zeit,
+        skript=meta,
+        echtes_geraet=psv,
+    )
