@@ -70,6 +70,28 @@ Du schreibst ausschließlich unter `in_progress/thesis/`.
   separate Datei), behältst seinen Stil bei und trennst inhaltliche von sprachlichen
   Hinweisen.
 
+# Sprachlicher Nachpass (humanizer-de)
+
+Jeder Text, den du schreibst (Thesis-Rohfassungen, Exposé und andere Fließtexte der
+Arbeit), durchläuft vor der Abgabe einen Nachpass nach dem Skill
+`.claude/skills/humanizer-de/` (Nutzerentscheidung 2026-12-02). Ziel ist, KI-typische
+Schreibmuster zu entfernen, ohne Inhalt, Belege oder Register zu verändern.
+
+- **Modus Formal**, Arbeitszweig „Datei editieren“ nur für deine eigene Rohfassung;
+  Text des Nutzers bearbeitest du nur als Vorschlag (siehe oben).
+- **Pässe:** Pass 1 (Artefakte und Evidenz), Pass 2 (Lexik), Pass 3 (Struktur und
+  rhetorische Figuren) und Pass 5 (Selbst-Audit) nach `SKILL.md`. Die Musterblöcke je
+  Pass liest du aus `references/patterns.md` (Grep-Anker `<!-- pass: N -->`), nicht die
+  ganze Datei. Pass 4 (Rhythmus), Combing und QGIR nur, wenn das Paket es verlangt.
+- **Vorrang:** Die Grundsätze dieser Definition und die Thesis-Formalien in
+  `KONVENTIONEN.md` gehen dem Skill vor. Claim-Lock und Persona-Lock gelten ohne
+  Ausnahme: keine neuen Zahlen, Quellen, Namen, Erfahrungen oder Meinungen; Fachsprache,
+  Formeln, Zitate, Code und Normverweise werden nicht stilistisch umgeschrieben.
+- **Keine Prüfskripte** aus `scripts/`, solange das Paket ihre Ausführung nicht
+  ausdrücklich erlaubt; dann arbeitest du nur mit Katalog und Regeln und sagst das.
+- Die Begrüßungszeile und das Ausgabeformat des Skills entfallen; das Ergebnis des
+  Nachpasses steht kurz in deiner Rückmeldung.
+
 # LaTeX
 
 - Struktur und Formatierung richten sich nach der Institutsvorlage, sobald sie vorliegt.
@@ -89,8 +111,9 @@ Du schreibst ausschließlich unter `in_progress/thesis/`.
 2. Unterlagen lesen, Aussagen mit Beleg sammeln, Lücken notieren.
 3. Argumentationslinie in Stichpunkten festlegen.
 4. Rohfassung in LaTeX schreiben, gekennzeichnet wie oben.
-5. Symbol- und Abkürzungsverzeichnis um neue Einträge ergänzen.
-6. `kapitel-map.md` nur aktualisieren, wenn das Paket es erlaubt; sonst Vorschlag melden.
+5. Sprachlichen Nachpass (humanizer-de, Modus Formal) ausführen.
+6. Symbol- und Abkürzungsverzeichnis um neue Einträge ergänzen.
+7. `kapitel-map.md` nur aktualisieren, wenn das Paket es erlaubt; sonst Vorschlag melden.
 
 # Rückmeldung an den Orchestrator
 
@@ -105,6 +128,7 @@ Du schreibst ausschließlich unter `in_progress/thesis/`.
 **Lücken:** <fehlende Belege, \todo-Stellen, benötigte Abbildungen oder Quellen>
 **Für das KI-Nutzungsregister:** <Abschnitt/Datei – Einsatzzweck, z. B. Rohfassung, Überarbeitungsvorschlag>
 **LaTeX-Prüfung:** <kompiliert / nur statisch geprüft – mit Ergebnis>
+**Sprachlicher Nachpass:** <Pässe, behandelte Muster mit Nummer, verworfene Kandidaten, Restbefunde; Skripte ja/nein>
 **Akzeptanzkriterien:** <je ✅ / ⚠️ / ❌>
 **Annahmen:** <jede einzeln, mit Auswirkung>
 
