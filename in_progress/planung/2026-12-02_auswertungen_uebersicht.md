@@ -1,0 +1,153 @@
+<!-- ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten -->
+<!-- Unterlagen: in_progress/literatur/2026-12-02_AW-R1_psv-auswertungen.md; in_progress/literatur/2026-12-02_AW-R1_auswertungen-industrie-vorschlaege.md (inkl. Nachtrag AW-R2); in_progress/fachgrundlagen/2026-12-02_AW-F1_bewertung-auswertungsvorschlaege.md; in_progress/literatur/literatur.bib -->
+
+---
+title: 'Auswertungen für die neue Software, Belege und PSV-Funktionen'
+---
+
+**Stand:** 2. Dezember 2026
+
+Dieses Dokument fasst zusammen, welche Auswertungen die neue Auswertungssoftware aufnehmen kann, wer sie einsetzt und was die Polytec-PSV-Software heute bietet.
+
+## Legende
+
+- Belegstärke: stark = Norm oder Quelle gelesen; mittel = mehrere unabhängige Hinweise oder Norm für das Verfahren; schwach = ein Hinweis, nur Hersteller oder keine Quelle.
+- Prüfstand: gelesen = Text der Quelle liegt vor (Abbildungen nicht); Metadaten = nur Existenz und Angaben geprüft, Inhalt nicht gelesen.
+- Die Empfehlung ist ein Vorschlag. Die Entscheidung liegt beim Verfasser und bei den Betreuern.
+- PSV heute: ja, teilweise oder nein laut den gelesenen Polytec-Unterlagen (Version 10.1).
+
+## 1 Vorschläge für die neue Auswertungssoftware
+
+Die Reihenfolge folgt der Empfehlung. Die Daten der Beispielmessung (gemittelte Spektren, eine Anregungsstelle) genügen für alle Punkte außer V-D und V-H.
+
+| Nr. | Auswertung | Was sie zeigt | Warum sinnvoll | Wer nutzt es / Beleg | Belegstärke | PSV heute | Empfehlung |
+|---|---|---|---|---|---|---|---|
+| V-A | Messreihen-Statistik und Vorher/Nachher-Vergleich | Kennwerte (Frequenz, Dämpfung, MAC) über mehrere Messungen mit Streuung | Wiederholbarkeit ist Kernaussage jedes Tests; passt zu automatisierten Messreihen | ECSS-E-ST-32-11C, 5.4.4 (FRF vor und nach dem Test, gelesen); DLR, Volkmar 2025 (automatisiertes Tracking, Metadaten) | mittel für das Verfahren, schwach für Kriterien | teilweise (nur von Hand im Signalprozessor) | Kern: Muss; Bewertung Vorher/Nachher: Soll |
+| V-B | Linearitätsprüfung mit mehreren Anregungspegeln | Resonanzfrequenz und Dämpfung über dem Pegel | Alle FRF- und Dämpfungsverfahren setzen Linearität voraus | ECSS-E-ST-32-11C, 5.4.4 (Nichtlinearitätskurven je Mode, „shall“, gelesen); DLR, Göge u. a. 2005 (Linearity Plots, Metadaten) | stark | teilweise (THD-Cursor bei Sinus, Pegelvergleich von Hand) | Soll (Signalvergleich und THD: Kann) |
+| V-C | Qualitäts- und Konsistenzmaße | Kohärenzkarte, Antriebspunkt-Prüfungen, AutoMAC, Phasenkollinearität | erkennt schlecht angeregte Gebiete und ungeeignete Punktmengen vor der Auswertung | ECSS-E-ST-32-11C, 3.2.3 und 5.7.1 (gelesen); Siemens Simcenter Testlab (Kohärenz auf der Geometrie, Auto-MAC; Hersteller, Seitentext gelesen); Dewesoft (Hersteller, Metadaten) | mittel bis stark | teilweise (Kohärenz als Signal; Ausreißerauswahl; MAC per Formel) | Soll (Ausreißerpunkte: Kann) |
+| V-E | Starrkörperanalyse und Lagerungsgüte | Anteil Starrkörperbewegung, Abstand Aufhängungs- zu Elastikfrequenz | beurteilt die Frei-frei-Näherung der Aufhängung | ECSS-E-ST-32-11C, 5.3.2.2, S. 36 (Starrkörperfrequenzen unter 10 bis 20 % der ersten Elastikfrequenz, informativ, gelesen); DLR-Webartikel HARPYIE (Bungee-Aufhängung) | mittel | nein | Kann (nur berichten, kein Urteil) |
+| V-G | UFF-Export für Fremdsoftware | Datensätze für Modalanalyse-Programme | Brücke zu Software mit Modalidentifikation; Korrekturen der Auswertung bleiben erhalten | Siemens Testlab liest UFF scannender Vibrometer (Hersteller, Metadaten); Polytec, Handbuch S. 5-21 (gelesen) | mittel | ja (UFF-Export Standard) | Kann |
+| V-I | Summen- und Indikatorfunktion (CMIF) | Zahl und Lage der Moden | Hilfe bei eng liegenden Moden | Shih u. a. 1988 (Herkunft, Metadaten); Dewesoft (Hersteller, Metadaten); ECSS 5.7.1 (MIF, nur für abgestimmte Moden) | schwach bis mittel | teilweise (nur komplexes Mittel per Signalprozessor; keine CMIF gefunden) | Kann (nur Benennung) |
+| V-F | Modalparameter-Identifikation (MDOF) | globale Pole, Schwingformen, Stabilisierungsdiagramm | in allen betrachteten kommerziellen Paketen Kernfunktion; als Gegenprobe der Dämpfung nützlich | Siemens, m+p, HBK, Dewesoft (alle Hersteller, Metadaten); ECSS 5.5 (Identifikationsklassen, gelesen); Peeters u. a. 2004 (PolyMAX, Metadaten) | mittel | nein (Verweis auf Fremdsoftware) | als Funktion: verworfen (Projektrahmen); einmalige Gegenprobe: Kann |
+| V-D | Test-Analyse-Korrelation | Eigenfrequenzen und -formen gegen ein FE-Modell | Hauptzweck vieler Modalversuche | ECSS-E-ST-32-11C, 5.8, Tab. 5-2 (MAC und Frequenzdifferenz verbindlich, gelesen); HBK, m+p, Polytec (Hersteller, Metadaten) | stark für Verfahren und Beispielwerte | teilweise (Import und MAC-Formel, kein Modellabgleich) | zurückgestellt (FE-Daten fehlen) |
+| V-H | Energie- und Leistungsgrößen | Verlustfaktor aus der Leistungsbilanz | Dämpfung unabhängig von der Linienauflösung | Bies und Hamid 1980 (nur Methode, Metadaten); keine Industrienutzung gefunden | schwach | nein | zurückgestellt (Masse und Vorzeichen offen) |
+
+Zusatz: Eine PSD (Leistungsdichte) wäre nur bei Zufallsanregung sinnvoll (Kann). Die Formel stammt aus dem Polytec Theory Manual, Gl. 3.15 (Hersteller, gelesen).
+
+## 2 Belege im Detail
+
+Die Normwerte sind teilweise nicht normativ. Herstellerangaben belegen, dass eine Auswertung angeboten wird, nicht dass sie besser ist.
+
+| Quelle | Art | Was sie belegt | Prüfstand |
+|---|---|---|---|
+| ECSS-E-ST-32-11C „Modal survey assessment“, 2008 | Norm | MAC, AutoMAC (3.2.3, S. 10); Nichtlinearitätskurven und FRF vor und nach dem Test (5.4.4, S. 41); Lagerung (5.3.2.2, S. 36); Qualitätsprüfungen (5.7.1, S. 43-45); Korrelation (5.8, S. 47-49) | gelesen, teilweise (Kap. 6 bis Anhänge, 5.1 bis 5.3.1 u. a. nicht gelesen) |
+| ECSS, Tab. 5-3 (S. 49) | Norm, nicht normativ | Beispielkriterien für Raumfahrzeuge, z. B. MAC > 0,9 und Frequenzabweichung < 3 % für Grundbiegemoden | gelesen; Fußnote a: „not normative“ |
+| ECSS, 4.2.6, Note 1 (S. 30/31) und 5.3.2.2 Note 1 (S. 36) | Norm, informativ | übliche Spezifikationen; Faustregel 10 bis 20 % für die Aufhängung | gelesen |
+| Siemens, Simcenter Testlab Modal Validation | Hersteller | Kohärenz auf der Geometrie, Modalsynthese, Auto-MAC, Komplexitätsprüfung; keine Zahlenschwellen | gelesen (Seitentext, Abbildungen nicht) |
+| Siemens, Testlab 2506 (Manzato 2025) und Testlab/Polytec | Hersteller | Modenliste und Dashboard; UFF-Daten scannender Vibrometer | nur Metadaten (Einleitung bzw. Suchtreffer) |
+| Dewesoft, m+p Analyzer, HBK BK Connect und ODS-Artikel | Hersteller | Kohärenz, AutoMAC, Stabilisierungsdiagramm, ODS, Korrelation | nur Metadaten (Suchtreffer) |
+| Polytec, FE-Validierung, MIMO-Note, Aerospace-Note | Hersteller | Abgleich mit FE-Modell; Curve Fitting und MAC mit PolyWave | nur Metadaten |
+| DLR, Göge u. a. 2005 und 2003 | Forschung | Linearity Plots: Eigenfrequenz über Anregungspegel | nur Metadaten (eLib-Kurzfassung gelesen) |
+| DLR, Volkmar 2025 | Forschung | Inkonsistenzen bei Dämpfungswerten in der GVT; automatisiertes Tracking | nur Metadaten (Kurzfassung gelesen) |
+| DLR-Artikel zur HARPYIE-GVT, 2022 | Webartikel | Bungee-Aufhängung für die Frei-frei-Näherung; Praxisbeispiel | Seite gelesen, kein Fachartikel |
+| Pappa, Elliott, Schenk 1993 | Fachartikel | Consistent-Mode-Indicator (Konsistenzmaß je Mode) | nur Metadaten |
+| Shih u. a. 1988; Allemang und Brown 1998; Peeters u. a. 2004 | Fachartikel | CMIF; Matrix-Polynom-Verfahren; PolyMAX | nur Metadaten |
+| Bies und Hamid 1980 | Fachartikel | Power-Injection-Methode | nur Metadaten |
+| Polytec-Handbücher und Schulungsunterlagen (HB-A, TM, S11) | Hersteller | Funktionen der PSV-Software (Abschnitt 3) | gelesen mit Fundstelle, Dialogbilder nicht |
+
+## 3 Auswertungen, die PSV heute bietet
+
+Alle Angaben sind Herstellerangaben. Ob eine Funktion in der installierten Version vorhanden ist, ist nicht geprüft. HB-A = Software-Handbuch Auswertung (10.1, 2022), HB-E = Handbuch Datenerfassung, TM = Theory Manual (9.1), S = Schulungsunterlage. Seitenzahlen sind die gedruckten.
+
+### Signalverarbeitung
+
+| Funktion | Kurzbeschreibung | Fundstelle | Option/Lizenz |
+|---|---|---|---|
+| Messmodi | FFT, FastScan, Zeit, MultiFrame | HB-E S. 7-3 | FFT Standard; Zeit und MultiFrame optional |
+| Mittelung | keine, Betrag, komplex, Peak Hold; Zeitmittelung | HB-E S. 7-5; TM Abschn. 6 | Standard |
+| Fensterung | Rechteck, Hanning, Flat Top, Kraft, Exponential u. a. | HB-E S. 7-19; HB-A S. 3-51 | Standard |
+| Overlap | Überlappung bei Mittelung ohne Trigger | HB-E S. 7-17 | Standard (hardwareabhängig) |
+| Bandbreite und Linien | Auflösung, Messzeit, Von/Bis | HB-E S. 7-16 | Standard |
+| Digitale Filter | Tief-, Hoch-, Bandpass, Bandsperre; Integration, Differenziation | HB-E S. 7-14 | Standard |
+| Trigger und Referenz | interner und externer Trigger, Ref 1 bis 3 | HB-E S. 7-21 | Standard |
+| Signal Enhancement | gleichmäßiger Rauschpegel, Speckle Tracking | HB-E S. 7-24 | Standard |
+| Multi-Referenz (MIMO) | Hauptkomponentenanalyse, mehrfache Kohärenz | HB-A S. 3-30; HB-E S. 7-10 | Option PCA |
+
+### Darstellung
+
+| Funktion | Kurzbeschreibung | Fundstelle | Option/Lizenz |
+|---|---|---|---|
+| Domänen | FFT, Zeit, RMS, Terzen | HB-A S. 3-28, 4-12 | Standard |
+| Kanäle | Vib, X/Y/Z/3D, Ref 1 bis 3, benutzerdefiniert | HB-A S. 3-29 | Standard |
+| Signale | Weg, Geschwindigkeit, Beschleunigung, FRF, AP, CP, H1, H2, Kohärenz, PSD, ESD | HB-A S. 3-29, Tab. 3.1 | Standard; MIMO nur mit PCA |
+| Anzeigearten | Amplitude, dB, dB(A), Phase, Real, Imaginär, Nyquist | HB-A S. 3-30 | Standard |
+| 0-dB-Referenz | je Größe, global oder je Datei | HB-A S. 3-32 | Standard |
+| Auswertungsfenster | Messobjekt, Einzelpunkt, gemitteltes Spektrum, Profil; 2D und 3D | HB-A S. 3-22 | Standard; Videotextur mit GeoPro |
+| Darstellungsarten | Fläche, Drahtgitter, Isolinien, Pfeile, Falschfarben | HB-A S. 3-25 | Standard |
+| Animation | Momentanwerte am Peak oder Cursor, Zeitabschnitt | HB-A S. 4-23 | Standard; Zeitmodus mit TDD |
+| Schwingungsrichtung | X, Y, Z einzeln oder kombiniert | HB-A S. 3-19 | Standard |
+| Analysator | xy-Diagramm mit Cursorn, Zoom, Kurvenkopplung | HB-A S. 3-10 | Standard; Audio mit Option Audio |
+| Profilschnitte | Daten längs einer Linie | HB-A S. 4-21 | Standard |
+| Messungen koppeln | mehrere Messungen gleichzeitig animieren | HB-A S. 1-21 | Standard |
+
+### Signalprozessor
+
+Tabellenwerkzeug mit Zellbezügen; das Ergebnis geht als `usr`-Datensatz zurück in die Datei (HB-A S. 3-44 bis 3-48). Option SigPro (HB-A S. 1-17).
+
+| Funktion | Kurzbeschreibung | Fundstelle | Option/Lizenz |
+|---|---|---|---|
+| Grundrechenarten und Dateizugriff | +, −, *, /, ^; `CopyVibData`, `LinkVibData` | HB-A S. 3-49 | SigPro |
+| Elementare Funktionen | Re, Im, Abs, Arg, Exp, Log, Sqrt, trigonometrische Funktionen | HB-A S. 3-50 | SigPro |
+| Extraktion und Kombination | `Frame`, `Point`, `Band`, `FrameUnion`, `PointUnion`, `Make3D`, `ReIndex` | HB-A S. 3-50 bis 3-56 | SigPro |
+| Transformation | FFT, IFFT, Integration, Differenziation, Resampling | HB-A S. 3-51 | SigPro |
+| Filter | Tief-, Hoch-, Bandpass, Bandsperre | HB-A S. 3-52 | SigPro |
+| Statistik | Min, Max, Mean, StdDev; über alle Punkte `StatMean` u. a. | HB-A S. 3-53 | SigPro |
+| Spektralschätzung | AP, CP, COH, FRF, H1, H2 aus Zeitdaten | HB-A S. 3-53 | SigPro; Zeitdaten mit TDD |
+| Berechnungsbeispiele | PSD, MAC aus zwei Bändern, Integration im Frequenzbereich | HB-A S. 3-58 | SigPro |
+| Anwendungsbeispiele | komplexes Mittel, Differenzmessung, Wasserkorrektur, Ergänzung mit Beschleunigungsaufnehmern | HB-A S. 3-67 bis 3-78 | SigPro |
+| Weitere | Funktionsassistent, Formeln speichern, neue Scandatei als Träger | HB-A S. 3-60 bis 3-66 | SigPro |
+
+### Peaks, Bänder und Cursor
+
+| Funktion | Kurzbeschreibung | Fundstelle | Option/Lizenz |
+|---|---|---|---|
+| Frequenzbänder | manuell oder per Maus; RMS je Band; speichern und laden | HB-A S. 4-12 | Standard |
+| Automatische Peaksuche | Schwellen für Amplitude, Prominenz, Abstand | HB-A S. 4-15 | Standard |
+| Terzbänder | aus der Bandvorgabe | HB-A S. 4-17 | Standard |
+| Band-Cursor und Peak-Anpassung | Min, Max, RMS; SDOF-Anpassung mit Dämpfung, Q, ζ (nur kleine Dämpfung) | HB-A S. 3-13 | Standard |
+| Harmonischer Cursor | bis 12 Linien, THD | HB-A S. 3-15 | Standard |
+| Differenz-Cursor | Koordinatendifferenz; gedämpfte Sinusanpassung (Zeitsignale) | HB-A S. 3-12 | Standard |
+| Cursor-Modus | beliebige Frequenz des Vollspektrums animieren | HB-A S. 4-19 | Standard |
+| Gemitteltes Spektrum | Mittel der Amplituden aller gültigen Punkte, nicht komplex | HB-A S. 3-67 | Standard |
+| Punktstatus und Aufbereitung | gültig setzen, interpolieren, filtern | HB-A S. 4-1 | Standard |
+| Ausreißer auswählen | Amplituden-, 2D- und 3D-Filter | HB-A S. 4-32 | Standard |
+| Punkte nachbearbeiten | Indizes, Verbindungen, Geometriekomponenten | HB-A S. 4-35 | Standard |
+| Kombinierte Dateien | mehrere 3D-Messungen zusammenführen | HB-A S. 3-35 | Standard; Geometrieimport mit ImpGeo |
+
+### Export, Import und Schnittstellen
+
+| Funktion | Kurzbeschreibung | Fundstelle | Option/Lizenz |
+|---|---|---|---|
+| Speichern | `.svd`, `.pvd`, `.spd`, `.fbd` | HB-A S. 5-11 | Standard |
+| ASCII-Export | je Punkt oder Band eine Textdatei | HB-A S. 5-20 | Standard |
+| UFF-Export | Datensätze 151, 164, 2411, 2412, 55, 58 | HB-A S. 5-21 | Standard |
+| ME’Scope-Export | `.blk`, `.shp`, `.str` | HB-A S. 5-26 | Option ExpME |
+| ATFX-Export | ASAM ODS | HB-A S. 5-29 | Option ExpASAM |
+| STL-Export | Geometrie | HB-A S. 5-32 | Option GeoWorks |
+| WAV-Export | Zeitsignale und Spektren | HB-A S. 5-25 | Standard; Wiedergabe mit Option Audio |
+| Grafik- und Animationsexport | Bilder, GIF, MP4, WMV; Zwischenablage | HB-A S. 5-16 | Standard |
+| Import | UFF, ME’Scope, ATFX als `usr`-Daten | HB-A S. 5-6 | Standard; Geometrie mit ImpGeo |
+| Polytec File Access | Lesezugriff auf `.svd` und `.pvd` (Matlab, Excel) | S11.2, Folie 2 | über Polytec Update, kein Dongle |
+| Basic Engine und Makros | Automatisierung; Bibliothek PolyMathLib (PeakFinder, PeakFit) | HB-A S. 1-18; Basic Engine Manual | Lizenzstatus nicht dokumentiert |
+| Modalparameter (MDOF) | keine Funktion gefunden; Verweis auf Fremdsoftware | TM S. 8-3; HB-A S. 5-21 | Fremdsoftware |
+
+Die Aussage zu MDOF beruht darauf, dass die gelesenen Stellen keine Funktion nennen. Die CHM-Hilfen sind nicht gelesen.
+
+## 4 Offene Punkte
+
+- FE-Modell des Prüflings (Format, Massenmatrix) für die Korrelation V-D (F1).
+- Pegelplanung für die Linearitätsprüfung: Anzahl, Bereich und Größe der Pegel, ein wiederholter Pegel (F2).
+- Zahl der Wiederholmessungen und institutseigene Toleranzen für Vorher/Nachher; eine Wiederholbarkeitsschwelle fehlt in den gelesenen Normabschnitten (F3, F4).
+- Vereinbarkeit einer einmaligen Gegenprobe mit externer Modalsoftware mit dem Projektrahmen (F5).
+- Bedeutung des Kästchens „Inv.“ bei Ref1 (Vorzeichen der Kraft) und Standard-Anregungssignal (F6, F7).
+- PSD-Konvention: Das Signalprozessor-Beispiel im Handbuch weicht um den Faktor 2 mal Fensterbandbreite vom Theory Manual ab. Ein Abgleich am Messrechner steht aus.
