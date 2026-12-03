@@ -86,6 +86,10 @@ Die Steuerung hält bei jedem Fehler und Pausenpunkt an; die Hülle antwortet wi
   Beantwortet ein Rückruf den Pausenpunkt bzw. Fehler selbst, gilt das als Antwort: `warte` wirft
   dann auch bei Politik `ANHALTEN` kein `EntscheidungNoetig`, und derselbe Punkt wird nicht ein
   zweites Mal beantwortet. Antwortet der Rückruf nicht, gilt die Politik.
+  Ein Rückruf läuft je Wartezustand höchstens einmal, auch über mehrere `warte`-Aufrufe (nach
+  `EntscheidungNoetig` ruft ein erneutes `warte` ihn für denselben Pausenpunkt bzw. Fehler nicht noch
+  einmal; die Politik gilt weiter). Antworten außerhalb von `warte` (z. B. `d.bestaetige()` nach
+  `d.offener_pausenpunkt`) zählen ebenfalls als Antwort.
 
 ## 5. Fehlerklassen (alle unter `SkriptFehler`)
 

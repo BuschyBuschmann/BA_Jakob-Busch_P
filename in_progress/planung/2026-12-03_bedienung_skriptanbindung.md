@@ -21,8 +21,8 @@ Quelle der PSV-Angaben: `skript.py`, `sitzung.py`, `ablauf/steuerung.py` und `ge
 
 | Python-Aufruf | Was es tut | Was in PSV passiert |
 |---|---|---|
-| `oeffne(*, messdaten, simulator=None, psv=False, betriebsart=SIMULATOR, konfig=None, synchron=False)` | baut die Sitzung für ein `with`; `messdaten` ist Pflicht, `psv=True` wählt die echte PSV | nichts, noch keine Verbindung |
-| `with ...` (Eintritt) | startet Hintergrund-Threads, verbindet in der Anfangsbetriebsart | mit `betriebsart=SIMULATOR` (Standard) nichts, es verbindet der Simulator. Mit `Betriebsart.NUR_LESEN` oder `TROCKENLAUF` (Import: `from ldv_automation.sitzung import Betriebsart`): Sperre nehmen, Prozessprüfung auf PSV, COM-Objekt `AcquisitionInstance`, `GetApplication(False)`, dann nur lesen: Version, Modus, `SuppressMessagesForAutomation`, `Acquisition.State`, Hardware-Infos, `AvailableBandwidths` (Stufenliste). Keine Änderung. |
+| `oeffne(*, messdaten, simulator=None, psv=False, betriebsart=None, konfig=None, synchron=False)` | baut die Sitzung für ein `with`; `messdaten` ist Pflicht, `psv=True` wählt die echte PSV; bei `psv=True` ist `betriebsart` Pflicht (ohne Angabe `ValueError`), ohne `psv` gilt `SIMULATOR` | nichts, noch keine Verbindung |
+| `with ...` (Eintritt) | startet Hintergrund-Threads, verbindet in der Anfangsbetriebsart | mit `betriebsart=SIMULATOR` (Standard nur ohne `psv`) nichts, es verbindet der Simulator. Mit `Betriebsart.NUR_LESEN` oder `TROCKENLAUF` (Import: `from ldv_automation.sitzung import Betriebsart`): Sperre nehmen, Prozessprüfung auf PSV, COM-Objekt `AcquisitionInstance`, `GetApplication(False)`, dann nur lesen: Version, Modus, `SuppressMessagesForAutomation`, `Acquisition.State`, Hardware-Infos, `AvailableBandwidths` (Stufenliste). Keine Änderung. |
 | `with ...` (Austritt) | bricht einen laufenden Durchgang ab, trennt, gibt die Sperre frei | gibt die COM-Verbindung frei, PSV bleibt offen, es wird nichts gestoppt. Gelingt das nicht, bleibt die Sperre verwaist (siehe Meldungen). |
 | `s.parameter` | Katalog der änderbaren Parameter (siehe unten) | nichts |
 
@@ -142,6 +142,8 @@ while True:
 ```
 
 `EntscheidungNoetig` kommt wie `oeffne` aus `ldv_automation.skript`. Strg+C in `warte` bricht den Durchgang ab.
+
+Rückrufe: `warte(bei_pausenpunkt=..., bei_fehler=...)` ruft sie vor der Politik auf. Antwortet ein Rückruf selbst (`d.bestaetige()`, `d.wiederhole()`, `d.ueberspringe()`, `d.brich_ab()`), gilt das als Antwort: kein `EntscheidungNoetig`, keine zweite Antwort durch die Politik. Antwortet er nicht, gilt die Politik. Ein Rückruf läuft je Wartezustand höchstens einmal, auch über mehrere `warte`-Aufrufe. Antworten außerhalb von `warte` zählen ebenfalls.
 
 # Häufige Meldungen
 

@@ -412,6 +412,9 @@ class Durchgang:
         # Thread-Betrieb steht der Zustand noch, bis die Steuerung den Befehl verarbeitet hat;
         # ohne diesen Merker würde jede Warte-Runde denselben Befehl erneut senden.
         self._gesendet_bei: int | None = None
+        # Zählerstand, bei dem der Rückruf zuletzt gelaufen ist: je Wartezustand höchstens einmal,
+        # auch über mehrere ``warte``-Aufrufe (z. B. nach ``EntscheidungNoetig``).
+        self._rueckruf_bei: int | None = None
 
     @property
     def bild(self) -> Zustandsbild:
@@ -451,31 +454,33 @@ class Durchgang:
 
     def brich_ab(self) -> None:
         """Durchgang abbrechen (laufende eigene Messung wird gestoppt)."""
-        self._huelle.sitzung.brich_ab()
-        self._merke_antwort()
+        self._antworte(lambda: self._huelle.sitzung.brich_ab())
 
     def bestaetige(self) -> None:
         """Erreichten Pausenpunkt bestätigen."""
-        self._huelle.sitzung.bestaetige()
-        self._merke_antwort()
+        self._antworte(lambda: self._huelle.sitzung.bestaetige())
 
     def wiederhole(self) -> None:
         """Fehlgeschlagene Messung wiederholen (zählt nicht auf ``max_wiederholungen``)."""
-        self._huelle.sitzung.entscheide(Fehlerentscheidung.WIEDERHOLEN)
-        self._merke_antwort()
+        self._antworte(lambda: self._huelle.sitzung.entscheide(Fehlerentscheidung.WIEDERHOLEN))
 
     def ueberspringe(self) -> None:
         """Fehlgeschlagene Messung überspringen."""
-        self._huelle.sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
-        self._merke_antwort()
+        self._antworte(lambda: self._huelle.sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN))
 
-    def _merke_antwort(self) -> None:
-        """Merkt, dass für den jetzigen Wartezustand eine Antwort gesendet wurde.
+    def _antworte(self, senden: Callable[[], None]) -> None:
+        """Sendet eine Antwort auf einen Wartezustand und merkt sie.
 
         Gilt für Antworten der Politik und für solche, die ein Rückruf oder das Skript selbst
-        über die Live-Eingriffe sendet (nur nach erfolgreichem Senden; bei ``ValueError`` bleibt
-        der Merker unverändert).
+        über die Live-Eingriffe sendet (der Merker wird nur nach erfolgreichem Senden gesetzt;
+        bei ``ValueError`` bleibt er unverändert). Vor dem Senden werden die anstehenden
+        Ereignisse gezählt (``_ziehe_vor``): Antwortet das Skript außerhalb von :meth:`warte`,
+        bevor dieses das Wartereignis abgeholt hat, wäre der Zählerstand sonst veraltet und die
+        Antwort würde später nicht als ausstehend erkannt (Doppelantwort bzw.
+        ``EntscheidungNoetig`` trotz Antwort).
         """
+        self._huelle._ziehe_vor()
+        senden()
         self._gesendet_bei = self._huelle._zustandswechsel
 
     # --- Warten -------------------------------------------------------------------------------
@@ -500,7 +505,9 @@ class Durchgang:
             :meth:`bestaetige` oder :meth:`brich_ab` aufrufen. Eine solche Antwort gilt als
             Antwort (auch im Thread-Betrieb, in dem der Zustand erst später wechselt): Es wird
             weder ``politik.pausenpunkt`` angewandt noch derselbe Pausenpunkt ein zweites Mal
-            beantwortet. Wartet der Durchgang danach noch ohne Antwort, gilt die Politik.
+            beantwortet. Wartet der Durchgang danach noch ohne Antwort, gilt die Politik. Der
+            Rückruf läuft je Wartezustand höchstens einmal, auch über mehrere ``warte``-Aufrufe
+            (z. B. nach :class:`EntscheidungNoetig`).
         bei_fehler : callable, optional
             Wird bei einer Fehlerentscheidung aufgerufen; darf :meth:`wiederhole`,
             :meth:`ueberspringe` oder :meth:`brich_ab` aufrufen. Eine solche Antwort gilt als
@@ -588,8 +595,9 @@ class Durchgang:
         if self._antwort_ausstehend():  # schon beantwortet, Steuerung hat es noch nicht verarbeitet
             return
         anlass = _anlass_pausenpunkt(bild)
-        if rueckruf is not None:
+        if rueckruf is not None and self._rueckruf_bei != self._huelle._zustandswechsel:
             rueckruf(anlass)
+            self._rueckruf_bei = self._huelle._zustandswechsel
             self._huelle._treibe()
             if (
                 sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_BESTAETIGUNG
@@ -606,8 +614,9 @@ class Durchgang:
         if self._antwort_ausstehend():  # schon beantwortet, Steuerung hat es noch nicht verarbeitet
             return
         anlass = _anlass_fehler(bild)
-        if rueckruf is not None:
+        if rueckruf is not None and self._rueckruf_bei != self._huelle._zustandswechsel:
             rueckruf(anlass)
+            self._rueckruf_bei = self._huelle._zustandswechsel
             self._huelle._treibe()
             if (
                 sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
@@ -722,6 +731,7 @@ class SkriptSitzung:
         self._verwerfungen: list[str] = []
         self._offen = False
         self._ereignisse_log: list[SitzungsEreignis] = []
+        self._vorgezogen: list[SitzungsEreignis] = []  # gezählt, noch nicht an ``warte`` geliefert
         self._geschlossen = False
         self._zustandswechsel = 0  # gezählte ``durchgang_zustand``-Ereignisse (siehe Durchgang)
 
@@ -826,8 +836,13 @@ class SkriptSitzung:
         if self._synchron:
             self.sitzung.verarbeite()
 
-    def _ziehe(self) -> list[SitzungsEreignis]:
-        """Holt die Ereignisse (einziger Verbraucher) und merkt Verwerfungen und Fehler."""
+    def _ziehe_vor(self) -> None:
+        """Holt anstehende Ereignisse und zählt sie, ohne sie dem Aufrufer von ``warte`` zu nehmen.
+
+        Sie liegen in ``_vorgezogen``; das nächste :meth:`_ziehe` liefert sie zuerst (also auch an
+        ``bei_ereignis``). So bleibt der Zählerstand ``_zustandswechsel`` aktuell, wenn das Skript
+        außerhalb von ``warte`` antwortet.
+        """
         ereignisse = self.sitzung.hole_ereignisse()
         for e in ereignisse:
             if e.art == "befehl_verworfen":
@@ -836,6 +851,13 @@ class SkriptSitzung:
                 self._zustandswechsel += 1
         self._ereignisse_log.extend(ereignisse)
         del self._ereignisse_log[:-200]  # nur die letzten für Fehlermeldungen
+        self._vorgezogen.extend(ereignisse)
+
+    def _ziehe(self) -> list[SitzungsEreignis]:
+        """Holt die Ereignisse (einziger Verbraucher) und merkt Verwerfungen und Fehler."""
+        self._ziehe_vor()
+        ereignisse = self._vorgezogen
+        self._vorgezogen = []
         return ereignisse
 
     def _warte_bis(

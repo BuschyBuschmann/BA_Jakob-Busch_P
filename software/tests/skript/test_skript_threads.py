@@ -275,3 +275,64 @@ def test_threads_politik_wiederholen_und_rueckruf_wiederhole_zaehlt_eine_antwort
     assert bericht.vollstaendig
     assert texte.count("Fehlerentscheidung") == 1  # nur die Antwort des Rückrufs
     assert not any("verworfen" in t for t in texte)
+
+
+# --- Antwort vor dem ersten warte (KB-3, M-1): Wartereignis noch nicht abgeholt ------------------
+
+
+def test_threads_antwort_vor_dem_ersten_warte_zaehlt_bei_anhalten(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path)
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        s.pausenpunkt("Umsetzen")
+        s.messung("M2", set_datei(tmp_path))
+        d = s.starte_messung()  # Standardpolitik ANHALTEN
+        _warte_auf(lambda: d.offener_pausenpunkt is not None)  # ohne warte() abgeholt
+        d.bestaetige()  # das Skript antwortet selbst, außerhalb von warte
+        gesehen: list[SitzungsEreignis] = []
+        bericht = d.warte(bei_ereignis=gesehen.append, timeout_s=30)  # kein EntscheidungNoetig
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert bericht.vollstaendig and len(bericht.messdateien) == 2
+    assert not any("verworfen" in t for t in texte)
+    # früh gezählte Ereignisse gehen trotzdem an bei_ereignis
+    assert any(e.text.startswith("Pausenpunkt erreicht") for e in gesehen)
+
+
+def test_threads_antwort_vor_dem_ersten_warte_zaehlt_bei_bestaetigen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path)
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        s.pausenpunkt("Erster")
+        s.messung("M2", set_datei(tmp_path))
+        s.pausenpunkt("Zweiter")
+        s.messung("M3", set_datei(tmp_path))
+        d = s.starte_messung(politik=Politik(pausenpunkt=PausenPolitik.BESTAETIGEN))
+        _warte_auf(lambda: d.offener_pausenpunkt is not None)
+        d.bestaetige()  # den ersten Punkt beantwortet das Skript, den zweiten die Politik
+        bericht = d.warte(timeout_s=30)
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert bericht.vollstaendig and len(bericht.messdateien) == 3
+    assert not any("verworfen" in t for t in texte)  # keine Doppelantwort
+
+
+def test_threads_antwort_vor_dem_ersten_warte_zaehlt_beim_fehler(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        s.messung("M2", set_datei(tmp_path))
+        d = s.starte_messung()  # ANHALTEN
+        _warte_auf(lambda: d.offener_fehler is not None)
+        d.ueberspringe()
+        bericht = d.warte(timeout_s=30)
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert dict(bericht.zusammenfassung) == {"fertig": 1, "fehler": 1, "uebersprungen": 1}
+    assert not any("verworfen" in t for t in texte)

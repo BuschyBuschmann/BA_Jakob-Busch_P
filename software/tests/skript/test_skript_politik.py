@@ -261,6 +261,43 @@ def test_rueckruf_ohne_antwort_bei_fehler_laesst_die_politik_gelten(tmp_path: Pa
         assert d.warte().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
 
 
+def test_rueckruf_laeuft_je_wartezustand_hoechstens_einmal_auch_ueber_mehrere_warte(
+    tmp_path: Path,
+) -> None:
+    with oeffne_sync(tmp_path) as s:
+        s.messung("M1", set_datei(tmp_path))
+        s.pausenpunkt("Erster")
+        s.pausenpunkt("Zweiter")
+        d = s.starte_messung()  # ANHALTEN
+        gesehen: list[str] = []
+        for _ in range(2):  # zweimal warten, ohne zu antworten: derselbe Wartezustand
+            with pytest.raises(EntscheidungNoetig):
+                d.warte(bei_pausenpunkt=lambda a: gesehen.append(a.text))
+        assert gesehen == ["Erster"]  # Rückruf nicht erneut für denselben Wartezustand
+        d.bestaetige()
+        with pytest.raises(EntscheidungNoetig) as fehler:
+            d.warte(bei_pausenpunkt=lambda a: gesehen.append(a.text))
+        assert fehler.value.info.text == "Zweiter"
+        assert gesehen == ["Erster", "Zweiter"]  # neuer Wartezustand: Rückruf läuft wieder
+        d.bestaetige()
+        assert d.warte().vollstaendig
+
+
+def test_fehler_rueckruf_laeuft_je_wartezustand_hoechstens_einmal(tmp_path: Path) -> None:
+    huelle, _, _ = an_sync(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    with huelle as s:
+        _zwei_messungen(s, tmp_path)
+        d = s.starte_messung()  # ANHALTEN
+        gesehen: list[Anlass] = []
+        for _ in range(2):
+            with pytest.raises(EntscheidungNoetig):
+                d.warte(bei_fehler=gesehen.append)
+        assert len(gesehen) == 1
+        d.ueberspringe()
+        assert d.warte(bei_fehler=gesehen.append).ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+        assert len(gesehen) == 1  # kein weiterer Fehler, kein weiterer Rückruf
+
+
 def test_bei_ereignis_bekommt_die_ereignisse(tmp_path: Path) -> None:
     with oeffne_sync(tmp_path) as s:
         s.messung("M1", set_datei(tmp_path))
