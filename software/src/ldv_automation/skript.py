@@ -452,18 +452,31 @@ class Durchgang:
     def brich_ab(self) -> None:
         """Durchgang abbrechen (laufende eigene Messung wird gestoppt)."""
         self._huelle.sitzung.brich_ab()
+        self._merke_antwort()
 
     def bestaetige(self) -> None:
         """Erreichten Pausenpunkt bestätigen."""
         self._huelle.sitzung.bestaetige()
+        self._merke_antwort()
 
     def wiederhole(self) -> None:
         """Fehlgeschlagene Messung wiederholen (zählt nicht auf ``max_wiederholungen``)."""
         self._huelle.sitzung.entscheide(Fehlerentscheidung.WIEDERHOLEN)
+        self._merke_antwort()
 
     def ueberspringe(self) -> None:
         """Fehlgeschlagene Messung überspringen."""
         self._huelle.sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
+        self._merke_antwort()
+
+    def _merke_antwort(self) -> None:
+        """Merkt, dass für den jetzigen Wartezustand eine Antwort gesendet wurde.
+
+        Gilt für Antworten der Politik und für solche, die ein Rückruf oder das Skript selbst
+        über die Live-Eingriffe sendet (nur nach erfolgreichem Senden; bei ``ValueError`` bleibt
+        der Merker unverändert).
+        """
+        self._gesendet_bei = self._huelle._zustandswechsel
 
     # --- Warten -------------------------------------------------------------------------------
 
@@ -484,12 +497,15 @@ class Durchgang:
             Wird für jedes Ereignis der Sitzung aufgerufen (Fortschritt, Zustandswechsel, …).
         bei_pausenpunkt : callable, optional
             Wird aufgerufen, wenn ein Pausenpunkt erreicht ist; darf selbst
-            :meth:`bestaetige` oder :meth:`brich_ab` aufrufen. Wartet der Durchgang danach noch,
-            gilt ``politik.pausenpunkt``.
+            :meth:`bestaetige` oder :meth:`brich_ab` aufrufen. Eine solche Antwort gilt als
+            Antwort (auch im Thread-Betrieb, in dem der Zustand erst später wechselt): Es wird
+            weder ``politik.pausenpunkt`` angewandt noch derselbe Pausenpunkt ein zweites Mal
+            beantwortet. Wartet der Durchgang danach noch ohne Antwort, gilt die Politik.
         bei_fehler : callable, optional
             Wird bei einer Fehlerentscheidung aufgerufen; darf :meth:`wiederhole`,
-            :meth:`ueberspringe` oder :meth:`brich_ab` aufrufen. Wartet der Durchgang danach
-            noch, gilt ``politik.fehler``.
+            :meth:`ueberspringe` oder :meth:`brich_ab` aufrufen. Eine solche Antwort gilt als
+            Antwort (wie bei ``bei_pausenpunkt``). Wartet der Durchgang danach noch ohne
+            Antwort, gilt ``politik.fehler``.
         timeout_s : float, optional
             Höchstdauer in s (Zeit der Hülle-Uhr); ``None``: ohne Grenze (Strg+C bricht ab).
         streng : bool
@@ -569,34 +585,38 @@ class Durchgang:
 
     def _pausenpunkt(self, bild: Zustandsbild, rueckruf: Callable[[Anlass], None] | None) -> None:
         sitzung = self._huelle.sitzung
+        if self._antwort_ausstehend():  # schon beantwortet, Steuerung hat es noch nicht verarbeitet
+            return
         anlass = _anlass_pausenpunkt(bild)
         if rueckruf is not None:
             rueckruf(anlass)
             self._huelle._treibe()
-            if sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_BESTAETIGUNG:
+            if (
+                sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_BESTAETIGUNG
+                or self._antwort_ausstehend()  # der Rückruf hat selbst geantwortet
+            ):
                 return
         if self.politik.pausenpunkt is PausenPolitik.BESTAETIGEN:
-            if not self._antwort_ausstehend():
-                sitzung.bestaetige()
-                self._gesendet_bei = self._huelle._zustandswechsel
+            self.bestaetige()  # merkt die Antwort (siehe oben: keine zweite für denselben Punkt)
             return
         raise EntscheidungNoetig(anlass, self)
 
     def _fehler(self, bild: Zustandsbild, rueckruf: Callable[[Anlass], None] | None) -> None:
         sitzung = self._huelle.sitzung
+        if self._antwort_ausstehend():  # schon beantwortet, Steuerung hat es noch nicht verarbeitet
+            return
         anlass = _anlass_fehler(bild)
         if rueckruf is not None:
             rueckruf(anlass)
             self._huelle._treibe()
-            if sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG:
+            if (
+                sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
+                or self._antwort_ausstehend()  # der Rückruf hat selbst geantwortet
+            ):
                 return
         politik = self.politik.fehler
         if politik is FehlerPolitik.ANHALTEN:
             raise EntscheidungNoetig(anlass, self)
-        if (
-            self._antwort_ausstehend()
-        ):  # Antwort schon gesendet, Steuerung hat sie noch nicht verarbeitet
-            return
         if politik is FehlerPolitik.UEBERSPRINGEN:
             sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
         elif politik is FehlerPolitik.WIEDERHOLEN and anlass.eintrag_id is not None:
@@ -1182,7 +1202,7 @@ def oeffne(
     messdaten: Path,
     simulator: bool | None = None,
     psv: bool = False,
-    betriebsart: Betriebsart = Betriebsart.SIMULATOR,
+    betriebsart: Betriebsart | None = None,
     konfig: Path | MessrechnerKonfig | None = None,
     synchron: bool = False,
     uhr: Uhr | None = None,
@@ -1200,8 +1220,11 @@ def oeffne(
     psv : bool
         ``True``: NUR_LESEN, TROCKENLAUF und MESSEN über COM an der echten PSV (nur unter
         Windows mit pywin32). Das Skript startet PSV nie selbst. Messen bleibt gesperrt.
-    betriebsart : Betriebsart
-        Anfangsbetriebsart (nicht ``MESSEN``).
+    betriebsart : Betriebsart, optional
+        Anfangsbetriebsart (nicht ``MESSEN``). Standard bei ``simulator=True``: ``SIMULATOR``.
+        Bei ``psv=True`` **Pflicht** (z. B. ``Betriebsart.NUR_LESEN``): Ohne Angabe würde das
+        ``with`` im Simulator ohne Betriebssperre starten und erst beim ersten Durchgang mit der
+        PSV verbinden; deshalb ``ValueError``.
     konfig : pathlib.Path or MessrechnerKonfig, optional
         Konfigurationsdatei des Messrechners (JSON) bzw. geladene Konfiguration.
     synchron : bool
@@ -1222,7 +1245,8 @@ def oeffne(
     Raises
     ------
     ValueError
-        Bei widersprüchlichen ``simulator``/``psv`` oder ungeeignetem Messdaten-Ordner.
+        Bei widersprüchlichen ``simulator``/``psv``, bei ``psv=True`` ohne ``betriebsart`` oder
+        ungeeignetem Messdaten-Ordner.
     ldv_automation.konfig.KonfigFehler
         Bei ungültiger Konfigurationsdatei.
     """
@@ -1233,6 +1257,14 @@ def oeffne(
             "oeffne: genau eines von simulator und psv muss True sein "
             f"(simulator={simulator}, psv={psv})"
         )
+    if betriebsart is None:
+        if psv:
+            raise ValueError(
+                "oeffne: bei psv=True muss betriebsart angegeben werden, z. B. "
+                "betriebsart=Betriebsart.NUR_LESEN (Import: from ldv_automation.sitzung import "
+                "Betriebsart); ohne Angabe würde das with im Simulator starten."
+            )
+        betriebsart = Betriebsart.SIMULATOR
     if isinstance(konfig, Path):
         konf = lade_konfig(konfig)
     else:

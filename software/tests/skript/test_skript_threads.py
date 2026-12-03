@@ -9,10 +9,13 @@ import pytest
 from skript_hilfen import GIT, Fabrik, messdaten, set_datei, sperrdatei
 
 from ldv_automation.ablauf.steuerung import AblaufKonfiguration, DurchgangErgebnis, DurchgangZustand
-from ldv_automation.geraet.simulator import SimulatorKonfiguration
+from ldv_automation.geraet.simulator import SimulatorKonfiguration, StartFehler
 from ldv_automation.sitzung import Sitzung, SitzungsEreignis
 from ldv_automation.skript import (
+    Anlass,
+    Durchgang,
     DurchgangFehlgeschlagen,
+    FehlerPolitik,
     GeraetBelegt,
     PausenPolitik,
     Politik,
@@ -27,8 +30,10 @@ SCHNELL = SimulatorKonfiguration(punkte_anzahl=2, punktdauer_s=0.05)
 LANGSAM = SimulatorKonfiguration(punkte_anzahl=2, punktdauer_s=0.6)
 
 
-def _huelle(tmp_path: Path, konfiguration: SimulatorKonfiguration = SCHNELL):  # type: ignore[no-untyped-def]
-    fabrik = Fabrik(None, konfiguration=konfiguration)  # Echtzeit
+def _huelle(  # type: ignore[no-untyped-def]
+    tmp_path: Path, konfiguration: SimulatorKonfiguration = SCHNELL, **sim: object
+):
+    fabrik = Fabrik(None, konfiguration=konfiguration, **sim)  # Echtzeit
     sitzung = Sitzung(
         geraete_fabrik=fabrik,
         build_info=GIT,
@@ -159,3 +164,114 @@ def test_durchgang_fehlgeschlagen_beim_beenden_waehrend_der_laufzeit(tmp_path: P
         with pytest.raises(DurchgangFehlgeschlagen) as fehler:
             d.warte(timeout_s=20)
         assert fehler.value.bericht.ergebnis is DurchgangErgebnis.ABGEBROCHEN
+
+
+# --- Rückruf beantwortet selbst (KB-1, Befund 03.12.): gilt als Antwort, keine Duplikate ---------
+
+
+def _langsam(sitzung: Sitzung, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Die Steuerung verarbeitet Befehle verzögert: viele Warte-Runden vor dem Zustandswechsel."""
+    steuerung = sitzung.steuerung
+    original = steuerung._verarbeite
+
+    def langsam(befehl: object) -> None:
+        time.sleep(0.15)
+        original(befehl)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(steuerung, "_verarbeite", langsam)
+
+
+def test_threads_rueckruf_bestaetigt_pausenpunkt_selbst_ohne_entscheidung_noetig(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path)
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        s.pausenpunkt("Umsetzen")
+        s.messung("M2", set_datei(tmp_path))
+        d = s.starte_messung()  # Standardpolitik: ANHALTEN
+        aufrufe: list[str] = []
+
+        def bestaetigen(anlass: Anlass) -> None:
+            aufrufe.append(anlass.text)
+            d.bestaetige()
+
+        bericht = d.warte(bei_pausenpunkt=bestaetigen, timeout_s=20)
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert bericht.vollstaendig and len(bericht.messdateien) == 2
+    assert aufrufe == ["Umsetzen"]  # Rückruf nur einmal, trotz vieler Warte-Runden
+    assert not any("verworfen" in t for t in texte)  # kein Duplikat
+
+
+def test_threads_rueckruf_bestaetigt_bei_politik_bestaetigen_ohne_duplikat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path)
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        s.pausenpunkt("Umsetzen")
+        s.messung("M2", set_datei(tmp_path))
+        s.pausenpunkt("Zweiter")  # ein zweiter Punkt: ein Duplikat würde ihn überspringen
+        s.messung("M3", set_datei(tmp_path))
+        d = s.starte_messung(politik=Politik(pausenpunkt=PausenPolitik.BESTAETIGEN))
+        bericht = d.warte(bei_pausenpunkt=lambda _a: d.bestaetige(), timeout_s=30)
+        erreicht = [e.text for e in huelle._ereignisse_log if e.text.startswith("Pausenpunkt")]
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert bericht.vollstaendig and len(bericht.messdateien) == 3
+    assert not any("verworfen" in t for t in texte)
+    # beide Punkte erreicht, keiner durch ein Duplikat übergangen
+    assert len(erreicht) == 2, erreicht
+
+
+def test_threads_rueckruf_beantwortet_fehler_selbst_ohne_entscheidung_noetig(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        s.messung("M2", set_datei(tmp_path))
+        d = s.starte_messung()  # Standardpolitik: ANHALTEN
+        aufrufe: list[str] = []
+
+        def ueberspringen(anlass: Anlass) -> None:
+            aufrufe.append(anlass.name or "")
+            d.ueberspringe()
+
+        bericht = d.warte(bei_fehler=ueberspringen, timeout_s=30)
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert aufrufe == ["M1"]
+    assert dict(bericht.zusammenfassung) == {"fertig": 1, "fehler": 1, "uebersprungen": 1}
+    assert not any("verworfen" in t for t in texte)
+
+
+def test_threads_rueckruf_bricht_bei_fehler_selbst_ab(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        d: Durchgang = s.starte_messung()
+        with pytest.raises(DurchgangFehlgeschlagen) as fehler:
+            d.warte(bei_fehler=lambda _a: d.brich_ab(), timeout_s=30)
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert fehler.value.bericht.ergebnis is DurchgangErgebnis.ABGEBROCHEN
+    assert not any("verworfen" in t for t in texte)
+
+
+def test_threads_politik_wiederholen_und_rueckruf_wiederhole_zaehlt_eine_antwort(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    huelle, sitzung = _huelle(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    _langsam(sitzung, monkeypatch)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        d = s.starte_messung(politik=Politik(fehler=FehlerPolitik.ABBRECHEN))
+        bericht = d.warte(bei_fehler=lambda _a: d.wiederhole(), timeout_s=30)
+        texte = [e.text for e in huelle._ereignisse_log]
+    assert bericht.vollstaendig
+    assert texte.count("Fehlerentscheidung") == 1  # nur die Antwort des Rückrufs
+    assert not any("verworfen" in t for t in texte)

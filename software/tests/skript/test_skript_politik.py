@@ -210,6 +210,57 @@ def test_pausenpunkt_rueckruf_bestaetigt_oder_bricht_ab(tmp_path: Path) -> None:
         assert fehler.value.bericht.ergebnis is DurchgangErgebnis.ABGEBROCHEN
 
 
+def test_pausenpunkt_rueckruf_bestaetigt_bei_politik_bestaetigen_nur_einmal(tmp_path: Path) -> None:
+    with oeffne_sync(tmp_path) as s:
+        _mit_pausenpunkt(s, tmp_path)
+        d = s.starte_messung(politik=Politik(pausenpunkt=PausenPolitik.BESTAETIGEN))
+        aufrufe: list[str] = []
+
+        def bestaetigen(anlass: Anlass) -> None:
+            aufrufe.append(anlass.text)
+            d.bestaetige()
+
+        assert d.warte(bei_pausenpunkt=bestaetigen).vollstaendig
+    assert aufrufe == ["Sensorkopf umsetzen"]
+
+
+def test_fehler_rueckruf_beantwortet_selbst_ohne_entscheidung_noetig(tmp_path: Path) -> None:
+    huelle, _, _ = an_sync(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    with huelle as s:
+        _zwei_messungen(s, tmp_path)
+        d = s.starte_messung()  # Standardpolitik ANHALTEN
+        bericht = d.warte(bei_fehler=lambda _a: d.wiederhole())
+        assert bericht.vollstaendig and dict(bericht.zusammenfassung) == {"fertig": 2}
+        s.zuruecksetzen()
+        d2 = s.starte_messung()
+        bericht2 = d2.warte(bei_fehler=lambda _a: d2.ueberspringe())
+        assert bericht2.ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+        assert dict(bericht2.zusammenfassung) == {"fertig": 2}  # Vorgang 1 gelingt ohne Fehler
+
+
+def test_fehler_rueckruf_bricht_selbst_ab(tmp_path: Path) -> None:
+    huelle, _, _ = an_sync(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    with huelle as s:
+        _zwei_messungen(s, tmp_path)
+        d = s.starte_messung()
+        with pytest.raises(DurchgangFehlgeschlagen) as fehler:
+            d.warte(bei_fehler=lambda _a: d.brich_ab())
+        assert fehler.value.bericht.ergebnis is DurchgangErgebnis.ABGEBROCHEN
+
+
+def test_rueckruf_ohne_antwort_bei_fehler_laesst_die_politik_gelten(tmp_path: Path) -> None:
+    huelle, _, _ = an_sync(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    with huelle as s:
+        _zwei_messungen(s, tmp_path)
+        d = s.starte_messung()
+        gesehen: list[Anlass] = []
+        with pytest.raises(EntscheidungNoetig):
+            d.warte(bei_fehler=gesehen.append)
+        assert len(gesehen) == 1
+        d.ueberspringe()
+        assert d.warte().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+
+
 def test_bei_ereignis_bekommt_die_ereignisse(tmp_path: Path) -> None:
     with oeffne_sync(tmp_path) as s:
         s.messung("M1", set_datei(tmp_path))

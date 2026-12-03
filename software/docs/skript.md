@@ -18,10 +18,12 @@ with oeffne(messdaten=Path("D:/Messdaten")) as s:  # verbindet; Ende: abbrechen,
     bericht = s.trockenlauf(politik=Politik(pausenpunkt=PausenPolitik.BESTAETIGEN))
 ```
 
-`oeffne(*, messdaten, simulator=None, psv=False, betriebsart=SIMULATOR, konfig=None,
+`oeffne(*, messdaten, simulator=None, psv=False, betriebsart=None, konfig=None,
 synchron=False, uhr=None)`: `messdaten` ist Pflicht (kein stiller Standard; gleiche Regeln wie in der
 Oberfläche). Standard ist der Simulator; `psv=True` nutzt die echte PSV über COM (nur Windows mit
-pywin32, das Skript startet PSV nie selbst). `konfig` ist die JSON-Konfiguration des Messrechners.
+pywin32, das Skript startet PSV nie selbst). Bei `psv=True` ist `betriebsart` **Pflicht**
+(z. B. `Betriebsart.NUR_LESEN`); ohne Angabe wirft `oeffne` `ValueError`, damit das `with` nicht
+unbemerkt im Simulator ohne Betriebssperre startet. Ohne `psv` ist der Standard `SIMULATOR`. `konfig` ist die JSON-Konfiguration des Messrechners.
 `an(sitzung, ...)` hüllt eine vorhandene `Sitzung` ein und ist (vor allem mit `simulator=True`)
 eine **reine Testhilfe**, nicht der normale Einstieg; Skripte benutzen `oeffne(...)`. Auf die
 umhüllte Sitzung (`s.sitzung`) greift ein Skript **nicht** zu (siehe Abschnitt 8). Beim Betreten laufen Geräte- und
@@ -81,6 +83,9 @@ Die Steuerung hält bei jedem Fehler und Pausenpunkt an; die Hülle antwortet wi
 * Die Rückrufe `bei_fehler(anlass)` und `bei_pausenpunkt(anlass)` gehen der Politik vor und
   dürfen `d.wiederhole()`, `d.ueberspringe()`, `d.bestaetige()`, `d.brich_ab()` aufrufen. Weitere
   Live-Eingriffe: `d.pausiere()`, `d.setze_fort()`. Strg+C in `warte` bricht den Durchgang ab.
+  Beantwortet ein Rückruf den Pausenpunkt bzw. Fehler selbst, gilt das als Antwort: `warte` wirft
+  dann auch bei Politik `ANHALTEN` kein `EntscheidungNoetig`, und derselbe Punkt wird nicht ein
+  zweites Mal beantwortet. Antwortet der Rückruf nicht, gilt die Politik.
 
 ## 5. Fehlerklassen (alle unter `SkriptFehler`)
 

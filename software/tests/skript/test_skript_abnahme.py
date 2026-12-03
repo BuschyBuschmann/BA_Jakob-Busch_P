@@ -226,9 +226,33 @@ def test_oeffne_prueft_die_argumente(tmp_path: Path) -> None:
     assert simulator_standard(tmp_path)
 
 
+def test_oeffne_psv_verlangt_ausdruecklich_eine_betriebsart(tmp_path: Path) -> None:
+    daten = messdaten(tmp_path)
+    with pytest.raises(ValueError, match="bei psv=True muss betriebsart angegeben werden") as f:
+        skript.oeffne(messdaten=daten, psv=True, sperrdatei=sperrdatei(tmp_path))
+    assert "NUR_LESEN" in str(f.value)
+    with pytest.raises(ValueError, match="betriebsart angegeben"):
+        skript.oeffne(messdaten=daten, simulator=False, psv=True, sperrdatei=sperrdatei(tmp_path))
+    # ausdrücklich angegeben: erlaubt (auch SIMULATOR, wie bisher)
+    for art in (Betriebsart.NUR_LESEN, Betriebsart.TROCKENLAUF, Betriebsart.SIMULATOR):
+        s = skript.oeffne(
+            messdaten=daten, psv=True, betriebsart=art, sperrdatei=sperrdatei(tmp_path)
+        )
+        assert s._echtes_geraet and s.sitzung.betriebsart is art
+    # Simulator: Standard bleibt SIMULATOR, auch mit simulator=True ausdrücklich
+    for kwargs in ({}, {"simulator": True}):
+        s = skript.oeffne(messdaten=daten, sperrdatei=sperrdatei(tmp_path), **kwargs)  # type: ignore[arg-type]
+        assert not s._echtes_geraet and s.sitzung.betriebsart is Betriebsart.SIMULATOR
+
+
 def simulator_standard(tmp_path: Path) -> bool:
     """``psv=True`` ohne Angabe von ``simulator`` heißt: nicht der Simulator."""
-    s = skript.oeffne(messdaten=messdaten(tmp_path), psv=True, sperrdatei=sperrdatei(tmp_path))
+    s = skript.oeffne(
+        messdaten=messdaten(tmp_path),
+        psv=True,
+        betriebsart=Betriebsart.NUR_LESEN,
+        sperrdatei=sperrdatei(tmp_path),
+    )
     return s._echtes_geraet
 
 
@@ -306,7 +330,7 @@ def test_com_fabrik_der_huelle_bekommt_den_messdaten_ordner(
         pass
 
     monkeypatch.setattr(pb, "Pywin32Bindung", Attrappe)  # kein pywin32 nötig
-    huelle = oeffne_sync(tmp_path, psv=True)
+    huelle = oeffne_sync(tmp_path, psv=True, betriebsart=Betriebsart.NUR_LESEN)
     geraet = huelle.sitzung._fabrik(Betriebsart.TROCKENLAUF)
     assert isinstance(geraet, PsvComGeraet)
     assert geraet._konf.messdaten_wurzel == str(messdaten(tmp_path))
