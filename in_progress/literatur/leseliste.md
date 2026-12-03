@@ -292,3 +292,15 @@ Siehe Abschnitt 5 der Notiz `2026-12-02_AW-R1_auswertungen-industrie-vorschlaege
 - **goege2005linearity**, **goege2003nonlinear**, **gloth2004swept**, **goege2007fast**, **boeswald2006review**, **volkmar2025ama**: nur Katalogeintrag und Kurzfassung gelesen; Volltext für `goege2005linearity` (Priorität A) und `goege2003nonlinear` (B) weiter benötigt; `volkmar2025ama` hat ein frei abrufbares PDF auf elib.dlr.de (Priorität C, 138 Seiten).
 - **siemenstestlabvalidation** ist als Seitentext gelesen (Herstellerangabe).
 - Offen aus AW-R1: ECSS-E-ST-10-03C (`ecss2012testing`, `ecss2022testing`) auf Vorher/Nachher-Kriterien prüfen (Priorität B).
+
+## Nachtrag AW-R3 (2026-12-03): Beschaffung durch den Nutzer
+
+Details und Begründung: `2026-12-03_AW-R3_volltexte.md`. Ein frei und legal zugänglicher Volltext war über die freigegebenen Hosts nicht erreichbar.
+
+| Priorität | bibkey | Vermerk | Genaue Angabe |
+|---|---|---|---|
+| A | goege2005linearity | **Volltext über RWTH-Bibliothek nötig (Nutzer)**; nur Kurzfassung gelesen (DLR-eLib 14485), Pegelzahl der Linearity Plots dort nicht genannt | Göge, D.; Sinapius, M.; Füllekrug, U.; Link, M.: Detection and description of non-linear phenomena in experimental modal analysis via linearity plots. International Journal of Non-Linear Mechanics 40 (2005), S. 27-48 |
+| A | ewins2000modal | **Volltext/Kapitel über RWTH-Bibliothek nötig (Nutzer)**; gesucht: Antriebspunkt, Massenlinie, Linearitätsprüfung, Aufhängung | Ewins, D. J.: Modal Testing: Theory, Practice and Application. 2. Aufl., Research Studies Press, Baldock 2000, ISBN 0-86380-218-4 (Ausgabe am Buch prüfen) |
+| B | pappa1993cmi | **Volltext nötig (Nutzer)**; NASA-Berichtsserver in der Sitzung gesperrt, Vorfassung laut Suche NASA TM 107607 (April 1992, ungeprüft); gesucht: Definition MPC und CMI | Pappa, R. S.; Elliott, K. B.; Schenk, A.: Consistent-mode indicator for the eigensystem realization algorithm. J. Guidance, Control, and Dynamics 16 (1993), S. 852-858, DOI 10.2514/3.21092 |
+| C | fuellekrug2012nonlinearity | Volltext nötig, Zugang/Lizenz am Verlag prüfen | Füllekrug, U.: Non-linearity in structural dynamics and experimental modal analysis. In: Nonlinearity, Bifurcation and Chaos - Theory and Applications, InTech 2012, ISBN 978-953-51-0816-0 |
+| erledigt | ecss2022testing | ECSS-E-ST-10-03C Rev.1 (31.05.2022) im Volltext (teilweise) gelesen, kein weiterer Bedarf; Kapitel 4 (Toleranzen) und 2012-Fassung ungelesen | – |
