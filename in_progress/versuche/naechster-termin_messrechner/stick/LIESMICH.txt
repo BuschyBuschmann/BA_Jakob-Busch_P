@@ -7,13 +7,13 @@ Software: ldv-automation 0.3.0 (neue Versionsnummer, KONVENTIONEN: jeder ausgeli
 (Build cebac63, am 2026-11-23 installiert): Skriptschnittstelle (R-080) mit Betriebssperre und Befehl
 "python -m ldv_automation sperre", Messprotokoll schema_version 3 (Schema 2 bleibt lesbar), Bandbreite nur als PSV-Stufe
 mit Von/Bis (ADR-031). Keine neuen Abhängigkeiten; die Abhängigkeits-Wheels unten gelten unverändert.
-Git: [offen: nach Build] (Hash des Builds)   Build-Info git_dirty: [offen: nach Build] (erwartet false)
+Git: 01a0ef9e15717029bb1bc6bc9a83b0dd6ec4da2c (Hash des Builds)   Build-Info git_dirty: false
 Installation: installation_0.3.0.md (Wheel von GitHub, Branch claude/wizardly-carson-mii3uf). Ablauf: ablaufplan_2026-12-03.md.
 Prüfanleitungen: pruefanleitung_bandbreite.md (Ordner 2026-11-23_messrechner), pruefanleitung_skript.md.
-SHA-256 (nach dem Bau eintragen, mit Get-FileHash prüfen):
-[offen: nach Build]  wheelhouse/ldv_automation-0.3.0-py3-none-any.whl
+SHA-256 (mit Get-FileHash prüfen):
+972b22d20304bfba9d0acaba21a75da21a39678d7fe0a44b029bde14b80507bb  wheelhouse/ldv_automation-0.3.0-py3-none-any.whl
 593b4b67aa701eb29607227326cef2664e953bd5699cad191930f626b4e50763  tools/skript_messrechner_trockenlauf.py  (Messrechner-Skript, Stand 2026-12-02, Ziel am Rechner: $ARB\tools\; bei jeder Änderung neu berechnen)
-Das Wheel ldv_automation-0.2.0 (Build cebac63) wird aus wheelhouse/ entfernt (Vorschlag; bleibt in der Git-Historie, SHA-256
+Das Wheel ldv_automation-0.2.0 (Build cebac63) ist aus wheelhouse/ entfernt (Entscheidung Nutzer 2026-12-02; bleibt in der Git-Historie, SHA-256
 c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d), damit nicht versehentlich der alte Stand installiert wird.
 Nicht am Messrechner geprüft. Der Text darunter ist der Stand für den Termin 2026-11-23 (Verlauf; Version 0.2.0).
 

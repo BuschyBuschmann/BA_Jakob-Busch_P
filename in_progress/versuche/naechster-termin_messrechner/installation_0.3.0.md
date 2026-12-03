@@ -43,8 +43,8 @@ Die venv wird nicht aktiviert; alle Befehle rufen `& $PY` auf. Messdaten nie unt
 
 ## 3 Wheel installieren
 
-Wheel: `ldv_automation-0.3.0-py3-none-any.whl`, SHA-256: `[offen: nach Build]` (steht dann in `stick/LIESMICH.txt`),
-Git-Hash des Builds: `[offen: nach Build]`.
+Wheel: `ldv_automation-0.3.0-py3-none-any.whl`, SHA-256: `972b22d20304bfba9d0acaba21a75da21a39678d7fe0a44b029bde14b80507bb` (steht dann in `stick/LIESMICH.txt`),
+Git-Hash des Builds: `01a0ef9e15717029bb1bc6bc9a83b0dd6ec4da2c`, `git_dirty` false.
 
 ```powershell
 Get-FileHash "$DL\ldv_automation-0.3.0-py3-none-any.whl" -Algorithm SHA256     # mit dem Wert oben vergleichen
@@ -99,12 +99,12 @@ Schlägt N1 bis N3 fehl: nichts weiter installieren, Meldung sichern; der Stand 
 ## 6 Rückbau
 
 Rückfall auf 0.2.0: das Wheel `ldv_automation-0.2.0-py3-none-any.whl` (Build cebac63, SHA-256
-`c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d`) liegt, sofern es aus `wheelhouse/` entfernt wird (Vorschlag), in der Git-Historie des
+`c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d`) ist aus `wheelhouse/` entfernt (Entscheidung Nutzer 2026-12-02) und liegt in der Git-Historie des
 Repositorys und wird nur mit `--force-reinstall --no-deps`
 zurückinstalliert **[Annahme: nur nach Rücksprache]**. Skript und Sperre gibt es dort nicht.
 
 ## 7 Offene Punkte
 
-- **[offen: nach Build]** Wheel-Hash und SHA-256 des Wheels (Eintrag durch den Orchestrator nach dem Bau; die Skript-SHA-256 steht bereits in `stick/LIESMICH.txt`).
+- Wheel-Hash 01a0ef9 und SHA-256 972b22d2… des Wheels sind eingetragen (Build 2026-12-03; die Skript-SHA-256 steht bereits in `stick/LIESMICH.txt`).
 - **[offen]** Ob das Repository am Messrechner ohne Anmeldung erreichbar ist (F7 des Ablaufplans); Rückfall: Stick.
 - **[Annahme]** Python 3.11.9 und die Pakete aus Abschnitt 1 liegen seit dem 2026-11-23 in der venv.

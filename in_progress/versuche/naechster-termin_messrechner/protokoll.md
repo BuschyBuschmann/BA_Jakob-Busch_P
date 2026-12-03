@@ -31,8 +31,8 @@ Uhrzeiten immer mit eintragen. Nicht Zutreffendes mit „entfällt“ und Grund 
 | PSV-Version und Optionen (*Hilfe > PSV Info*; Foto) | |
 | Python-Version (`& $PY --version`) / Bitness (soll 64) | |
 | Installationsweg (G Git / S Stick / R Bestand) | |
-| Wheel (erwartet `ldv_automation-0.3.0-py3-none-any.whl`): Dateiname / **SHA-256** (`Get-FileHash`) / erwarteter SHA-256 [offen: nach Build] (steht nach dem Build in `stick/LIESMICH.txt`) | |
-| **Git-Hash des Wheels** (`_build_info.json`, I6; erwartet [offen: nach Build]) / `git_dirty` (soll false) | |
+| Wheel (erwartet `ldv_automation-0.3.0-py3-none-any.whl`): Dateiname / **SHA-256** (`Get-FileHash`) / erwarteter SHA-256 972b22d20304bfba9d0acaba21a75da21a39678d7fe0a44b029bde14b80507bb (steht nach dem Build in `stick/LIESMICH.txt`) | |
+| **Git-Hash des Wheels** (`_build_info.json`, I6; erwartet 01a0ef9e15717029bb1bc6bc9a83b0dd6ec4da2c) / `git_dirty` (soll false) | |
 | Hash stimmt mit dem Stand auf dem Branch überein (ja/nein) | |
 | Skriptordner `$ARB` / Ausgabeordner `$T` | |
 | `erkundung.py` Version / `skript_sha256` (aus `bericht.json`); `einstellungen_lesen.py`, `daten_lesen.py`: Stand | |
@@ -90,7 +90,7 @@ Zuordnung: I1/I2 = Python-Version und Bitness (Installation §2), I3 = N1, I4 = 
 | I3 = N1 `pip list` (`ldv-automation 0.3.0`?) | | | |
 | I4 = N4 `import win32com.client` (gen_py-Cache angelegt?) | | | |
 | I5 = N5 `selbsttest` („Selbsttest bestanden“?) | | | |
-| I6 = N3 Build-Info (`git_hash` = [offen: nach Build], `git_dirty` false) | | | |
+| I6 = N3 Build-Info (`git_hash` = 01a0ef9e15717029bb1bc6bc9a83b0dd6ec4da2c, `git_dirty` false) | | | |
 | I7 = N6 GUI im Simulator (Titel, Symbole ○ ▶ ✔ ✖ ■ ⏸ ⚠ sichtbar) | | | |
 | N2 `__version__` (soll `0.3.0`) | | | |
 | N7 `skript ok` und `& $PY -m ldv_automation sperre` („Frei.“) | | | |
