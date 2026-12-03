@@ -3,8 +3,10 @@
 Zentrale Übersicht über offene Aufgaben der Bachelorarbeit. Wird nach jedem Arbeitsschritt
 und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
-**Stand:** 2026-11-23
-**Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin Mo 23.11.2026 durchgeführt (Wheel 0.2.0, Build cebac63; Laborbuch `2026-11-23_messrechner-com-trockenlauf`, Daten `in_progress/versuche/2026-11-23_messrechner/`), anschließend Nachbesprechung mit Daniel und Florian (Laborbuch `2026-11-23_betreuertermin-daniel-florian`)
+**Stand:** 2026-12-03
+**Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin 03.12. durchgeführt (Wheel 0.3.0, Build 01a0ef9; Laborbuch `2026-12-03_messrechner-skript-bandbreite`), Gespräch mit Florian (`2026-12-03_betreuergespraech-florian`), Entscheidungen (`2026-12-03_entscheidungen-anforderungen`). Daten vom 03.12. sichert Jakob am Montag 07.12.
+
+**Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
 
 Legende: ☐ offen · ◐ in Arbeit · ☑ erledigt · ⏳ wartet auf andere
 
@@ -94,6 +96,26 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Fragen an Daniel und Florian zu Skript-Messungen (R-081/O13): F1–F12 aus SK-3 Abschnitt 5 (Anwesenheit, Verantwortung Aufbau, Generator per Skript, Freischaltung je Sitzung, Wiederholen nach Fehler, Trockenlauf aller Messungen, git_dirty, Benachrichtigung, fremde Skripte) | Jakob | nächster Betreuertermin | SK-3 |
 | ☐ | Fragen an Daniel aus dem Termin: 3D-Abgleich Index 0 mit Qualität ≈ 1e-10 m; Index 2 mit 1,527 mm bei Soll 1,5 mm und sinnvolle Grenzwerte; „Inv.“ bei Ref1 (M8); O13 Sicherheitskonzept | Jakob | nächster Betreuertermin | in der Nachbesprechung nicht besprochen |
 | ☐ | Nächster Termin am Messrechner: echte Messungen T4–T6, R/A/B, D1–D3, W3–W10, Remotedesktop, X1, B5, AV | Jakob | Termin offen | erst nach Bandbreiten-Paket |
+
+## 3b Stand 2026-12-03 (nach Messrechner-Termin und Gespräch mit Florian)
+
+| | Aufgabe | Wer | Hinweis |
+|---|---|---|---|
+| ☑ | Bandbreite nur als PSV-Stufe, Von/Bis mitsetzen (R-011) und Skriptanbindung R-080 mit Betriebssperre am Gerät bestätigt | Jakob | Laborbuch 2026-12-03_messrechner-skript-bandbreite |
+| ◐ | KB-3: Review-Befunde Rückruf-Logik (M-1/M-2), Anleitung `2026-12-03_bedienung_skriptanbindung`, SK11; uncommittet, voller Testlauf läuft | software-engineer | nach grünem Lauf committen, Word-Anleitung neu erzeugen |
+| ☐ | **R-090 alle PSV-Messeinstellungen** in Oberfläche und Skript: zuerst Analyse O15 (was ist per COM schreibbar), dann Plan mit Oberflächenentwurf (ui-designer) | software-engineer, ui-designer | **nächstes Paket**, im neuen Chat |
+| ☐ | R-091 .set laden oder komplett neu erstellen | software-engineer | mit R-090 |
+| ☐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) | software-engineer | Amplitudengrenzen O16 offen |
+| ☐ | R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“, Benachrichtigung | software-engineer | |
+| ☐ | R-081 Skript-Messung ohne Person: Umsetzung nach SK-3 und den Entscheidungen vom 03.12. | software-engineer (Review opus) | Amplitude O16 offen |
+| ☐ | Auswertung: R-058 (bis 3 Messungen), R-075 Kennwerttabelle, R-076 MAC, danach R-070 lokales Koordinatensystem | software-engineer, strukturdynamik-experte (Fachgrundlage) | parallel zur Messsoftware |
+| ☐ | R-025 E-Mail an Daniel und Florian (Webex wenn möglich), R-026 Dateinamen | software-engineer | nach Messsoftware |
+| ☐ | R-074 Jupyter-Bericht | – | zuletzt |
+| ☐ | Beschaffen: Göge 2005, Ewins 2000 (wichtig), Pappa 1993 (RWTH-Bibliothek, nach `Input/literatur/`) | Jakob | `in_progress/literatur/2026-12-03_AW-R3_volltexte.md` |
+| ☐ | Exposé-Entwurf (`expose_v2.*`) durchsehen, Gliederung wählen, Praxisbeispiele liefern, Messrechner-Daten sichern und hochladen (Mo 07.12.) | Jakob | |
+| ☐ | Fragen an Daniel/Florian: Anregungspegel, Vorher/Nachher-Funktion (O17), Amplitudengrenzen (O16), Laserregeln, Prüflingsmasse, Lagerung, Polarität Ref1 („Inv.“, M8) | Jakob | |
+| ☐ | Kleine Befunde: Stufenliste mit Dezimalpunkt, Oberfläche verbindet bei PSV nicht selbst (bewusst, nur dokumentiert) | – | niedrige Priorität |
+| ☐ | Exposé, KI-Register und kapitel-map für die Entwürfe vom 02./03.12. nachziehen | Orchestrator | |
 
 ## 4 Thesis
 
