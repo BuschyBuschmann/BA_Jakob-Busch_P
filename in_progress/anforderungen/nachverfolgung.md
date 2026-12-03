@@ -28,10 +28,11 @@ Stand: offen · in Arbeit · umgesetzt · getestet · am Gerät bestätigt · do
 | R-023 | `protokoll/messprotokoll.py` (`frequenzachse`, schema 2), `ablauf/steuerung.py` | `tests/protokoll/test_protokoll_module.py`, `tests/ablauf/test_ablauf_akzeptanz.py` | Laborbuch 2026-11-03_r023-r055 | – | getestet (Simulator), am Gerät offen |
 | R-024 | – | – | – | – | offen |
 | R-025 | – | – | – | – | offen |
+| R-026 | – | – | – | – | offen |
 | R-030 | `gui/` (U4) | `tests/gui/*` (gui-Marker), Handtest-Checkliste U4 | Laborbuch 2026-10-27_u4 | – | teilweise am Gerät bestätigt (Nur lesen, Trockenlauf, Freischaltung/Startdialog; 23.11.; Laborbuch 2026-11-23_messrechner-com-trockenlauf) |
 | R-031 | `sitzung.py` (U2), `gui/anzeige.py`, `gui/tabelle.py` (U4) | `test_u2_12_*`, UI-7/UI-8 | Laborbuch 2026-10-26_u2, 2026-10-27_u4 | – | getestet (Simulator) |
 | R-032 | `gui/auswerten_reiter.py` u. a. (T3a/T3b), `auswertung/laden.py` (`Dateieinstellungen`), Mittelung im Leser | `test_aw_laden*.py`, `test_svd_lesen.py` | Laborbuch 2026-11-03_auswerten-t1 bis 2026-11-05_auswerten-t5 | – | getestet (Simulator/Datei, offscreen, T1–T5); Fenster nicht lesbar, Mittelung plausibel; am Messrechner offen (Prüfanleitung) |
-| R-040 | – | – | – | – | offen |
+| R-040 | – | – | – | – | gestrichen (N6, 2026-12-03) |
 | R-050 | `auswertung/spektren.py`, `mittel.py` (W5-1) | RF-S, RF-B, Golden File (Punktmittel 35/35) | Laborbuch 2026-10-30_w5 | – | getestet (Datei; PSV-Anzeige offen) |
 | R-051 | `auswertung/frf.py` (W5-1) | RF-H, RF-U, RF-G, Bandnorm H1 | Laborbuch 2026-10-30_w5 | – | getestet (Datei; PSV-Anzeige offen) |
 | R-052 | `auswertung/schwingform.py` (W5-1); Thesis-Abbildungen `tools/auswertung/darstellung_beispiel.py` (ADR-027) | RF-3D, RF-W; `test_dar_beispielskript.py`, `test_dar_datei.py` | Laborbuch 2026-10-30_w5, 2026-11-06_abbildungsskript | – | getestet (Phasenbezug M1/M8 offen) |
@@ -47,8 +48,14 @@ Stand: offen · in Arbeit · umgesetzt · getestet · am Gerät bestätigt · do
 | R-072 | – | – | – | – | offen |
 | R-073 | `darstellung/achsen.py`, `gui/achsen_zustand.py`, `gui/achsenleiste.py`, `plotflaeche.py` (ADR-028) | `test_dar_achsen*.py`, `test_dar_regression_achsen.py`, `test_gui_achsen.py`, `test_achsen_zustand.py` | Laborbuch 2026-11-11_auswerten-etappe-a-achsen | 4.4/4.5 | getestet (offscreen); UI-38 am Gerät offen |
 | R-074 | – | – | – | – | offen |
+| R-075 | – | – | – | – | offen |
+| R-076 | – | – | – | – | offen |
+| R-077 | – | – | – | – | offen |
 | R-080 | `skript.py`, `sperre.py`, `zusammenbau.py`, `sitzung.py` (quelle/skript), Messprotokoll Schema 3 (ADR-032, ADR-033) | `tests/skript/*`, `test_sperre.py`, `sitzung/test_sitzung_sperre.py`, `protokoll/test_protokoll_schema3.py`, `gui/test_gui_sperre.py`, Gleichheitstest | Laborbuch 2026-12-02_sk2-skript-schnittstelle | 3.5, 4.2 | am Gerät bestätigt: Trockenlauf und Nur lesen aus dem Skript, Betriebssperre (03.12.; Laborbuch 2026-12-03_messrechner-skript-bandbreite); Messen aus dem Skript gesperrt (R-081) |
 | R-081 | Andockstelle `skript._pruefe_messen_erlaubt` (gesperrt) | `MessenGesperrt`-Tests | SK-3 Sicherheitskonzept (Analyse 2026-12-01) | – | offen (Entscheidung nach F1–F12) |
+| R-090 | – | – | – | – | offen |
+| R-091 | – | – | – | – | offen |
+| R-092 | – | – | – | – | offen |
 | R-060 | `pyproject.toml` (`requires-python >=3.11,<3.12`) | gesamte Testsuite unter Python 3.11 | Laborbuch 2026-10-27_u4 | – | umgesetzt |
 | R-061 | `geraet/simulator.py` (U2), COM-Fake (U3) | gesamte Testsuite | Laborbuch 2026-10-26_u2, _u3 | – | umgesetzt |
 | R-062 | Standard-Prüfung aus KONVENTIONEN | ruff, mypy --strict, pytest ≥ 90 % (97,95 %) | Laborbuch 2026-10-27_u5 | – | umgesetzt |
