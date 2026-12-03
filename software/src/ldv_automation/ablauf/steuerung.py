@@ -1149,6 +1149,10 @@ class Steuerung:
                 self._markiere_verloren(haengt=True)
                 self._melde("fehler", f"Trennen hängt; Gerät verloren: {fehler.text}")
             except GeraeteFehler as fehler:
+                # Ob die PSV noch verbunden ist, ist unklar: Gerät gilt als verloren (fail-closed),
+                # damit die Betriebssperre gesetzt bleibt (ADR-033). Neu verbinden erst nach
+                # Gerätetausch; das Gerät selbst wird nicht erneut angesprochen.
+                self._markiere_verloren(haengt=False)
                 self._melde("fehler", f"Trennen fehlgeschlagen: {fehler.text}")
         with self._sperre:
             self._verbindung = None

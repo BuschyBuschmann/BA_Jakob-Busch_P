@@ -35,7 +35,7 @@ $PY  = "D:\Messdaten\DAL\BA Jakob Busch\PyCharmProject\.venv\Scripts\python.exe"
 $ARB = "D:\Messdaten\DAL\BA Jakob Busch"
 $T   = "$ARB\termin_2026-12-03"
 $DL  = "$T\download"
-mkdir "$T\daten","$T\daten_skript","$T\vorlagen","$T\download","$ARB\tools" -ErrorAction SilentlyContinue
+mkdir "$T\daten","$T\daten_skript","$T\vorlagen","$T\download","$T\konfig","$ARB\tools" -ErrorAction SilentlyContinue
 & $PY --version      # erwartet Python 3.11.9
 ```
 
@@ -43,7 +43,7 @@ Die venv wird nicht aktiviert; alle Befehle rufen `& $PY` auf. Messdaten nie unt
 
 ## 3 Wheel installieren
 
-Wheel: `ldv_automation-0.3.0-py3-none-any.whl`, SHA-256: `[offen: nach Build, siehe stick/LIESMICH.txt]`,
+Wheel: `ldv_automation-0.3.0-py3-none-any.whl`, SHA-256: `[offen: nach Build]` (steht dann in `stick/LIESMICH.txt`),
 Git-Hash des Builds: `[offen: nach Build]`.
 
 ```powershell
@@ -105,6 +105,6 @@ zurückinstalliert **[Annahme: nur nach Rücksprache]**. Skript und Sperre gibt 
 
 ## 7 Offene Punkte
 
-- **[offen]** Wheel-Hash, SHA-256 und Skript-SHA-256 (Eintrag durch den Orchestrator nach dem Bau).
+- **[offen: nach Build]** Wheel-Hash und SHA-256 des Wheels (Eintrag durch den Orchestrator nach dem Bau; die Skript-SHA-256 steht bereits in `stick/LIESMICH.txt`).
 - **[offen]** Ob das Repository am Messrechner ohne Anmeldung erreichbar ist (F7 des Ablaufplans); Rückfall: Stick.
 - **[Annahme]** Python 3.11.9 und die Pakete aus Abschnitt 1 liegen seit dem 2026-11-23 in der venv.

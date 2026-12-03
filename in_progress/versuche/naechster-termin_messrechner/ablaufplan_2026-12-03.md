@@ -47,7 +47,8 @@ des Rechners nicht ändern, Messdaten nie unter `PyCharmProject`.
    und die Prüfschritte N1 bis N7 ausführen (`installation_0.3.0.md`, Abschnitte 3 und 5).
    Fehlschlag N1 bis N3: nichts weiter installieren, Meldung sichern, EP-3.
 
-**Weiter:** N1 bis N3 grün. **Ablage:** `protokoll.md` Abschnitt 4 (Hash, SHA-256, `pip list`).
+**Weiter:** N1 bis N3 grün. **Ablage:** `protokoll.md` Abschnitt 4 (Hash, SHA-256, `pip list`); dessen Zeilen I1 bis I7 entsprechen
+den Schritten N1 bis N7 (I3 = N1, I6 = N3, I4 = N4, I5 = N5, I7 = N6; N2 und N7 haben eigene Zeilen).
 
 ## Block B: Aufbau und PSV vorbereiten
 
@@ -105,6 +106,9 @@ Hauptplan [ablaufplan.md](ablaufplan.md) Zweig D5.
   Einstellungen vom 12.10.; ob sie schon existiert, ist **[offen]**. Die Test-`.set` vom 23.11. hat
   **153 Messpunkte** und ist **nicht** für eine echte Messung gedacht. Pfad nach dem Laden in der
   Oberfläche prüfen und anpassen.
+- **Bandbreite der `.set`:** Die Bandbreite aus einer beliebigen `.set` prüft die Software **nicht**. Die
+  PSV-Stufenprüfung (ADR-031) greift nur bei einer Parameter-Überschreibung `fft.bandbreite_hz`. Eine
+  andere Bandbreite wird deshalb nur als Stufe geändert (Block C/D), nie durch Austausch der `.set`.
 - **Ablauf je Versuchsplan 5.2:** Trockenlauf mit genau dieser `.set`, ohne PSV-Neustart; dann „Messen
   freischalten“ (Checkliste, Wort `MESSEN` eintippen); im Startdialog Punktzahl und Generatorzustand
   prüfen; T4 (eine Messung, Zeitlimit 600 s), T5 (Abbruch einer laufenden Messung), T6 (drei

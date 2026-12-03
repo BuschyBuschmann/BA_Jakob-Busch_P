@@ -537,12 +537,13 @@ class Durchgang:
                     return self._abschluss(bild, streng)
                 if z is DurchgangZustand.GERAET_UNKLAR:
                     raise GeraetUnklar(self._bericht(bild, offen=True))
+                # Kein ``continue``: Zeitlimit und Takt gelten auch, solange eine gesendete
+                # Politik-Antwort noch nicht verarbeitet ist (kein Busy-Spin, kein Umgehen von
+                # ``timeout_s``).
                 if z is DurchgangZustand.WARTET_AUF_BESTAETIGUNG:
                     self._pausenpunkt(bild, bei_pausenpunkt)
-                    continue
-                if z is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG:
+                elif z is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG:
                     self._fehler(bild, bei_fehler)
-                    continue
                 if z is DurchgangZustand.BEREIT and len(huelle._verwerfungen) > (
                     self._verwerfungen_vorher
                 ):
@@ -775,6 +776,7 @@ class SkriptSitzung:
                     was="Trennen",
                     timeout_s=AUFRAEUMEN_TIMEOUT_S,
                     verworfen=("trennen",),
+                    fehler_praefix="Trennen",
                 )
             sauber = True
         except (SkriptFehler, ValueError) as fehler:
@@ -823,12 +825,15 @@ class SkriptSitzung:
         was: str,
         timeout_s: float,
         verworfen: tuple[str, ...] | None = None,
+        fehler_praefix: str | None = None,
     ) -> Zustandsbild:
         """Wartet auf ``bedingung``; ``fehler`` und verworfene Befehle brechen mit Grund ab.
 
         ``verworfen``: ``None`` zählt jeden verworfenen Befehl, sonst nur die genannten Befehle
         (``daten["befehl"]``); andere stammen von früheren Befehlen und sagen nichts über dieses
-        Warten.
+        Warten. ``fehler_praefix``: ``fehler``-Ereignisse, deren Text so beginnt, lassen das Warten
+        auch dann scheitern, wenn die Bedingung erfüllt ist (z. B. „Trennen fehlgeschlagen“: die
+        Steuerung setzt die Verbindung trotzdem zurück; keine stille Freigabe der Sperre).
         """
         ende_s = self._uhr.monotonic() + timeout_s
         fehlertexte: list[str] = []
@@ -842,6 +847,14 @@ class SkriptSitzung:
                     fehlertexte.append(e.text)
             bild = self.sitzung.zustandsbild()
             if bedingung(bild):
+                if fehler_praefix is not None:
+                    # Ereignisse entstehen vor dem Zustandswechsel: nach dem Lesen des Bildes
+                    # noch einmal ziehen, damit ein eben gemeldeter Fehler nicht übersehen wird.
+                    for e in self._ziehe():
+                        if e.art == "fehler" and e.text.startswith(fehler_praefix):
+                            fehlertexte.append(e.text)
+                    if fehlertexte:
+                        raise SkriptFehler(f"{was} fehlgeschlagen: {'; '.join(fehlertexte)}")
                 return bild
             if fehlertexte or self._synchron:
                 grund = "; ".join(fehlertexte) or "keine weitere Verarbeitung möglich"

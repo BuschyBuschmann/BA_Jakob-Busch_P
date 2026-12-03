@@ -16,7 +16,9 @@ from pathlib import Path
 import pytest
 from skript_hilfen import GIT, Fabrik, an_sync, messdaten, psv_sync, set_datei, sperrdatei
 
+from ldv_automation.ablauf import steuerung as steuerung_modul
 from ldv_automation.ablauf.steuerung import AblaufKonfiguration, DurchgangErgebnis, DurchgangZustand
+from ldv_automation.geraet.schnittstelle import GeraeteFehler
 from ldv_automation.geraet.simulator import Haenger, SimulatorKonfiguration, StartFehler
 from ldv_automation.sitzung import Sitzung
 from ldv_automation.skript import (
@@ -201,3 +203,49 @@ def test_trennen_zaehlt_nur_eigene_verwerfungen_aber_scheitert_laut(tmp_path: Pa
         with pytest.raises(SkriptFehler, match="verworfen") as fehler:
             huelle._warte_bis(lambda b: False, was="Trennen", timeout_s=2.0)
         assert not isinstance(fehler.value, SkriptTimeout)
+
+
+def test_timeout_gilt_auch_waehrend_eine_politik_antwort_aussteht(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Die Antwort wird nur einmal gesendet; ``timeout_s`` und der Takt gelten währenddessen."""
+    huelle, sitzung = _threads(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    original = sitzung.steuerung._verarbeite
+
+    def langsam(befehl: object) -> None:
+        if isinstance(befehl, steuerung_modul._Entscheidung):
+            time.sleep(0.6)  # nur die Entscheidung dauert; Start und Verbinden bleiben schnell
+        original(befehl)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(sitzung.steuerung, "_verarbeite", langsam)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path))
+        d = s.starte_messung(politik=ABBRECHEN)
+        beginn = time.monotonic()
+        with pytest.raises(SkriptTimeout, match="nicht beendet nach"):
+            d.warte(timeout_s=0.2)
+        assert time.monotonic() - beginn < 0.55  # vor dem Ende der langsamen Verarbeitung
+
+
+def test_trennen_misslingt_sperre_bleibt_gesetzt_mit_warnung(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Gesamtpfad: ``trenne`` scheitert (GeraeteFehler); die Steuerung setzt die Verbindung
+    trotzdem zurück, die Sperre darf aber nicht still freigegeben werden (ADR-033)."""
+    import os
+
+    huelle, sitzung, fabrik = an_sync(tmp_path)
+
+    def kaputt() -> None:
+        raise GeraeteFehler("Simulator: Trennen scheitert", methode="trenne")
+
+    with huelle:
+        monkey_geraet = fabrik.erzeugt[-1]
+        monkey_geraet.trenne = kaputt  # type: ignore[method-assign]
+    fehler_text = capsys.readouterr().err
+    assert "Trennen fehlgeschlagen" in fehler_text
+    assert "Betriebssperre bleibt gesetzt" in fehler_text
+    bsperre = sitzung._bsperre
+    assert bsperre is not None and bsperre.haelt
+    assert bsperre._fd is not None
+    os.close(bsperre._fd)  # Prozessende simuliert, damit der Test die Datei nicht festhält

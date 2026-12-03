@@ -31,8 +31,8 @@ Uhrzeiten immer mit eintragen. Nicht Zutreffendes mit „entfällt“ und Grund 
 | PSV-Version und Optionen (*Hilfe > PSV Info*; Foto) | |
 | Python-Version (`& $PY --version`) / Bitness (soll 64) | |
 | Installationsweg (G Git / S Stick / R Bestand) | |
-| Wheel (erwartet `ldv_automation-0.2.0-py3-none-any.whl`): Dateiname / **SHA-256** (`Get-FileHash`) / erwarteter SHA-256 c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d (auch in `stick/LIESMICH.txt`) | |
-| **Git-Hash des Wheels** (`_build_info.json`, I6; erwartet cebac63e5e9c25d66a76e3d87b073a64bbf1e177) / `git_dirty` (soll false) | |
+| Wheel (erwartet `ldv_automation-0.3.0-py3-none-any.whl`): Dateiname / **SHA-256** (`Get-FileHash`) / erwarteter SHA-256 [offen: nach Build] (steht nach dem Build in `stick/LIESMICH.txt`) | |
+| **Git-Hash des Wheels** (`_build_info.json`, I6; erwartet [offen: nach Build]) / `git_dirty` (soll false) | |
 | Hash stimmt mit dem Stand auf dem Branch überein (ja/nein) | |
 | Skriptordner `$ARB` / Ausgabeordner `$T` | |
 | `erkundung.py` Version / `skript_sha256` (aus `bericht.json`); `einstellungen_lesen.py`, `daten_lesen.py`: Stand | |
@@ -78,18 +78,22 @@ Fürs Protokoll der Registrierung:
 |---|---|---|---|
 | | `PSV.exe /regserver` in `C:\Program Files\Polytec\PSV 10.4` (Admin) | | |
 
-## 4 Installation/Update (A1), Prüfschritte I1 bis I7
+## 4 Installation/Update (A1), Prüfschritte I1 bis I7 (= N1 bis N7 der `installation_0.3.0.md`)
+
+Zuordnung: I1/I2 = Python-Version und Bitness (Installation §2), I3 = N1, I4 = N4, I5 = N5, I6 = N3, I7 = N6; N2 und N7 stehen als eigene Zeilen darunter.
 
 | Nr | Ergebnis (ok/Abweichung) | Meldung / Abweichung | Dateien |
 |---|---|---|---|
 | Installationsbefehl (Weg; `pip install --upgrade --no-deps`, Rückfall `--force-reinstall` nur falls nötig: ja/nein), Ausgabe von pip | | | |
-| I1 Python-Version | | | |
+| I1 Python-Version (`& $PY --version`, Abschnitt 2 der Installation) | | | |
 | I2 Bitness | | | |
-| I3 `pip list` (`ldv-automation 0.2.0`?) | | | |
-| I4 `import win32com.client` (gen_py-Cache angelegt?) | | | |
-| I5 `selbsttest` („Selbsttest bestanden“?) | | | |
-| I6 Build-Info (`git_hash`, `git_dirty`) | | | |
-| I7 GUI im Simulator (Titel, Symbole ○ ▶ ✔ ✖ ■ ⏸ ⚠ sichtbar) | | | |
+| I3 = N1 `pip list` (`ldv-automation 0.3.0`?) | | | |
+| I4 = N4 `import win32com.client` (gen_py-Cache angelegt?) | | | |
+| I5 = N5 `selbsttest` („Selbsttest bestanden“?) | | | |
+| I6 = N3 Build-Info (`git_hash` = [offen: nach Build], `git_dirty` false) | | | |
+| I7 = N6 GUI im Simulator (Titel, Symbole ○ ▶ ✔ ✖ ■ ⏸ ⚠ sichtbar) | | | |
+| N2 `__version__` (soll `0.3.0`) | | | |
+| N7 `skript ok` und `& $PY -m ldv_automation sperre` („Frei.“) | | | |
 | Skripte neu geholt (Name, SHA-256); alte als `*_alt.py` beiseite | | | |
 
 Ersatzplan EP-3 ausgelöst? ☐ ja ☐ nein. Welcher Stand wurde stattdessen genutzt (z. B. 530af419)? ____
@@ -405,7 +409,7 @@ Nur Kopien, Ausgabe nur nach `$ARB`; nichts bestanden vor Bestätigung durch Jak
 
 | Feld | Eintrag |
 |---|---|
-| N1 bis N7 (`installation_0.2.0.md`) bestanden (Protokollabschnitt 4) | |
+| N1 bis N7 (`installation_0.3.0.md`, Abschnitt 5) bestanden (Protokollabschnitt 4) | |
 | W1 bis W10 (`pruefanleitung_auswerten.md`): Ergebnisse und Zahlen (`zeiten.json` gesichert) | |
 | AV V1: freier Arbeitsspeicher / `speicher.json` (Zuwachs je Messung, Summe vier Messungen) | |
 | AV V2: Summe gegen freien Speicher (Abstand, Urteil Jakob) / V3: Speicher nach vier Messungen, Bedienbarkeit / V4: fünfte Messung gesperrt, Tooltip | |
