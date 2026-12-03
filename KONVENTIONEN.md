@@ -237,6 +237,26 @@ Quelle: Analyseberichte I1, I2, I5 und I5-F unter `in_progress/analysen/`.
 - Messdaten und Skriptausgaben werden nicht unter `PyCharmProject` abgelegt.
 - Außerhalb solcher Termine gilt strikt der Ablauf über Aufbereitung, Freigaben und Review.
 
+## Arbeitsweise der Arbeitsgruppe (Aufwand und Modelle)
+
+Nutzerentscheidung 2026-12-03, gilt für alle Sitzungen:
+
+- **Modellwahl:**
+  - haiku für leichte Pakete: Laborbuch-Entwürfe, TODO und Nachverfolgung, Anpassung
+    von Unterlagen, sprachliches Glätten, Literaturformatierung, Re-Reviews reiner Doku.
+  - sonnet für Umsetzung, Korrektur, Code-Review, Rohfassungen und Recherche.
+  - opus nur ausnahmsweise: Reviews von sicherheitskritischem Code (Betriebssperre,
+    Messfreigabe, Generator/Anregung), sicherheitskritische Konzepte, Fachgrundlagen mit
+    Numerik, Probleme, an denen sonnet zweimal gescheitert ist.
+- **Re-Review** nur nach BLOCKER- oder MAJOR-Befunden. MINOR-Korrekturen werden ohne
+  erneutes Review committet, außer bei sicherheitskritischem Code.
+- **Tests:** Während der Arbeit nur gezielte Tests. Der volle Lauf
+  (`pytest --cov --cov-fail-under=90`, bei GUI-Änderungen auch die GUI-Tests) einmal vor
+  dem Commit, mit den Zahlen genau dieses Laufs.
+- **Rückmeldungen** der Agenten höchstens eine Seite; Details nur auf Nachfrage.
+- **Arbeitspakete** enthalten nur den nötigen Kontext (Dateien, Entscheidungen), keine
+  Vorgeschichte.
+
 ## Thesis-Formalien
 Quelle: SLA-LaTeX-Vorlage unter `Input/Templates/LaTeX-Vorlage Wissenschaftliche Arbeit/`
 (insbesondere `APPENDIX/` und `CHAPTERS_*`), siehe Analysebericht I3. Bis zur Klärung
