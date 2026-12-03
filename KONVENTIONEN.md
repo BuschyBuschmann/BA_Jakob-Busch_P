@@ -219,6 +219,13 @@ Quelle: Analyseberichte I1, I2, I5 und I5-F unter `in_progress/analysen/`.
   `software/tools/erkundung/einstellungen_lesen.py` und `daten_lesen.py`) dürfen ohne Proxy
   arbeiten. Voraussetzung ist ein statischer Test, der erzwingt, dass `ReadOnly = True` die
   einzige Zuweisung an ein COM-Objekt ist (Nutzerentscheidung 2026-11-03).
+- **PSD:** Das Paket rechnet die Leistungsdichte als PSD = AP/(2·W_RBW·Δf) in [a]²/Hz nach
+  Theory Manual Gl. 3.15; verglichen wird mit der PSD des PSV-Analysators, nicht mit dem
+  Signalprozessor-Beispiel im Auswertungshandbuch S. 3-59 (Fachbewertung AW-F1,
+  Nutzerentscheidung 2026-12-03).
+- **Streuung:** Standardabweichung über mehrere Messungen mit `ddof=1`, über die Punkte einer
+  Messung mit `ddof=0`; beide Fälle werden im Code und in der Ausgabe getrennt benannt
+  (AW-F1, Nutzerentscheidung 2026-12-03).
 
 ## Arbeitsweise bei Terminen vor Ort
 - Bei Terminen am Messrechner arbeitet der Orchestrator direkt mit dem Nutzer, damit schnell
