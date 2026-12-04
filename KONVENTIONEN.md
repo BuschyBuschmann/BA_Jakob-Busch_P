@@ -219,6 +219,11 @@ Quelle: Analyseberichte I1, I2, I5 und I5-F unter `in_progress/analysen/`.
   `software/tools/erkundung/einstellungen_lesen.py` und `daten_lesen.py`) dürfen ohne Proxy
   arbeiten. Voraussetzung ist ein statischer Test, der erzwingt, dass `ReadOnly = True` die
   einzige Zuweisung an ein COM-Objekt ist (Nutzerentscheidung 2026-11-03).
+- **Schreibende COM-Operationen** (Nutzerentscheidung 2026-12-04): Jede schreibende Operation
+  erhält ein Leserecht für dieselbe Property zum Zurücklesen; ein Test erzwingt das.
+  Schreibzugriffe auf den Generator sind nur im Anregungsfenster (Probe-Anregung oder
+  Messung) erlaubt, nie im Leerlauf und nie bei laufender Ausgabe. Ohne konfigurierte
+  Amplitudengrenze bleibt die Anregung gesperrt.
 - **PSD:** Das Paket rechnet die Leistungsdichte als PSD = AP/(2·W_RBW·Δf) in [a]²/Hz nach
   Theory Manual Gl. 3.15; verglichen wird mit der PSD des PSV-Analysators, nicht mit dem
   Signalprozessor-Beispiel im Auswertungshandbuch S. 3-59 (Fachbewertung AW-F1,
