@@ -216,8 +216,9 @@ Quelle: Analyseberichte I1, I2, I5 und I5-F unter `in_progress/analysen/`.
   (Default deny): Nur ausdrücklich freigegebene Objekte, Methoden und Properties werden
   weitergereicht. Hilfswerkzeuge liegen unter `software/tools/` und importieren nicht
   aus dem Hauptpaket. **Ausnahme:** Reine Lesewerkzeuge für Polytec File Access (derzeit
-  `software/tools/erkundung/einstellungen_lesen.py` und `daten_lesen.py`) dürfen ohne Proxy
-  arbeiten. Voraussetzung ist ein statischer Test, der erzwingt, dass `ReadOnly = True` die
+  `software/tools/erkundung/einstellungen_lesen.py`, `daten_lesen.py` und, für PSV-Einstellungen
+  (nur Lesen, eigene Klasse `Lesend`, Nutzerentscheidung 2026-12-04, Review RV-M0M1),
+  `psv_einstellungen_erkunden.py`) dürfen ohne Proxy arbeiten. Voraussetzung ist ein statischer Test, der erzwingt, dass `ReadOnly = True` die
   einzige Zuweisung an ein COM-Objekt ist (Nutzerentscheidung 2026-11-03).
 - **Schreibende COM-Operationen** (Nutzerentscheidung 2026-12-04): Jede schreibende Operation
   erhält ein Leserecht für dieselbe Property zum Zurücklesen; ein Test erzwingt das.
