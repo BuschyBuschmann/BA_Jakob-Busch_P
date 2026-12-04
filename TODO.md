@@ -115,7 +115,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | R-074 Jupyter-Bericht | – | zuletzt |
 | ☐ | Beschaffen: Göge 2005, Ewins 2000 (wichtig), Pappa 1993 (RWTH-Bibliothek, nach `Input/literatur/`) | Jakob | `in_progress/literatur/2026-12-03_AW-R3_volltexte.md` |
 | ☐ | Exposé-Entwurf (`expose_v2.*`) durchsehen, Gliederung wählen, Praxisbeispiele liefern, Messrechner-Daten sichern und hochladen (Mo 07.12.) | Jakob | |
-| ☐ | Fragen an Daniel/Florian: Anregungspegel, Vorher/Nachher-Funktion (O17), Amplitudengrenzen (O16), Laserregeln, Prüflingsmasse, Lagerung, Polarität Ref1 („Inv.“, M8) | Jakob | |
+| ◐ | Fragen an Daniel/Florian: beantwortet am 04.12. (Anregungspegel, Vorher/Nachher O17, Lagerung; Laborbuch 2026-12-04_antworten-daniel-florian). **Offen:** Amplitudengrenzen (O16), Laserregeln, Prüflingsmasse, Polarität Ref1 („Inv.“, M8) | Jakob | |
 | ☐ | Kleine Befunde: Stufenliste mit Dezimalpunkt, Oberfläche verbindet bei PSV nicht selbst (bewusst, nur dokumentiert) | – | niedrige Priorität |
 | ☐ | Exposé, KI-Register und kapitel-map für die Entwürfe vom 02./03.12. nachziehen | Orchestrator | |
 
