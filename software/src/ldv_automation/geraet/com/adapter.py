@@ -32,21 +32,24 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import ParamSpec, TypeVar
 
+from ldv_automation.domaene.einstellungen import GeraeteStufen
 from ldv_automation.domaene.parameter import (
     KATALOG,
     Parameterkatalog,
     ParameterWert,
-    ist_stufe,
 )
 from ldv_automation.geraet.com.bindung import ComBindung
+from ldv_automation.geraet.com.einstellungen_zugriff import (
+    EinstellungsZugriff,
+    VibrometerWeg,
+    einstellungsfehler,
+)
 from ldv_automation.geraet.com.konstanten import (
     ACQ_MODE_NAMEN,
-    AVERAGE_TYPE_NAMEN,
     SCAN_ZUSTAENDE,
     AcqMode,
     AcqState,
     ApplicationMode,
-    AverageType,
     ScanCaps,
     ScanMode,
     lademaske_text,
@@ -55,6 +58,7 @@ from ldv_automation.geraet.com.richtlinie import (
     PROGID_ACQUISITION_INSTANCE,
     STANDARD_LADEMASKE,
     erstelle_richtlinie,
+    filter_progid_problem,
     ganzzahl_oder_none,
     pfad_unter,
 )
@@ -143,7 +147,14 @@ class ComKonfiguration:
         Schalter S4: ohne ``FftAcqPropertiesValidator`` direkt über ``FftProperties``
         setzen. Standard aus, bis Erkundung E1 das Fehlen des Validators zeigt.
     katalog : Parameterkatalog
-        Parameterkatalog (Schlüssel und Bereiche).
+        Parameterkatalog (Schlüssel und Bereiche der vier ursprünglichen Schlüssel).
+    vibrometer_weg : VibrometerWeg
+        Zugriffsweg auf die Vibrometer-Einstellungen (Messbereich, Trackingfilter). Standard
+        ``AUS`` (fail-closed): Der Weg ist am Gerät ungeprüft (O15 2.8, M0/V2).
+    filter_progids : mapping
+        Katalog-Filtertyp (``Lowpass``, ``Highpass``, ``Bandpass``, ``Notch``, ``None``) →
+        ProgID des Digitalfilter-Objekts (Präfix ``PolyDigitalFilters.``); am Gerät ungeprüft
+        (O15 V4). Fehlt der Typ, ist er nicht schreibbar.
     existiert : callable or None
         Existenzprüfung für Pfade (Tests); ``None`` = ``os.path.lexists``.
     uhr : callable
@@ -157,23 +168,17 @@ class ComKonfiguration:
     lademaske: int = STANDARD_LADEMASKE
     validator_rueckfall_direkt: bool = False
     katalog: Parameterkatalog = field(default=KATALOG)
+    vibrometer_weg: VibrometerWeg = VibrometerWeg.AUS
+    filter_progids: Mapping[str, str] = field(default_factory=dict)
     existiert: Callable[[str], bool] | None = None
     uhr: Callable[[], float] = time.monotonic
 
+    def __post_init__(self) -> None:
+        for typ, progid in self.filter_progids.items():
+            problem = filter_progid_problem(progid)
+            if problem is not None:
+                raise ValueError(f"filter_progids['{typ}']: {problem}")
 
-@dataclass(frozen=True)
-class _Zuordnung:
-    gruppe: str
-    property: str
-
-
-_PARAMETER: dict[str, _Zuordnung] = {
-    "fft.bandbreite_hz": _Zuordnung("fft", "Bandwidth"),
-    "fft.linien": _Zuordnung("fft", "Lines"),
-    "mittelung.anzahl": _Zuordnung("mittelung", "Count"),
-    "mittelung.typ": _Zuordnung("mittelung", "Type"),
-}
-"""Katalogschlüssel → COM-Property (Gruppe nach ``ParameterSpec.com_gruppe``)."""
 
 # Einstellungsstand: (COM-Property, Schlüssel mit Einheit). Einheiten nach I5 2.5.
 _FFT_STAND = (
@@ -373,7 +378,19 @@ class PsvComGeraet:
         self._info: GeraeteInfo | None = None
         self._thread_initialisiert = False
         self._psv_prozesse: tuple[str, ...] | None = None
-        self._richtlinie = erstelle_richtlinie(konfiguration.katalog)
+        self._richtlinie = erstelle_richtlinie(
+            konfiguration.katalog, tuple(konfiguration.filter_progids.values())
+        )
+        self._zugriff = EinstellungsZugriff(
+            katalog=konfiguration.katalog,
+            vibrometer_weg=konfiguration.vibrometer_weg,
+            filter_progids=konfiguration.filter_progids,
+            dispatch=lambda progid: self._bindung.dispatch(progid),
+            richtlinie=self._richtlinie,
+            kontext=self._kontext,
+            validator_rueckfall_direkt=konfiguration.validator_rueckfall_direkt,
+            max_kanaele=MAX_KANAELE,
+        )
 
     # --- Zusatz für Sitzung und Protokoll ------------------------------------------------
 
@@ -485,19 +502,6 @@ class PsvComGeraet:
         if obj is None:
             raise GeraeteFehler(f"{name} nicht verfügbar", methode=f"AcquisitionProperties.{name}")
         return obj
-
-    def _zuordnung(self, schluessel: str) -> _Zuordnung:
-        try:
-            self._konf.katalog.spec(schluessel)
-        except ValueError as exc:
-            raise GeraeteFehler(str(exc), methode="setze_parameter") from None
-        zuordnung = _PARAMETER.get(schluessel)
-        if zuordnung is None:
-            raise GeraeteFehler(
-                f"Parameter '{schluessel}' hat keine COM-Zuordnung im Adapter",
-                methode="setze_parameter",
-            )
-        return zuordnung
 
     # --- Messgeraet ----------------------------------------------------------------------
 
@@ -700,114 +704,71 @@ class PsvComGeraet:
 
     @_geraeteaufruf
     def setze_parameter(self, parameter: Mapping[str, ParameterWert]) -> None:
-        """M4: FFT über den Validator (Rückfall S4 per Schalter), Mittelung direkt.
+        """R-090: schreibt Messeinstellungen aus dem Einstellungskatalog (nicht atomar).
+
+        Ablauf: Vorprüfung ohne Gerätezugriff (Schlüssel, Typ, Bereich, Enum), dann Schreiben in
+        Abhängigkeitsreihenfolge (FFT gemeinsam über den
+        Validator, Rückfall S4 per Schalter). Ein Fehler an einem Feld hält die übrigen nicht an;
+        gemeldet wird gesammelt. Zurückgelesen wird über :meth:`lies_parameter` (PSV kann Werte
+        still ändern).
+
+        Pflicht des Aufrufers (M4): unmittelbar vor dem Setzen ``Acquisition.State == Stopped``
+        lesen. Dieser Adapter liest den Zustand hier nicht (Aufruffolge der Altschlüssel); die
+        Richtlinie sperrt nur Schreibzugriffe während einer eigenen Messung
+        (``eigene_messung_aktiv``) und meldet das als ``VerweigertFehler``. Whitelist-
+        Verweigerungen werden nie in den ``EinstellungsFehler`` eingereiht.
 
         Raises
         ------
         GeraeteFehler
-            Unbekannter Schlüssel, Wert außerhalb des Katalogs, fehlender Validator ohne
-            Schalter („Validator fehlt“) oder Ausnahme der Software (mit ``excepinfo``).
+            Unbekannter Schlüssel oder Wert außerhalb des Katalogs (nichts geschrieben).
         VerweigertFehler
-            In der Betriebsart ``NUR_LESEN``.
+            In der Betriebsart ``NUR_LESEN`` sowie bei Anzeige- und Generatorfeldern.
+        EinstellungsFehler
+            Wenn mindestens ein Feld beim Schreiben scheiterte (``gesetzt`` nennt die übrigen).
         """
         self._verlange_schreiben("setze_parameter")
-        werte: dict[str, ParameterWert] = {}
-        for schluessel, wert in parameter.items():
-            self._zuordnung(schluessel)
-            try:
-                werte[schluessel] = self._konf.katalog.spec(schluessel).pruefe(wert)
-            except ValueError as exc:
-                raise GeraeteFehler(
-                    str(exc), methode="setze_parameter", argumente=(schluessel, wert)
-                ) from None
-        if not werte:
+        auftraege = self._zugriff.pruefe_vorab(parameter, "setze_parameter")
+        if not auftraege:
             return
+        # Kein Zustandsabruf hier: die Aufruffolge der vier ursprünglichen Schlüssel bleibt
+        # unverändert (A5). Der Ablauf (Steuerung) schreibt nur im Zustand GESTOPPT.
+        _, acq, _ = self._verbunden()
         props = self._eigenschaften()
-        fft = {k: v for k, v in werte.items() if _PARAMETER[k].gruppe == "fft"}
-        mittelung = {k: v for k, v in werte.items() if _PARAMETER[k].gruppe == "mittelung"}
-        if fft:
-            self._setze_fft(self._gruppe(props, "fft"), fft)
-        if mittelung:
-            avg = self._gruppe(props, "mittelung")
-            if "mittelung.typ" in mittelung:
-                avg.Type = int(AVERAGE_TYPE_NAMEN[str(mittelung["mittelung.typ"])])
-            if "mittelung.anzahl" in mittelung:
-                avg.Count = int(mittelung["mittelung.anzahl"])
-
-    def _setze_fft(self, fft: WhitelistProxy, werte: Mapping[str, ParameterWert]) -> None:
-        # Reihenfolge: Bandbreite vor Linien (AvailableLines hängt von der Bandbreite ab, I5 2.6)
-        if fft.existiert("FftAcqPropertiesValidator"):
-            validator: WhitelistProxy | None = fft.FftAcqPropertiesValidator
-            if validator is None:
-                raise GeraeteFehler(
-                    "FftAcqPropertiesValidator lieferte kein Objekt",
-                    methode="FftProperties.FftAcqPropertiesValidator",
-                )
-            ziel = validator
-        elif self._konf.validator_rueckfall_direkt:
-            ziel = fft
-        else:
-            raise GeraeteFehler(
-                "Validator fehlt (FftAcqPropertiesValidator nicht vorhanden); Rückfall S4 "
-                "(validator_rueckfall_direkt) ist ausgeschaltet",
-                methode="FftProperties.FftAcqPropertiesValidator",
-            )
-        bandbreite_hz: float | None = None
-        if "fft.bandbreite_hz" in werte:
-            bandbreite_hz = float(werte["fft.bandbreite_hz"])
-            if ziel is fft:
-                raise GeraeteFehler(
-                    "Bandbreite: ohne Validator (Rückfall S4) gibt es keine Stufenliste "
-                    "(AvailableBandwidths); Bandbreite wird nicht gesetzt",
-                    methode="FftProperties.FftAcqPropertiesValidator",
-                    argumente=(f"{bandbreite_hz!r}",),
-                )
-            stufen = _stufen_aus_roh(ziel.AvailableBandwidths, "FftValidator.AvailableBandwidths")
-            if not ist_stufe(bandbreite_hz, stufen):
-                raise GeraeteFehler(
-                    f"Bandbreite {bandbreite_hz:g} Hz ist keine PSV-Stufe "
-                    f"(Stufen: {', '.join(f'{x:g}' for x in stufen)} Hz)",
-                    methode="FftValidator.AvailableBandwidths",
-                    argumente=(f"{bandbreite_hz!r}",),
-                )
-            ziel.Bandwidth = bandbreite_hz
-        if "fft.linien" in werte:
-            ziel.Lines = int(werte["fft.linien"])
-        if bandbreite_hz is not None:
-            # Voller Bereich: Von = 0, Bis = Bandbreite (Nutzerentscheidung 2026-11-23); erst
-            # nach Bandwidth und Lines (GetMinMaxFrequencyRange, I5 2.6). Die Rückprobe
-            # (Steuerung) prüft, ob PSV die Werte übernommen hat.
-            ziel.StartFrequency = 0.0
-            ziel.EndFrequency = bandbreite_hz
-        if ziel is not fft:
-            fft.FftAcqPropertiesValidator = ziel
+        gesetzt, fehler = self._zugriff.setze(props, acq, auftraege)
+        if fehler:
+            ziele = {k: (auftraege[k].spec, auftraege[k].kanal) for k in gesetzt}
+            ist, _ = self._zugriff.lies(props, acq, ziele)
+            raise einstellungsfehler(fehler, gesetzt=gesetzt, werte=ist)
 
     @_geraeteaufruf
     def lies_parameter(self, schluessel: Collection[str]) -> Mapping[str, ParameterWert]:
-        """M5: liest die Katalogparameter zurück (``float`` bzw. ``int`` bzw. Name)."""
+        """R-090: liest Einstellungen des Katalogs zurück (Enum als Name, sonst Zahl/Text).
+
+        Alle lesbaren Felder werden gelesen; scheitern einzelne, wird am Ende ein
+        :class:`~ldv_automation.geraet.schnittstelle.EinstellungsFehler` mit den gelesenen
+        Werten in ``werte`` gemeldet.
+        """
         self._verbunden()
-        zuordnungen = {k: self._zuordnung(k) for k in schluessel}
-        if not zuordnungen:
+        ziele = self._zugriff.loese_alle(schluessel, "lies_parameter")
+        if not ziele:
             return {}
+        _, acq, _ = self._verbunden()
         props = self._eigenschaften()
-        gruppen: dict[str, WhitelistProxy] = {}
-        ergebnis: dict[str, ParameterWert] = {}
-        for k, z in zuordnungen.items():
-            if z.gruppe not in gruppen:
-                gruppen[z.gruppe] = self._gruppe(props, z.gruppe)
-            roh = getattr(gruppen[z.gruppe], z.property)
-            pfad = f"{z.gruppe}.{z.property}"
-            spec = self._konf.katalog.spec(k)
-            if k == "mittelung.typ":
-                try:
-                    ergebnis[k] = _AVERAGE_NAME[AverageType(_als_ganzzahl(roh, pfad))]
-                except ValueError:
-                    raise GeraeteFehler(f"{pfad}: unbekannter Wert {roh!r}", methode=pfad) from None
-            elif spec.typ == "int":
-                ergebnis[k] = _als_ganzzahl(roh, pfad)
-            else:
-                ergebnis[k] = _als_float(roh, pfad)
-        return ergebnis
+        werte, fehler = self._zugriff.lies(props, acq, ziele)
+        if fehler:
+            raise einstellungsfehler(fehler, werte=werte)
+        return werte
+
+    @_geraeteaufruf
+    def lies_geraetestufen(self) -> GeraeteStufen:
+        """Listen und Anzahlen des Geräts (Bandbreiten, Linien, Messbereiche, Kanäle).
+
+        Nicht lesbare Listen bleiben ``None`` (Prüfung gegen sie scheitert dann
+        fail-closed). Linien, Messbereiche und Trackingfilter gelten für den aktuellen Stand.
+        """
+        _, acq, _ = self._verbunden()
+        return self._zugriff.lies_stufen(self._eigenschaften(), acq)
 
     @_geraeteaufruf
     def lies_einstellungsstand(self) -> EinstellungsStand:
@@ -1128,6 +1089,3 @@ class PsvComGeraet:
     def haengender_aufruf_seit_s(self) -> float | None:
         """Dauer des laufenden COM-Zugriffs in s (thread-sicher, Wächter)."""
         return self._kontext.haengender_aufruf_seit_s()
-
-
-_AVERAGE_NAME: dict[AverageType, str] = {v: k for k, v in AVERAGE_TYPE_NAMEN.items()}

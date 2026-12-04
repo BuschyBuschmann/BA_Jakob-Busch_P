@@ -44,7 +44,7 @@ def _kontext(**ueberschreiben: Any) -> ProxyKontext:
         existiert=lambda p: p in dateien,
     )
     kontext.messfreigabe = True
-    kontext.eigene_messung_aktiv = True
+    kontext.eigene_messung_aktiv = False  # Stop-Tests setzen es selbst (S8)
     for name, wert in ueberschreiben.items():
         setattr(kontext, name, wert)
     return kontext
@@ -122,13 +122,72 @@ def test_jede_schreibende_operation_hat_eine_begruendung() -> None:
         "Acquisition.ScanEx": "S7",
         "Acquisition.Stop": "S8",
         "Settings.Save": "S9",
+        "FftValidator.Overlap=": "S15",
+        **dict.fromkeys(
+            (
+                "GeneralProperties.AutoRemeasure=",
+                "GeneralProperties.AutoRemeasureAutoRange=",
+                "GeneralProperties.PrincipalComponentAnalysis=",
+            ),
+            "S11",
+        ),
+        **dict.fromkeys(
+            (
+                f"Channel.{n}="
+                for n in [
+                    "Active",
+                    "Reference",
+                    "ReferencePointIndex",
+                    "DirectionOfVibration",
+                    "InputRange",
+                    "InputCoupling",
+                    "InputImpedance",
+                    "ICPInput",
+                    "DifferentialInput",
+                    "Quantity",
+                    "Calibration",
+                    "Name",
+                    "ShortName",
+                    "IntDiffPhysicalQuantity",
+                    "SEActive",
+                    "WindowFunction",
+                    "DigitalFilter",
+                ]
+            ),
+            "S12",
+        ),
+        **dict.fromkeys(
+            (
+                f"TriggerProperties.{n}="
+                for n in [
+                    "Source",
+                    "Edge",
+                    "Level",
+                    "PreTrigger",
+                    "AnalogSourceChannel",
+                    "PhaseFromRef",
+                ]
+            ),
+            "S13",
+        ),
+        "SEProperties.Mode=": "S14",
+        "SEProperties.SpeckleTracking=": "S14",
+        "QuantitySettings.Range=": "S16",
+        "TrackingFilterSettings.Range=": "S16",
+        **dict.fromkeys(
+            (
+                f"NeuesDigitalFilter.{n}="
+                for n in ["Quality", "CutoffFreq", "CutoffFreq1", "CutoffFreq2"]
+            ),
+            "S17",
+        ),
     }
     assert set(begruendungen) == set(erwartet)
     for pfad, nr in erwartet.items():
         assert begruendungen[pfad].startswith(nr), pfad
     for typ, mitglieder in PRODUKTIV.objekte.items():
         for name, m in mitglieder.items():
-            if m.zugriff == "call" and m.liefert is None:
+            if m.zugriff == "call" and m.liefert is None and m.liefert_nach_arg is None:
                 assert m.begruendung, f"{typ}.{name}"
 
 
@@ -352,10 +411,15 @@ def test_u3_3_stop_ohne_eigene_messung_verweigert() -> None:
     with pytest.raises(PermissionError, match="fremde Messung"):
         _aufruf("Acquisition", "Stop", kontext=kontext)
     with pytest.raises(PermissionError, match="keine Messung"):
-        _aufruf("Acquisition", "Stop", kontext=_kontext(messen_erlaubt=False))
+        _aufruf(
+            "Acquisition",
+            "Stop",
+            kontext=_kontext(messen_erlaubt=False, eigene_messung_aktiv=True),
+        )
+    aktiv = _kontext(eigene_messung_aktiv=True)
     with pytest.raises(PermissionError, match="keine Argumente"):
-        _aufruf("Acquisition", "Stop", 1)
-    _aufruf("Acquisition", "Stop")
+        _aufruf("Acquisition", "Stop", 1, kontext=aktiv)
+    _aufruf("Acquisition", "Stop", kontext=aktiv)
 
 
 # --- S9 Settings.Save --------------------------------------------------------------------
@@ -587,3 +651,23 @@ def test_abgleich_item_1_wird_durchgereicht() -> None:
     sammlung = FakeKnoten("Alignments3D", welt, {"Count": 1}, {"Item": lambda i: kind})
     proxy = WhitelistProxy(sammlung, "Alignments3D", PRODUKTIV, _kontext(schreiben_erlaubt=False))
     assert proxy.Item(1).Valid is True
+
+
+# --- K-M2: Einstellungen während eigener Messung gesperrt --------------------------------
+
+
+@pytest.mark.parametrize(
+    ("typ", "name", "wert"),
+    [
+        ("FftValidator", "Bandwidth", 5000.0),
+        ("FftProperties", "FftAcqPropertiesValidator", None),
+        ("AverageProperties", "Count", 10),
+        ("Channel", "Name", "A"),
+        ("TriggerProperties", "Level", 10.0),
+        ("QuantitySettings", "Range", "1 m/s"),
+    ],
+)
+def test_einstellungen_waehrend_eigener_messung_gesperrt(typ: str, name: str, wert: Any) -> None:
+    kontext = _kontext(eigene_messung_aktiv=True)
+    with pytest.raises(PermissionError, match="eigene Messung aktiv"):
+        setattr(WhitelistProxy(FakeKnoten(typ, Welt()), typ, PRODUKTIV, kontext), name, wert)

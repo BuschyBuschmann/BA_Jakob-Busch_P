@@ -51,7 +51,7 @@ laut Polytec-Dokumentation, **am Gerät unbestätigt**). Nicht lesbare Einzelwer
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Protocol, TypeAlias, runtime_checkable
@@ -131,6 +131,44 @@ class AbweichungFehler(GeraeteFehler):
         self.schluessel = schluessel
         self.soll = soll
         self.ist = ist
+
+
+class EinstellungsFehler(GeraeteFehler):
+    """Mindestens ein Feld einer Einstellungsoperation ist gescheitert (Fehler je Feld).
+
+    :meth:`Messgeraet.setze_parameter` bzw. :meth:`Messgeraet.lies_parameter` bearbeiten alle
+    Felder, auch wenn einzelne scheitern (z. B. ``InputRange`` am Vibrometerkanal), und melden
+    die Fehler gesammelt. ``methode``, ``argumente``, ``hresult`` und ``excepinfo`` stammen vom
+    ersten gescheiterten Feld.
+
+    Parameters
+    ----------
+    felder : mapping
+        Schlüssel → Fehlertext, in der Reihenfolge der Bearbeitung.
+    gesetzt : iterable of str
+        Schlüssel, die erfolgreich geschrieben wurden (nur Schreiben).
+    werte : mapping
+        Erfolgreich gelesene Werte (nur Lesen).
+    """
+
+    def __init__(
+        self,
+        felder: Mapping[str, str],
+        *,
+        gesetzt: Iterable[str] = (),
+        werte: Mapping[str, ParameterWert] | None = None,
+        methode: str | None = None,
+        argumente: tuple[object, ...] = (),
+        hresult: int | None = None,
+        excepinfo: str | None = None,
+    ) -> None:
+        text = "; ".join(f"{k}: {t}" for k, t in felder.items())
+        super().__init__(
+            text, methode=methode, argumente=argumente, hresult=hresult, excepinfo=excepinfo
+        )
+        self.felder: dict[str, str] = dict(felder)
+        self.gesetzt: tuple[str, ...] = tuple(gesetzt)
+        self.werte: dict[str, ParameterWert] = dict(werte or {})
 
 
 # --- Datentypen --------------------------------------------------------------------------

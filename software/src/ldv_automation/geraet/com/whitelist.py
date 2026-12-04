@@ -55,10 +55,15 @@ class Mitglied:
         Wirkung auf den Kontext nach bestandener Prüfung (z. B. „eigene Messung aktiv“).
     begruendung : str
         Begründung (Pflicht für Methoden mit Wirkung auf das Gerät).
+    liefert_nach_arg : mapping or None
+        Typname des Ergebnisses je erstem Argument (z. B. ``ByKey``: Hochpass lesend,
+        Trackingfilter schreibbar); Vorrang vor ``liefert``. Die Argumentprüfung muss
+        sicherstellen, dass das Argument in der Zuordnung steht.
     """
 
     zugriff: Literal["get", "call"]
     liefert: str | None = None
+    liefert_nach_arg: Mapping[Any, str] | None = None
     pruefung: Pruefung | None = None
     vor_aufruf: Wirkung | None = None
     begruendung: str = ""
@@ -420,7 +425,10 @@ class WhitelistProxy:
                 mitglied.vor_aufruf(self._kontext)
             roh = tuple(_roh(a) for a in args)
             wert = self._fuehre_aus(name, "call", args, lambda: getattr(obj, name)(*roh))
-            return self._verpacke(name, wert, mitglied.liefert)
+            liefert = mitglied.liefert
+            if mitglied.liefert_nach_arg is not None and args:
+                liefert = mitglied.liefert_nach_arg.get(args[0], liefert)
+            return self._verpacke(name, wert, liefert)
 
         return aufruf
 

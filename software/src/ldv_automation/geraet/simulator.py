@@ -46,19 +46,27 @@ anbietet, wird sie als Text übergeben (``"simulator"``, ``"nur_lesen"``,
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import os
 import threading
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, TypeAlias
+from typing import Literal, TypeAlias, cast
 
+from ldv_automation.domaene.einstellungen import (
+    EINSTELLUNGSKATALOG,
+    EinstellungsSpec,
+    GeraeteStufen,
+)
+from ldv_automation.domaene.einstellungen import EinstellungsWert as KatalogWert
 from ldv_automation.domaene.parameter import ParameterWert, ist_stufe
 from ldv_automation.geraet.schnittstelle import (
     Abgleich2D,
     Abgleich3D,
     AbgleichStand,
+    EinstellungsFehler,
     EinstellungsStand,
     Fortschritt,
     GeraeteFehler,
@@ -293,6 +301,43 @@ class SimulatorKonfiguration:
     abgleich : AbgleichStand
         Von :meth:`Simulator.lies_abgleich` gemeldeter Abgleich (Standard:
         :data:`SIMULATOR_ABGLEICH`, Platzhalter-Testdaten).
+    linien_ausserhalb : {"einrasten", "ignorieren", "fehler"}
+        Wie ``bandbreite_ausserhalb`` für eine Linienzahl, die keine Stufe ist.
+    kanal_anzahl : int
+        Erfassungskanäle (``ChannelsProperties.Count``, **Platzhalter**, kein Gerätewert).
+    vibrometerkanaele : tuple of int
+        Kanäle (1-basiert), die Vibrometerkanäle sind (**Platzhalter**).
+    kanalfehler : bool
+        ``True`` (Standard): Fehler je Feld am Vibrometerkanal, nämlich "Der Kanal
+        unterstützt keinen Eingangsbereich." (O15 2.2, am Gerät beobachtet) beim Lesen und
+        Schreiben von ``eingangsbereich_v`` sowie Speckle Tracking ohne SE am Vibrometerkanal.
+    stille_aenderungen : bool
+        ``True`` (Standard): PSV ändert Werte ohne Fehlermeldung (Trigger aus, IEPE schaltet
+        auf AC, Generator-Offset). ``False`` schaltet alle diese Eingriffe ab.
+    trigger_still_aus_quellen : tuple of str
+        Triggerquellen, die bei "unzulässiger Kombination" still auf ``Off`` fallen
+        (O15 2.6; welche Kombination unzulässig ist, ist unbelegt: **Simulatormodell**).
+    offset_summe_max_v : float or None
+        Simulatormodell zu [HB] 7-32 (Gleichung 7.8 ist unbekannt): ist
+        Amplitude + |Offset| größer, verkleinert PSV den Offset still. ``None``: aus.
+        Der Wert ist ein **Platzhalter**.
+    einstellungen_sperre : bool
+        ``True`` (Standard): Schreiben ist gesperrt, solange der PSV-Einstellungsdialog offen
+        ist (:attr:`Simulator.dialog_offen`) oder eine Messung läuft.
+    dialog_offen : bool
+        Startzustand von :attr:`Simulator.dialog_offen`.
+    messbereiche, trackingfilter : tuple of str
+        Vom Gerät gemeldete Bereichsnamen des Vibrometers (**Platzhalter**).
+    abtast_faktor : float
+        Abtastfrequenz = Faktor mal Bandbreite (**Platzhalter**-Annahme, am Gerät unbestätigt).
+    ueberlappung_bereich_prozent : tuple of float
+        ``GetMinMaxOverlap``; ``(0, 0)`` heißt "nicht unterstützt" (O15 2.4). Platzhalter.
+    vortrigger_bereich_prozent : tuple of float
+        ``PreTriggerMin/Max`` (Platzhalter).
+    vortrigger_moeglich : bool
+        ``PreTriggerPossible``.
+    auto_nachmessen_moeglich : bool
+        ``IsAutoRemeasurePossible``.
     """
 
     psv_laeuft: bool = True
@@ -324,8 +369,32 @@ class SimulatorKonfiguration:
     generator_amplitude_v: float | None = 0.0
     generatoren_an: bool | None = None
     abgleich: AbgleichStand = SIMULATOR_ABGLEICH
+    linien_ausserhalb: Literal["einrasten", "ignorieren", "fehler"] = "einrasten"
+    kanal_anzahl: int = 4
+    vibrometerkanaele: tuple[int, ...] = (1,)
+    kanalfehler: bool = True
+    stille_aenderungen: bool = True
+    trigger_still_aus_quellen: tuple[str, ...] = ("External",)
+    offset_summe_max_v: float | None = 10.0
+    einstellungen_sperre: bool = True
+    dialog_offen: bool = False
+    messbereiche: tuple[str, ...] = ("SIM-Bereich-1", "SIM-Bereich-2", "SIM-Bereich-3")
+    trackingfilter: tuple[str, ...] = ("SIM-Filter-1", "SIM-Filter-2", "SIM-Filter-3")
+    abtast_faktor: float = 2.56
+    ueberlappung_bereich_prozent: tuple[float, float] = (0.0, 90.0)
+    vortrigger_bereich_prozent: tuple[float, float] = (-100.0, 100.0)
+    vortrigger_moeglich: bool = True
+    auto_nachmessen_moeglich: bool = True
 
     def __post_init__(self) -> None:
+        if self.kanal_anzahl < 1:
+            raise ValueError("SimulatorKonfiguration: kanal_anzahl muss >= 1 sein")
+        if not self.messbereiche or not self.trackingfilter:
+            raise ValueError(
+                "SimulatorKonfiguration: Messbereiche und Trackingfilter dürfen nicht leer sein"
+            )
+        if not math.isfinite(self.abtast_faktor) or self.abtast_faktor <= 0:
+            raise ValueError("SimulatorKonfiguration: abtast_faktor muss endlich und > 0 sein")
         if self.punkte_anzahl <= 0:
             raise ValueError("SimulatorKonfiguration: punkte_anzahl muss > 0 sein")
         if not math.isfinite(self.punktdauer_s) or self.punktdauer_s <= 0:
@@ -349,6 +418,613 @@ _STANDARD_BIS_HZ = 3125.0
 def _einrasten(soll: float, stufen: Sequence[float]) -> float:
     """Nächste Stufe; bei gleichem Abstand die größere."""
     return min(stufen, key=lambda s: (abs(s - soll), -s))
+
+
+# --- Einstellungsmodell (PL-090 M3) -----------------------------------------------------
+
+_EINGANGSBEREICH_FEHLER = "Der Kanal unterstützt keinen Eingangsbereich."
+_ABGELEITET = frozenset({"fft.abtastfrequenz_hz", "fft.messzeit_s", "fft.aufloesung_hz"})
+_FILTER_VORLAGEN = frozenset(
+    f"kanal.<i>.{f}"
+    for f in ("filter_typ", "filter_guete", "filter_eckfrequenz_hz", "filter_eckfrequenz2_hz")
+)
+_FFT_FELDER = (
+    "fft.bandbreite_hz",
+    "fft.linien",
+    "fft.start_frequenz_hz",
+    "fft.end_frequenz_hz",
+    "fft.ueberlappung_prozent",
+)
+_GENERATOR_STAND = frozenset({"generator.aktiv", "generator.amplitude_v"})
+_PLATZHALTER_TEXT = "Simulator-Platzhalter"
+_FILTER_STANDARD: Mapping[str, KatalogWert] = {
+    "filter_guete": "Middle",
+    "filter_eckfrequenz_hz": 1000.0,
+    "filter_eckfrequenz2_hz": 2000.0,
+}
+StandWert: TypeAlias = bool | int | float | str | None
+_Plan: TypeAlias = list[tuple[str, EinstellungsSpec, int | None, KatalogWert]]
+
+_STATISCH: Mapping[str, KatalogWert] = {
+    # Alle Werte sind Platzhalter des Simulators, keine Gerätewerte (KONVENTIONEN.md).
+    "allgemein.modus": "Fft",
+    "mittelung.typ": "Complex",
+    "mittelung.anzahl": 3,
+    "allgemein.auto_nachmessen": False,
+    "allgemein.auto_nachmessen_bereich": False,
+    "allgemein.pca": False,
+    "kanal.<i>.aktiv": True,
+    "kanal.<i>.referenz": False,
+    "kanal.<i>.referenzpunkt_index": 1,
+    "kanal.<i>.richtung": "ZPos",
+    "kanal.<i>.eingangsbereich_v": 1.0,
+    "kanal.<i>.kopplung": "AC",
+    "kanal.<i>.impedanz_ohm": 1.0e6,
+    "kanal.<i>.iepe": False,
+    "kanal.<i>.differenzeingang": False,
+    "kanal.<i>.groesse": "Voltage",
+    "kanal.<i>.kalibrierfaktor_si_je_v": 1.0,
+    "kanal.<i>.einheit": "V",
+    "hardware.teds_sensoren": "",
+    "kanal.<i>.signalverzoegerung_s": 0.0,
+    "kanal.<i>.filter_typ": "None",
+    "kanal.<i>.filter_guete": _FILTER_STANDARD["filter_guete"],
+    "kanal.<i>.filter_eckfrequenz_hz": _FILTER_STANDARD["filter_eckfrequenz_hz"],
+    "kanal.<i>.filter_eckfrequenz2_hz": _FILTER_STANDARD["filter_eckfrequenz2_hz"],
+    "kanal.<i>.intdiff_groesse": "Voltage",
+    "fft.bandbreite_hz": 3125.0,
+    "fft.linien": 800,
+    "fft.start_frequenz_hz": _STANDARD_VON_HZ,
+    "fft.end_frequenz_hz": _STANDARD_BIS_HZ,
+    "fft.ueberlappung_prozent": 0.0,
+    "kanal.<i>.fensterfunktion": "Rectangle",
+    "kanal.<i>.fensterparameter": (),
+    "kanal.<i>.fenster_rms_korrektur": 1.0,
+    "trigger.quelle": "Off",
+    "trigger.flanke": "Rising",
+    "trigger.pegel_prozent": 0.0,
+    "trigger.vortrigger_prozent": 0.0,
+    "trigger.analog_quellkanal": 1,
+    "trigger.phase_aus_referenz": True,
+    "kanal.<i>.se_aktiv": False,
+    "se.modus": "Standard",
+    "se.speckle_tracking": False,
+    "vibrometer.hochpass": _PLATZHALTER_TEXT,
+    "vibrometer.tiefpass": _PLATZHALTER_TEXT,
+    "vibrometer.bandbreitenbereich": _PLATZHALTER_TEXT,
+    "vibrometer.max_geschwindigkeit": _PLATZHALTER_TEXT,
+    "vibrometer.overrun": _PLATZHALTER_TEXT,
+    "vibrometer.clear_modus": _PLATZHALTER_TEXT,
+    "generator.signalform": "PseudoRandom",
+    "generator.frequenz_hz": 100.0,
+    "generator.start_frequenz_hz": 0.0,
+    "generator.end_frequenz_hz": _STANDARD_BIS_HZ,
+    "generator.sweep_zeit_s": 1.0,
+    "generator.burst_start_prozent": 0.0,
+    "generator.burst_laenge_prozent": 100.0,
+    "generator.korrekturdatei_aktiv": False,
+    "generator.einschwingzeit_s": 0.0,
+    "generator.offset_v": 0.0,
+}
+
+
+def _fuer_stand(wert: KatalogWert | None) -> StandWert:
+    """Stand-Werte sind flach: Listen (Fensterparameter) erscheinen als Text."""
+    return str(wert) if isinstance(wert, tuple) else wert
+
+
+class _Einstellungsmodell:
+    """Zustand und Regeln aller Katalogeinstellungen des Simulators (PL-090 M3).
+
+    Bildet *Verhalten* nach, nicht das COM-Objektmodell. Regeln, die am Gerät belegt sind
+    (O15, [HB]), tragen den Beleg im Kommentar; alles andere ist Simulatormodell und
+    über :class:`SimulatorKonfiguration` abschaltbar.
+
+    Schreiben ist zweistufig: :meth:`vorbereiten` verweigert und prüft *alle* Schlüssel,
+    bevor irgendetwas geändert wird (wie die Whitelist des Adapters); :meth:`anwenden`
+    schreibt dann. FFT-Felder (Staging ``validator``) wirken atomar, alle anderen Felder
+    der Reihe nach: Bei einem Gerätefehler bleibt der Teilzustand stehen (O15, Risiko 3).
+    """
+
+    def __init__(self, konf: SimulatorKonfiguration) -> None:
+        self.konf = konf
+        self.werte: dict[str, KatalogWert] = {}
+        self.anregungsfenster = False
+        self.zuruecksetzen()
+
+    # --- Zustand ----------------------------------------------------------------------
+
+    def stufen(self) -> GeraeteStufen:
+        """Vom Gerät gemeldete Listen und Anzahlen (A5)."""
+        k = self.konf
+        return GeraeteStufen(
+            bandbreiten_hz=tuple(k.bandbreiten_hz),
+            linien=tuple(k.linien),
+            messbereiche=tuple(k.messbereiche),
+            trackingfilter=tuple(k.trackingfilter),
+            kanal_anzahl=k.kanal_anzahl,
+        )
+
+    def _kanaele(self, spec: EinstellungsSpec) -> Sequence[int | None]:
+        return range(1, self.konf.kanal_anzahl + 1) if spec.kanalbezogen else (None,)
+
+    def _standard(self, spec: EinstellungsSpec, kanal: int | None) -> KatalogWert | None:
+        k = self.konf
+        s = spec.schluessel
+        dynamisch: dict[str, KatalogWert | None] = {
+            "generator.aktiv": k.generator_aktiv,
+            "generator.signalausgabe_ein": k.generatoren_an,
+            "generator.amplitude_v": k.generator_amplitude_v,
+            "kanal.<i>.name": f"Kanal {kanal}",
+            "kanal.<i>.kurzname": f"K{kanal}",
+            "vibrometer.messbereich": k.messbereiche[0],
+            "vibrometer.trackingfilter": k.trackingfilter[0],
+            "trigger.vortrigger_min_prozent": k.vortrigger_bereich_prozent[0],
+            "trigger.vortrigger_max_prozent": k.vortrigger_bereich_prozent[1],
+            "trigger.vortrigger_moeglich": k.vortrigger_moeglich,
+            "allgemein.auto_nachmessen_moeglich": k.auto_nachmessen_moeglich,
+        }
+        if s in dynamisch:
+            return dynamisch[s]  # None: das Gerät meldet den Wert nicht
+        if s in _STATISCH:
+            return _STATISCH[s]
+        raise ValueError(f"Simulator: kein Standardwert für Katalogeintrag {s!r}")
+
+    def zuruecksetzen(self) -> None:
+        """Setzt alle Einstellungen auf den Simulator-Standard (Stand nach dem Laden)."""
+        werte: dict[str, KatalogWert] = {}
+        for spec in EINSTELLUNGSKATALOG:
+            if not spec.lesbar or spec.schluessel in _ABGELEITET:
+                continue
+            for kanal in self._kanaele(spec):
+                wert = self._standard(spec, kanal)
+                if wert is not None:
+                    werte[spec.schluessel_fuer(kanal)] = wert
+        self.werte = werte
+
+    # --- Lesen ------------------------------------------------------------------------
+
+    def loese(self, schluessel: str, methode: str) -> tuple[EinstellungsSpec, int | None]:
+        """Katalog-Auflösung; Fehler als Gerätefehler (unbekannt, Kanal fehlt)."""
+        try:
+            return EINSTELLUNGSKATALOG.loese(schluessel, self.stufen())
+        except ValueError as exc:
+            raise GeraeteFehler(
+                f"Simulator: unbekannter Parameter {schluessel!r} ({exc})", methode=methode
+            ) from None
+
+    def _eingangsbereich_unterstuetzt_nicht(
+        self, spec: EinstellungsSpec, kanal: int | None
+    ) -> bool:
+        return (
+            self.konf.kanalfehler
+            and spec.schluessel == "kanal.<i>.eingangsbereich_v"
+            and kanal in self.konf.vibrometerkanaele
+        )
+
+    def lies(self, schluessel: str, methode: str, *, anzeige: bool = False) -> KatalogWert:
+        """Liest einen Wert; Fehler wie der Adapter (nicht lesbar, Kanalfehler, Generator).
+
+        Generator-Felder sind wie beim Adapter nur im Anregungsfenster lesbar; ``anzeige``
+        (nur für den Einstellungsstand) umgeht das, der Adapter liest den Generator dort
+        gesondert.
+        """
+        spec, kanal = self.loese(schluessel, methode)
+        if not spec.lesbar:
+            raise GeraeteFehler(
+                f"Simulator: {schluessel} ist nicht lesbar (keine COM-Property)", methode=methode
+            )
+        if spec.com_gruppe == "generator" and not (self.anregungsfenster or anzeige):
+            raise GeraeteFehler(
+                f"Simulator: {schluessel} ist nur im Anregungsfenster lesbar", methode=methode
+            )
+        if self._eingangsbereich_unterstuetzt_nicht(spec, kanal):
+            raise GeraeteFehler(_EINGANGSBEREICH_FEHLER, methode=methode)
+        w = self.werte
+        if (
+            not anzeige
+            and spec.schluessel in _FILTER_VORLAGEN
+            and spec.schluessel != "kanal.<i>.filter_typ"
+            and w.get(f"kanal.{kanal}.filter_typ") == "None"
+        ):
+            raise GeraeteFehler(
+                "Simulator: nicht anwendbar: Filtertyp None hat weder Güte noch Eckfrequenz",
+                methode=methode,
+            )
+        if spec.schluessel in _ABGELEITET:
+            bandbreite = float(cast(float, w["fft.bandbreite_hz"]))
+            linien = int(cast(int, w["fft.linien"]))
+            return {
+                "fft.abtastfrequenz_hz": self.konf.abtast_faktor * bandbreite,
+                "fft.messzeit_s": linien / bandbreite,
+                "fft.aufloesung_hz": bandbreite / linien,
+            }[spec.schluessel]
+        if schluessel not in w:
+            raise GeraeteFehler(
+                f"Simulator: {schluessel} wird vom Gerät nicht gemeldet", methode=methode
+            )
+        return w[schluessel]
+
+    # --- Schreiben --------------------------------------------------------------------
+
+    def vorbereiten(
+        self, parameter: Mapping[str, object], *, anregungsfenster: bool, methode: str
+    ) -> _Plan:
+        """Löst Schlüssel auf, verweigert und prüft Werte; ändert nichts."""
+        plan: _Plan = []
+        for schluessel, wert in parameter.items():
+            spec, kanal = self.loese(schluessel, methode)
+            if spec.schreibbarkeit == "nur_lesen":
+                raise VerweigertFehler(
+                    f"Simulator: {schluessel} ist nur Anzeige (Schreiben verweigert)",
+                    methode=methode,
+                )
+            if spec.schreibbarkeit == "nur_anregung" and not anregungsfenster:
+                raise VerweigertFehler(
+                    f"Simulator: {schluessel} nur im Anregungsfenster schreibbar "
+                    "(Schreiben verweigert)",
+                    methode=methode,
+                )
+            plan.append((schluessel, spec, kanal, self._pruefe(schluessel, spec, wert, methode)))
+        if any(e[1].staging == "validator" for e in plan):
+            konf = self.konf
+            if not konf.validator_vorhanden and not konf.rueckfall_direkt:
+                raise GeraeteFehler("Simulator: Validator fehlt", methode=methode)
+        return plan
+
+    def _pruefe(
+        self, schluessel: str, spec: EinstellungsSpec, wert: object, methode: str
+    ) -> KatalogWert:
+        # Bandbreite und Linien rasten ein (Konfiguration): keine Stufenprüfung vorab.
+        if spec.schluessel in ("fft.bandbreite_hz", "fft.linien"):
+            spec = dataclasses.replace(spec, stufen_quelle=None)
+        try:
+            return spec.pruefe(wert, self.stufen())
+        except ValueError as exc:
+            if schluessel == "mittelung.anzahl":
+                text = f"Simulator: Mittelungsanzahl {wert!r} ungültig (3 … 10000)"
+            else:
+                text = f"Simulator: ungültiger Wert für {schluessel}: {exc}"
+            raise GeraeteFehler(text, methode=methode, argumente=(schluessel, wert)) from None
+
+    def anwenden(self, plan: _Plan, methode: str) -> None:
+        """Schreibt in Abhängigkeitsreihenfolge des Katalogs (nicht in Eingabereihenfolge).
+
+        FFT-Felder wirken atomar (ein Block), die Filterfelder eines Kanals ebenfalls (wie
+        beim Adapter ein neues Filterobjekt). Ein gescheitertes Feld hält die übrigen nicht an;
+        Felder, deren Voraussetzung (``abhaengig_von``) im selben Aufruf scheiterte, werden
+        übersprungen. Am Ende meldet :class:`EinstellungsFehler` alle Fehler je Feld und die
+        erfolgreich gesetzten Felder.
+        """
+        auftraege = {k: (s, kanal, w) for k, s, kanal, w in plan}
+        try:
+            reihenfolge = EINSTELLUNGSKATALOG.schreibreihenfolge(auftraege, self.stufen())
+        except ValueError as exc:
+            raise GeraeteFehler(f"Simulator: Schreibreihenfolge: {exc}", methode=methode) from None
+        felder: dict[str, str] = {}
+        gesetzt: list[str] = []
+        erster: GeraeteFehler | None = None
+        erledigt: set[str] = set()
+        for schluessel in reihenfolge:
+            if schluessel in erledigt:
+                continue
+            spec, kanal, wert = auftraege[schluessel]
+            block = self._block(schluessel, reihenfolge, auftraege)
+            erledigt.update(block)
+            grund = self._blockiert(spec, kanal, auftraege, felder)
+            try:
+                if grund is not None:
+                    raise GeraeteFehler(grund, methode=methode)
+                if spec.staging == "validator":
+                    self._setze_fft({k: auftraege[k][2] for k in block}, methode)
+                elif len(block) > 1 or spec.schluessel in _FILTER_VORLAGEN:
+                    self._setze_filter(block, auftraege, methode)
+                else:
+                    self._setze_einzeln(schluessel, spec, kanal, wert, methode)
+            except (VerweigertFehler, ZeitlimitFehler):
+                raise  # Whitelist-Verweigerung und Zeitlimit werden nicht je Feld gesammelt
+            except GeraeteFehler as exc:
+                felder.update(dict.fromkeys(block, str(exc)))
+                erster = erster or exc
+            else:
+                gesetzt.extend(block)
+        if felder and erster is not None:
+            raise EinstellungsFehler(
+                felder,
+                gesetzt=gesetzt,
+                methode=erster.methode,
+                argumente=erster.argumente,
+                hresult=erster.hresult,
+            )
+
+    @staticmethod
+    def _block(
+        schluessel: str,
+        reihenfolge: Sequence[str],
+        auftraege: Mapping[str, tuple[EinstellungsSpec, int | None, KatalogWert]],
+    ) -> list[str]:
+        """Zusammen geschriebene Schlüssel: FFT-Validator bzw. Filterfelder je Kanal."""
+        spec, kanal, _ = auftraege[schluessel]
+        if spec.staging == "validator":
+            return [k for k in reihenfolge if auftraege[k][0].staging == "validator"]
+        if spec.schluessel in _FILTER_VORLAGEN:
+            return [
+                k
+                for k in reihenfolge
+                if auftraege[k][0].schluessel in _FILTER_VORLAGEN and auftraege[k][1] == kanal
+            ]
+        return [schluessel]
+
+    @staticmethod
+    def _blockiert(
+        spec: EinstellungsSpec,
+        kanal: int | None,
+        auftraege: Mapping[str, tuple[EinstellungsSpec, int | None, KatalogWert]],
+        felder: Mapping[str, str],
+    ) -> str | None:
+        """Grund, wenn eine angeforderte Voraussetzung im selben Aufruf gescheitert ist."""
+        for dep in spec.abhaengig_von:
+            if dep.startswith("kanal.*."):
+                vorlage = "kanal.<i>." + dep[len("kanal.*.") :]
+                kandidaten = [k for k, a in auftraege.items() if a[0].schluessel == vorlage]
+            elif dep.startswith("kanal.<i>."):
+                kandidaten = [
+                    k for k, a in auftraege.items() if a[0].schluessel == dep and a[1] == kanal
+                ]
+            else:
+                kandidaten = [dep] if dep in auftraege else []
+            for k in kandidaten:
+                if k in felder:
+                    return f"übersprungen: Voraussetzung '{k}' ist fehlgeschlagen"
+        return None
+
+    def _setze_filter(
+        self,
+        block: Sequence[str],
+        auftraege: Mapping[str, tuple[EinstellungsSpec, int | None, KatalogWert]],
+        methode: str,
+    ) -> None:
+        """Filterfelder eines Kanals als ein neues Filterobjekt (Regeln wie der Adapter).
+
+        Nicht angeforderte Werte stammen vom aktuellen Filter, aber nur bei gleichem Typ; die
+        Güte bleibt auch beim Typwechsel. Bei Typwechsel muss die Eckfrequenz (bei Bandpass
+        und Bandsperre beide, ``c1 < c2``) angegeben sein.
+        """
+        w = self.werte
+        kanal = auftraege[block[0]][1]
+        namen = {auftraege[k][0].schluessel.rsplit(".", 1)[-1]: k for k in block}
+
+        def ist(feld: str) -> KatalogWert:
+            return w[f"kanal.{kanal}.{feld}"]
+
+        def soll(feld: str) -> KatalogWert | None:
+            return auftraege[namen[feld]][2] if feld in namen else None
+
+        ist_typ = ist("filter_typ")
+        typ = soll("filter_typ") or ist_typ
+        assert isinstance(typ, str)
+        guete = soll("filter_guete") if "filter_guete" in namen else ist("filter_guete")
+        if ist_typ == "None" and "filter_guete" not in namen:
+            guete = None  # nach Typ None ist die Güte nicht anwendbar (nie still übernommen)
+        c1, c2 = soll("filter_eckfrequenz_hz"), soll("filter_eckfrequenz2_hz")
+        if typ == ist_typ:
+            c1 = ist("filter_eckfrequenz_hz") if c1 is None else c1
+            c2 = ist("filter_eckfrequenz2_hz") if c2 is None else c2
+        band = typ in ("Bandpass", "Notch")
+        problem: str | None = None
+        if typ == "None":
+            if namen.keys() & {"filter_guete", "filter_eckfrequenz_hz", "filter_eckfrequenz2_hz"}:
+                problem = "Filtertyp None hat weder Güte noch Eckfrequenz"
+        elif not band and "filter_eckfrequenz2_hz" in namen:
+            problem = f"Zweite Eckfrequenz gibt es nur bei Bandpass/Bandsperre, nicht bei {typ}"
+        elif ist_typ == "None" and guete is None:
+            problem = f"Güte fehlt (Wechsel von Typ None auf {typ}; Güte muss angegeben werden)"
+        elif c1 is None:
+            problem = f"Eckfrequenz fehlt (Filtertyp {typ}; bei Typwechsel muss sie angegeben sein)"
+        elif band and c2 is None:
+            problem = f"Zweite Eckfrequenz fehlt (Filtertyp {typ})"
+        elif band and float(cast(float, c1)) >= float(cast(float, c2)):
+            problem = (
+                f"Bandfilter {typ}: untere Eckfrequenz {c1:g} Hz muss kleiner sein als die "
+                f"obere {c2:g} Hz"
+            )
+        if problem is not None:
+            raise GeraeteFehler(
+                f"Simulator: {problem}", methode="Channel.DigitalFilter", argumente=tuple(block)
+            )
+        w[f"kanal.{kanal}.filter_typ"] = typ
+        if typ != "None":
+            assert guete is not None and c1 is not None
+            w[f"kanal.{kanal}.filter_guete"] = guete
+            w[f"kanal.{kanal}.filter_eckfrequenz_hz"] = c1
+            if band:
+                assert c2 is not None
+                w[f"kanal.{kanal}.filter_eckfrequenz2_hz"] = c2
+
+    @staticmethod
+    def _stufe_ausserhalb(
+        modus: str, soll: float, stufen: Sequence[float], name: str, schluessel: str, methode: str
+    ) -> float | None:
+        """Wert nach Einrastverhalten; ``None``: alter Wert bleibt (still ignoriert)."""
+        if ist_stufe(soll, stufen) or modus == "einrasten":
+            return _einrasten(soll, stufen)
+        if modus == "fehler":
+            raise GeraeteFehler(
+                f"Simulator: Ungültiger Wert für {name}: {soll:g}",
+                methode=methode,
+                argumente=(schluessel, soll),
+            )
+        return None
+
+    def _setze_fft(self, fft: Mapping[str, KatalogWert], methode: str) -> None:
+        """FFT-Validator, atomar. Reihenfolge: Bandbreite, Linien, Von, Bis, Überlappung."""
+        konf = self.konf
+        w = self.werte
+        if not konf.validator_vorhanden:
+            # Rückfall: direkte Zuweisung, nur Linien (wie der Adapter); vorab, nichts geschrieben
+            nicht_direkt = [k for k in fft if k != "fft.linien"]
+            if nicht_direkt:
+                raise GeraeteFehler(
+                    "Simulator: Rückfall S4 (ohne Validator): nur fft.linien ist direkt "
+                    f"schreibbar; nicht schreibbar: {', '.join(nicht_direkt)}; nichts geschrieben",
+                    methode=methode,
+                )
+        neu = {k: w[k] for k in _FFT_FELDER}
+        if "fft.bandbreite_hz" in fft:
+            ist = self._stufe_ausserhalb(
+                konf.bandbreite_ausserhalb,
+                float(cast(float, fft["fft.bandbreite_hz"])),
+                konf.bandbreiten_hz,
+                "Bandbreite",
+                "fft.bandbreite_hz",
+                methode,
+            )
+            if ist is not None:
+                neu["fft.bandbreite_hz"] = ist
+                if konf.von_bis_folgt:  # Von = 0, Bis = Bandbreite (Messrechner 2026-11-23)
+                    neu["fft.start_frequenz_hz"] = 0.0
+                    neu["fft.end_frequenz_hz"] = ist
+        if "fft.linien" in fft:
+            ist_linien = self._stufe_ausserhalb(
+                konf.linien_ausserhalb,
+                float(cast(int, fft["fft.linien"])),
+                [float(x) for x in konf.linien],
+                "Linien",
+                "fft.linien",
+                methode,
+            )
+            if ist_linien is not None:
+                neu["fft.linien"] = int(ist_linien)
+        for k in ("fft.start_frequenz_hz", "fft.end_frequenz_hz"):
+            if k in fft:
+                neu[k] = fft[k]
+        if "fft.ueberlappung_prozent" in fft:
+            minimum, maximum = konf.ueberlappung_bereich_prozent
+            soll_ueb = float(cast(float, fft["fft.ueberlappung_prozent"]))
+            if minimum == 0.0 == maximum:  # GetMinMaxOverlap 0/0: nicht unterstützt (O15 2.4)
+                raise GeraeteFehler(
+                    "Simulator: Überlappung wird von dieser Hardware nicht unterstützt",
+                    methode=methode,
+                )
+            if not minimum <= soll_ueb <= maximum:
+                raise GeraeteFehler(
+                    f"Simulator: Überlappung {soll_ueb:g} % außerhalb {minimum:g} … {maximum:g} %",
+                    methode=methode,
+                )
+            neu["fft.ueberlappung_prozent"] = soll_ueb
+        von = float(cast(float, neu["fft.start_frequenz_hz"]))
+        bis = float(cast(float, neu["fft.end_frequenz_hz"]))
+        bandbreite = float(cast(float, neu["fft.bandbreite_hz"]))
+        # relative Toleranz 1e-12: nur gegen Darstellungsrauschen, keine Stufe
+        if not 0.0 <= von < bis <= bandbreite * (1.0 + 1e-12):
+            raise GeraeteFehler(
+                f"Simulator: Validator lehnt Frequenzbereich ab (Von {von:g} Hz, Bis {bis:g} Hz, "
+                f"Bandbreite {bandbreite:g} Hz)",
+                methode=methode,
+            )
+        w.update(neu)
+
+    def _setze_einzeln(
+        self,
+        schluessel: str,
+        spec: EinstellungsSpec,
+        kanal: int | None,
+        wert: KatalogWert,
+        methode: str,
+    ) -> None:
+        konf = self.konf
+        w = self.werte
+        s = spec.schluessel
+
+        def fehler(text: str) -> GeraeteFehler:
+            return GeraeteFehler(
+                f"Simulator: {text}", methode=methode, argumente=(schluessel, wert)
+            )
+
+        if self._eingangsbereich_unterstuetzt_nicht(spec, kanal):
+            raise GeraeteFehler(_EINGANGSBEREICH_FEHLER, methode=methode, argumente=(schluessel,))
+        if s == "trigger.vortrigger_prozent":
+            minimum, maximum = konf.vortrigger_bereich_prozent
+            if not konf.vortrigger_moeglich or not minimum <= float(cast(float, wert)) <= maximum:
+                raise fehler(f"Pretrigger nicht möglich oder außerhalb {minimum:g} … {maximum:g} %")
+        elif s == "trigger.analog_quellkanal" and int(cast(int, wert)) > konf.kanal_anzahl:
+            raise fehler(f"Kanal {wert} existiert nicht ({konf.kanal_anzahl} Kanäle)")
+        elif s == "se.speckle_tracking" and wert is True and konf.kanalfehler:
+            if not any(w.get(f"kanal.{k}.se_aktiv") is True for k in konf.vibrometerkanaele):
+                raise fehler("Speckle Tracking braucht SE am Vibrometerkanal")
+        elif s == "allgemein.auto_nachmessen" and wert is True:
+            if not konf.auto_nachmessen_moeglich:
+                raise fehler("automatisches Nachmessen ist nicht möglich")
+        elif (
+            s == "allgemein.auto_nachmessen_bereich"
+            and wert is True
+            and w["allgemein.auto_nachmessen"] is not True
+        ):
+            raise fehler("Vibrometerbereich anpassen braucht automatisches Nachmessen")
+        w[schluessel] = wert
+        self._stille_folgen(s, schluessel, kanal)
+
+    def _stille_folgen(self, vorlage: str, schluessel: str, kanal: int | None) -> None:
+        """Eingriffe von PSV ohne Fehlermeldung (abschaltbar mit ``stille_aenderungen``)."""
+        konf = self.konf
+        w = self.werte
+        if not konf.stille_aenderungen:
+            return
+        if vorlage == "kanal.<i>.iepe" and w[schluessel] is True:
+            w[f"kanal.{kanal}.kopplung"] = "AC"  # IEPE schaltet automatisch auf AC ([HB] 7-12)
+        elif vorlage == "trigger.quelle" and w[schluessel] in konf.trigger_still_aus_quellen:
+            w[schluessel] = "Off"  # unzulässige Kombination: Trigger aus ([HB] 7-23)
+        elif vorlage in ("generator.offset_v", "generator.amplitude_v"):
+            grenze = konf.offset_summe_max_v
+            amplitude = w.get("generator.amplitude_v")
+            offset = w.get("generator.offset_v")
+            if grenze is None or not isinstance(amplitude, float) or not isinstance(offset, float):
+                return
+            erlaubt = max(grenze - amplitude, 0.0)
+            if abs(offset) > erlaubt:  # PSV ändert den Offset selbst ([HB] 7-32)
+                w["generator.offset_v"] = math.copysign(erlaubt, offset)
+
+    # --- Stand ------------------------------------------------------------------------
+
+    def gruppen(self, methode: str) -> dict[str, dict[str, StandWert]]:
+        """Alle lesbaren Einstellungen als Gruppen des :class:`EinstellungsStand`.
+
+        Gruppe = Schlüsselpräfix; Kanalfelder stehen in ``kanaele`` unter ihrem vollen
+        Schlüssel ``kanal.<i>.<feld>`` (1-basiert). ``generator`` enthält wie bisher nur
+        ``aktiv``, ``amplitude_v`` und ``generatoren_an``, die übrigen Generator-Felder stehen
+        in ``generator_signal``. Ein Feld mit Gerätefehler steht als
+        ``None`` mit Begleitschlüssel ``<feld>__fehler``; vom Gerät nicht gemeldete Felder
+        fehlen. Listen erscheinen als Text.
+        """
+        gruppen: dict[str, dict[str, StandWert]] = {
+            "generator": {
+                "aktiv": _fuer_stand(self.werte.get("generator.aktiv")),
+                "amplitude_v": _fuer_stand(self.werte.get("generator.amplitude_v")),
+            },
+            "kanaele": {"anzahl": self.konf.kanal_anzahl},
+        }
+        for spec in EINSTELLUNGSKATALOG:
+            if not spec.lesbar:
+                continue
+            for kanal in self._kanaele(spec):
+                schluessel = spec.schluessel_fuer(kanal)
+                if spec.kanalbezogen:
+                    ziel, feld = gruppen["kanaele"], schluessel
+                else:
+                    gruppe, _, feld = schluessel.partition(".")
+                    if schluessel == "generator.signalausgabe_ein":
+                        feld = "generatoren_an"
+                    elif gruppe == "generator" and schluessel not in _GENERATOR_STAND:
+                        # "generator" bleibt bei aktiv, amplitude_v, generatoren_an
+                        # (bestehender Vertrag); der Rest steht in "generator_signal".
+                        gruppe = "generator_signal"
+                    ziel = gruppen.setdefault(gruppe, {})
+                if self._eingangsbereich_unterstuetzt_nicht(spec, kanal):
+                    ziel[feld] = None
+                    ziel[f"{feld}__fehler"] = _EINGANGSBEREICH_FEHLER
+                elif schluessel in self.werte or spec.schluessel in _ABGELEITET:
+                    ziel[feld] = _fuer_stand(self.lies(schluessel, methode, anzeige=True))
+        return gruppen
 
 
 @dataclass
@@ -411,10 +1087,8 @@ class Simulator:
         self._verbunden = False
         self._freigabe = False
         self._fremd = self.konfiguration.fremde_messung
-        self._werte: dict[str, ParameterWert] = dict(_STANDARDWERTE)
-        self._von_hz = _STANDARD_VON_HZ
-        self._bis_hz = _STANDARD_BIS_HZ
-        self._modus = "Fft"
+        self._modell = _Einstellungsmodell(self.konfiguration)
+        self._dialog_offen = self.konfiguration.dialog_offen
         self._abgleich = self.konfiguration.abgleich
         self._vorgang = -1
         self._scan: _Scan | None = None
@@ -447,6 +1121,33 @@ class Simulator:
         """Gibt einen blockierten :class:`HaengenderAufruf` frei."""
         self._haenger_frei.set()
 
+    def geraete_stufen(self) -> GeraeteStufen:
+        """Vom simulierten Gerät gemeldete Stufenlisten und Kanalanzahl (Konfiguration)."""
+        return self._modell.stufen()
+
+    @property
+    def dialog_offen(self) -> bool:
+        """``True``: PSV-Einstellungsdialog offen, Schreiben ist gesperrt (Testhilfe)."""
+        return self._dialog_offen
+
+    @dialog_offen.setter
+    def dialog_offen(self, offen: bool) -> None:
+        self._dialog_offen = offen
+
+    @property
+    def anregungsfenster(self) -> bool:
+        """``True``: Generator-Felder sind schreibbar (Simulatormodell für M8, Standard aus)."""
+        return self._modell.anregungsfenster
+
+    @anregungsfenster.setter
+    def anregungsfenster(self, offen: bool) -> None:
+        self._modell.anregungsfenster = offen
+
+    @property
+    def generator_ausgabe_ein(self) -> bool:
+        """Zustand des simulierten Generators (``GeneratorsOn``); aus, wenn nicht gemeldet."""
+        return self._modell.werte.get("generator.signalausgabe_ein") is True
+
     # --- intern ----------------------------------------------------------------------
 
     def _protokolliere(self, methode: str, *argumente: object) -> None:
@@ -465,6 +1166,30 @@ class Simulator:
                 f"Simulator: {methode} in Betriebsart {self.betriebsart} verboten",
                 methode=methode,
             )
+
+    def _pruefe_keine_eigene_messung(self, methode: str) -> None:
+        """Eigener Scan läuft: Schreiben ist verweigert (wie ``eigene_messung_aktiv``)."""
+        self._aktualisiere_scan()
+        scan = self._scan
+        if scan is not None and not scan.gestoppt:
+            raise VerweigertFehler(
+                "Simulator: Einstellungen gesperrt, eigene Messung läuft (Schreiben verweigert)",
+                methode=methode,
+            )
+
+    def _pruefe_einstellungen_frei(self, methode: str) -> None:
+        """Wirft :class:`GeraetNichtBereitFehler`, wenn PSV Einstellungen gerade sperrt."""
+        if not self.konfiguration.einstellungen_sperre:
+            return
+        if self._dialog_offen:
+            grund = "PSV-Einstellungsdialog ist offen"
+        else:
+            if not self._fremd:
+                return
+            grund = "eine fremde Messung läuft"
+        raise GeraetNichtBereitFehler(
+            f"Simulator: Einstellungen gesperrt ({grund})", methode=methode
+        )
 
     def _vielleicht_haengen(self, methode: str) -> None:
         for langsam in self._ereignisse(LangsamerAufruf):
@@ -595,103 +1320,78 @@ class Simulator:
                 methode="lade_einstellungen",
                 argumente=(pfad,),
             )
-        self._werte = dict(_STANDARDWERTE)
-        self._von_hz = _STANDARD_VON_HZ
-        self._bis_hz = _STANDARD_BIS_HZ
+        self._modell.zuruecksetzen()
         teil = self._ereignisse(TeilLaden)
-        self._modus = teil[0].modus if teil and isinstance(teil[0], TeilLaden) else "Fft"
+        if teil and isinstance(teil[0], TeilLaden):
+            self._modell.werte["allgemein.modus"] = teil[0].modus
         self._abgleich = self.konfiguration.abgleich
         for e in self._ereignisse(AbgleichBeiLaden):
             assert isinstance(e, AbgleichBeiLaden)
             self._abgleich = e.stand
 
     def setze_parameter(self, parameter: Mapping[str, ParameterWert]) -> None:
-        """Setzt Parameter; Bandbreite und Linien rasten ein."""
+        """Setzt Katalogparameter (alle Einstellungen aus ``EINSTELLUNGSKATALOG``).
+
+        Reihenfolge der Prüfungen: nicht verbunden, Betriebsart, Verweigerung und Wertprüfung
+        *aller* Schlüssel (nichts wird geändert), "Einstellungen gesperrt", dann Schreiben.
+        Bandbreite und Linien rasten ein; PSV greift still ein (Trigger, IEPE, Offset, siehe
+        :class:`SimulatorKonfiguration`). Nur-lesen-Felder und Generator-Felder ohne
+        Anregungsfenster werfen :class:`VerweigertFehler`. Scheitern einzelne Felder (z. B.
+        ``InputRange`` am Vibrometerkanal), werden die übrigen trotzdem geschrieben und
+        :class:`EinstellungsFehler` meldet die gescheiterten Felder gesammelt.
+        """
         self._protokolliere("setze_parameter", dict(parameter))
         self._pruefe_verbunden("setze_parameter")
         self._pruefe_schreiben("setze_parameter")
         self._vielleicht_haengen("setze_parameter")
-        konf = self.konfiguration
-        fft = {"fft.bandbreite_hz", "fft.linien"} & set(parameter)
-        if fft and not konf.validator_vorhanden and not konf.rueckfall_direkt:
-            raise GeraeteFehler("Simulator: Validator fehlt", methode="setze_parameter")
-        neu = dict(self._werte)
-        bereich: tuple[float, float] | None = None
-        for schluessel, wert in parameter.items():
-            if schluessel == "fft.bandbreite_hz":
-                soll_hz = float(wert)
-                stufe_ok = ist_stufe(soll_hz, konf.bandbreiten_hz)
-                if stufe_ok or konf.bandbreite_ausserhalb == "einrasten":
-                    neu[schluessel] = _einrasten(soll_hz, konf.bandbreiten_hz)
-                elif konf.bandbreite_ausserhalb == "fehler":
-                    raise GeraeteFehler(
-                        f"Simulator: Ungültiger Wert für Bandbreite: {soll_hz:g} Hz",
-                        methode="setze_parameter",
-                        argumente=(schluessel, wert),
-                    )
-                if konf.von_bis_folgt and (stufe_ok or konf.bandbreite_ausserhalb == "einrasten"):
-                    bereich = (0.0, float(neu[schluessel]))
-            elif schluessel == "fft.linien":
-                neu[schluessel] = int(_einrasten(float(wert), [float(x) for x in konf.linien]))
-            elif schluessel == "mittelung.anzahl":
-                if isinstance(wert, bool) or not isinstance(wert, int) or not 3 <= wert <= 10000:
-                    raise GeraeteFehler(
-                        f"Simulator: Mittelungsanzahl {wert!r} ungültig (3 … 10000)",
-                        methode="setze_parameter",
-                        argumente=(schluessel, wert),
-                    )
-                neu[schluessel] = wert
-            elif schluessel in _STANDARDWERTE:
-                neu[schluessel] = wert
-            else:
-                raise GeraeteFehler(
-                    f"Simulator: unbekannter Parameter {schluessel!r}",
-                    methode="setze_parameter",
-                )
-        self._werte = neu
-        if bereich is not None:
-            self._von_hz, self._bis_hz = bereich
+        plan = self._modell.vorbereiten(
+            parameter, anregungsfenster=self._modell.anregungsfenster, methode="setze_parameter"
+        )
+        if plan:
+            self._pruefe_keine_eigene_messung("setze_parameter")
+            self._pruefe_einstellungen_frei("setze_parameter")
+        self._modell.anwenden(plan, "setze_parameter")
 
     def lies_parameter(self, schluessel: Collection[str]) -> Mapping[str, ParameterWert]:
-        """Liest die aktuellen (ggf. eingerasteten) Werte."""
+        """Liest die aktuellen (ggf. eingerasteten oder still geänderten) Werte."""
         self._protokolliere("lies_parameter", tuple(schluessel))
         self._pruefe_verbunden("lies_parameter")
         self._vielleicht_haengen("lies_parameter")
-        unbekannt = [s for s in schluessel if s not in self._werte]
+        unbekannt = []
+        for s in schluessel:
+            try:
+                EINSTELLUNGSKATALOG.loese(s, self._modell.stufen())
+            except ValueError:
+                unbekannt.append(s)
         if unbekannt:
             raise GeraeteFehler(
                 f"Simulator: unbekannte Parameter {unbekannt}", methode="lies_parameter"
             )
-        return {s: self._werte[s] for s in schluessel}
+        werte: dict[str, ParameterWert] = {}
+        felder: dict[str, str] = {}
+        for s in schluessel:
+            try:
+                werte[s] = cast(ParameterWert, self._modell.lies(s, "lies_parameter"))
+            except GeraeteFehler as exc:
+                felder[s] = str(exc)
+        if felder:  # Fehler je Feld: die lesbaren Werte liefert der Fehler mit
+            raise EinstellungsFehler(felder, werte=werte, methode="lies_parameter")
+        return werte
 
     def lies_einstellungsstand(self) -> EinstellungsStand:
-        """Liest den Einstellungsstand (Generator nach Konfiguration, Standard: aus)."""
+        """Liest den vollständigen Einstellungsstand (alle lesbaren Katalogfelder)."""
         self._protokolliere("lies_einstellungsstand")
         self._pruefe_verbunden("lies_einstellungsstand")
         self._vielleicht_haengen("lies_einstellungsstand")
-        w = self._werte
-        konf = self.konfiguration
-        generator: dict[str, bool | float | None] = {
-            "aktiv": konf.generator_aktiv,
-            "amplitude_v": konf.generator_amplitude_v,
-        }
-        if konf.generatoren_an is not None:
-            generator["generatoren_an"] = konf.generatoren_an
+        gruppen = self._modell.gruppen("lies_einstellungsstand")
+        generator = gruppen["generator"]
+        aktiv, amplitude = generator["aktiv"], generator["amplitude_v"]
         return EinstellungsStand(
-            modus=self._modus,
-            messpunkte_anzahl=konf.punkte_anzahl,
-            generator_aktiv=konf.generator_aktiv,
-            generator_amplitude_v=konf.generator_amplitude_v,
-            gruppen={
-                "fft": {
-                    "bandbreite_hz": w["fft.bandbreite_hz"],
-                    "start_frequenz_hz": self._von_hz,
-                    "end_frequenz_hz": self._bis_hz,
-                    "linien": w["fft.linien"],
-                },
-                "mittelung": {"anzahl": w["mittelung.anzahl"], "typ": w["mittelung.typ"]},
-                "generator": generator,
-            },
+            modus=str(self._modell.werte["allgemein.modus"]),
+            messpunkte_anzahl=self.konfiguration.punkte_anzahl,
+            generator_aktiv=aktiv if isinstance(aktiv, bool) else None,
+            generator_amplitude_v=float(amplitude) if isinstance(amplitude, float) else None,
+            gruppen=gruppen,
         )
 
     def lies_abgleich(self) -> AbgleichStand:
@@ -750,7 +1450,10 @@ class Simulator:
                 e.text, methode="starte_scan", argumente=(zieldatei,), hresult=e.hresult
             )
         if not self._ereignisse(KeineDatei):
-            kopf = {"vorgang": self._vorgang, "parameter": self._werte}
+            kopf = {
+                "vorgang": self._vorgang,
+                "parameter": {k: self._modell.werte[k] for k in _STANDARDWERTE},
+            }
             with open(zieldatei, "xb") as datei:
                 datei.write(SIMULATOR_KENNUNG + b"\n" + json.dumps(kopf).encode("utf-8"))
         self._scan = _Scan(zieldatei=zieldatei, start_s=self._zeit(), vorgang=self._vorgang)

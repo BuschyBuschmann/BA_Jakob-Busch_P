@@ -10,6 +10,16 @@ Schreibfreigabe; ``Alignment3D.Calculate`` und alle anderen Methoden bleiben im
 einzeln mit Nummer (S1-S9), Begründung und Prüfung in dieser Datei; jede hat einen eigenen
 Test (``tests/geraet_com/test_geraet_com_richtlinie.py``).
 
+Für R-090 (PL-090 M2, Messeinstellungen ohne Generator) kommen S11-S17 hinzu (Tabelle
+:data:`_SCHREIBTABELLE`): Allgemein, Kanäle, Trigger, SE, Überlappung im Validator, Vibrometer
+(nur Messbereich und Trackingfilter) und neu erzeugte Digitalfilter-Objekte (nur als Wert von
+``Channel.DigitalFilter``). Zu **jedem** Schreibrecht gibt es das Leserecht derselben Property
+(KONVENTIONEN, Test ``test_konvention_kein_schreibrecht_ohne_leserecht``). Die Wertprüfung auf
+COM-Ebene leitet Typ, Enum-Werte und Grenzen aus dem Einstellungskatalog ab. **Nicht**
+freigegeben bleiben: alle Generator-Felder, ``GeneratorsOn``, ``Start``, Laser/Messpunkte,
+Fensterparameter, ``Unit``, ``SignalDelay`` und alle Service-Mitglieder (siehe
+:data:`NIE_KATALOG`).
+
 S10 (Antwort auf ``MessageOccurred``) ist **nicht** freigegeben: Der Ereignisbetrieb
 (``--ereignisse``) ist laut Streichliste (Plan P2, Abschnitt 8) das erste entfallende
 Experiment und in U3 nicht umgesetzt.
@@ -22,10 +32,12 @@ from __future__ import annotations
 
 import math
 import os.path
-from collections.abc import Callable
+from collections.abc import Callable, Collection
+from dataclasses import replace
 from types import ModuleType
 from typing import Any, TypeGuard
 
+from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
 from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog
 from ldv_automation.geraet.com.konstanten import (
     AcqState,
@@ -33,6 +45,8 @@ from ldv_automation.geraet.com.konstanten import (
     ScanCaps,
     ScanMode,
     SettingsMask,
+    VibFilterType,
+    VibQuantityType,
 )
 from ldv_automation.geraet.com.whitelist import (
     Mitglied,
@@ -43,6 +57,13 @@ from ldv_automation.geraet.com.whitelist import (
 )
 
 PROGID_ACQUISITION_INSTANCE = "PSV.AcquisitionInstance"
+
+PROGID_PRAEFIX_DIGITALFILTER = "PolyDigitalFilters."
+"""Präfix der ProgIDs der Digitalfilter-Objekte (Typbibliothek ``POLYDIGITALFILTERSLib``).
+
+Die vollständigen ProgIDs sind am Gerät **ungeprüft** (O15 Abschnitt 2.3, M0/V4): Sie sind
+Konfiguration (``ComKonfiguration.filter_progids``); die Richtlinie lässt nur ProgIDs mit
+diesem Präfix zu."""
 
 ERLAUBTE_LADEBITS = (
     SettingsMask.ACQUISITION
@@ -217,7 +238,16 @@ def _pruefe_katalog(
 
 
 def _schreiben(kontext: ProxyKontext) -> str | None:
-    return None if kontext.schreiben_erlaubt else "Betriebsart erlaubt keine Schreibzugriffe"
+    """Gemeinsame Vorbedingung der Einstellungs-Schreibrechte (S3-S5, S11-S17).
+
+    Läuft eine eigene Messung (``eigene_messung_aktiv``), wird nichts verstellt. Das ist eine
+    reine Kontextprüfung ohne COM-Zugriff.
+    """
+    if not kontext.schreiben_erlaubt:
+        return "Betriebsart erlaubt keine Schreibzugriffe"
+    if kontext.eigene_messung_aktiv:
+        return "eigene Messung aktiv: Einstellungen werden während der Messung nicht verändert"
+    return None
 
 
 WertPruefung = Callable[[object, ProxyKontext], "str | None"]
@@ -267,8 +297,8 @@ def linien_pruefung(katalog: Parameterkatalog) -> WertPruefung:
 
 def pruefe_validator_uebernahme(wert: object, kontext: ProxyKontext) -> str | None:
     """S3: ``FftProperties.FftAcqPropertiesValidator = v`` nur mit eigenem Validator-Proxy."""
-    if not kontext.schreiben_erlaubt:
-        return "Betriebsart erlaubt keine Schreibzugriffe"
+    if (grund := _schreiben(kontext)) is not None:
+        return grund
     if not (isinstance(wert, WhitelistProxy) and wert.typ == "FftValidator"):
         return "erwartet ein FftValidator-Objekt (über den Proxy gelesen)"
     return None
@@ -294,8 +324,8 @@ def nur_mit_rueckfall(pruefung: WertPruefung) -> WertPruefung:
 
 def pruefe_mittelungstyp(wert: object, kontext: ProxyKontext) -> str | None:
     """S5: ``AverageProperties.Type`` aus ``PTCAverageType``."""
-    if not kontext.schreiben_erlaubt:
-        return "Betriebsart erlaubt keine Schreibzugriffe"
+    if (grund := _schreiben(kontext)) is not None:
+        return grund
     if not _ist_int(wert) or wert not in {int(t) for t in AverageType}:
         return f"Mittelungsart {wert!r} nicht in PTCAverageType"
     return None
@@ -303,8 +333,8 @@ def pruefe_mittelungstyp(wert: object, kontext: ProxyKontext) -> str | None:
 
 def pruefe_mittelungsanzahl(wert: object, kontext: ProxyKontext) -> str | None:
     """S5: ``AverageProperties.Count`` 3…10000 ([BEM])."""
-    if not kontext.schreiben_erlaubt:
-        return "Betriebsart erlaubt keine Schreibzugriffe"
+    if (grund := _schreiben(kontext)) is not None:
+        return grund
     if not _ist_int(wert) or not MITTELUNG_MIN <= wert <= MITTELUNG_MAX:
         return f"Mittelungsanzahl {wert!r} außerhalb {MITTELUNG_MIN}…{MITTELUNG_MAX}"
     return None
@@ -377,6 +407,247 @@ def pruefe_settings_save(args: tuple[Any, ...], kontext: ProxyKontext) -> str | 
     return _neue_datei_unter_wurzel(args[0], kontext, ".set")
 
 
+# --- S11-S17: Messeinstellungen (R-090, PL-090 M2) ----------------------------------------
+
+
+def _com_pruefung(vorlage: str) -> WertPruefung:
+    """Wertprüfung auf COM-Ebene zum Katalogeintrag ``vorlage`` (Typ, Enum-Werte, Grenzen).
+
+    Enums werden hier als COM-Ganzzahl geprüft (Umrechnung Name → Wert macht der Adapter).
+    Gerätelisten (Stufen) prüft der Adapter; die Richtlinie prüft nur Typ und Grenzen.
+    """
+    spec = replace(EINSTELLUNGSKATALOG.vorlage(vorlage), stufen_quelle=None)
+    com_werte = frozenset(w.com_wert for w in spec.werte)
+
+    def pruefe(wert: object, kontext: ProxyKontext) -> str | None:
+        if (grund := _schreiben(kontext)) is not None:
+            return grund
+        if spec.typ == "bool":
+            typ_ok = isinstance(wert, bool)
+        elif spec.typ == "enum":
+            typ_ok = _ist_int(wert) and wert in com_werte
+        elif spec.typ == "int":
+            typ_ok = _ist_int(wert)
+        elif spec.typ == "float":
+            typ_ok = _ist_float(wert)
+        elif spec.typ == "text":
+            typ_ok = isinstance(wert, str) and wert.isprintable()
+        else:
+            typ_ok = False
+        if not typ_ok:
+            return f"{vorlage}: unzulässiger Wert {wert!r} ({type(wert).__name__})"
+        if spec.typ in ("int", "float", "text"):
+            try:
+                spec.pruefe(wert)
+            except ValueError as exc:
+                return str(exc)
+        return None
+
+    return pruefe
+
+
+def pruefe_digitalfilter_objekt(wert: object, kontext: ProxyKontext) -> str | None:
+    """S12: ``Channel.DigitalFilter = obj`` nur mit einem neu erzeugten Filter-Proxy."""
+    if (grund := _schreiben(kontext)) is not None:
+        return grund
+    if not (isinstance(wert, WhitelistProxy) and wert.typ == TYP_NEUER_FILTER):
+        return "erwartet ein neu erzeugtes Filterobjekt (über den Proxy)"
+    return None
+
+
+TYP_NEUER_FILTER = "NeuesDigitalFilter"
+"""Typname eines per ``Dispatch`` erzeugten Filterobjekts (nur als Wert freigegeben)."""
+
+_SCHREIBTABELLE: tuple[tuple[str, str, str, str, str], ...] = (
+    # (Nr, Typ, Property, Katalogvorlage, Begründung)
+    ("S11", "GeneralProperties", "AutoRemeasure", "allgemein.auto_nachmessen", "Reiter Allgemein"),
+    (
+        "S11",
+        "GeneralProperties",
+        "AutoRemeasureAutoRange",
+        "allgemein.auto_nachmessen_bereich",
+        "Reiter Allgemein",
+    ),
+    (
+        "S11",
+        "GeneralProperties",
+        "PrincipalComponentAnalysis",
+        "allgemein.pca",
+        "Reiter Allgemein",
+    ),
+    ("S12", "Channel", "Active", "kanal.<i>.aktiv", "Reiter Kanäle"),
+    ("S12", "Channel", "Reference", "kanal.<i>.referenz", "Reiter Kanäle"),
+    ("S12", "Channel", "ReferencePointIndex", "kanal.<i>.referenzpunkt_index", "Reiter Kanäle"),
+    ("S12", "Channel", "DirectionOfVibration", "kanal.<i>.richtung", "Reiter Kanäle"),
+    ("S12", "Channel", "InputRange", "kanal.<i>.eingangsbereich_v", "Reiter Kanäle"),
+    ("S12", "Channel", "InputCoupling", "kanal.<i>.kopplung", "Reiter Kanäle"),
+    ("S12", "Channel", "InputImpedance", "kanal.<i>.impedanz_ohm", "Reiter Kanäle"),
+    ("S12", "Channel", "ICPInput", "kanal.<i>.iepe", "Reiter Kanäle"),
+    ("S12", "Channel", "DifferentialInput", "kanal.<i>.differenzeingang", "Reiter Kanäle"),
+    ("S12", "Channel", "Quantity", "kanal.<i>.groesse", "Reiter Kanäle"),
+    ("S12", "Channel", "Calibration", "kanal.<i>.kalibrierfaktor_si_je_v", "Reiter Kanäle"),
+    ("S12", "Channel", "Name", "kanal.<i>.name", "Reiter Kanäle"),
+    ("S12", "Channel", "ShortName", "kanal.<i>.kurzname", "Reiter Kanäle"),
+    ("S12", "Channel", "IntDiffPhysicalQuantity", "kanal.<i>.intdiff_groesse", "Reiter Filter"),
+    ("S12", "Channel", "SEActive", "kanal.<i>.se_aktiv", "Reiter SE"),
+    ("S12", "Channel", "WindowFunction", "kanal.<i>.fensterfunktion", "Reiter Fenster (nur Art)"),
+    ("S13", "TriggerProperties", "Source", "trigger.quelle", "Reiter Trigger"),
+    ("S13", "TriggerProperties", "Edge", "trigger.flanke", "Reiter Trigger"),
+    ("S13", "TriggerProperties", "Level", "trigger.pegel_prozent", "Reiter Trigger"),
+    ("S13", "TriggerProperties", "PreTrigger", "trigger.vortrigger_prozent", "Reiter Trigger"),
+    ("S13", "TriggerProperties", "AnalogSourceChannel", "trigger.analog_quellkanal", "Trigger"),
+    ("S13", "TriggerProperties", "PhaseFromRef", "trigger.phase_aus_referenz", "Reiter Trigger"),
+    ("S14", "SEProperties", "Mode", "se.modus", "Reiter SE"),
+    ("S14", "SEProperties", "SpeckleTracking", "se.speckle_tracking", "Reiter SE"),
+    ("S15", "FftValidator", "Overlap", "fft.ueberlappung_prozent", "nur Staging im Validator"),
+    (
+        "S16",
+        "QuantitySettings",
+        "Range",
+        "vibrometer.messbereich",
+        "Geschwindigkeits-Messbereich (Weg am Gerät ungeprüft)",
+    ),
+    (
+        "S16",
+        "TrackingFilterSettings",
+        "Range",
+        "vibrometer.trackingfilter",
+        "Trackingfilter (Weg am Gerät ungeprüft)",
+    ),
+    ("S17", TYP_NEUER_FILTER, "Quality", "kanal.<i>.filter_guete", "neues Filterobjekt"),
+    ("S17", TYP_NEUER_FILTER, "CutoffFreq", "kanal.<i>.filter_eckfrequenz_hz", "Tief-/Hochpass"),
+    ("S17", TYP_NEUER_FILTER, "CutoffFreq1", "kanal.<i>.filter_eckfrequenz_hz", "Band/Sperre"),
+    ("S17", TYP_NEUER_FILTER, "CutoffFreq2", "kanal.<i>.filter_eckfrequenz2_hz", "Band/Sperre"),
+)
+"""Schreibrechte S11-S17 (R-090): Nr, Typ, Property, Katalogvorlage, Begründung."""
+
+KATALOG_SCHREIBZIELE: dict[str, tuple[tuple[str, str], ...]] = {
+    "mittelung.typ": (("AverageProperties", "Type"),),
+    "mittelung.anzahl": (("AverageProperties", "Count"),),
+    "fft.bandbreite_hz": (("FftValidator", "Bandwidth"),),
+    "fft.linien": (("FftValidator", "Lines"),),
+    "fft.start_frequenz_hz": (("FftValidator", "StartFrequency"),),
+    "fft.end_frequenz_hz": (("FftValidator", "EndFrequency"),),
+    "kanal.<i>.filter_typ": (("Channel", "DigitalFilter"),),
+}
+# Katalogvorlage → Schreibziele ``(Typ, Property)`` aller ``schreibbar``-Einträge (Test:
+# jeder schreibbare Katalogeintrag hat sie in der Richtlinie, und die Richtlinie kennt keine
+# Schreibrechte ausserhalb dieser Zuordnung und S1-S9).
+
+
+def _ergaenze_schreibziele() -> None:
+    for _nr, typ, prop, vorlage, _text in _SCHREIBTABELLE:
+        KATALOG_SCHREIBZIELE[vorlage] = (*KATALOG_SCHREIBZIELE.get(vorlage, ()), (typ, prop))
+
+
+_ergaenze_schreibziele()
+
+
+def _schreibrechte_r090() -> dict[str, dict[str, Schreibrecht]]:
+    ergebnis: dict[str, dict[str, Schreibrecht]] = {}
+    for nr, typ, prop, vorlage, text in _SCHREIBTABELLE:
+        ergebnis.setdefault(typ, {})[prop] = Schreibrecht(
+            pruefung=_com_pruefung(vorlage), begruendung=f"{nr}: R-090 {text}"
+        )
+    ergebnis.setdefault("Channel", {})["DigitalFilter"] = Schreibrecht(
+        pruefung=pruefe_digitalfilter_objekt,
+        begruendung="S12: R-090 Filtertyp (neues Filterobjekt zuweisen, BEM ChannelAcqProperties)",
+    )
+    return ergebnis
+
+
+def _pruefe_schluessel(
+    erlaubt: frozenset[int],
+) -> Callable[[tuple[Any, ...], ProxyKontext], str | None]:
+    def pruefe(args: tuple[Any, ...], kontext: ProxyKontext) -> str | None:
+        if len(args) == 1 and _ist_int(args[0]) and args[0] in erlaubt:
+            return None
+        return f"erwartet genau einen freigegebenen Schlüssel aus {sorted(erlaubt)}"
+
+    return pruefe
+
+
+def _pruefe_index0(args: tuple[Any, ...], kontext: ProxyKontext) -> str | None:
+    if len(args) == 1 and _ist_int(args[0]) and args[0] >= 0:
+        return None
+    return "erwartet genau einen 0-basierten Index (int >= 0)"
+
+
+def _element0(typ: str) -> Mitglied:
+    return Mitglied(zugriff="call", liefert=typ, pruefung=_pruefe_index0)
+
+
+_VIB_GESCHWINDIGKEIT = frozenset({int(VibQuantityType.VELOCITY)})
+_VIB_FILTER = {
+    int(VibFilterType.TRACKING): "TrackingFilterSettings",
+    int(VibFilterType.HIGH_PASS): "FilterSettings",
+    int(VibFilterType.LOW_PASS): "FilterSettings",
+}
+
+
+def _vibrometer_objekte() -> dict[str, dict[str, Mitglied]]:
+    """Lesewege zu den Vibrometer-Einstellungen (Weg A, Weg B, Bereichslisten)."""
+    return {
+        # Weg A: AcquisitionProperties.VibrometersProperties.Item(i).VibControllerSettings
+        "VibrometersProperties": {
+            "Count": Mitglied(zugriff="get"),
+            "Item": _element("VibrometerProperties"),
+        },
+        "VibrometerProperties": {"VibControllerSettings": _objekt("ControllerSettings")},
+        # Weg B und Bereichslisten: Infos.Vibrometers(i).Controllers(0).Settings (0-basiert)
+        "VibrometerGroups": {"Count": Mitglied(zugriff="get"), "Item": _element("ControllerGroup")},
+        "ControllerGroup": {
+            "Controllers": _objekt("Controllers"),
+            "Quantities": _objekt("QuantityCollection"),
+            "Filters": _objekt("FilterCollection"),
+        },
+        "Controllers": {"Count": Mitglied(zugriff="get"), "Item": _element0("Controller")},
+        "Controller": {"Settings": _objekt("ControllerSettings")},
+        "ControllerSettings": {
+            "QuantitySettingsCollection": _objekt("QuantitySettingsCollection"),
+            "FilterSettingsCollection": _objekt("FilterSettingsCollection"),
+            "DecoderClearMode": Mitglied(zugriff="get"),
+        },
+        "QuantitySettingsCollection": {
+            "ByKey": Mitglied(
+                zugriff="call",
+                liefert="QuantitySettings",
+                pruefung=_pruefe_schluessel(_VIB_GESCHWINDIGKEIT),
+            )
+        },
+        "QuantitySettings": _lesen("Range", "BandwidthRange", "MaxVelocityRange", "Overrun"),
+        "FilterSettingsCollection": {
+            "ByKey": Mitglied(
+                zugriff="call",
+                liefert_nach_arg=_VIB_FILTER,
+                pruefung=_pruefe_schluessel(frozenset(_VIB_FILTER)),
+            )
+        },
+        "TrackingFilterSettings": _lesen("Range"),
+        "FilterSettings": _lesen("Range"),
+        "QuantityCollection": {
+            "ByKey": Mitglied(
+                zugriff="call",
+                liefert="Quantity",
+                pruefung=_pruefe_schluessel(_VIB_GESCHWINDIGKEIT),
+            )
+        },
+        "Quantity": {"Ranges": _objekt("DecoderRanges")},
+        "DecoderRanges": {"Count": Mitglied(zugriff="get"), "Item": _element0("DecoderRange")},
+        "DecoderRange": _lesen("Name"),
+        "FilterCollection": {
+            "ByKey": Mitglied(
+                zugriff="call",
+                liefert="Filter",
+                pruefung=_pruefe_schluessel(frozenset({int(VibFilterType.TRACKING)})),
+            )
+        },
+        "Filter": {"Ranges": _objekt("FilterRanges")},
+        "FilterRanges": {"Count": Mitglied(zugriff="get"), "Item": _element0("FilterRange")},
+        "FilterRange": _lesen("Name"),
+    }
+
+
 # --- Richtlinie --------------------------------------------------------------------------
 
 
@@ -422,8 +693,19 @@ ALLGEMEIN_LESEN = (
     "AutoRemeasureAutoRange",
     "SaveTimeDataForScan",
     "PrincipalComponentAnalysis",
+    "IsAutoRemeasurePossible",
 )
-TRIGGER_LESEN = ("Source", "Edge", "Level", "PreTrigger", "PhaseFromRef", "AnalogSourceChannel")
+TRIGGER_LESEN = (
+    "Source",
+    "Edge",
+    "Level",
+    "PreTrigger",
+    "PhaseFromRef",
+    "AnalogSourceChannel",
+    "PreTriggerMin",
+    "PreTriggerMax",
+    "PreTriggerPossible",
+)
 SE_LESEN = ("Mode", "SpeckleTracking")
 KANAL_LESEN = (
     "Name",
@@ -436,7 +718,18 @@ KANAL_LESEN = (
     "DirectionOfVibration",
     "WindowFunction",
     "SignalDelay",
+    "ShortName",
+    "ReferencePointIndex",
+    "InputCoupling",
+    "InputImpedance",
+    "ICPInput",
+    "DifferentialInput",
+    "IntDiffPhysicalQuantity",
+    "SEActive",
+    "WindowFunctionParams",
+    "WindowFunctionRMSCorrection",
 )
+FILTER_LESEN = ("Type", "Name", "Quality", "CutoffFreq", "CutoffFreq1", "CutoffFreq2")
 HARDWARE_LESEN = (
     "AcqBoardName",
     "AcqBoardFirmwareVersion",
@@ -447,6 +740,7 @@ HARDWARE_LESEN = (
     "SensorHeadNames",
     "SensorHeadSerialNumbers",
     "SensorHeadVersions",
+    "TedsSensors",
 )
 
 
@@ -460,15 +754,47 @@ ALIGNMENT_3D_LESEN = (
 ALIGNMENT_2D_LESEN = ("Valid", "ScanHeadDistance")
 
 
-def erstelle_richtlinie(katalog: Parameterkatalog = KATALOG) -> Richtlinie:
-    """Produktiv-Richtlinie; Wertebereiche von S3/S4 aus ``katalog`` (Adapterkonfiguration)."""
+def filter_progid_problem(progid: object) -> str | None:
+    """Grund, warum ``progid`` keine zulässige Digitalfilter-ProgID ist (sonst ``None``)."""
+    if not isinstance(progid, str) or not progid.startswith(PROGID_PRAEFIX_DIGITALFILTER):
+        return f"ProgID muss mit {PROGID_PRAEFIX_DIGITALFILTER!r} beginnen, erhalten {progid!r}"
+    rest = progid[len(PROGID_PRAEFIX_DIGITALFILTER) :]
+    if not rest or not rest.isalnum() or not rest.isascii():
+        return f"ProgID {progid!r}: nach dem Präfix nur ASCII-Buchstaben und Ziffern erlaubt"
+    return None
+
+
+def erstelle_richtlinie(
+    katalog: Parameterkatalog = KATALOG, filter_progids: Collection[str] = ()
+) -> Richtlinie:
+    """Produktiv-Richtlinie; Wertebereiche von S3/S4 aus ``katalog`` (Adapterkonfiguration).
+
+    Parameters
+    ----------
+    katalog : Parameterkatalog
+        Katalog für die Bereiche von Bandbreite und Linien (S3/S4).
+    filter_progids : collection of str
+        ProgIDs der Digitalfilter-Objekte, die per ``Dispatch`` erzeugt werden dürfen (S17);
+        Standard: keine (dann ist der Filtertyp nicht schreibbar).
+
+    Raises
+    ------
+    ValueError
+        Wenn eine ProgID nicht dem Präfix :data:`PROGID_PRAEFIX_DIGITALFILTER` entspricht.
+    """
+    for progid in filter_progids:
+        if (problem := filter_progid_problem(progid)) is not None:
+            raise ValueError(problem)
     bandbreite = bandbreiten_pruefung(katalog)
     linien = linien_pruefung(katalog)
-    return _richtlinie(bandbreite, linien)
+    return _richtlinie(bandbreite, linien, tuple(filter_progids))
 
 
-def _richtlinie(pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung) -> Richtlinie:
+def _richtlinie(
+    pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung, filter_progids: tuple[str, ...]
+) -> Richtlinie:
     pruefe_von, pruefe_bis = frequenzbereich_pruefung()
+    r090 = _schreibrechte_r090()
     return Richtlinie(
         objekte={
             "AcquisitionInstance": {
@@ -522,6 +848,8 @@ def _richtlinie(pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung) ->
                 "SignalEnhancementProperties": _objekt("SEProperties"),
                 "ChannelsProperties": _objekt("ChannelsProperties"),
                 "GeneratorsProperties": _objekt("GeneratorsProperties"),
+                "HasVibrometersProperties": Mitglied(zugriff="get"),
+                "VibrometersProperties": _objekt("VibrometersProperties"),
             },
             "FftProperties": {
                 **_lesen(*FFT_LESEN),
@@ -534,13 +862,16 @@ def _richtlinie(pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung) ->
                 "Lines",
                 "StartFrequency",
                 "EndFrequency",
+                "Overlap",
             ),
             "AverageProperties": _lesen("Type", "Count"),
             "GeneralProperties": _lesen(*ALLGEMEIN_LESEN),
             "TriggerProperties": _lesen(*TRIGGER_LESEN),
             "SEProperties": _lesen(*SE_LESEN),
             "ChannelsProperties": {"Count": Mitglied(zugriff="get"), "Item": _element("Channel")},
-            "Channel": _lesen(*KANAL_LESEN),
+            "Channel": {**_lesen(*KANAL_LESEN), "DigitalFilter": _objekt("DigitalFilter")},
+            "DigitalFilter": _lesen(*FILTER_LESEN),
+            TYP_NEUER_FILTER: _lesen(*FILTER_LESEN),
             "GeneratorsProperties": {
                 "Count": Mitglied(zugriff="get"),
                 "Item": _element("Generator"),
@@ -548,8 +879,9 @@ def _richtlinie(pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung) ->
             "Generator": {**_lesen("Active", "Amplitude"), "Waveform": _objekt("Waveform")},
             "Waveform": _lesen("Type", "Name"),
             "Infos": {
-                **_lesen("HasHardware", "HasMeasPoints", "HasAlignments"),
+                **_lesen("HasHardware", "HasMeasPoints", "HasAlignments", "HasVibrometers"),
                 "Hardware": _objekt("Hardware"),
+                "Vibrometers": _objekt("VibrometerGroups"),
                 "MeasPoints": _objekt("MeasPoints"),
                 "Alignments": _objekt("Alignments"),
             },
@@ -564,6 +896,7 @@ def _richtlinie(pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung) ->
             "Alignments2D": {"Count": Mitglied(zugriff="get"), "Item": _element("Alignment2D")},
             "Alignment3D": _lesen(*ALIGNMENT_3D_LESEN),
             "Alignment2D": _lesen(*ALIGNMENT_2D_LESEN),
+            **_vibrometer_objekte(),
         },
         schreiben={
             "FftValidator": {
@@ -581,6 +914,7 @@ def _richtlinie(pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung) ->
                     pruefung=pruefe_bis,
                     begruendung="S3: R-011, Bis = Bandbreite, nur Staging im Validator",
                 ),
+                **r090["FftValidator"],
             },
             "FftProperties": {
                 "FftAcqPropertiesValidator": Schreibrecht(
@@ -606,9 +940,13 @@ def _richtlinie(pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung) ->
                     begruendung="S6: R-001; leer würde PSV per Dialog fragen",
                 ),
             },
+            **{t: r for t, r in r090.items() if t != "FftValidator"},
         },
         existenz={"FftProperties": frozenset({"FftAcqPropertiesValidator"})},
-        einstieg={PROGID_ACQUISITION_INSTANCE: "AcquisitionInstance"},
+        einstieg={
+            PROGID_ACQUISITION_INSTANCE: "AcquisitionInstance",
+            **dict.fromkeys(filter_progids, TYP_NEUER_FILTER),
+        },
     )
 
 
@@ -685,6 +1023,50 @@ NIE_KATALOG: tuple[tuple[str, str, str, Any], ...] = (
     *_aufrufe("PolyFile", "Save", "SaveAs", "SaveAsEx", "Create"),
     ("PolyFile", "ReadOnly", "set", False),
     # Mittelung/FFT außerhalb des Bereichs bzw. direkt ohne Schalter: siehe S3-S5-Tests
+    #
+    # R-090 (PL-090 M2): Auch nach S11-S17 bleiben diese Einträge verboten. Kein bestehender
+    # Eintrag oben wurde dafür umgestellt: S11-S17 öffnen keinen davon (Generator, Laser,
+    # Start, Scan, Service bleiben zu); die folgenden Einträge sind neu.
+    # Anzeigefelder (Katalog ``nur_lesen``): lesbar, nie schreibbar
+    ("Channel", "Unit", "set", "m/s"),
+    ("Channel", "SignalDelay", "set", 0.0),
+    ("Channel", "WindowFunctionParams", "set", (10.0,)),
+    ("Channel", "WindowFunctionRMSCorrection", "set", 1.0),
+    ("GeneralProperties", "SaveTimeDataForScan", "set", True),
+    ("GeneralProperties", "IsAutoRemeasurePossible", "set", True),
+    ("TriggerProperties", "PreTriggerMin", "set", -50.0),
+    ("TriggerProperties", "PreTriggerMax", "set", 50.0),
+    ("FftProperties", "Overlap", "set", 50.0),
+    ("FftProperties", "SampleFrequency", "set", 1.0),
+    ("Hardware", "TedsSensors", "set", "x"),
+    # Generator, solange M8 (Anregungsfenster) fehlt: auch die übrigen Felder
+    ("Generator", "SteadyStateTime", "set", 0.0),
+    ("Generator", "UseAmplitudeCorrection", "set", True),
+    ("Generator", "ActiveChannels", "set", 1),
+    ("Waveform", "Frequency", "set", 100.0),
+    # Objekterzeugung: nur Filterobjekte (und nur mit konfigurierter ProgID), nie Signalformen
+    ("Dispatch", "PolyWaveforms.WaveformSine", "dispatch", None),
+    ("Dispatch", "PolyDigitalFilters.DigitalFilterLowpass", "dispatch", None),
+    # Vibrometer: nur Messbereich und Trackingfilter schreibbar (S16), sonst nur Anzeige
+    ("QuantitySettings", "BandwidthRange", "set", "x"),
+    ("QuantitySettings", "MaxVelocityRange", "set", "x"),
+    ("QuantitySettings", "Overrun", "set", "x"),
+    ("FilterSettings", "Range", "set", "x"),
+    ("ControllerSettings", "DecoderClearMode", "set", 0),
+    ("ControllerSettings", "QuantitySettingsCollection", "set", None),
+    *_aufrufe("ControllerSettings", "Load", "Save", "Copy", "Clone"),
+    ("VibrometerProperties", "VibControllerSettings", "set", None),
+    ("Controller", "Settings", "set", None),
+    *_aufrufe("Controller", "Disconnect", "GetSelectedDecoderRange"),
+    ("Controller", "ServiceMode", "get", None),
+    ("Controller", "PowerUp", "get", None),
+    ("Controller", "SensorHeads", "get", None),
+    ("ControllerSettings", "SensorHeadSettingsCollection", "get", None),
+    # Schlüssel von ByKey außerhalb der freigegebenen (Geschwindigkeit; Tief-/Hoch-/Tracking)
+    ("QuantitySettingsCollection", "ByKey", "args", (int(VibQuantityType.VELOCITY) + 1,)),
+    ("FilterSettingsCollection", "ByKey", "args", (4,)),
+    ("FilterCollection", "ByKey", "args", (int(VibFilterType.LOW_PASS),)),
+    ("Controllers", "Item", "args", (-1,)),
 )
 """Testkatalog „Nie freigegeben“ (Plan P2, 3.3). Operation ``"args"`` heißt: Methode ist
 freigegeben, aber genau diese Argumente nicht."""

@@ -117,6 +117,48 @@ AVERAGE_TYPE_NAMEN: dict[str, AverageType] = {
 """Katalogwerte von ``mittelung.typ`` (Namen nach ``PTCAverageType``) → Enum."""
 
 
+class DigitalFilterType(IntEnum):
+    """``PTCDigitalFilterType`` ([BEM] POLYDIGITALFILTERSLib~PTCDigitalFilterType).
+
+    Die Werte weichen von den Softwarekennungen des Katalogs ab (dort ``None`` = 0); die
+    Umrechnung geschieht an der COM-Grenze über :data:`DIGITAL_FILTER_NAMEN`.
+    """
+
+    LOWPASS = 0
+    HIGHPASS = 1
+    BANDPASS = 2
+    NOTCH = 3
+    NONE = 4
+
+
+DIGITAL_FILTER_NAMEN: dict[DigitalFilterType, str] = {
+    DigitalFilterType.LOWPASS: "Lowpass",
+    DigitalFilterType.HIGHPASS: "Highpass",
+    DigitalFilterType.BANDPASS: "Bandpass",
+    DigitalFilterType.NOTCH: "Notch",
+    DigitalFilterType.NONE: "None",
+}
+"""Enum-Namen des Katalogs (``kanal.<i>.filter_typ``) je COM-Filtertyp."""
+
+BANDFILTER = frozenset({DigitalFilterType.BANDPASS, DigitalFilterType.NOTCH})
+"""Filtertypen mit zwei Eckfrequenzen (``CutoffFreq1``/``CutoffFreq2``); Tief- und Hochpass
+haben ``CutoffFreq``."""
+
+
+class VibQuantityType(IntEnum):
+    """Ausschnitt von ``QuantityType`` ([BEM] Polytec_IO_VibInterfaces~QuantityType)."""
+
+    VELOCITY = 24
+
+
+class VibFilterType(IntEnum):
+    """Ausschnitt von ``FilterType`` ([BEM] Polytec_IO_VibInterfaces~FilterType)."""
+
+    LOW_PASS = 0
+    HIGH_PASS = 1
+    TRACKING = 3
+
+
 class WarningLevel(IntEnum):
     """``PTCWarningLevel`` ([BEM] PSV~PTCWarningLevel)."""
 

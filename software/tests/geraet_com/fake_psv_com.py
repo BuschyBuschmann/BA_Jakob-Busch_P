@@ -155,6 +155,15 @@ class FakePsv:
     geladen: list[tuple[str, int]] = field(default_factory=list)
     gespeichert: list[str] = field(default_factory=list)
     gestartet: bool = False
+    kanaele: list[FakeKnoten] = field(default_factory=list)
+    trigger: FakeKnoten | None = None
+    general: FakeKnoten | None = None
+    se: FakeKnoten | None = None
+    vib: dict[str, dict[str, FakeKnoten]] = field(default_factory=dict)
+    """Vibrometer-Knoten je Weg (``"A"``/``"B"``): ``settings``, ``quantity``, ``tracking``."""
+    filter_typen: dict[str, int] = field(default_factory=dict)
+    """ProgID → COM-Filtertyp für ``FakeBindung.dispatch`` (Test trägt Zuordnung ein)."""
+    erzeugte_filter: list[FakeKnoten] = field(default_factory=list)
 
 
 def baue_psv(
@@ -177,8 +186,17 @@ def baue_psv(
     alignments_2d: Sequence[dict[str, Any] | None] | None = None,
     count_3d: Any = None,
     count_2d: Any = None,
+    vibrometer: str = "",
+    messbereiche: tuple[str, ...] = ("1 m/s", "2 m/s", "10 m/s"),
+    tracking_bereiche: tuple[str, ...] = ("Aus", "Schmal", "Breit"),
+    eingangsbereich_fehler: tuple[int, ...] = (),
 ) -> FakePsv:
-    """Baut einen Fake-PSV im Erfassungsmodus (FFT), Werte nach I5 Abschnitt 2/8."""
+    """Baut einen Fake-PSV im Erfassungsmodus (FFT), Werte nach I5 Abschnitt 2/8.
+
+    ``vibrometer``: ``"A"`` (Weg A), ``"B"`` (Weg B) oder ``"AB"`` baut die Vibrometerstruktur
+    (erfundene Struktur nach O15 2.8; am Gerät ungeprüft). ``eingangsbereich_fehler`` nennt
+    Kanäle, deren ``InputRange``-Zuweisung mit einem COM-Fehler scheitert.
+    """
     fft_werte: dict[str, Any] = {
         "Bandwidth": 5000.0,
         "StartFrequency": 0.0,
@@ -196,6 +214,7 @@ def baue_psv(
             "Lines": fft_werte["Lines"],
             "StartFrequency": fft_werte["StartFrequency"],
             "EndFrequency": fft_werte["EndFrequency"],
+            "Overlap": fft_werte["Overlap"],
         }
 
         def setze_bw(wert: float) -> None:
@@ -211,6 +230,9 @@ def baue_psv(
         def setze_linien(wert: int) -> None:
             staging["Lines"] = _naechster(linien, wert)
 
+        def setze_overlap(wert: float) -> None:
+            staging["Overlap"] = wert
+
         return FakeKnoten(
             "FftValidator",
             welt,
@@ -223,8 +245,10 @@ def baue_psv(
                 "Lines": lambda: staging["Lines"],
                 "StartFrequency": lambda: staging["StartFrequency"],
                 "EndFrequency": lambda: staging["EndFrequency"],
+                "Overlap": lambda: staging["Overlap"],
             },
             setter={
+                "Overlap": setze_overlap,
                 "Bandwidth": setze_bw,
                 "Lines": setze_linien,
                 "StartFrequency": setze_start,
@@ -237,6 +261,7 @@ def baue_psv(
         fft_werte["Lines"] = v.Lines
         fft_werte["StartFrequency"] = v.StartFrequency
         fft_werte["EndFrequency"] = v.EndFrequency
+        fft_werte["Overlap"] = v.Overlap
 
     def setze_fft(name: str, raster: tuple[Any, ...]) -> Callable[[Any], None]:
         def setzen(wert: Any) -> None:
@@ -283,6 +308,7 @@ def baue_psv(
             "AutoRemeasureAutoRange": False,
             "SaveTimeDataForScan": False,
             "PrincipalComponentAnalysis": False,
+            "IsAutoRemeasurePossible": True,
         },
     )
     trigger = FakeKnoten(
@@ -295,6 +321,9 @@ def baue_psv(
             "PreTrigger": 0.0,
             "PhaseFromRef": True,
             "AnalogSourceChannel": 1,
+            "PreTriggerMin": -100.0,
+            "PreTriggerMax": 100.0,
+            "PreTriggerPossible": True,
         },
     )
     se = FakeKnoten("SEProperties", welt, {"Mode": 0, "SpeckleTracking": False})
@@ -308,10 +337,37 @@ def baue_psv(
         "DirectionOfVibration": 6,
         "WindowFunction": 7,
         "SignalDelay": 0.0013336,
+        "ShortName": "V",
+        "ReferencePointIndex": 1,
+        "InputCoupling": 0,
+        "InputImpedance": 0,
+        "ICPInput": False,
+        "DifferentialInput": False,
+        "IntDiffPhysicalQuantity": 0,
+        "SEActive": False,
+        "WindowFunctionParams": (10.0,),
+        "WindowFunctionRMSCorrection": 1.0,
     }
-    kanaele_liste = [
-        FakeKnoten("Channel", welt, {"Name": f"Vib {i}", **kanal_werte}) for i in (1, 2)
-    ]
+
+    def filter_keiner() -> FakeKnoten:
+        return FakeKnoten("DigitalFilter", welt, {"Type": 4, "Name": "None"})
+
+    def kanal_neu(i: int) -> FakeKnoten:
+        setter: dict[str, Callable[[Any], None]] = {}
+        if i in eingangsbereich_fehler:
+
+            def verweigere(wert: Any) -> None:
+                raise FakeComError("Der Kanal unterstützt keinen Eingangsbereich.")
+
+            setter["InputRange"] = verweigere
+        return FakeKnoten(
+            "Channel",
+            welt,
+            {"Name": f"Vib {i}", **kanal_werte, "DigitalFilter": filter_keiner()},
+            setter=setter,
+        )
+
+    kanaele_liste = [kanal_neu(i) for i in (1, 2)]
 
     def kanal(index: int) -> FakeKnoten:
         return kanaele_liste[index - 1]
@@ -348,6 +404,7 @@ def baue_psv(
         "Hardware",
         welt,
         {
+            "TedsSensors": ("Sensor A",),
             "AcqBoardName": "PCI-4461",
             "AcqBoardFirmwareVersion": "1.0",
             "FrontEnd": 124,
@@ -404,6 +461,95 @@ def baue_psv(
             "Alignments": ausrichtungen,
         },
     )
+    vib: dict[str, dict[str, FakeKnoten]] = {}
+
+    def bereichsliste(typ: str, element: str, namen: tuple[str, ...]) -> FakeKnoten:
+        # Polytec-IO-Sammlungen: Item 0-basiert (Annahme, am Gerät ungeprüft)
+        return FakeKnoten(
+            typ,
+            welt,
+            {"Count": len(namen)},
+            {"Item": lambda i: FakeKnoten(element, welt, {"Name": namen[i]})},
+        )
+
+    def vib_einstellungen() -> dict[str, FakeKnoten]:
+        quantity = FakeKnoten(
+            "QuantitySettings",
+            welt,
+            {
+                "Range": messbereiche[0],
+                "BandwidthRange": "Standard",
+                "MaxVelocityRange": "Standard",
+                "Overrun": 0,
+            },
+        )
+        tracking = FakeKnoten("TrackingFilterSettings", welt, {"Range": tracking_bereiche[0]})
+        hochpass = FakeKnoten("FilterSettings", welt, {"Range": "Aus"})
+        settings = FakeKnoten(
+            "ControllerSettings",
+            welt,
+            {
+                "DecoderClearMode": 0,
+                "QuantitySettingsCollection": FakeKnoten(
+                    "QuantitySettingsCollection",
+                    welt,
+                    methoden={"ByKey": lambda k: quantity if k == 24 else None},
+                ),
+                "FilterSettingsCollection": FakeKnoten(
+                    "FilterSettingsCollection",
+                    welt,
+                    methoden={"ByKey": lambda k: {3: tracking, 0: hochpass, 1: hochpass}.get(k)},
+                ),
+            },
+        )
+        return {"settings": settings, "quantity": quantity, "tracking": tracking}
+
+    if vibrometer:
+        gruppe_props: dict[str, Any] = {}
+        for weg in vibrometer:
+            vib[weg] = vib_einstellungen()
+        if "A" in vib:
+            eintrag = FakeKnoten(
+                "VibrometerProperties", welt, {"VibControllerSettings": vib["A"]["settings"]}
+            )
+            props._props["HasVibrometersProperties"] = True
+            props._props["VibrometersProperties"] = FakeKnoten(
+                "VibrometersProperties", welt, {"Count": 1}, {"Item": lambda i: eintrag}
+            )
+        regler_settings = (vib.get("B") or vib["A"])["settings"]
+        regler = FakeKnoten("Controller", welt, {"Settings": regler_settings})
+        gruppe_props = {
+            "Controllers": FakeKnoten(
+                "Controllers", welt, {"Count": 1}, {"Item": lambda i: regler}
+            ),
+            "Quantities": FakeKnoten(
+                "QuantityCollection",
+                welt,
+                methoden={
+                    "ByKey": lambda k: FakeKnoten(
+                        "Quantity",
+                        welt,
+                        {"Ranges": bereichsliste("DecoderRanges", "DecoderRange", messbereiche)},
+                    )
+                },
+            ),
+            "Filters": FakeKnoten(
+                "FilterCollection",
+                welt,
+                methoden={
+                    "ByKey": lambda k: FakeKnoten(
+                        "Filter",
+                        welt,
+                        {"Ranges": bereichsliste("FilterRanges", "FilterRange", tracking_bereiche)},
+                    )
+                },
+            ),
+        }
+        gruppe = FakeKnoten("ControllerGroup", welt, gruppe_props)
+        infos._props["HasVibrometers"] = True
+        infos._props["Vibrometers"] = FakeKnoten(
+            "VibrometerGroups", welt, {"Count": 1}, {"Item": lambda i: gruppe}
+        )
     psv_ref: list[FakePsv] = []
 
     def state() -> int:
@@ -484,6 +630,11 @@ def baue_psv(
         avg=avg,
         zustand=zustand,
         scan_polls=scan_polls,
+        kanaele=kanaele_liste,
+        trigger=trigger,
+        general=general,
+        se=se,
+        vib=vib,
     )
     psv_ref.append(psv)
     return psv
@@ -535,5 +686,13 @@ class FakeBindung:
         if "dispatch" in self.fehler:  # ohne ``beim_aufruf`` (Wächtertest zählt Namen)
             raise self.fehler["dispatch"]
         self.psv.welt.dispatches.append(progid)
+        if progid in self.psv.filter_typen:
+            neu = FakeKnoten(
+                "NeuesDigitalFilter",
+                self.psv.welt,
+                {"Type": self.psv.filter_typen[progid], "Name": progid, "Quality": 0},
+            )
+            self.psv.erzeugte_filter.append(neu)
+            return neu
         assert progid == "PSV.AcquisitionInstance"
         return self.psv.inst
