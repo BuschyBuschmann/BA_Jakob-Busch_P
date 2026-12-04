@@ -103,9 +103,11 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 |---|---|---|---|
 | ☑ | Bandbreite nur als PSV-Stufe, Von/Bis mitsetzen (R-011) und Skriptanbindung R-080 mit Betriebssperre am Gerät bestätigt | Jakob | Laborbuch 2026-12-03_messrechner-skript-bandbreite |
 | ◐ | KB-3: Review-Befunde Rückruf-Logik (M-1/M-2), Anleitung `2026-12-03_bedienung_skriptanbindung`, SK11; uncommittet, voller Testlauf läuft | software-engineer | nach grünem Lauf committen, Word-Anleitung neu erzeugen |
-| ☐ | **R-090 alle PSV-Messeinstellungen** in Oberfläche und Skript: zuerst Analyse O15 (was ist per COM schreibbar), dann Plan mit Oberflächenentwurf (ui-designer) | software-engineer, ui-designer | **nächstes Paket**, im neuen Chat |
-| ☐ | R-091 .set laden oder komplett neu erstellen | software-engineer | mit R-090 |
-| ☐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) | software-engineer | Amplitudengrenzen O16 offen |
+| ◐ | **R-090 alle PSV-Messeinstellungen** in Oberfläche und Skript: Analyse O15 ☑, Konzept UI-K1 (Grunddesign und Brief) ☑ am 2026-12-04, Plan PL-090 vom Nutzer freigegeben; M0/M1 laufen | software-engineer, ui-designer | Laborbuch 2026-12-04_R090-analyse-konzept-plan; ADR-034, ADR-036 |
+| ◐ | R-091 .set laden oder komplett neu erstellen (Plan PL-090, Paket M5; ADR-036) | software-engineer | mit R-090 |
+| ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt |
+| ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-037, noch nicht angelegt) |
+| ☐ | Frage O16 (Amplitudengrenzen) und Laserregeln an Daniel/Florian | Jakob | bleibt offen; ohne Klärung keine Anregung |
 | ☐ | R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“, Benachrichtigung | software-engineer | |
 | ☐ | R-081 Skript-Messung ohne Person: Umsetzung nach SK-3 und den Entscheidungen vom 03.12. | software-engineer (Review opus) | Amplitude O16 offen |
 | ☐ | Auswertung: R-058 (bis 3 Messungen), R-075 Kennwerttabelle, R-076 MAC, danach R-070 lokales Koordinatensystem | software-engineer, strukturdynamik-experte (Fachgrundlage) | parallel zur Messsoftware |

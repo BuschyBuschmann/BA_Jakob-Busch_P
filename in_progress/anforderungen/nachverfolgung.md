@@ -53,9 +53,9 @@ Stand: offen · in Arbeit · umgesetzt · getestet · am Gerät bestätigt · do
 | R-077 | – | – | – | – | offen |
 | R-080 | `skript.py`, `sperre.py`, `zusammenbau.py`, `sitzung.py` (quelle/skript), Messprotokoll Schema 3 (ADR-032, ADR-033) | `tests/skript/*`, `test_sperre.py`, `sitzung/test_sitzung_sperre.py`, `protokoll/test_protokoll_schema3.py`, `gui/test_gui_sperre.py`, Gleichheitstest | Laborbuch 2026-12-02_sk2-skript-schnittstelle | 3.5, 4.2 | am Gerät bestätigt: Trockenlauf und Nur lesen aus dem Skript, Betriebssperre (03.12.; Laborbuch 2026-12-03_messrechner-skript-bandbreite); Messen aus dem Skript gesperrt (R-081) |
 | R-081 | Andockstelle `skript._pruefe_messen_erlaubt` (gesperrt) | `MessenGesperrt`-Tests | SK-3 Sicherheitskonzept (Analyse 2026-12-01) | – | offen (Entscheidung nach F1–F12) |
-| R-090 | – | – | – | – | offen |
-| R-091 | – | – | – | – | offen |
-| R-092 | – | – | – | – | offen |
+| R-090 | – (Plan PL-090, Pakete M1–M4, M6; `in_progress/planung/2026-12-03_PL-090_plan-messeinstellungen.md`) | – (Verifikation laut Plan: Simulator, Skript-Trockenlauf, pytest-qt) | Analyse `in_progress/analysen/2026-12-03_O15_psv-einstellungen-com.md`; Brief `in_progress/design/2026-12-03_UI-K1_design-brief.md`; Laborbuch 2026-12-04_R090-analyse-konzept-plan; ADR-034 | – | offen (Plan freigegeben; Umsetzung ausstehend) |
+| R-091 | – (Plan PL-090, Paket M5; ADR-036) | – (laut Plan: Trockenlauf ohne .set, Protokoll-Schema-Test) | ADR-036; Laborbuch 2026-12-04_R090-analyse-konzept-plan | – | offen (Plan freigegeben; Umsetzung ausstehend) |
+| R-092 | – (Plan PL-090, Pakete M8–M10; ADR-035) | – (laut Plan: Simulator-Tests inkl. Fehlerpfade) | ADR-035; Laborbuch 2026-12-04_R090-analyse-konzept-plan | – | offen (Plan freigegeben; Amplitudengrenzen O16 offen) |
 | R-060 | `pyproject.toml` (`requires-python >=3.11,<3.12`) | gesamte Testsuite unter Python 3.11 | Laborbuch 2026-10-27_u4 | – | umgesetzt |
 | R-061 | `geraet/simulator.py` (U2), COM-Fake (U3) | gesamte Testsuite | Laborbuch 2026-10-26_u2, _u3 | – | umgesetzt |
 | R-062 | Standard-Prüfung aus KONVENTIONEN | ruff, mypy --strict, pytest ≥ 90 % (97,95 %) | Laborbuch 2026-10-27_u5 | – | umgesetzt |
