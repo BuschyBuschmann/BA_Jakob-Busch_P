@@ -1125,6 +1125,10 @@ class Simulator:
         """Vom simulierten Gerät gemeldete Stufenlisten und Kanalanzahl (Konfiguration)."""
         return self._modell.stufen()
 
+    def lies_geraetestufen(self) -> GeraeteStufen:
+        """Wie :meth:`geraete_stufen` (Name der Schnittstelle ``Messgeraet``)."""
+        return self.geraete_stufen()
+
     @property
     def dialog_offen(self) -> bool:
         """``True``: PSV-Einstellungsdialog offen, Schreiben ist gesperrt (Testhilfe)."""

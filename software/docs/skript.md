@@ -2,7 +2,7 @@
 
 Anleitung für Mitarbeitende mit Python-Kenntnissen (PyCharm oder Konsole). Das Skript steuert
 dieselbe Ablaufsteuerung wie die Oberfläche: Warteschlange anlegen, Werte einzelner Messungen
-ändern, Trockenlauf und Messung starten. **Keine** direkten PSV-Einstellungen aus dem Skript.
+ändern, Trockenlauf und Messung starten. PSV-Einstellungen setzt das Skript nur über `setze_einstellungen` (Abschnitt 9).
 Ein lauffähiges Beispiel steht in `tools/beispiele/skript_trockenlauf.py` (Simulator).
 
 ## 1. Aufruf und Sitzung
@@ -137,7 +137,43 @@ python -m ldv_automation sperre --aufheben   # nur eine verwaiste Sperre; nie ei
 * **`s.sitzung` ist kein unterstützter Zugriff.** Wer darauf zugreift, umgeht `MessenGesperrt`, die
   Prüfungen der Hülle und die Kennzeichnung `quelle`/`skript` im Protokoll. Messen gegen die echte
   PSV ist aus Skripten **nicht freigegeben**.
-* Keine direkten PSV-Einstellungen, kein Skriptstart aus der Oberfläche, kein Jupyter-Bericht.
+* PSV-Einstellungen nur über `setze_einstellungen` (Abschnitt 9), kein Skriptstart aus der Oberfläche, kein Jupyter-Bericht.
 * Am Messrechner arbeitet ein Windows-Konto (die Sperre liegt im Benutzerordner). Die Sperre schützt
   vor Versehen, nicht vor absichtlichem Umgehen. Gegen echte Hardware ist das Skript noch nicht
   geprüft (nur Simulator).
+
+## 9. PSV-Einstellungen setzen (R-090)
+
+```python
+with oeffne(messdaten=Path("D:/Messdaten")) as s:
+    e = s.setze_einstellungen({"kanal.2.aktiv": False}, fft__bandbreite_hz=3125.0, fft__linien=1600)
+    for f in e.felder:                       # Soll, Ist, Status je Feld
+        print(f.schluessel, f.soll, f.ist, f.status)
+    e = s.setze_einstellungen(trigger__quelle="External", streng=False)  # Ergebnis prüfen statt Ausnahme
+    if not e.ok: print(e.text())
+```
+
+* Schlüssel stehen im Katalog `s.einstellungskatalog` (78 Einträge, alle Reiter; Kanalfelder
+  `kanal.<i>.<feld>` mit i ab 1; als Schlüsselwort `__` statt `.`). Enums als Name, Schalter als `bool`.
+  Nur Modus FFT.
+* **Nicht setzbar** (Ablehnung mit Meldung, nichts wird geschrieben): Anzeigefelder (z. B.
+  `fft.aufloesung_hz`, Fensterparameter, Vibrometer außer Messbereich und Trackingfilter) und
+  alle Generatorfelder. Es wird kein Generator, kein Laser und kein Scan angesprochen.
+* **Sicherheit:** Geschrieben wird nur ohne laufenden Durchgang und nur, wenn das Gerät unmittelbar
+  davor im Zustand **gestoppt** gelesen wurde. Sonst `EinstellungenFehlgeschlagen`
+  (`status="abgelehnt"`, `ergebnis`), nichts geschrieben. Die Reihenfolge ergibt sich aus dem Katalog.
+* **Ergebnis** (`EinstellungsErgebnis`): `status` = `gesetzt` | `abweichung` (z. B. eingerastet,
+  PSV rastet Trigger aus) | `teilweise` (Teilzustand, Fehler je Feld) | `fehler` | `abgelehnt`;
+  `felder` (Soll, vorher, Ist, Status, Text), `still_geaendert` (nicht angeforderte Felder, die sich
+  änderten), `einstellungsstand`. Mit `streng=True` (Standard) wirft alles außer `gesetzt`
+  `EinstellungenFehlgeschlagen`; `e.ergebnis` enthält auch den Teilzustand.
+* **Protokoll:** Ereignis `einstellungen` und, bis zum Trennen, in jedem folgenden Messprotokoll das
+  optionale Feld `einstellungen` (Schema bleibt 3). `angewendet` gilt nur für die Messung direkt
+  danach, nicht für spätere: die Messung lädt ihre `.set`, die die Werte überschreiben kann;
+  maßgeblich ist `einstellungen_ist`. Ein Durchgang ganz ohne `.set` folgt
+  mit R-091.
+* **Timeout** (`SkriptTimeout`): Der Befehl kann noch in der Warteschlange stehen und später
+  schreiben (Katalogprüfung, Gestoppt-Pflicht und Richtlinie gelten weiter). Danach den Zustand
+  prüfen (`einstellungs_ergebnis`, Rücklesen), nicht blind wiederholen.
+* Gegen die echte PSV ist das Schreiben **am Gerät nicht geprüft**.
+

@@ -43,7 +43,9 @@ from types import TracebackType
 from uuid import UUID
 
 from ldv_automation import sperre as _sperre
+from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, FeldErgebnis
 from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
+from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG, Einstellungskatalog
 from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
 from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterWert
 from ldv_automation.konfig import STANDARD, MessrechnerKonfig, lade_konfig
@@ -66,9 +68,12 @@ __all__ = [
     "Durchgang",
     "DurchgangBericht",
     "DurchgangFehlgeschlagen",
+    "EinstellungenFehlgeschlagen",
+    "EinstellungsErgebnis",
     "EintragRef",
     "EntscheidungNoetig",
     "FehlerPolitik",
+    "FeldErgebnis",
     "GeraetBelegt",
     "GeraetUnklar",
     "MessenGesperrt",
@@ -88,6 +93,9 @@ TAKT_S = 0.05
 
 VERBINDEN_TIMEOUT_S = 30.0
 """Wie lange Verbinden und Betriebsartwechsel höchstens dauern dürfen (Zeit der Hülle-Uhr)."""
+
+EINSTELLUNGEN_TIMEOUT_S = 300.0
+"""Wie lange Einstellungen setzen höchstens dauert (Zeit der Hülle-Uhr; unbelegte Annahme)."""
 
 AUFRAEUMEN_TIMEOUT_S = 15.0
 """Wie lange das Beenden (Abbrechen, Trennen) höchstens wartet."""
@@ -179,6 +187,21 @@ class DurchgangFehlgeschlagen(SkriptFehler):
 
 class GeraetUnklar(DurchgangFehlgeschlagen):
     """Der Gerätezustand ist unklar (Hänger): PSV am Gerät prüfen, kein weiterer Gerätezugriff."""
+
+
+class EinstellungenFehlgeschlagen(SkriptFehler):
+    """Einstellungen setzen ist nicht vollständig gelungen (R-090).
+
+    Parameters
+    ----------
+    ergebnis : EinstellungsErgebnis
+        Soll, Ist und Status je Feld; bei ``status == "abgelehnt"`` wurde nichts geschrieben,
+        bei ``"teilweise"`` steht ein Teilzustand am Gerät (siehe ``ergebnis.felder``).
+    """
+
+    def __init__(self, ergebnis: EinstellungsErgebnis) -> None:
+        super().__init__(ergebnis.text())
+        self.ergebnis = ergebnis
 
 
 class SkriptTimeout(SkriptFehler):
@@ -930,6 +953,79 @@ class SkriptSitzung:
         """Bei Strg+C: Durchgang abbrechen, ohne eine weitere Ausnahme zu erzeugen."""
         with contextlib.suppress(ValueError):
             self.sitzung.brich_ab()
+
+    # --- Einstellungen am Gerät (R-090) -------------------------------------------------------
+
+    @property
+    def einstellungskatalog(self) -> Einstellungskatalog:
+        """Katalog aller PSV-Einstellungen mit Reiter, Einheit, Schreibbarkeit und Grenzen."""
+        return EINSTELLUNGSKATALOG
+
+    def setze_einstellungen(
+        self,
+        werte: Mapping[str, object] | None = None,
+        /,
+        *,
+        streng: bool = True,
+        **schluesselwoerter: object,
+    ) -> EinstellungsErgebnis:
+        """Setzt PSV-Einstellungen, liest sie zurück und vergleicht Soll und Ist (R-090).
+
+        Nur Modus FFT, nur wenn kein Durchgang läuft und das Gerät **gestoppt** ist; sonst wird
+        nichts geschrieben. Anzeigefelder (z. B. ``fft.aufloesung_hz``, Fensterparameter) und
+        Generatorfelder sind nicht setzbar. Schlüssel stehen im Katalog
+        (:attr:`einstellungskatalog`); als Schlüsselwort steht ``__`` für ``.``
+        (``fft__linien=800``, ``kanal__1__aktiv=False``), oder man übergibt ein Wörterbuch.
+
+        Parameters
+        ----------
+        werte : mapping, optional
+            Schlüssel → Sollwert (Enums als Name, ``bool`` als ``bool``).
+        streng : bool
+            ``True`` (Standard): Ist ≠ Soll, Teilzustand, Fehler oder Ablehnung werfen
+            :class:`EinstellungenFehlgeschlagen`. ``False``: das Ergebnis wird immer
+            zurückgegeben, der Aufrufer prüft ``ergebnis.status``.
+        **schluesselwoerter
+            Weitere Sollwerte.
+
+        Returns
+        -------
+        EinstellungsErgebnis
+            Soll, Ist und Status je Feld, still geänderte Felder, Gesamtstand.
+
+        Raises
+        ------
+        ValueError
+            Ohne Werte, bei doppeltem Schlüssel, bei laufendem Durchgang oder ohne Verbindung.
+        EinstellungenFehlgeschlagen
+            Bei ``streng`` und Status ungleich ``gesetzt`` (mit dem Ergebnis).
+        SkriptTimeout
+            Wenn das Gerät nicht in :data:`EINSTELLUNGEN_TIMEOUT_S` antwortet. Der Befehl kann dann
+            noch in der Warteschlange stehen und später schreiben (Katalogprüfung, GESTOPPT-Pflicht
+            und Richtlinie gelten weiter). Zustand danach mit ``sitzung.einstellungs_ergebnis()``
+            bzw. durch Rücklesen prüfen, nicht blind erneut senden.
+        """
+        soll: dict[str, object] = dict(werte) if werte is not None else {}
+        for k, v in schluesselwoerter.items():
+            schluessel = k.replace("__", ".")
+            if schluessel in soll:
+                raise ValueError(f"setze_einstellungen: Schlüssel '{schluessel}' doppelt")
+            soll[schluessel] = v
+        if not soll:
+            raise ValueError("setze_einstellungen: keine Werte angegeben")
+        nummer = self.sitzung.setze_geraete_einstellungen(soll)
+
+        def fertig(_bild: Zustandsbild) -> bool:
+            ergebnis = self.sitzung.einstellungs_ergebnis()
+            return ergebnis is not None and ergebnis.anfrage >= nummer
+
+        self._warte_bis(fertig, was="Einstellungen setzen", timeout_s=EINSTELLUNGEN_TIMEOUT_S)
+        ergebnis = self.sitzung.einstellungs_ergebnis()
+        if ergebnis is None:  # nicht erreichbar: ``fertig`` war wahr
+            raise SkriptFehler("Einstellungen setzen: kein Ergebnis")
+        if streng and not ergebnis.ok:
+            raise EinstellungenFehlgeschlagen(ergebnis)
+        return ergebnis
 
     # --- Warteschlange ------------------------------------------------------------------------
 

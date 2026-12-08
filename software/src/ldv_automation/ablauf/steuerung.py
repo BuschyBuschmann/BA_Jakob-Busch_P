@@ -45,6 +45,11 @@ from ldv_automation.ablauf.abgleich import (
     pruefung_nicht_ausgefuehrt_zu_dict,
     pruefung_zu_dict,
 )
+from ldv_automation.ablauf.einstellungen import (
+    EinstellungsErgebnis,
+    abgelehnt,
+    wende_einstellungen_an,
+)
 from ldv_automation.ablauf.fehlerstrategie import (
     FehlerArt,
     FehlerEreignis,
@@ -113,6 +118,13 @@ _T = TypeVar("_T")
 
 ERWARTETER_MODUS = "Fft"
 """Erfassungsmodus, den der Prototyp nach dem Laden erwartet (Plan P2, M5)."""
+
+EINSTELLUNGEN_HINWEIS = (
+    "Zuletzt per setze_einstellungen gesetzt und zurückgelesen, vor dem Start dieser Messung. "
+    "'angewendet' gilt nur für die Messung direkt danach, nicht für spätere Messungen: Die "
+    "Messung lädt ihre Einstellungsdatei (.set), die diese Werte überschreiben kann. "
+    "Maßgeblich für die Messung ist einstellungen_ist."
+)
 
 EINSCHRAENKUNG_VOLLSTAENDIGKEIT = (
     "Vollständigkeit des Scans im Prototyp nicht geprüft (vorzeitig beendeter Scan gilt "
@@ -339,9 +351,11 @@ class AblaufStand:
     geraete_stand: GeraeteStand | None = None
     """Zuletzt gelesener Gerätestand (Verbinden bzw. nach dem letzten Laden)."""
     einstellungs_kenntnis: Mapping[str, EinstellungsKenntnis] = field(default_factory=dict)
+    """Je Einstellungsdatei (Schlüssel :func:`pfad_schluessel`) das nach dem Laden Gelesene."""
     geraete_herkunft: Herkunft | None = None
     """Herkunft des aktuell verbundenen Geräts; ``None`` ohne Verbindung oder verloren."""
-    """Je Einstellungsdatei (Schlüssel :func:`pfad_schluessel`) das nach dem Laden Gelesene."""
+    einstellungen_ergebnis: EinstellungsErgebnis | None = None
+    """Ergebnis der letzten Anfrage :meth:`Steuerung.setze_einstellungen` (R-090, M4)."""
 
 
 # --- Befehle -----------------------------------------------------------------------------
@@ -368,7 +382,13 @@ class _Tausch:
     betriebsart: str
 
 
-_Befehl: TypeAlias = _Start | _Einfach | _Entscheidung | _Tausch
+@dataclass(frozen=True)
+class _Einstellungen:
+    anfrage: int
+    soll: Mapping[str, object]
+
+
+_Befehl: TypeAlias = _Start | _Einfach | _Entscheidung | _Tausch | _Einstellungen
 
 
 # --- laufende Messung --------------------------------------------------------------------
@@ -496,6 +516,9 @@ class Steuerung:
         self._interner_fehler: str | None = None
         self._geraete_stand: GeraeteStand | None = None
         self._kenntnis: dict[str, EinstellungsKenntnis] = {}
+        self._einstellungen_anfrage = 0
+        self._einstellungen_ergebnis: EinstellungsErgebnis | None = None
+        self._einstellungen_gesetzt: dict[str, object] | None = None
         self._geraet_nr = 0
         self._aufruf_haengt = False
         self._geraet_verloren = False
@@ -626,6 +649,7 @@ class Steuerung:
                 geraete_stand=self._geraete_stand,
                 einstellungs_kenntnis=dict(self._kenntnis),
                 geraete_herkunft=self._herkunft(),
+                einstellungen_ergebnis=self._einstellungen_ergebnis,
             )
 
     # --- Befehle (aus jedem Thread) ----------------------------------------------------
@@ -661,6 +685,26 @@ class Steuerung:
     def quittiere(self) -> None:
         """Befehl: beendeten Durchgang quittieren (``BEENDET -> BEREIT``)."""
         self._sende(_Einfach("quittieren"))
+
+    def setze_einstellungen(self, soll: Mapping[str, object]) -> int:
+        """Befehl: Einstellungen setzen, zurücklesen und vergleichen (R-090, nur Modus FFT).
+
+        Läuft im Geräte-Thread; das Ergebnis steht danach in
+        :attr:`AblaufStand.einstellungen_ergebnis` (``anfrage`` = Rückgabewert) und im Ereignis
+        ``einstellungen``. Geschrieben wird nur ohne laufenden Durchgang, mit Verbindung und im
+        Gerätezustand ``GESTOPPT`` (siehe :mod:`ldv_automation.ablauf.einstellungen`); sonst
+        entsteht ein Ergebnis mit Status ``abgelehnt`` und nichts wird geschrieben.
+
+        Returns
+        -------
+        int
+            Laufende Nummer der Anfrage.
+        """
+        with self._sperre:
+            self._einstellungen_anfrage += 1
+            nummer = self._einstellungen_anfrage
+        self._sende(_Einstellungen(nummer, dict(soll)))
+        return nummer
 
     def verbinde(self) -> None:
         """Befehl: mit dem Gerät verbinden (nur ohne laufenden Durchgang)."""
@@ -953,6 +997,10 @@ class Steuerung:
             self._melde("befehl", "Start", befehl="start")
             self._starte_durchgang(befehl.auftrag)
             return
+        if isinstance(befehl, _Einstellungen):
+            self._melde("befehl", "Einstellungen setzen", befehl="einstellungen")
+            self._einstellungen(befehl)
+            return
         if isinstance(befehl, _Tausch):
             self._melde("befehl", "Gerät tauschen", befehl="geraet_tauschen")
             self._tausche(befehl)
@@ -1000,6 +1048,62 @@ class Steuerung:
         else:  # trennen
             self._trennen()
 
+    def _einstellungen(self, befehl: _Einstellungen) -> None:
+        """Setzt Einstellungen (R-090); immer mit Ergebnis, nie still.
+
+        Vorbedingungen (Sicherheitsvorgaben): kein Durchgang und keine eigene Messung
+        (``BEREIT``/``BEENDET``, ``_aktiv`` leer), verbunden, Gerät nicht verloren. Die
+        STOPPED-Pflicht prüft :func:`wende_einstellungen_an` unmittelbar vor dem Schreiben.
+        Ein Hänger macht das Gerät verloren (``GERAET_UNKLAR``), wie überall.
+        """
+        z = self._zustand
+        geraet = self._geraet
+        grund: str | None = None
+        if z not in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET) or self._aktiv is not None:
+            grund = f"Einstellungen nur ohne laufenden Durchgang setzbar (Zustand {z.value})"
+        elif geraet is None or self._geraet_verloren:
+            grund = "kein verwendbares Gerät (nach GERAET_UNKLAR verloren oder nicht erzeugt)"
+        elif self._verbindung is None:
+            grund = "nicht mit dem Gerät verbunden"
+        if grund is not None or geraet is None:
+            self._beende_einstellungen(
+                abgelehnt(befehl.anfrage, f"{grund}, nichts geschrieben", self._uhr.jetzt())
+            )
+            return
+        try:
+            ergebnis = wende_einstellungen_an(
+                geraet,
+                befehl.soll,
+                aufruf=self._aufruf,
+                jetzt=self._uhr.jetzt,
+                anfrage=befehl.anfrage,
+            )
+        except ZeitlimitFehler as fehler:
+            self._markiere_verloren(haengt=True)
+            text = f"Geräteaufruf '{fehler.methode or 'unbekannt'}' hängt: {fehler.text}"
+            self._beende_einstellungen(
+                EinstellungsErgebnis(
+                    anfrage=befehl.anfrage,
+                    status="fehler",
+                    zeit=self._uhr.jetzt(),
+                    felder=(),
+                    meldung=f"{text}; Zustand unklar, PSV am Gerät prüfen",
+                    teilzustand=True,
+                )
+            )
+            self._geraet_unklar(None, text, fehler)
+            return
+        self._beende_einstellungen(ergebnis)
+
+    def _beende_einstellungen(self, ergebnis: EinstellungsErgebnis) -> None:
+        """Merkt das Ergebnis und meldet es (Ereignis ``einstellungen`` mit allen Feldern)."""
+        daten = ergebnis.als_dict()
+        with self._sperre:
+            self._einstellungen_ergebnis = ergebnis
+            if ergebnis.status != "abgelehnt":
+                self._einstellungen_gesetzt = daten  # kommt in die folgenden Messprotokolle
+        self._melde("einstellungen", ergebnis.text(), **daten)
+
     def _tausche(self, befehl: _Tausch) -> None:
         z = self._zustand
         if z not in (
@@ -1038,6 +1142,7 @@ class Steuerung:
             self._betriebsart = befehl.betriebsart
             self._verbindung = None
             self._geraete_stand = None
+            self._einstellungen_gesetzt = None
             if z is DurchgangZustand.GERAET_UNKLAR or self._geraet_verloren:
                 self._kenntnis = {}  # Zustand der PSV unklar: nichts übernehmen
             # Sonst bleibt das Wissen mit seiner Herkunft erhalten; ob es für das neue
@@ -1158,6 +1263,7 @@ class Steuerung:
             self._verbindung = None
             self._geraete_stand = None
             self._kenntnis = {}  # nach erneutem Verbinden kann PSV anders eingestellt sein
+            self._einstellungen_gesetzt = None
         self._melde("verbindung", "Getrennt")
         if z is DurchgangZustand.GERAET_UNKLAR:
             self._verlasse_geraet_unklar()
@@ -2099,6 +2205,10 @@ class Steuerung:
             "einschraenkungen": einschraenkungen,
             "konfiguration": self._konfig_info,
         }
+        with self._sperre:
+            gesetzt = self._einstellungen_gesetzt
+        if gesetzt is not None:  # optionales Feld, Schema bleibt 3 (alte Protokolle ohne es)
+            daten["einstellungen"] = {"angewendet": gesetzt, "hinweis": EINSTELLUNGEN_HINWEIS}
         try:
             schreibe_messprotokoll(aktiv.protokollpfad, daten)
         except (OSError, ValueError) as exc:

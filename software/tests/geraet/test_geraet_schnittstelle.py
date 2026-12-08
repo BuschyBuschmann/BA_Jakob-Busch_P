@@ -6,6 +6,7 @@ from collections.abc import Collection, Mapping
 import pytest
 
 from ldv_automation.domaene import ParameterWert
+from ldv_automation.domaene.einstellungen import GeraeteStufen
 from ldv_automation.geraet.schnittstelle import (
     Abgleich2D,
     Abgleich3D,
@@ -84,6 +85,9 @@ class _Attrappe:
     def setze_parameter(self, parameter: Mapping[str, ParameterWert]) -> None: ...
     def lies_parameter(self, schluessel: Collection[str]) -> Mapping[str, ParameterWert]:
         return {}
+
+    def lies_geraetestufen(self) -> GeraeteStufen:
+        return GeraeteStufen()
 
     def lies_einstellungsstand(self) -> EinstellungsStand:
         return EinstellungsStand(modus="Fft")

@@ -56,6 +56,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Protocol, TypeAlias, runtime_checkable
 
+from ldv_automation.domaene.einstellungen import GeraeteStufen
 from ldv_automation.domaene.parameter import ParameterWert
 
 EinstellungsWert: TypeAlias = bool | int | float | str | None
@@ -427,6 +428,10 @@ class Messgeraet(Protocol):
 
     def lies_parameter(self, schluessel: Collection[str]) -> Mapping[str, ParameterWert]:
         """Liest die aktuellen Werte der Katalogparameter zurück (float64 bzw. int)."""
+        ...
+
+    def lies_geraetestufen(self) -> GeraeteStufen:
+        """Liest Stufenlisten und Kanalanzahl des Geräts (Bandbreiten, Linien, Bereiche)."""
         ...
 
     def lies_einstellungsstand(self) -> EinstellungsStand:

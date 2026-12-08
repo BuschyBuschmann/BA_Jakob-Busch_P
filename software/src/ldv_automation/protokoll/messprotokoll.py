@@ -71,6 +71,15 @@ Skriptdatei; fehlen sie, sind beide ``null`` und ``grund`` nennt die Ursache), b
 ``"oberflaeche"`` ist ``skript`` ``null``. Protokolle mit ``schema_version`` 2 haben diese
 Felder nicht; sie bleiben lesbar (:func:`lese_messprotokoll`).
 
+Optionales Feld ``einstellungen`` (R-090, PL-090 M4; ``schema_version`` bleibt 3, weil nur ein
+Feld hinzukommt, das fehlen darf): steht nur, wenn vor der Messung Einstellungen per
+``Steuerung.setze_einstellungen`` gesetzt wurden (seit dem letzten Verbinden bzw. Gerätewechsel).
+Inhalt: ``angewendet`` (Ergebnis mit je Feld ``soll``, ``vorher``, ``ist``, ``status`` und ``text``,
+``still_geaendert``, ``geraetezustand``, ``einstellungsstand``) und ``hinweis``. Die Messung lädt
+danach ihre Einstellungsdatei (.set), die diese Werte überschreiben kann; maßgeblich für die
+Messung bleibt ``einstellungen_ist``. Protokolle ohne das Feld (alle älteren) bleiben unverändert
+lesbar.
+
 Zeitstempel sind Objekte ``{"lokal": "<ISO 8601 mit Zone>", "utc": "<ISO 8601, UTC>"}``.
 
 Ereignisprotokoll: JSON Lines, eine Zeile je Ereignis, nur anhängend.
@@ -163,6 +172,9 @@ PFLICHTFELDER: tuple[str, ...] = (
     "konfiguration",
 )
 """Felder, die jedes Messprotokoll enthält (Plan P2, 4.3)."""
+
+OPTIONALE_FELDER: tuple[str, ...] = ("einstellungen",)
+"""Felder, die ein Messprotokoll enthalten darf (R-090); sie stehen nach den Pflichtfeldern."""
 
 MELDUNGEN_HINWEIS = (
     "Ohne Ereignisbetrieb werden Meldungen nicht empfangen; sie stehen in der Messdatei "
@@ -416,13 +428,16 @@ def schreibe_messprotokoll(pfad: Path, daten: Mapping[str, object]) -> None:
         Wenn die Datei schon existiert.
     """
     fehlend = fehlende_pflichtfelder(daten)
-    unbekannt = sorted(set(daten) - set(PFLICHTFELDER))
+    unbekannt = sorted(set(daten) - set(PFLICHTFELDER) - set(OPTIONALE_FELDER))
     if fehlend or unbekannt:
         raise ValueError(f"Messprotokoll: fehlend {fehlend}, unbekannt {unbekannt}")
     version = daten["schema_version"]
     if type(version) is not int or version != SCHEMA_VERSION:
         raise ValueError(f"Messprotokoll: schema_version muss {SCHEMA_VERSION} sein")
-    geordnet = {feld: json_sicher(daten[feld]) for feld in PFLICHTFELDER}
+    geordnet = {
+        feld: json_sicher(daten[feld])
+        for feld in (*PFLICHTFELDER, *(f for f in OPTIONALE_FELDER if f in daten))
+    }
     text = json.dumps(geordnet, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
     schreibe_neu(pfad, text)
 

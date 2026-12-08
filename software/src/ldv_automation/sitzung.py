@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
+from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis
 from ldv_automation.ablauf.fehlerstrategie import Fehlerstrategie
 from ldv_automation.ablauf.geraetestand import (
     GeneratorStand,
@@ -1296,6 +1297,33 @@ class Sitzung:
         if self.steuerung.zustand is not DurchgangZustand.GERAET_UNKLAR:
             self._pruefe_ruhe("Trennen")
         self.steuerung.trenne()
+
+    def setze_geraete_einstellungen(self, soll: Mapping[str, object]) -> int:
+        """Befehl: PSV-Einstellungen setzen, zurücklesen und vergleichen (R-090, nur FFT).
+
+        Nur ohne laufenden Durchgang und mit Verbindung; die weiteren Bedingungen (Gerät
+        ``GESTOPPT``, gültige Schlüssel und Werte) prüft die Steuerung im Geräte-Thread.
+        Das Ergebnis steht danach in :meth:`einstellungs_ergebnis` (Ereignis ``einstellungen``).
+        (``setze_einstellungen`` heißt in dieser Klasse schon die Ordner-Einstellung.)
+
+        Returns
+        -------
+        int
+            Nummer der Anfrage.
+
+        Raises
+        ------
+        ValueError
+            Bei laufendem Durchgang oder ohne Verbindung.
+        """
+        self._pruefe_ruhe("Einstellungen setzen")
+        if not self.zustandsbild().verbunden:
+            raise ValueError("Einstellungen setzen: nicht mit dem Gerät verbunden")
+        return self.steuerung.setze_einstellungen(soll)
+
+    def einstellungs_ergebnis(self) -> EinstellungsErgebnis | None:
+        """Ergebnis der letzten Anfrage :meth:`setze_geraete_einstellungen` (``None``: keine)."""
+        return self.steuerung.momentaufnahme().einstellungen_ergebnis
 
     def starte(
         self,
