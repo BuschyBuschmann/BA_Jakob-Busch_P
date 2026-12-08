@@ -103,7 +103,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 |---|---|---|---|
 | ☑ | Bandbreite nur als PSV-Stufe, Von/Bis mitsetzen (R-011) und Skriptanbindung R-080 mit Betriebssperre am Gerät bestätigt | Jakob | Laborbuch 2026-12-03_messrechner-skript-bandbreite |
 | ◐ | KB-3: Review-Befunde Rückruf-Logik (M-1/M-2), Anleitung `2026-12-03_bedienung_skriptanbindung`, SK11; uncommittet, voller Testlauf läuft | software-engineer | nach grünem Lauf committen, Word-Anleitung neu erzeugen |
-| ◐ | **R-090 alle PSV-Messeinstellungen** in Oberfläche und Skript: M0–M3 umgesetzt und committet (aa728c7, 905cbd3); M4–M7 folgen; am Gerät nichts bestätigt | software-engineer, ui-designer | Laborbuch 2026-12-04_R090-M0-M3-umsetzung; Laborbuch 2026-12-04_R090-analyse-konzept-plan; ADR-034, ADR-036 |
+| ◐ | **R-090 alle PSV-Messeinstellungen** in Oberfläche und Skript: M0–M3 umgesetzt und committet (aa728c7, 905cbd3); **M4 (Ablauf und Skript, sonnet) neu starten**: der erste Lauf brach am Wochenlimit ab (08.12.), nichts geschrieben; danach Review sonnet, dann M5 und M6 parallel, M7 am Gerät; am Gerät nichts bestätigt | software-engineer, ui-designer | Laborbuch 2026-12-04_R090-M0-M3-umsetzung; Laborbuch 2026-12-04_R090-analyse-konzept-plan; ADR-034, ADR-036 |
 | ◐ | R-091 .set laden oder komplett neu erstellen (Plan PL-090, Paket M5; ADR-036) | software-engineer | mit R-090 |
 | ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt |
 | ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-037, noch nicht angelegt) |
@@ -118,7 +118,8 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ◐ | Fragen an Daniel/Florian: beantwortet am 04.12. (Anregungspegel, Vorher/Nachher O17, Lagerung; Laborbuch 2026-12-04_antworten-daniel-florian). **Offen:** Amplitudengrenzen (O16), Laserregeln, Prüflingsmasse, Polarität Ref1 („Inv.“, M8) | Jakob | |
 | ☐ | Kleine Befunde: Stufenliste mit Dezimalpunkt, Oberfläche verbindet bei PSV nicht selbst (bewusst, nur dokumentiert) | – | niedrige Priorität |
 | ☐ | Exposé, KI-Register und kapitel-map für die Entwürfe vom 02./03.12. nachziehen | Orchestrator | |
-| ◐ | Korrektur Wettlauf (AN-FLAKY): `Steuerung._wechsle` (`ablauf/steuerung.py`) vs. `Durchgang.warte` (`skript.py`); Test `test_threads_rueckruf_beantwortet_fehler_selbst_ohne_entscheidung_noetig` flackert. K-FLAKY (Variante A) läuft, danach kurzer Messrechner-Check | software-engineer | `in_progress/analysen/2026-12-04_AN-FLAKY_test-skript-threads.md` |
+| ◐ | Wettlauf (AN-FLAKY) behoben (K-FLAKY, Variante A, Commit 9e40af4, Review sonnet ohne Befund). **Offen:** kurzer Messrechner-Check FL1–FL4 (`in_progress/versuche/naechster-termin_messrechner/pruefanleitung_skript_flaky.md`, keine Messung, Generator aus) | Jakob | `in_progress/analysen/2026-12-04_AN-FLAKY_test-skript-threads.md` |
+| ☐ | Messrechner-Lesecheck M0 (`pruefanleitung_einstellungen_lesen.md`): nur lesen, klärt Vibrometerweg, Filter-ProgIDs, Indexbasis; Ergebnis per `/laborbuch` festhalten | Jakob | Voraussetzung für ADR-037 und M7 |
 | ☐ | Lastenheft-Auftrag an /anforderungs-analyst: O17 beantworten, R-058 präzisieren, optionale Pegelreihe R-092, Auswertungs-Vorschläge V-C/V-E/V-G/V-I entscheiden | Jakob (Entscheidungen) | |
 | ☐ | Kleine Aufgabe: `pythonpath` für `tests/geraet_com` in `pyproject.toml` (Vertragstest nutzt sys.path-Umweg) | software-engineer | |
 
