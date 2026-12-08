@@ -392,6 +392,25 @@ def _anlass_pausenpunkt(bild: Zustandsbild) -> Anlass:
     return Anlass(art="pausenpunkt", eintrag_id=bild.pausenpunkt_id, name=text, text=text)
 
 
+def _wartezustand(bild: Zustandsbild) -> tuple[str, UUID, int | None] | None:
+    """Identität des Wartezustands im Bild: ``(art, Eintrag-ID, Versuch)``, sonst ``None``.
+
+    Fehler: Messung und ihr Versuch (eine Wiederholung derselben Messung ist ein neuer
+    Wartezustand); Pausenpunkt: seine ID. ``None``: kein Wartezustand oder die Steuerung hat
+    die Antwort schon übernommen und die ID bereits gelöscht (Zustand wechselt gleich).
+    """
+    if bild.durchgang is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG:
+        eid = bild.fehler_eintrag_id
+        if eid is None:
+            return None
+        e = next((x for x in bild.eintraege if x.id == eid), None)
+        return ("fehler", eid, e.versuch if e is not None else None)
+    if bild.durchgang is DurchgangZustand.WARTET_AUF_BESTAETIGUNG:
+        pid = bild.pausenpunkt_id
+        return None if pid is None else ("pausenpunkt", pid, None)
+    return None
+
+
 class Durchgang:
     """Ein gestarteter Durchgang: warten, Live-Eingriffe, Zustand (von ``starte_*`` erzeugt).
 
@@ -408,13 +427,15 @@ class Durchgang:
         self._ordner_vorher = ordner_vorher
         self._verwerfungen_vorher = len(huelle._verwerfungen)
         self._wiederholt: dict[UUID, int] = {}
-        # Anzahl der Zustandswechsel der Hülle beim letzten Senden einer Politik-Antwort: Im
-        # Thread-Betrieb steht der Zustand noch, bis die Steuerung den Befehl verarbeitet hat;
-        # ohne diesen Merker würde jede Warte-Runde denselben Befehl erneut senden.
-        self._gesendet_bei: int | None = None
-        # Zählerstand, bei dem der Rückruf zuletzt gelaufen ist: je Wartezustand höchstens einmal,
-        # auch über mehrere ``warte``-Aufrufe (z. B. nach ``EntscheidungNoetig``).
-        self._rueckruf_bei: int | None = None
+        # Identität des Wartezustands (siehe ``_wartezustand``) beim letzten Senden einer Antwort:
+        # Im Thread-Betrieb steht der Zustand noch, bis die Steuerung den Befehl verarbeitet hat;
+        # ohne diesen Merker würde jede Warte-Runde denselben Befehl erneut senden. Die
+        # Identität stammt aus dem atomar gebauten Zustandsbild, nicht aus dem Ereigniszähler:
+        # Steuerung setzt Zustand und Ereignis nicht atomar (AN-FLAKY).
+        self._gesendet_bei: tuple[str, UUID, int | None] | None = None
+        # Wartezustand, bei dem der Rückruf zuletzt gelaufen ist: je Wartezustand höchstens
+        # einmal, auch über mehrere ``warte``-Aufrufe (z. B. nach ``EntscheidungNoetig``).
+        self._rueckruf_bei: tuple[str, UUID, int | None] | None = None
 
     @property
     def bild(self) -> Zustandsbild:
@@ -473,15 +494,13 @@ class Durchgang:
 
         Gilt für Antworten der Politik und für solche, die ein Rückruf oder das Skript selbst
         über die Live-Eingriffe sendet (der Merker wird nur nach erfolgreichem Senden gesetzt;
-        bei ``ValueError`` bleibt er unverändert). Vor dem Senden werden die anstehenden
-        Ereignisse gezählt (``_ziehe_vor``): Antwortet das Skript außerhalb von :meth:`warte`,
-        bevor dieses das Wartereignis abgeholt hat, wäre der Zählerstand sonst veraltet und die
-        Antwort würde später nicht als ausstehend erkannt (Doppelantwort bzw.
-        ``EntscheidungNoetig`` trotz Antwort).
+        bei ``ValueError`` bleibt er unverändert). Der Merker bezeichnet den Wartezustand, auf
+        den die Antwort zielt (Bild vor dem Senden); er hängt nicht davon ab, ob :meth:`warte`
+        das Wartereignis schon abgeholt hat.
         """
-        self._huelle._ziehe_vor()
+        schluessel = _wartezustand(self.bild)
         senden()
-        self._gesendet_bei = self._huelle._zustandswechsel
+        self._gesendet_bei = schluessel
 
     # --- Warten -------------------------------------------------------------------------------
 
@@ -592,16 +611,17 @@ class Durchgang:
 
     def _pausenpunkt(self, bild: Zustandsbild, rueckruf: Callable[[Anlass], None] | None) -> None:
         sitzung = self._huelle.sitzung
-        if self._antwort_ausstehend():  # schon beantwortet, Steuerung hat es noch nicht verarbeitet
-            return
+        schluessel = _wartezustand(bild)
+        if schluessel is None or self._antwort_ausstehend(schluessel):
+            return  # Antwort schon gesendet bzw. in Verarbeitung, Steuerung ist noch nicht weiter
         anlass = _anlass_pausenpunkt(bild)
-        if rueckruf is not None and self._rueckruf_bei != self._huelle._zustandswechsel:
+        if rueckruf is not None and self._rueckruf_bei != schluessel:
             rueckruf(anlass)
-            self._rueckruf_bei = self._huelle._zustandswechsel
+            self._rueckruf_bei = schluessel
             self._huelle._treibe()
             if (
                 sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_BESTAETIGUNG
-                or self._antwort_ausstehend()  # der Rückruf hat selbst geantwortet
+                or self._antwort_ausstehend(schluessel)  # der Rückruf hat selbst geantwortet
             ):
                 return
         if self.politik.pausenpunkt is PausenPolitik.BESTAETIGEN:
@@ -611,16 +631,17 @@ class Durchgang:
 
     def _fehler(self, bild: Zustandsbild, rueckruf: Callable[[Anlass], None] | None) -> None:
         sitzung = self._huelle.sitzung
-        if self._antwort_ausstehend():  # schon beantwortet, Steuerung hat es noch nicht verarbeitet
-            return
+        schluessel = _wartezustand(bild)
+        if schluessel is None or self._antwort_ausstehend(schluessel):
+            return  # Antwort schon gesendet bzw. in Verarbeitung, Steuerung ist noch nicht weiter
         anlass = _anlass_fehler(bild)
-        if rueckruf is not None and self._rueckruf_bei != self._huelle._zustandswechsel:
+        if rueckruf is not None and self._rueckruf_bei != schluessel:
             rueckruf(anlass)
-            self._rueckruf_bei = self._huelle._zustandswechsel
+            self._rueckruf_bei = schluessel
             self._huelle._treibe()
             if (
                 sitzung.zustandsbild().durchgang is not DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
-                or self._antwort_ausstehend()  # der Rückruf hat selbst geantwortet
+                or self._antwort_ausstehend(schluessel)  # der Rückruf hat selbst geantwortet
             ):
                 return
         politik = self.politik.fehler
@@ -637,17 +658,17 @@ class Durchgang:
                 sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
         else:  # ABBRECHEN (und WIEDERHOLEN ohne bekannte Messung: fail-closed)
             sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
-        self._gesendet_bei = self._huelle._zustandswechsel
+        self._gesendet_bei = schluessel
 
-    def _antwort_ausstehend(self) -> bool:
-        """Prüft, ob für den jetzigen Wartezustand schon eine Politik-Antwort gesendet wurde.
+    def _antwort_ausstehend(self, schluessel: tuple[str, UUID, int | None]) -> bool:
+        """Prüft, ob für den Wartezustand ``schluessel`` schon eine Antwort gesendet wurde.
 
-        ``True``: Der Zustand hat sich seitdem nicht geändert (kein ``durchgang_zustand``-Ereignis
-        gesehen): Die Steuerung (Geräte-Thread) hat den Befehl noch nicht verarbeitet. Ein
-        zweiter, gleicher Befehl träfe sonst den schon weitergelaufenen oder beendeten Durchgang
-        und würde dort als ``befehl_verworfen`` gemeldet.
+        ``True``: Das Bild zeigt noch denselben Wartezustand (gleiche Messung bzw. gleicher
+        Pausenpunkt, gleicher Versuch): Die Steuerung (Geräte-Thread) hat den Befehl noch nicht
+        verarbeitet. Ein zweiter, gleicher Befehl träfe sonst den schon weitergelaufenen oder
+        beendeten Durchgang und würde dort als ``befehl_verworfen`` gemeldet.
         """
-        return self._gesendet_bei == self._huelle._zustandswechsel
+        return self._gesendet_bei == schluessel
 
     def _bericht(self, bild: Zustandsbild, *, offen: bool = False) -> DurchgangBericht:
         ordner = Path(bild.durchgangsordner) if bild.durchgangsordner else None
@@ -733,7 +754,7 @@ class SkriptSitzung:
         self._ereignisse_log: list[SitzungsEreignis] = []
         self._vorgezogen: list[SitzungsEreignis] = []  # gezählt, noch nicht an ``warte`` geliefert
         self._geschlossen = False
-        self._zustandswechsel = 0  # gezählte ``durchgang_zustand``-Ereignisse (siehe Durchgang)
+        self._zustandswechsel = 0  # gezählte ``durchgang_zustand``-Ereignisse (Diagnose)
 
     @property
     def parameter(self) -> Parameterkatalog:
