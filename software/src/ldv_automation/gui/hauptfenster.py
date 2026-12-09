@@ -92,7 +92,8 @@ from ldv_automation.gui.dialoge import (
     trockenlauf_dialog,
 )
 from ldv_automation.gui.editor import HINWEIS_OFFLINE, HINWEIS_STUFEN_NICHT_LESBAR, Editor
-from ldv_automation.gui.fassade import SitzungsFassade
+from ldv_automation.gui.einstellungen_reiter import EinstellungenSeite
+from ldv_automation.gui.fassade import EinstellungenKern, SitzungsFassade
 from ldv_automation.gui.hinweisband import Hinweisband
 from ldv_automation.gui.stil import schrift, setze_eigenschaft
 from ldv_automation.gui.tabelle import Warteschlangentabelle
@@ -119,6 +120,7 @@ DATEIFILTER_WARTESCHLANGE = "Warteschlange (*.warteschlange.json)"
 ENDUNG_WARTESCHLANGE = ".warteschlange.json"
 REITER_MESSEN = 0
 REITER_AUSWERTEN = 1
+REITER_EINSTELLUNGEN = 2
 KONFLIKT_GESTARTET = (
     f"{t.symbol('fehler')} Der Eintrag wurde inzwischen gestartet. "
     "Deine Änderungen wurden nicht übernommen."
@@ -487,6 +489,19 @@ class Hauptfenster(QMainWindow):
         self._auswerten_layout = QVBoxLayout(self.auswerten_seite)
         self._auswerten_layout.setContentsMargins(0, 0, 0, 0)
         self.reiter.addTab(self.auswerten_seite, "Auswerten")
+        # Reiter „Einstellungen“ (R-090/R-091): eigenes Widget, der Editor bleibt unverändert.
+        self.einstellungen_seite: EinstellungenSeite | None = None
+        if isinstance(self._sitzung, EinstellungenKern):
+            self.einstellungen_seite = EinstellungenSeite(
+                self._sitzung, editor_schluessel=tuple(spec.schluessel for spec in self._katalog)
+            )
+            self.reiter.addTab(self.einstellungen_seite, "Einstellungen")
+        else:
+            fehlt = QLabel("Einstellungen sind mit dieser Sitzung nicht verfügbar.")
+            fehlt.setObjectName("einstellungen_fehlt")
+            fehlt.setMargin(t.FENSTERRAND_PX)
+            fehlt.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            self.reiter.addTab(fehlt, "Einstellungen")
         self.reiter.setTabToolTip(REITER_MESSEN, tooltip_mit_taste("Messen", "reiter_messen"))
         self.reiter.setTabToolTip(
             REITER_AUSWERTEN, tooltip_mit_taste("Auswerten", "reiter_auswerten")
@@ -733,6 +748,8 @@ class Hauptfenster(QMainWindow):
     def _zeige_bild(self, bild: Zustandsbild) -> None:
         self._bild = bild
         self._automatik(bild)
+        if self.einstellungen_seite is not None:
+            self.einstellungen_seite.aktualisiere(bild)
         verbindung = bild.verbindung
         if verbindung is None:
             self.editor.setze_bandbreiten_stufen(None, HINWEIS_OFFLINE)
@@ -792,7 +809,7 @@ class Hauptfenster(QMainWindow):
                 knopf = Knopf(False, "Befehl wird ausgeführt …", knopf.text)
             self._setze_aktion(aktion, knopf, kuerzel)
         self.act_bestaetigen.setEnabled(z is Z.WARTET_AUF_BESTAETIGUNG and not gesperrt)
-        if self.reiter.currentIndex() == REITER_AUSWERTEN:
+        if self.reiter.currentIndex() != REITER_MESSEN:
             # F5 bis F8 und Strg+N/S/O bleiben dem Reiter „Messen“ vorbehalten (Brief K-AUSW 8).
             for aktion in self._messen_aktionen:
                 aktion.setEnabled(False)

@@ -486,6 +486,7 @@ def test_u2_10_schema_bei_fertig_fehler_abgebrochen(tmp_path: Path) -> None:
         assert p["einstellungsdatei"] == {
             "pfad": str(tmp_path / "basis.set"),
             "sha256": hashlib.sha256(b"SET-PLATZHALTER").hexdigest(),
+            "quelle": "set",  # R-091, PL-090 M5
         }
     assert protokolle[0]["einstellungen_ist"] is not None
     assert protokolle[0]["messpunkte_anzahl"] == 9

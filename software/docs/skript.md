@@ -34,7 +34,7 @@ mit simulierter Zeit (Tests).
 
 | Aufruf | Wirkung |
 |---|---|
-| `messung(name, einstellungsdatei, *, parameter, zeitlimit_s, notiz, position)` | legt eine Messung an, gibt einen Verweis (`MessungRef`) zurück |
+| `messung(name, einstellungsdatei=None, *, parameter, zeitlimit_s, notiz, position)` | legt eine Messung an, gibt einen Verweis (`MessungRef`) zurück |
 | `pausenpunkt(text, *, position)` | legt einen Pausenpunkt an |
 | `setze_parameter(ziel, **werte)` | ändert Parameter, führt mit vorhandenen zusammen |
 | `entferne_parameter(ziel, *schluessel)`, `setze_zeitlimit(ziel, s)` | nimmt Parameter weg, setzt das Zeitlimit |
@@ -147,10 +147,13 @@ python -m ldv_automation sperre --aufheben   # nur eine verwaiste Sperre; nie ei
 ```python
 with oeffne(messdaten=Path("D:/Messdaten")) as s:
     e = s.setze_einstellungen({"kanal.2.aktiv": False}, fft__bandbreite_hz=3125.0, fft__linien=1600)
-    for f in e.felder:                       # Soll, Ist, Status je Feld
+    for f in e.felder:  # Soll, Ist, Status je Feld
         print(f.schluessel, f.soll, f.ist, f.status)
-    e = s.setze_einstellungen(trigger__quelle="External", streng=False)  # Ergebnis prüfen statt Ausnahme
-    if not e.ok: print(e.text())
+    e = s.setze_einstellungen(
+        trigger__quelle="External", streng=False
+    )  # Ergebnis prüfen statt Ausnahme
+    if not e.ok:
+        print(e.text())
 ```
 
 * Schlüssel stehen im Katalog `s.einstellungskatalog` (78 Einträge, alle Reiter; Kanalfelder
@@ -170,10 +173,31 @@ with oeffne(messdaten=Path("D:/Messdaten")) as s:
 * **Protokoll:** Ereignis `einstellungen` und, bis zum Trennen, in jedem folgenden Messprotokoll das
   optionale Feld `einstellungen` (Schema bleibt 3). `angewendet` gilt nur für die Messung direkt
   danach, nicht für spätere: die Messung lädt ihre `.set`, die die Werte überschreiben kann;
-  maßgeblich ist `einstellungen_ist`. Ein Durchgang ganz ohne `.set` folgt
-  mit R-091.
+  maßgeblich ist `einstellungen_ist`. Ein Durchgang ganz ohne `.set`: siehe Abschnitt 9a.
 * **Timeout** (`SkriptTimeout`): Der Befehl kann noch in der Warteschlange stehen und später
   schreiben (Katalogprüfung, Gestoppt-Pflicht und Richtlinie gelten weiter). Danach den Zustand
   prüfen (`einstellungs_ergebnis`, Rücklesen), nicht blind wiederholen.
 * Gegen die echte PSV ist das Schreiben **am Gerät nicht geprüft**.
+
+### 9a. Messung ohne `.set` (R-091)
+
+```python
+with oeffne(messdaten=Path("D:/Messdaten")) as s:
+    s.setze_einstellungen(fft__bandbreite_hz=3125.0, fft__linien=1600)
+    s.messung("Platte_Mitte")  # keine .set: nichts wird geladen
+    s.messung("Platte_Rand", parameter={"fft.linien": 800})
+```
+
+* `einstellungsdatei` ist optional (`None`). Die Messung lädt dann nichts; Anfangszustand ist der
+  PSV-Stand beim Start (Ergebnis von `setze_einstellungen` bzw. was in PSV eingestellt ist).
+  `parameter` wirken wie bisher auf diesen Stand.
+* **Protokoll** (Schema bleibt 3): `einstellungsdatei` = `{"pfad": null, "sha256": null,
+  "quelle": "neu"}` (mit `.set`: `quelle` = `"set"`); den vollständigen Ist-Stand enthält
+  `einstellungen_ist`. Messpunkte und Abgleich kommen aus dem PSV-Stand, nicht aus einer `.set`.
+  Das Protokollfeld `einstellungen.hinweis` nennt das und steht bei jeder Messung ohne `.set`
+  im Protokoll, auch wenn `setze_einstellungen` nie lief (`angewendet` ist dann `null`). Zuvor
+  gesetzte Werte bleiben in PSV stehen und gelten für alle folgenden Messungen ohne `.set`
+  (anders als bei einer `.set`).
+* Im Dialog „Durchgang starten“ sind Messpunkte und Generator solcher Messungen vorab unbekannt.
+* Eine gespeicherte Warteschlange darf `"einstellungsdatei": null` enthalten.
 

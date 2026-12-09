@@ -67,7 +67,7 @@ class MessungEingaben:
     """Eingaben einer Messung für ``Messung(...)`` bzw. ``Sitzung.bearbeiten``."""
 
     name: str
-    einstellungsdatei: str
+    einstellungsdatei: str | None
     parameter: dict[str, ParameterWert]
     zeitlimit_s: float | None
     notiz: str
@@ -355,6 +355,7 @@ class Editor(QFrame):
         self.set_feld = QLineEdit()
         self.set_feld.setObjectName("editor_set")
         self.set_feld.setReadOnly(True)
+        self.set_feld.setPlaceholderText("(ohne .set)")
         self.set_feld.setMinimumWidth(60)
         self.set_feld.setFont(schrift(t.SCHRIFT_PT_MONO, mono=True))
         self.set_feld.textChanged.connect(self._eingabe)
@@ -752,12 +753,9 @@ class Editor(QFrame):
         if self.modus not in ("neu_messung", "bearbeiten"):
             return []
         liste: list[str] = []
-        for f in (
-            pruefe_name(self.name.text()),
-            pruefe_pflichttext("Einstellungsdatei", self.set_feld.text()),
-        ):
-            if f:
-                liste.append(f)
+        f = pruefe_name(self.name.text())  # .set ist optional (R-091)
+        if f:
+            liste.append(f)
         for pz in self.parameter:
             _wert, f = pz.lies()
             if f:
@@ -772,7 +770,7 @@ class Editor(QFrame):
         )
         messung = self.modus in ("neu_messung", "bearbeiten") and not pause
         name_f = pruefe_name(self.name.text()) if messung else None
-        set_f = pruefe_pflichttext("Einstellungsdatei", self.set_feld.text()) if messung else None
+        set_f = None  # leeres Feld heißt „ohne .set“ (R-091)
         text_f = pruefe_pflichttext("Text", self.text.text()) if pause else None
         # Pflichtfelder erst nach der ersten Eingabe rot zeigen (kein Fehler beim Öffnen).
         zeigen = self.geaendert or self.modus == "bearbeiten"
@@ -826,7 +824,7 @@ class Editor(QFrame):
                 parameter[pz.spec.schluessel] = wert
         return MessungEingaben(
             name=self.name.text(),
-            einstellungsdatei=self.set_feld.text(),
+            einstellungsdatei=self.set_feld.text().strip() or None,
             parameter=parameter,
             zeitlimit_s=float(self.limit.value()) if self.limit_eigen.isChecked() else None,
             notiz=self.notiz.toPlainText(),

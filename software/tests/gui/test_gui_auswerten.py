@@ -69,7 +69,11 @@ def taste(_qtbot: QtBot, widget: QWidget, key: Qt.Key) -> None:
 def test_reiterrahmen_und_lazy_aufbau(baue: Bauer) -> None:
     w, _ = baue(aktiv=False)
     assert w.findChild(QWidget, "reiter") is w.reiter
-    assert [w.reiter.tabText(i) for i in range(2)] == ["Messen", "Auswerten"]
+    assert [w.reiter.tabText(i) for i in range(3)] == [
+        "Messen",
+        "Auswerten",
+        "Einstellungen",
+    ]
     assert w.reiter.currentIndex() == 0
     assert w.auswerten is None  # „Auswerten“ wird erst beim ersten Aktivieren aufgebaut
     assert w.findChild(QWidget, "messen") is not None and w.findChild(QWidget, "auswerten")

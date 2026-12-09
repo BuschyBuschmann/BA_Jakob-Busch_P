@@ -126,6 +126,20 @@ EINSTELLUNGEN_HINWEIS = (
     "Maßgeblich für die Messung ist einstellungen_ist."
 )
 
+EINSTELLUNGEN_HINWEIS_OHNE_SET = (
+    "Messung ohne .set (R-091): Es wird keine Einstellungsdatei geladen, Anfangszustand ist der "
+    "PSV-Stand beim Start. Zuletzt per setze_einstellungen gesetzte Werte ('angewendet') bleiben "
+    "in PSV stehen, solange sie nicht ein anderer Befehl oder ein Laden ändert; spätere "
+    "Änderungen in PSV sind möglich. Maßgeblich für die Messung ist einstellungen_ist. "
+    "Messpunkte und Abgleich stammen aus dem PSV-Stand, nicht aus einer .set."
+)
+
+QUELLE_EINSTELLUNGEN_SET = "set"
+"""Wert von ``einstellungsdatei.quelle`` im Messprotokoll: Einstellungen aus einer .set."""
+
+QUELLE_EINSTELLUNGEN_NEU = "neu"
+"""Wert von ``einstellungsdatei.quelle``: ohne .set (Anfangszustand = PSV-Stand, R-091)."""
+
 EINSCHRAENKUNG_VOLLSTAENDIGKEIT = (
     "Vollständigkeit des Scans im Prototyp nicht geprüft (vorzeitig beendeter Scan gilt "
     "als fertig, wenn die Datei existiert)"
@@ -1557,9 +1571,9 @@ class Steuerung:
                     None,
                 )
                 return
-            self._aufruf(
-                "lade_einstellungen", lambda: self.geraet.lade_einstellungen(m.einstellungsdatei)
-            )
+            if m.einstellungsdatei is not None:
+                datei = m.einstellungsdatei
+                self._aufruf("lade_einstellungen", lambda: self.geraet.lade_einstellungen(datei))
             if m.parameter:
                 parameter_begonnen = True
                 self._aufruf("setze_parameter", lambda: self.geraet.setze_parameter(m.parameter))
@@ -1762,16 +1776,27 @@ class Steuerung:
             pruefung = pruefung_zu_dict(regel, pruefe_abgleich(aktiv.abgleich, grund, regel))
         else:
             pruefung = pruefung_nicht_ausgefuehrt_zu_dict(regel)
-        return abgleich_zu_dict(aktiv.abgleich, grund, aktiv.abgleich_zeit, pruefung)
+        return abgleich_zu_dict(
+            aktiv.abgleich,
+            grund,
+            aktiv.abgleich_zeit,
+            pruefung,
+            ohne_set=aktiv.messung.einstellungsdatei is None,
+        )
 
     def _merke_einstellungsstand(self, aktiv: _Aktiv, stand: EinstellungsStand) -> None:
         """Merkt den nach dem Laden gelesenen Stand je Einstellungsdatei (Dialog 3.9)."""
         datei = aktiv.messung.einstellungsdatei
-        geraete_stand = self._geraete_stand_aus(stand, f"nach Laden von {datei}")
+        quelle = f"nach Laden von {datei}" if datei is not None else "bei Messung ohne .set"
+        geraete_stand = self._geraete_stand_aus(stand, quelle)
         with self._sperre:
             self._geraete_stand = geraete_stand
             herkunft = self._herkunft()
-            if aktiv.einstellungsdatei_kennung is not None and herkunft is not None:
+            if (
+                datei is not None
+                and aktiv.einstellungsdatei_kennung is not None
+                and herkunft is not None
+            ):
                 self._kenntnis[pfad_schluessel(datei)] = EinstellungsKenntnis(
                     einstellungsdatei=datei,
                     kennung=aktiv.einstellungsdatei_kennung,
@@ -1782,21 +1807,22 @@ class Steuerung:
     def _vorpruefung(self, aktiv: _Aktiv) -> str | None:
         """M1 ohne Gerätewirkung; Text des ersten Problems oder ``None``."""
         m = aktiv.messung
-        einstellung = Path(m.einstellungsdatei)
-        if einstellung.suffix.lower() != ".set":
-            return f"Einstellungsdatei hat nicht die Endung .set: {einstellung}"
-        if not einstellung.is_file():
-            return f"Einstellungsdatei fehlt: {einstellung}"
-        try:
-            st = einstellung.stat()
-            aktiv.einstellungsdatei_sha256 = sha256_datei(einstellung)
-        except OSError as fehler:
-            return f"Einstellungsdatei nicht lesbar: {fehler}"
-        aktiv.einstellungsdatei_kennung = DateiKennung(
-            sha256=aktiv.einstellungsdatei_sha256,
-            groesse_b=st.st_size,
-            mtime_ns=st.st_mtime_ns,
-        )
+        if m.einstellungsdatei is not None:  # ohne .set (R-091): nichts zu prüfen, Hash bleibt None
+            einstellung = Path(m.einstellungsdatei)
+            if einstellung.suffix.lower() != ".set":
+                return f"Einstellungsdatei hat nicht die Endung .set: {einstellung}"
+            if not einstellung.is_file():
+                return f"Einstellungsdatei fehlt: {einstellung}"
+            try:
+                st = einstellung.stat()
+                aktiv.einstellungsdatei_sha256 = sha256_datei(einstellung)
+            except OSError as fehler:
+                return f"Einstellungsdatei nicht lesbar: {fehler}"
+            aktiv.einstellungsdatei_kennung = DateiKennung(
+                sha256=aktiv.einstellungsdatei_sha256,
+                groesse_b=st.st_size,
+                mtime_ns=st.st_mtime_ns,
+            )
         if aktiv.zielpfad.exists() or aktiv.protokollpfad.exists():
             return f"Zieldatei existiert bereits (nie überschreiben): {aktiv.zielpfad}"
         try:
@@ -2193,6 +2219,11 @@ class Steuerung:
             "einstellungsdatei": {
                 "pfad": m.einstellungsdatei,
                 "sha256": aktiv.einstellungsdatei_sha256,
+                "quelle": (
+                    QUELLE_EINSTELLUNGEN_NEU
+                    if m.einstellungsdatei is None
+                    else QUELLE_EINSTELLUNGEN_SET
+                ),
             },
             "lademaske": info.lademaske if info else None,
             "geaenderte_parameter": self._geaenderte_zeilen(aktiv),
@@ -2207,7 +2238,13 @@ class Steuerung:
         }
         with self._sperre:
             gesetzt = self._einstellungen_gesetzt
-        if gesetzt is not None:  # optionales Feld, Schema bleibt 3 (alte Protokolle ohne es)
+        if m.einstellungsdatei is None:
+            # R-091: Hinweis gilt immer, auch wenn setze_einstellungen nie lief (angewendet None).
+            daten["einstellungen"] = {
+                "angewendet": gesetzt,
+                "hinweis": EINSTELLUNGEN_HINWEIS_OHNE_SET,
+            }
+        elif gesetzt is not None:  # optionales Feld, Schema bleibt 3 (alte Protokolle ohne es)
             daten["einstellungen"] = {"angewendet": gesetzt, "hinweis": EINSTELLUNGEN_HINWEIS}
         try:
             schreibe_messprotokoll(aktiv.protokollpfad, daten)

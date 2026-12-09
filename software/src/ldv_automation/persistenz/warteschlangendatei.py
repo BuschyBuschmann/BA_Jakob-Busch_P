@@ -5,7 +5,7 @@ Format (``schema_version`` 1, UTF-8, Endung ``.warteschlange.json``)::
     {"schema_version": 1, "art": "ldv-warteschlange", "erstellt_utc": "...",
      "paket_version": "...", "git_hash": "..." | null,
      "eintraege": [
-        {"art": "messung", "id": "<uuid>", "name": "...", "einstellungsdatei": "...",
+        {"art": "messung", "id": "<uuid>", "name": "...", "einstellungsdatei": "..." | null,
          "parameter": {"<schluessel>": <wert>}, "zeitlimit_s": <zahl> | null, "notiz": "..."},
         {"art": "pausenpunkt", "id": "<uuid>", "text": "..."}]}
 
@@ -229,7 +229,9 @@ def _eintrag_aus_dict(wert: object, pfad: str) -> Eintrag:
             return Messung(
                 id=eid,
                 name=_pflichttext(d["name"], f"{pfad}.name"),
-                einstellungsdatei=_pflichttext(d["einstellungsdatei"], f"{pfad}.einstellungsdatei"),
+                einstellungsdatei=_text(
+                    d["einstellungsdatei"], f"{pfad}.einstellungsdatei", oder_null=True
+                ),
                 parameter=parameter,
                 zeitlimit_s=zeitlimit,
                 notiz=_pflichttext(d["notiz"], f"{pfad}.notiz"),
@@ -309,7 +311,11 @@ def _lade_aus_text(text: str) -> LadeErgebnis:
         if eintrag.id in ids:
             raise _LadeError(f"{pfad_i}.id: doppelte ID {eintrag.id}")
         ids.add(eintrag.id)
-        if isinstance(eintrag, Messung) and not Path(eintrag.einstellungsdatei).is_file():
+        if (
+            isinstance(eintrag, Messung)
+            and eintrag.einstellungsdatei is not None
+            and not Path(eintrag.einstellungsdatei).is_file()
+        ):
             warnungen.append(
                 f"{pfad_i}.einstellungsdatei: Datei nicht gefunden: {eintrag.einstellungsdatei}"
             )

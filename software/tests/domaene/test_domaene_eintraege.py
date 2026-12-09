@@ -168,3 +168,12 @@ def test_pausenpunkt_ungueltige_typen() -> None:
     for kw in ({"text": None}, {"text": 3}, {"id": 1}, {"zustand": "x"}):
         with pytest.raises(ValueError, match=r"\S"):
             Pausenpunkt(**{"text": "t", **kw})  # type: ignore[arg-type]
+
+
+def test_r091_einstellungsdatei_ist_optional() -> None:
+    m = Messung(name="x", einstellungsdatei=None)
+    assert m.einstellungsdatei is None
+    with pytest.raises(ValueError, match="Einstellungsdatei"):
+        Messung(name="x", einstellungsdatei="  ")
+    with pytest.raises(ValueError, match="Einstellungsdatei"):
+        Messung(name="x", einstellungsdatei=5)  # type: ignore[arg-type]

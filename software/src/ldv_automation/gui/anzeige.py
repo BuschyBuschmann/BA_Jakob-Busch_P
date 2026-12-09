@@ -661,7 +661,7 @@ def zeilen(bild: Zustandsbild, katalog: Parameterkatalog = KATALOG) -> list[Zeil
             )
             continue
         pfad = e.einstellungsdatei or ""
-        dateiname = pfad.replace("\\", "/").rsplit("/", 1)[-1]
+        dateiname = pfad.replace("\\", "/").rsplit("/", 1)[-1] or OHNE_SET
         if e.set_fehlt:
             datei_text = f"{symbol('warnung')} {dateiname}"
             datei_tip = f"Einstellungsdatei nicht gefunden\n{pfad}"
@@ -1006,6 +1006,10 @@ def pruefe_name(name: str) -> str | None:
     return None
 
 
+OHNE_SET = "(ohne .set)"
+"""Anzeige einer Messung ohne Einstellungsdatei (R-091, ``einstellungsdatei`` ist ``None``/leer)."""
+
+
 def pruefe_pflichttext(feld: str, text: str) -> str | None:
     """Fehlermeldung für ein leeres Pflichtfeld oder ``None``."""
     return f"{symbol('fehler')} {feld}: Pflichtfeld." if not text.strip() else None
@@ -1300,7 +1304,7 @@ def start_zeile(v: StartVorschau) -> tuple[str, str, str, str, str]:
         generator += " (übernommen)"
     return (
         f"{v.nummer:02d}",
-        v.einstellungsdatei,
+        v.einstellungsdatei or OHNE_SET,
         PureWindowsPath(v.zielpfad).name if v.zielpfad else UNBEKANNT,
         UNBEKANNT if v.messpunkte is None else str(v.messpunkte),
         generator,

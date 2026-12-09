@@ -326,7 +326,7 @@ def test_minor2_wartend_zu_laeuft_oder_erreicht_nur_ueber_beanspruchen(q: Wartes
     [
         {"name": None},
         {"name": 5},
-        {"einstellungsdatei": None},
+        {"einstellungsdatei": 5},
         {"parameter": None},
         {"parameter": [("fft.linien", 400)]},
         {"parameter": {1: 2}},
@@ -370,3 +370,10 @@ def test_minor1_einfuegen_lehnt_fremde_objekte_ab(q: Warteschlange) -> None:
     with pytest.raises(ValueError, match="Messung oder Pausenpunkt"):
         q.einfuegen(0, "x")  # type: ignore[arg-type]
     assert len(q) == 3
+
+
+def test_r091_bearbeiten_einstellungsdatei_auf_none_entfernt_die_set() -> None:
+    q = Warteschlange([Messung(name="a", einstellungsdatei="a.set")])
+    (e,) = q.eintraege()
+    neu = q.bearbeiten(e.id, einstellungsdatei=None)
+    assert isinstance(neu, Messung) and neu.einstellungsdatei is None

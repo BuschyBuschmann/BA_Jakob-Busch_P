@@ -214,6 +214,8 @@ SYMBOLE_UNICODE: Mapping[str, str] = MappingProxyType(
         "abgebrochen": "■",
         "pause": "⏸",
         "warnung": "⚠",
+        "geaendert": "●",
+        "schloss": "🔒",
     }
 )
 SYMBOLE_ASCII: Mapping[str, str] = MappingProxyType(
@@ -225,6 +227,8 @@ SYMBOLE_ASCII: Mapping[str, str] = MappingProxyType(
         "abgebrochen": "[-]",
         "pause": "[||]",
         "warnung": "[!]",
+        "geaendert": "[*]",
+        "schloss": "[S]",
     }
 )
 

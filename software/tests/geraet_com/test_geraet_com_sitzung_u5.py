@@ -239,3 +239,14 @@ def test_k_u5b_trennen_verwirft_auch_com_wissen(tmp_path: Path) -> None:
     s.verarbeite()
     _nach(s, Betriebsart.MESSEN)
     assert s.zustandsbild().start_vorschau[0].generator is None
+
+
+def test_r091_start_vorschau_und_bild_ohne_set(tmp_path: Path) -> None:
+    s, _f, _d = _trockenlauf_com(tmp_path)
+    s.einfuegen(1, Messung(name="B", einstellungsdatei=None))
+    bild = s.zustandsbild()
+    ohne = next(e for e in bild.eintraege if e.name == "B")
+    assert ohne.einstellungsdatei is None and not ohne.set_fehlt
+    v = next(x for x in bild.start_vorschau if x.name == "B")
+    assert v.einstellungsdatei is None and v.messpunkte is None and v.generator is None
+    assert "ohne .set" in v.hinweis

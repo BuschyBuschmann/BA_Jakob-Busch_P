@@ -157,8 +157,8 @@ class StartVorschau:
         Voraussichtliche Nummer im Durchgang (Startreihenfolge, ab 1).
     name : str
         Name der Messung.
-    einstellungsdatei : str
-        Pfad der Einstellungsdatei.
+    einstellungsdatei : str or None
+        Pfad der Einstellungsdatei; ``None`` bei einer Messung ohne ``.set`` (R-091).
     zielpfad : str or None
         Voraussichtlicher Pfad der Messdatei; der Zeitstempel des Durchgangsordners steht
         als :data:`ZIELORDNER_PLATZHALTER` darin. ``None``, wenn kein Messdaten-Ordner
@@ -177,7 +177,7 @@ class StartVorschau:
     eintrag_id: UUID
     nummer: int
     name: str
-    einstellungsdatei: str
+    einstellungsdatei: str | None
     zielpfad: str | None
     messpunkte: int | None
     generator: GeneratorStand | None
@@ -493,8 +493,10 @@ class Sitzung:
                     zaehler[e.zustand.value] = zaehler.get(e.zustand.value, 0) + 1
                     if info is not None and info.uebersprungen:
                         zaehler["uebersprungen"] = zaehler.get("uebersprungen", 0) + 1
-                set_fehlt = e.zustand is MessungZustand.WARTEND and not os.path.isfile(
-                    e.einstellungsdatei
+                set_fehlt = (
+                    e.einstellungsdatei is not None
+                    and e.zustand is MessungZustand.WARTEND
+                    and not os.path.isfile(e.einstellungsdatei)
                 )
                 eintraege.append(
                     EintragBild(
@@ -614,14 +616,24 @@ class Sitzung:
                     hinweise.append(f"Zielpfad unbekannt: {fehler}")
                 else:
                     zielpfad = str(wurzel / ordnername / (basis + ENDUNG_MESSDATEI))
-            kenntnis = stand.einstellungs_kenntnis.get(pfad_schluessel(m.einstellungsdatei))
+            kenntnis = (
+                None
+                if m.einstellungsdatei is None
+                else stand.einstellungs_kenntnis.get(pfad_schluessel(m.einstellungsdatei))
+            )
             aktuell = stand.geraete_herkunft
             if kenntnis is not None and (
                 aktuell is None or not uebertragbar(kenntnis.herkunft, aktuell)
             ):
                 kenntnis = None  # Simulator, anderer Prozess, andere Lademaske (K-U5, K-U5b)
             uebernommen = False
-            if kenntnis is None:
+            if m.einstellungsdatei is None:
+                messpunkte, generator = None, None
+                hinweise.append(
+                    "Messung ohne .set (R-091): Messpunkte und Generator werden erst beim Start "
+                    "aus dem PSV-Stand gelesen"
+                )
+            elif kenntnis is None:
                 messpunkte, generator = None, None
                 hinweise.append(
                     "Messpunkte und Generator unbekannt: .set mit dem aktuell verbundenen "

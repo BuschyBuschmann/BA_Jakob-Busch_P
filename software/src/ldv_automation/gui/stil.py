@@ -63,6 +63,9 @@ QPushButton[art="primaer_gefuellt"] {{
     border: 2px solid {t.C_AKZENT}; background: {t.C_AKZENT}; color: {t.C_STATUSZEILE_TEXT};
     font-weight: bold;
 }}
+QPushButton[art="primaer_gefuellt"]:disabled {{
+    background: {t.C_DEAKTIVIERT_BG}; color: {t.C_DEAKTIVIERT_TEXT}; border-color: {t.C_LINIE};
+}}
 QPushButton[art="gefahr"], QToolButton[art="gefahr"] {{
     border: 2px solid {t.C_FEHLER}; color: {t.C_FEHLER};
 }}
@@ -89,6 +92,9 @@ QRadioButton:focus {{
 }}
 QLineEdit[fehler="true"], QLineEdit[fehler="true"]:focus {{
     border: 2px dashed {t.C_FEHLER}; background: {t.C_FLAECHE};
+}}
+QComboBox[fehler="true"], QComboBox[fehler="true"]:focus {{
+    border: 2px dashed {t.C_FEHLER};
 }}
 QLineEdit[achsenfeld="true"] {{ padding: 1px; }}
 QLineEdit[achsenfeld="true"][fest="true"], QLineEdit[achsenfeld="true"][fehler="true"],

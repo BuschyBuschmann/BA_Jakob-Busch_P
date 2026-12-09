@@ -1062,7 +1062,7 @@ class SkriptSitzung:
     def messung(
         self,
         name: str,
-        einstellungsdatei: str | Path,
+        einstellungsdatei: str | Path | None = None,
         *,
         parameter: Mapping[str, ParameterWert] | None = None,
         zeitlimit_s: float | None = None,
@@ -1075,10 +1075,13 @@ class SkriptSitzung:
         ----------
         name : str
             Anzeigename (nicht leer).
-        einstellungsdatei : str or pathlib.Path
-            In PSV vorbereitete ``.set``.
+        einstellungsdatei : str or pathlib.Path, optional
+            In PSV vorbereitete ``.set``. ``None`` (R-091): keine ``.set``; die Messung lädt
+            nichts und startet mit dem aktuellen PSV-Stand, z. B. nach
+            :meth:`setze_einstellungen`.
         parameter : mapping, optional
-            Gegenüber der ``.set`` geänderte Parameter (Schlüssel aus :attr:`parameter`).
+            Gegenüber der ``.set`` bzw. dem PSV-Stand geänderte Parameter (Schlüssel aus
+            :attr:`parameter`).
         zeitlimit_s : float, optional
             Zeitlimit dieser Messung in s; ``None``: Standard-Zeitlimit.
         notiz : str
@@ -1098,7 +1101,7 @@ class SkriptSitzung:
         """
         eintrag = Messung(
             name=name,
-            einstellungsdatei=str(einstellungsdatei),
+            einstellungsdatei=None if einstellungsdatei is None else str(einstellungsdatei),
             parameter=dict(parameter or {}),
             zeitlimit_s=zeitlimit_s,
             notiz=notiz,

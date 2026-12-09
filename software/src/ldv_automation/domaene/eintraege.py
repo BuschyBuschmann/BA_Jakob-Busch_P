@@ -73,9 +73,11 @@ class Messung:
     ----------
     name : str
         Anzeigename (nicht leer); dient auch zur Bildung von Dateinamen.
-    einstellungsdatei : str
+    einstellungsdatei : str or None
         Pfad der in PSV vorbereiteten Einstellungsdatei (``.set``). Wird als Text
-        gespeichert und hier nicht auf Existenz geprüft (Vorprüfung im Ablauf).
+        gespeichert und hier nicht auf Existenz geprüft (Vorprüfung im Ablauf). ``None``
+        (R-091, ADR-036): keine ``.set``; die Messung lädt nichts, Anfangszustand ist der
+        aktuelle PSV-Stand (z. B. nach ``setze_einstellungen``).
     parameter : mapping
         Gegenüber der Einstellungsdatei geänderte Parameter (Schlüssel aus
         :data:`ldv_automation.domaene.parameter.KATALOG`). Werden beim Anlegen geprüft
@@ -95,12 +97,13 @@ class Messung:
     Raises
     ------
     ValueError
-        Bei leerem Namen oder leerer Einstellungsdatei, ungültigem Zeitlimit, ungültigem
-        Versuchszähler oder ungültigem Parameter (Meldung nennt Schlüssel und Bereich).
+        Bei leerem Namen oder leerem Pfad der Einstellungsdatei (``None`` ist erlaubt),
+        ungültigem Zeitlimit, ungültigem Versuchszähler oder ungültigem Parameter (Meldung
+        nennt Schlüssel und Bereich).
     """
 
     name: str
-    einstellungsdatei: str
+    einstellungsdatei: str | None
     parameter: Mapping[str, ParameterWert] = field(default_factory=dict)
     zeitlimit_s: float | None = None
     notiz: str = ""
@@ -111,9 +114,11 @@ class Messung:
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError(f"Messung: Name muss nicht leerer Text sein, erhalten {self.name!r}")
-        if not isinstance(self.einstellungsdatei, str) or not self.einstellungsdatei.strip():
+        if self.einstellungsdatei is not None and (
+            not isinstance(self.einstellungsdatei, str) or not self.einstellungsdatei.strip()
+        ):
             raise ValueError(
-                f"Messung '{self.name}': Einstellungsdatei muss nicht leerer Text sein"
+                f"Messung '{self.name}': Einstellungsdatei muss nicht leerer Text oder None sein"
             )
         if not isinstance(self.notiz, str):
             raise ValueError(f"Messung '{self.name}': notiz muss Text sein")

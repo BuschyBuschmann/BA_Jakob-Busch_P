@@ -108,7 +108,7 @@ def vorschau_zu(
             eintrag_id=e.id,
             nummer=n,
             name=e.name,
-            einstellungsdatei=e.einstellungsdatei or "",
+            einstellungsdatei=e.einstellungsdatei,
             zielpfad=f"/tmp/messdaten/<JJJJ-MM-TT_HHMMSS>_messen/{n:02d}_{e.name}.svd",
             messpunkte=messpunkte,
             generator=generator,

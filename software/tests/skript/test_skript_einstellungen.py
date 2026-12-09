@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from skript_hilfen import an_sync, oeffne_sync, set_datei
 
+from ldv_automation.domaene import Messung
 from ldv_automation.geraet.simulator import SimulatorKonfiguration
 from ldv_automation.sitzung import Betriebsart
 from ldv_automation.skript import EinstellungenFehlgeschlagen, SkriptFehler
@@ -115,3 +116,20 @@ def test_verweigerung_in_nur_lesen_wirft(tmp_path: Path) -> None:
             s.setze_einstellungen(fft__linien=1600)
         assert info.value.ergebnis.status == "abgelehnt"
         assert "verweigert" in str(info.value)
+
+
+def test_r091_messung_ohne_set_trockenlauf_und_protokoll(tmp_path: Path) -> None:
+    """R-091: Trockenlauf ohne .set; Einstellungen und Quelle stehen im Messprotokoll."""
+    with oeffne_sync(tmp_path, betriebsart=Betriebsart.TROCKENLAUF) as s:
+        s.setze_einstellungen(fft__linien=1600)
+        ref = s.messung("Platte")  # ohne .set
+        eintrag = s.sitzung.warteschlange.hole(ref.id)
+        assert isinstance(eintrag, Messung) and eintrag.einstellungsdatei is None
+        bericht = s.trockenlauf()
+        (protokoll,) = bericht.lese_messprotokolle()
+    assert protokoll["einstellungsdatei"] == {"pfad": None, "sha256": None, "quelle": "neu"}
+    assert protokoll["fehler"] is None
+    gruppen = protokoll["einstellungen_ist"]["gruppen"]  # type: ignore[index]
+    assert gruppen["fft"]["linien"] == 1600
+    assert protokoll["schema_version"] == 3
+    json.dumps(protokoll, allow_nan=False)

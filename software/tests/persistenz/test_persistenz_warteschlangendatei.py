@@ -336,3 +336,46 @@ def test_ungueltiges_json_und_doppelte_schluessel(datei: Path) -> None:
     datei.write_text('{"a": 1, "a": 2}', encoding="utf-8")
     with pytest.raises(ValueError, match="doppelter Schlüssel 'a'"):
         lade_warteschlange(datei)
+
+
+def test_r091_messung_ohne_set_rundreise_ohne_warnung(datei: Path) -> None:
+    eintraege: list[Eintrag] = [Messung(id=ID1, name="ohne", einstellungsdatei=None)]
+    _speichere(eintraege, datei)
+    assert json.loads(datei.read_text("utf-8"))["eintraege"][0]["einstellungsdatei"] is None
+    ergebnis = lade_warteschlange(datei)
+    assert ergebnis.warnungen == ()
+    (m,) = ergebnis.eintraege
+    assert isinstance(m, Messung) and m.einstellungsdatei is None
+
+
+def test_r091_set_pfad_muss_text_oder_null_sein(datei: Path) -> None:
+    eintraege: list[Eintrag] = [Messung(id=ID1, name="m", einstellungsdatei=None)]
+    _speichere(eintraege, datei)
+    daten = json.loads(datei.read_text("utf-8"))
+    daten["eintraege"][0]["einstellungsdatei"] = 5
+    datei.write_text(json.dumps(daten), encoding="utf-8")
+    with pytest.raises(ValueError, match="einstellungsdatei"):
+        lade_warteschlange(datei)
+
+
+def _mit_einstellungsdatei(datei: Path, wert: object, *, entfernen: bool = False) -> None:
+    _speichere([Messung(id=ID1, name="m", einstellungsdatei=None)], datei)
+    daten = json.loads(datei.read_text("utf-8"))
+    if entfernen:
+        del daten["eintraege"][0]["einstellungsdatei"]
+    else:
+        daten["eintraege"][0]["einstellungsdatei"] = wert
+    datei.write_text(json.dumps(daten), encoding="utf-8")
+
+
+def test_r091_leerer_set_pfad_wird_mit_pfad_abgelehnt(datei: Path) -> None:
+    _mit_einstellungsdatei(datei, "")
+    with pytest.raises(ValueError, match=r"eintraege\[0\].*Einstellungsdatei"):
+        lade_warteschlange(datei)
+
+
+def test_r091_datei_ohne_schluessel_einstellungsdatei_wird_abgelehnt(datei: Path) -> None:
+    """Fehlender Schlüssel: unvollständige Datei, lauter Fehler mit Pfad (kein stilles None)."""
+    _mit_einstellungsdatei(datei, None, entfernen=True)
+    with pytest.raises(ValueError, match=r"eintraege\[0\].*einstellungsdatei"):
+        lade_warteschlange(datei)

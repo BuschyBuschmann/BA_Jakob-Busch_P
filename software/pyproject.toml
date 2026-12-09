@@ -144,6 +144,11 @@ omit = [
     # sein Inhalt entsteht Qt-frei in `tabelle_auslenkungen` (`gui/animation_steuerung.py`, voll
     # gemessen).
     "src/ldv_automation/gui/animation_tabelle.py",
+    # R-090/R-091 (PL-090 M6): Seite „Einstellungen“ (Feldzeilen, Kanaltabelle, Kopfleiste) sind
+    # reine Widgets, nur offscreen prüfbar (`pytest -m gui`); Zustände, Texte, Sperren und
+    # Werteverarbeitung liegen Qt-frei in `gui/einstellungen_modell.py` (voll gemessen).
+    "src/ldv_automation/gui/einstellungen_felder.py",
+    "src/ldv_automation/gui/einstellungen_reiter.py",
 ]
 
 [tool.coverage.report]

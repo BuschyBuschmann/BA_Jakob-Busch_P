@@ -80,6 +80,13 @@ danach ihre Einstellungsdatei (.set), die diese Werte überschreiben kann; maßg
 Messung bleibt ``einstellungen_ist``. Protokolle ohne das Feld (alle älteren) bleiben unverändert
 lesbar.
 
+Feld ``einstellungsdatei`` (R-091, PL-090 M5; ``schema_version`` bleibt 3, weil nur ein Schlüssel
+hinzukommt): ``{"pfad", "sha256", "quelle"}``. ``quelle`` ist ``"set"`` (Einstellungsdatei geladen)
+oder ``"neu"`` (Messung ohne ``.set``: ``pfad`` und ``sha256`` sind ``null``, Anfangszustand ist
+der PSV-Stand beim Start, der vollständige Ist-Stand steht in ``einstellungen_ist``). Protokolle
+ohne ``quelle`` (ältere) sind ``"set"``. Bei ``"neu"`` kommen Messpunkte und Abgleich aus dem
+PSV-Stand, nicht aus einer ``.set``.
+
 Zeitstempel sind Objekte ``{"lokal": "<ISO 8601 mit Zone>", "utc": "<ISO 8601, UTC>"}``.
 
 Ereignisprotokoll: JSON Lines, eine Zeile je Ereignis, nur anhängend.
@@ -324,6 +331,12 @@ def frequenzachse_zu_dict(einstellungen_ist: Mapping[str, object] | None) -> dic
     }
 
 
+ABGLEICH_HINWEIS_OHNE_SET = (
+    "Werte aus COM Infos.Alignments (nur lesend), Einheiten laut BEM, am Gerät unbestätigt; "
+    "Messung ohne .set (einstellungsdatei.quelle = neu): Der Abgleich stammt aus dem PSV-Stand "
+    "beim Start, nicht aus einer Einstellungsdatei."
+)
+
 ABGLEICH_HINWEIS = (
     "Werte aus COM Infos.Alignments (nur lesend), Einheiten laut BEM, am Gerät unbestätigt; "
     "gehört zur geladenen Einstellungsdatei (einstellungsdatei.sha256, lademaske)."
@@ -356,6 +369,8 @@ def abgleich_zu_dict(
     grund: str | None,
     zeit: Mapping[str, str] | None,
     pruefung: Mapping[str, object],
+    *,
+    ohne_set: bool = False,
 ) -> dict[str, object]:
     """Baut das Protokollfeld ``abgleich`` (R-003a/b).
 
@@ -369,6 +384,9 @@ def abgleich_zu_dict(
         Zeitstempel des Lesens (:func:`zeitstempel`) oder ``None``.
     pruefung : mapping
         Fertiges Feld ``pruefung`` (Modus, Ergebnis, Grenzen, Befunde).
+    ohne_set : bool
+        ``True`` bei einer Messung ohne ``.set`` (R-091): der Hinweis nennt den PSV-Stand als
+        Herkunft statt der Einstellungsdatei.
 
     Returns
     -------
@@ -378,7 +396,7 @@ def abgleich_zu_dict(
         Winkel in rad, Index 0-basiert.
     """
     gelesen = stand is not None
-    hinweis = ABGLEICH_HINWEIS
+    hinweis = ABGLEICH_HINWEIS_OHNE_SET if ohne_set else ABGLEICH_HINWEIS
     if stand is not None and stand.hinweis:
         hinweis = f"{hinweis} {stand.hinweis}"
     return {

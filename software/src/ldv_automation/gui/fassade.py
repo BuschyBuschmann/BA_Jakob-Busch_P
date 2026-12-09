@@ -7,11 +7,13 @@ eine Attrappe ein, die ``Zustandsbild``-Attrappen liefert und Befehle aufzeichne
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 from uuid import UUID
 
 from ldv_automation.domaene import Eintrag
+from ldv_automation.gui.einstellungen_modell import ErgebnisBild, LesungBild
 from ldv_automation.sitzung import (
     Betriebsart,
     Fehlerentscheidung,
@@ -99,3 +101,47 @@ class SitzungsFassade(Protocol):
 
     def quittiere(self) -> None:
         """Beendeten Durchgang quittieren (``BEENDET -> BEREIT``)."""
+
+
+@runtime_checkable
+class EinstellungenKern(Protocol):
+    """Von der Seite „Einstellungen“ (R-090, M6) benutzte Befehle der Sitzung (M4).
+
+    :class:`ldv_automation.sitzung.Sitzung` erfüllt das Protokoll strukturell. Geschrieben wird
+    nur über :meth:`setze_geraete_einstellungen` (Prüfung auf ``GESTOPPT`` im Geräte-Thread).
+    """
+
+    def zustandsbild(self) -> Zustandsbild:
+        """Aktuelles Zustandsbild."""
+
+    def setze_geraete_einstellungen(self, soll: Mapping[str, object]) -> int:
+        """PSV-Einstellungen setzen, zurücklesen, vergleichen; Nummer der Anfrage."""
+
+    def einstellungs_ergebnis(self) -> ErgebnisBild | None:
+        """Ergebnis der letzten Anfrage (``None``: keine)."""
+
+
+@runtime_checkable
+class EinstellungenLeser(Protocol):
+    """Optionale Lese-, ``.set``- und Sperrabfragen der Seite (Backend-Lücke, Rückfrage M6).
+
+    Fehlt das Protokoll an der Sitzung, zeigt die Seite die Felder als „Noch nicht gelesen“ und
+    sperrt „Aus PSV zurücklesen“, „.set laden“ und „Als .set speichern“ mit Grund.
+    Alle Methoden mit Rückgabe ``int`` sind asynchron wie ``setze_geraete_einstellungen``; das
+    Ergebnis steht danach in :meth:`einstellungs_lesung` (gleiche ``anfrage``).
+    """
+
+    def lies_geraete_einstellungen(self) -> int:
+        """Gesamtstand lesen (ohne zu schreiben); Nummer der Anfrage."""
+
+    def lade_set_datei(self, pfad: Path) -> int:
+        """``.set`` laden und den Stand zurücklesen; Nummer der Anfrage."""
+
+    def speichere_set_datei(self, pfad: Path, *, ueberschreiben: bool = False) -> None:
+        """Aktuellen PSV-Stand als ``.set`` speichern (``ValueError`` bei Fehler)."""
+
+    def einstellungs_lesung(self) -> LesungBild | None:
+        """Letzte Lesung (``None``: keine)."""
+
+    def psv_einstellungsdialog_offen(self) -> bool | None:
+        """Meldet, ob der Einstellungsdialog in PSV offen ist (``None``: unbekannt)."""
