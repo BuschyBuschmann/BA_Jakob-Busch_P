@@ -1,0 +1,110 @@
+# Gesamtplan Software bis zur Fertigstellung (Entwurf, Stand 2026-12-10)
+
+Entwurf des Orchestrators zur Freigabe durch Jakob. Quellen: `TODO.md` (3, 3a, 3b),
+`in_progress/anforderungen/nachverfolgung.md`, Plan PL-090 und PL-090b. Nichts hier ist
+umgesetzt, solange es nicht in der Spalte „Stand“ so steht. Aufwandsangaben: nur wo
+bereits in PL-090 geschätzt (unverifiziert), sonst „offen“. Der Abgabetermin ist
+nicht bekannt und laut Nutzer (2026-12-10) vorerst irrelevant; der Plan enthält deshalb keine
+Kalenderdaten und keinen Thesis-Zeitplan, nur den praktischen Teil (Software).
+
+Modellregeln (KONVENTIONEN, Sitzung 2026-12-04): haiku Dokumentation, sonnet Umsetzung
+und Reviews, opus nur Review sicherheitskritischer Pakete (M8, M9, R-081). Re-Review nur
+nach BLOCKER/MAJOR. Voller Testlauf nur vor dem Commit.
+
+## 1 Ausgangslage
+
+| Bereich | Stand |
+|---|---|
+| R-090 Einstellungen | M0–M6, M4b committet (nur Simulator/COM-Fake); M7 am Gerät offen |
+| R-091 ohne .set | M5 committet |
+| R-092 Probe-Anregung | M8 umgesetzt, **Korrektur K-M8 läuft** (Opus-Review: 1 BLOCKER, 1 MAJOR), nicht committet |
+| R-080 Skript | am Gerät bestätigt (03.12.) |
+| Auswertung Stufe 1/2, Auswerten-Oberfläche, Animation | umgesetzt, teils am Gerät bestätigt |
+| Offen laut Matrix (ohne Umsetzung) | Muss: R-019 (vorläufig), R-024, R-025, R-070, R-075, R-076, R-081. Soll: R-002, R-026. Kann: R-003c (zurückgestellt), R-056, R-057, R-072 (eingeschränkt), R-074, R-077 |
+
+## 2 Pakete
+
+Phase A: Messsoftware, in der Cloud möglich
+
+| Paket | Ergebnis | Agent | Modell | Abhängigkeit | Verifikation |
+|---|---|---|---|---|---|
+| A0 K-M8 abschließen | BLOCKER/MAJOR/MINOR aus Opus-Review behoben, Commit M8 | software-engineer, reviewer | sonnet, opus (Re-Review) | läuft | Standard- und GUI-Lauf, Mutationsproben |
+| A1 M9 Probe-Anregung Logik + Skript | `probe_start`/`probe_stopp`, `probe_moeglich()`, Punktauswahl; Laser gesperrt ohne Regeln; Schema-4-Bump mit Feld `anregung` (ADR-036) | software-engineer, reviewer | sonnet, opus (Review) | A0 | Simulator inkl. Fehlerpfade; Anregung bleibt gesperrt ohne O16 |
+| A2 M10 UI Probe-Button | UI-18–UI-30 aus dem freigegebenen Brief, Einbau in `EinstellungenSeite.unten` | software-engineer, ui-designer | sonnet | A1 | GUI-Tests offscreen, Design-Abnahme |
+| A3 Integrationspaket | Fassade, Sperren, Protokoll, M5/M6/M9/M10 zusammen | software-engineer, reviewer | sonnet | A2 | Standard- und GUI-Lauf |
+| A4 R-019 Fehlerverhalten | Kästchen „bei Fehler überspringen“, Benachrichtigung (Umfang vorab klären, O1) | software-engineer | sonnet | – | Simulator |
+| A5 R-081 Skript-Messung ohne Person | Umsetzung nach SK-3 und den Entscheidungen vom 03.12. | software-engineer, reviewer | sonnet, opus (Review) | A1, O16 für Generator | Simulator, nie ohne Entscheidung des Nutzers am Gerät |
+| A6 R-025 Benachrichtigung, R-026 | E-Mail ist Pflicht (über das auf dem Messrechner angemeldete Outlook), Webex nur wenn möglich (W2 wird abgeklärt, Webex-Teil bis dahin zurückgestellt); nach **jeder** Messung eine Nachricht; Fehlerfälle (Fehler wartet auf Entscheidung, PSV reagiert nicht mehr) lösen ebenfalls aus; beide Kanäle immer parallel (kein Fallback nötig); Empfänger per Skript und Oberfläche wählbar; Messungsname, Ereignis, Uhrzeit dürfen über externe Dienste gehen. Zustellfehler halten die Messung nie an (Annahme, vom Nutzer nicht widersprochen). R-026 (Dateiname) in B3c | software-engineer, reviewer | sonnet | Outlook-Zugriff am Messrechner (Gerätetest C8), W2 für Webex | Mail-Attrappe in der Cloud; Versand am Gerät nur mit Jakob |
+| A7 Kleine Befunde 3a | Abgleich-Meldungen, Animation, Versionszähler, Nachweis-.set, matplotlibrc-Härtung, Status-Regel | software-engineer, ui-designer | haiku/sonnet | – | Standardlauf |
+
+Phase B: Auswertung (parallel zu A möglich, getrennte Schreibbereiche)
+
+| Paket | Ergebnis | Agent | Modell | Abhängigkeit | Verifikation |
+|---|---|---|---|---|---|
+| B0 Lastenheft-Auftrag | O17, R-058 präzisiert, Auswertungs-Vorschläge V-C/V-E/V-G/V-I entschieden | `/anforderungs-analyst`, Jakob | – | Jakobs Entscheidungen | Lastenheft |
+| B1 R-075 Kennwerttabelle, R-076 MAC | Fachgrundlage, Umsetzung, Fachabnahme (Ablauf E) | strukturdynamik-experte, software-engineer, reviewer | sonnet (opus nur bei Eskalation) | B0 | analytische Referenzfälle als Tests |
+| B2 R-070 lokales Koordinatensystem | wie B1; O11 beantwortet (N6): Normale aus der PSV-Geometrie am gewählten Messpunkt | wie B1 | sonnet | B1 | Referenzfälle |
+| B3a R-002 PSV-Prozesse | Warnung bei mehr als einem PSV-Prozess vor dem Start, PIDs im Messprotokoll (Soll) | software-engineer | sonnet | – | Test mit Prozess-Attrappe; PSV-Verhalten am Gerät offen |
+| B3b R-024 Frequenzachse prüfen | Linienzahl und Δf der Datei gegen die Einstellung, Warnung im Protokoll (Muss); O7 geschlossen (N6, keine Abweichung beobachtet) | software-engineer | sonnet | – | Simulator, Beispieldatei |
+| B3c R-026 Dateiname | frei wählbar, Standard `JJJJ-MM-TT_Messergebnis.svd`, nie überschreiben (Soll) | software-engineer | haiku/sonnet | – | Simulator |
+| B3d R-056/R-057 Kann-Auswertungen | Spektren/H1 aus Zeitdaten, Masse aus Massenlinie gegen gewogene Masse; O8 geschlossen (N6, nicht relevant); braucht Fachgrundlage | strukturdynamik-experte, software-engineer | sonnet | Prüflingsmasse (R-057) | Referenzfälle; zurückgestellt bis Muss-Punkte fertig |
+| B3e R-072/R-077/R-003c | R-072 eingeschränkt (N6), R-077 Kann, R-003c zurückgestellt (F1) | – | – | – | nicht eingeplant, nur bei freier Kapazität |
+| B4 R-074 Jupyter-Bericht (Kann) | Bericht aus Messdaten, Inhalte offen (O14) | software-engineer | sonnet | B1–B3 | Beispieldatei |
+
+Phase C: Gerät (nur mit Jakob, nie als bestanden melden)
+
+| Paket | Inhalt | Bezug |
+|---|---|---|
+| C1 | M0-Lesecheck (`pruefanleitung_einstellungen_lesen.md`) → ADR-037 Vibrometerweg | R-090 |
+| C2 | FL1–FL4 Skript-Race (`pruefanleitung_skript_flaky.md`) | K-FLAKY |
+| C3 | M4b-Punkte 3.1–3.5 (`Settings.Save`, Lesen/Laden bei offenem Dialog, Save-Dauer) | R-090/R-091 |
+| C4 | M7 Schreiben am Messrechner (Prüfanleitung erstellt der software-engineer vorab) | R-090 |
+| C5 | Sichtprüfung Einstellungsseite, Systemschrift 125 % | UI-1–UI-17 |
+| C6 | M11 Probe-Anregung am Gerät: erst nach O16 und Laserregeln; kleinste Amplitude, Shaker getrennt | R-092 |
+| C7 | echte Messungen T4–T6 u. a. laut `naechster-termin_messrechner/` | R-010, R-081 |
+| C8 | Outlook-Versand vom Messrechner testen (Benachrichtigung, kein PSV-Zugriff) | R-025 |
+
+Phase D: Abschluss
+
+| Paket | Inhalt |
+|---|---|
+| D1 | Gesamtregression (Standard + GUI), Coverage-Gate, offene Matrixzeilen prüfen |
+| D2 | Nachverfolgungsmatrix auf „am Gerät bestätigt“ bzw. „dokumentiert“ nachziehen |
+| D3 | Thesis-Kapitel aus Software/Laborbuch (Ablauf F): Recherche, Rohfassung, Gutachten (nach Gliederungsfreigabe) |
+| D4 | Software-Freeze, sauberer Git-Hash, Wheel, Abbildungen per Skript neu erzeugen |
+
+## 3 Entscheidungen und Antworten von außen (Blocker für Teile des Plans)
+
+O7, O8 sind laut Lastenheft geschlossen (N6), O11 ist beantwortet (N6) und blockieren
+nichts mehr. Offen bleiben:
+
+| Offen | Blockiert | Wer |
+|---|---|---|
+| O16 Amplitudengrenzen (Amplitude allein oder + Offset; Wert): am 2026-12-10 noch nicht beantwortet | Freigabe der Anregung, C6, Generator in A5 | Daniel/Florian |
+| Laserregeln: Nutzer antwortete „für alles was nötig ist“; das ist keine umsetzbare Regel (welche Laserbefehle, welche Bedingungen). Bis zu einer konkreten Liste bleibt der Laser gesperrt | Laser in M9 | Daniel/Florian, Jakob |
+| W2 Webex (Bot/Webhook, Empfänger, Geheimnis) wird abgeklärt | Webex-Teil von A6 (E-Mail läuft unabhängig) | Jakob |
+| Polarität Ref1 („Inv.“) wird abgeklärt | Fachabnahme der Auswertung | Jakob |
+
+Beantwortet am 2026-12-10: W1 (E-Mail Pflicht, Webex optional), W3 (angemeldetes Outlook),
+W4 (externe Dienste erlaubt), W5 (offen, Rückfrage des Nutzers, siehe Chat), W6 (nach jeder
+Messung, Fehler zählen), W7 (immer beide Kanäle), W8 (Empfänger per Skript und Oberfläche
+wählbar), Prüflingsmasse (variabel, je Prüfling als Eingabe), Abgabetermin (irrelevant).
+
+## 4 Vorschlag für die Urlaubswoche (14.–18.12.)
+
+Ohne Jakob gibt es in der Woche keine Gerätepakete (C) und keine Antworten auf
+Rückfragen. Möglich ist nur, was in der Cloud ohne Nutzerentscheidung auskommt und gegen
+den Simulator geprüft wird: A0 (heute abschließen), A1, A2, A3, A4, A7 und die
+Lastenheft-unabhängigen Teile von B. Bedingungen: M9 bleibt ohne O16 gesperrt; Befunde
+mit neuem Scope warten auf Jakob; Commits nur nach grünem Lauf und Review.
+Jakob ist in der Urlaubswoche täglich erreichbar (Antworten auf Rückfragen möglich).
+Vor dem Urlaub sinnvoll: O16 und eine konkrete Laserregel-Liste klären.
+
+## 5 Risiken und Annahmen
+
+- Alles Gerätenahe ist nur gegen Simulator/COM-Fake belegt; das Gerätverhalten kann
+  Pakete ändern (M0, M7, 3.1–3.5).
+- Der Gesamtaufwand ist nicht geschätzt; nur PL-090 enthält (unverifizierte) Zahlen.
+- Der volle Testlauf dauert zusammen rund 30–45 Minuten (Standard ca. 12, GUI ca. 18–25).
+- Bewusst nicht enthalten: Zeitplan und Abgabetermin (laut Nutzer 2026-12-10 vorerst irrelevant, es geht um den praktischen Teil), Thesis-Kapitel D3 vorerst nur als Platzhalter; Auswertung über PSV hinaus (B-10, V1–V7) und Erweiterungen,
+  die nicht im Lastenheft stehen.
