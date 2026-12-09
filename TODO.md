@@ -113,7 +113,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | M9 (Opus-Review) und M10 gemäß PL-090; Gesamtplan `in_progress/planung/2026-12-10_PL-SW_gesamtplan-software.md` | software-engineer, reviewer | Hauptthread im Skriptmodus erst mit M9 klärbar |
 | ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer), M11 gemäß PL-090 | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
 | ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 umgesetzt und reviewt (Commit 6e39cc9, nur Simulator, nicht verdrahtet); Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt; Laborbuch 2026-12-11_R092-M8-generator-sicherheit |
-| ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-037, noch nicht angelegt) |
+| ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-038, noch nicht angelegt) |
 | ☐ | Frage O16 (Amplitudengrenzen) und Laserregeln an Daniel/Florian | Jakob | bleibt offen; ohne Klärung keine Anregung |
 | ☐ | R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“, Benachrichtigung | software-engineer | |
 | ☐ | R-081 Skript-Messung ohne Person: Umsetzung nach SK-3 und den Entscheidungen vom 03.12. | software-engineer (Review opus) | Amplitude O16 offen |
@@ -126,7 +126,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Kleine Befunde: Stufenliste mit Dezimalpunkt, Oberfläche verbindet bei PSV nicht selbst (bewusst, nur dokumentiert) | – | niedrige Priorität |
 | ☐ | Exposé, KI-Register und kapitel-map für die Entwürfe vom 02./03.12. nachziehen | Orchestrator | |
 | ◐ | Wettlauf (AN-FLAKY) behoben (K-FLAKY, Variante A, Commit 9e40af4, Review sonnet ohne Befund). **Offen:** kurzer Messrechner-Check FL1–FL4 (`in_progress/versuche/naechster-termin_messrechner/pruefanleitung_skript_flaky.md`, keine Messung, Generator aus) | Jakob | `in_progress/analysen/2026-12-04_AN-FLAKY_test-skript-threads.md` |
-| ☐ | Messrechner-Lesecheck M0 (`pruefanleitung_einstellungen_lesen.md`): nur lesen, klärt Vibrometerweg, Filter-ProgIDs, Indexbasis; Ergebnis per `/laborbuch` festhalten | Jakob | Voraussetzung für ADR-037 und M7 |
+| ☐ | Messrechner-Lesecheck M0 (`pruefanleitung_einstellungen_lesen.md`): nur lesen, klärt Vibrometerweg, Filter-ProgIDs, Indexbasis; Ergebnis per `/laborbuch` festhalten | Jakob | Voraussetzung für ADR-038 und M7 |
 | ☐ | Lastenheft-Auftrag an /anforderungs-analyst: O17 beantworten, R-058 präzisieren, optionale Pegelreihe R-092, Auswertungs-Vorschläge V-C/V-E/V-G/V-I entscheiden | Jakob (Entscheidungen) | |
 | ☐ | Kleine Aufgabe: `pythonpath` für `tests/geraet_com` in `pyproject.toml` (Vertragstest nutzt sys.path-Umweg) | software-engineer | |
 
