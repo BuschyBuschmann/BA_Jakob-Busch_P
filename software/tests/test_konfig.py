@@ -76,6 +76,7 @@ def test_nur_kopf_ergibt_standardwerte_und_werte_werden_uebernommen(tmp_path: Pa
         "abgleich_position_max_m": None,
         "abgleich_winkel_max_rad": None,
         "abgleich_2d_pruefen": False,
+        "generator_amplitude_max_v": None,
     }
 
 
@@ -299,3 +300,36 @@ def test_konfiguration_text() -> None:
     assert "standard_zeitlimit_s: 600.0" in text
     datei = konfiguration_text({"pfad": "D:/k.json", "sha256": "ab" * 32, "werte": None})
     assert datei == "Datei: D:/k.json (SHA-256 abababababab…)"
+
+
+def test_generator_amplitude_max_v_hat_keinen_standard_und_wird_uebernommen(
+    tmp_path: Path,
+) -> None:
+    """PL-090 M8 / O16: ohne Schlüssel keine Grenze (Anregung bleibt gesperrt)."""
+    assert STANDARD.generator_amplitude_max_v is None
+    assert lade_konfig(_datei(tmp_path)).generator_amplitude_max_v is None
+    assert (
+        lade_konfig(_datei(tmp_path, generator_amplitude_max_v=None)).generator_amplitude_max_v
+        is None
+    )
+    k = lade_konfig(_datei(tmp_path, generator_amplitude_max_v=1.25))
+    assert k.generator_amplitude_max_v == 1.25
+    assert k.protokoll_info()["werte"]["generator_amplitude_max_v"] == 1.25  # type: ignore[index]
+
+
+@pytest.mark.parametrize("wert", [0, -1.0, "1.0", True, [1.0]])
+def test_generator_amplitude_max_v_ungueltig(tmp_path: Path, wert: Any) -> None:
+    with pytest.raises(KonfigFehler, match="generator_amplitude_max_v"):
+        lade_konfig(_datei(tmp_path, generator_amplitude_max_v=wert))
+
+
+@pytest.mark.parametrize("zahl", ["NaN", "Infinity", "-Infinity"])
+def test_generator_amplitude_max_v_nicht_endlich(tmp_path: Path, zahl: str) -> None:
+    pfad = tmp_path / "k.json"
+    pfad.write_text(
+        '{"art": "ldv-messrechner-konfig", "schema_version": 1, '
+        f'"generator_amplitude_max_v": {zahl}}}',
+        encoding="utf-8",
+    )
+    with pytest.raises(KonfigFehler, match="generator_amplitude_max_v"):
+        lade_konfig(pfad)

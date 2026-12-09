@@ -16,9 +16,16 @@ Für R-090 (PL-090 M2, Messeinstellungen ohne Generator) kommen S11-S17 hinzu (T
 ``Channel.DigitalFilter``). Zu **jedem** Schreibrecht gibt es das Leserecht derselben Property
 (KONVENTIONEN, Test ``test_konvention_kein_schreibrecht_ohne_leserecht``). Die Wertprüfung auf
 COM-Ebene leitet Typ, Enum-Werte und Grenzen aus dem Einstellungskatalog ab. **Nicht**
-freigegeben bleiben: alle Generator-Felder, ``GeneratorsOn``, ``Start``, Laser/Messpunkte,
-Fensterparameter, ``Unit``, ``SignalDelay`` und alle Service-Mitglieder (siehe
-:data:`NIE_KATALOG`).
+freigegeben bleiben (außerhalb des Anregungsfensters): alle Generator-Felder, ``GeneratorsOn``,
+``Start``, Laser/Messpunkte, Fensterparameter, ``Unit``, ``SignalDelay`` und alle
+Service-Mitglieder (siehe :data:`NIE_KATALOG`).
+
+Für die Anregung (PL-090 M8, ADR-035) kommen S18-S21 hinzu: Generator-Parameter, ``GeneratorsOn``
+und ``Start(Continuous)`` sind **nur im Anregungsfenster** schreib- bzw. aufrufbar (Kontext:
+``anregung_phase``, ``amplitude_max_v``, ``ausgabe_bereit``), nie im Leerlauf und nie bei laufender
+Ausgabe (dann nur noch ``GeneratorsOn = False``). Ohne konfigurierte Amplitudengrenze (O16 offen)
+ist jede dieser Operationen gesperrt (fail-closed). Laser, Messpunkt-Setzen und Service bleiben
+im :data:`NIE_KATALOG`; die Laserregeln sind offen.
 
 S10 (Antwort auf ``MessageOccurred``) ist **nicht** freigegeben: Der Ereignisbetrieb
 (``--ereignisse``) ist laut Streichliste (Plan P2, Abschnitt 8) das erste entfallende
@@ -40,6 +47,7 @@ from typing import Any, TypeGuard
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
 from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog
 from ldv_automation.geraet.com.konstanten import (
+    AcqStartMode,
     AcqState,
     AverageType,
     ScanCaps,
@@ -385,7 +393,11 @@ def _merke_eigene_messung(kontext: ProxyKontext) -> None:
 
 
 def pruefe_stop(args: tuple[Any, ...], kontext: ProxyKontext) -> str | None:
-    """S8: ``Stop()`` nur, wenn diese Sitzung den Scan gestartet hat."""
+    """S8: ``Stop()`` nur, wenn diese Sitzung den Scan oder die Anregung gestartet hat.
+
+    ``Start(Continuous)`` (S20) setzt wie ``ScanEx`` das Flag „eigene Messung“; ein Stop der
+    eigenen Anregung ist damit ohne Änderung dieser Prüfung möglich.
+    """
     if not kontext.messen_erlaubt:
         return "Betriebsart erlaubt keine Messung"
     if args:
@@ -648,6 +660,335 @@ def _vibrometer_objekte() -> dict[str, dict[str, Mitglied]]:
     }
 
 
+# --- S18-S21: Generator und Anregung (PL-090 M8, ADR-035) ----------------------------------
+
+ANREGUNG_VORBEREITET = "vorbereitet"
+"""Phase des Anregungsfensters: Generator-Parameter schreibbar, Ausgabe aus."""
+
+ANREGUNG_AUSGABE = "ausgabe"
+"""Phase des Anregungsfensters: Ausgabe läuft oder ist unklar; nur noch Abschalten und Stop."""
+
+PROGID_PRAEFIX_SIGNALFORM = "PolyWaveforms."
+"""Präfix der ProgIDs der Signalform-Objekte (Typbibliothek ``POLYWAVEFORMSLib``).
+
+Die vollständigen ProgIDs sind am Gerät **ungeprüft** (O15 V6): Sie sind Konfiguration
+(``ComKonfiguration.signalform_progids``, kein Standardwert); die Richtlinie lässt nur ProgIDs mit
+diesem Präfix zu. Ohne konfigurierte ProgID ist die Signalform nicht schreibbar."""
+
+TYP_NEUE_SIGNALFORM = "NeueSignalform"
+"""Typname eines per ``Dispatch`` erzeugten Signalform-Objekts (nur als Wert freigegeben)."""
+
+SIGNALFORM_FLOAT_FELDER: dict[str, bool] = {
+    "Frequency": True,
+    "StartFrequency": False,
+    "EndFrequency": False,
+    "SweepTime": True,
+    "BurstStartEx": False,
+    "BurstLengthEx": False,
+}
+"""Parameter der Signalform-Objekte (O15 2.9, [BEM]) → ``True``: Wert muss > 0 sein, sonst >= 0."""
+
+FENSTER_FREIGABEN: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("Generator", "Active"),
+        ("Generator", "Amplitude"),
+        ("Generator", "Offset"),
+        ("Generator", "SteadyStateTime"),
+        ("Generator", "Waveform"),
+        ("Acquisition", "GeneratorsOn"),
+        ("Acquisition", "Start"),
+    }
+)
+"""Einträge des :data:`NIE_KATALOG`, die nur **im Anregungsfenster** freigegeben sind. Ohne
+Fenster (Standardkontext der „Nie“-Tests) bleiben sie verweigert; die Fenster-Tests prüfen die
+Bedingungen je Eintrag."""
+
+
+def signalform_progid_problem(progid: object) -> str | None:
+    """Grund, warum ``progid`` keine zulässige Signalform-ProgID ist (sonst ``None``)."""
+    if not isinstance(progid, str) or not progid.startswith(PROGID_PRAEFIX_SIGNALFORM):
+        return f"ProgID muss mit {PROGID_PRAEFIX_SIGNALFORM!r} beginnen, erhalten {progid!r}"
+    rest = progid[len(PROGID_PRAEFIX_SIGNALFORM) :]
+    if not rest or not rest.isalnum() or not rest.isascii():
+        return f"ProgID {progid!r}: nach dem Präfix nur ASCII-Buchstaben und Ziffern erlaubt"
+    return None
+
+
+def _anregung_grenze(kontext: ProxyKontext) -> str | None:
+    if kontext.amplitude_max_v is None:
+        return (
+            "Amplitudengrenze generator.amplitude_max_v nicht konfiguriert (O16 offen): "
+            "Anregung gesperrt"
+        )
+    return None
+
+
+def _anregung_vorbereitung(kontext: ProxyKontext) -> str | None:
+    """Vorbedingung jedes Schreibens von Generator-Parametern (nur Phase VORBEREITET)."""
+    if not kontext.messen_erlaubt:
+        return "Betriebsart erlaubt keine Anregung (nur Messen)"
+    if kontext.anregung_phase != ANREGUNG_VORBEREITET:
+        return (
+            "Generator wird nur im Anregungsfenster (Phase VORBEREITET) beschrieben, nie im "
+            f"Leerlauf und nie bei laufender Ausgabe (Phase: {kontext.anregung_phase})"
+        )
+    if (grund := _anregung_grenze(kontext)) is not None:
+        return grund
+    if kontext.eigene_messung_aktiv:
+        return "eigene Messung aktiv: Generator wird nicht verstellt"
+    return None
+
+
+def pruefe_generator_aktiv(wert: object, kontext: ProxyKontext) -> str | None:
+    """S18: ``Generator.Active`` (bool), nur Phase VORBEREITET."""
+    if (grund := _anregung_vorbereitung(kontext)) is not None:
+        return grund
+    return None if isinstance(wert, bool) else f"Generator.Active: bool erwartet, erhalten {wert!r}"
+
+
+def pruefe_generator_amplitude(wert: object, kontext: ProxyKontext) -> str | None:
+    """S18: ``Generator.Amplitude`` (V): endlich, > 0 und höchstens die Amplitudengrenze."""
+    if (grund := _anregung_vorbereitung(kontext)) is not None:
+        return grund
+    grenze = kontext.amplitude_max_v
+    assert grenze is not None  # durch _anregung_vorbereitung gesichert
+    if not _ist_float(wert):
+        return f"Amplitude: endlicher float erwartet, erhalten {wert!r}"
+    assert isinstance(wert, float)
+    if wert <= 0.0:
+        return f"Amplitude: Wert > 0 erwartet, erhalten {wert!r}"
+    if wert > grenze:
+        return (
+            f"Amplitude {wert!r} V überschreitet die Grenze {grenze!r} V "
+            "(generator.amplitude_max_v)"
+        )
+    offset = kontext.generator_offset_v
+    if offset is not None and wert + abs(offset) > grenze:
+        return (
+            f"Amplitude {wert!r} V plus |Offset| {abs(offset)!r} V überschreitet die Grenze "
+            f"{grenze!r} V"
+        )
+    return None
+
+
+def pruefe_generator_offset(wert: object, kontext: ProxyKontext) -> str | None:
+    """S18: ``Generator.Offset`` (V): endlich, Betrag höchstens die Amplitudengrenze.
+
+    Amplitude plus Betrag des Offsets wird gemeinsam gegen die Grenze geprüft, sobald beide
+    Werte im Fenster geschrieben wurden (``kontext.generator_*``); am **zurückgelesenen** Ist-Wert
+    prüft sie zusätzlich der Zugriff vor der Ausgabefreigabe (PSV kann den Offset still ändern).
+    """
+    if (grund := _anregung_vorbereitung(kontext)) is not None:
+        return grund
+    grenze = kontext.amplitude_max_v
+    assert grenze is not None
+    if not _ist_float(wert):
+        return f"Offset: endlicher float erwartet, erhalten {wert!r}"
+    assert isinstance(wert, float)
+    if abs(wert) > grenze:
+        return f"Offset {wert!r} V: Betrag überschreitet die Grenze {grenze!r} V"
+    amplitude = kontext.generator_amplitude_v
+    if amplitude is not None and amplitude + abs(wert) > grenze:
+        return (
+            f"Amplitude {amplitude!r} V plus |Offset| {abs(wert)!r} V überschreitet die Grenze "
+            f"{grenze!r} V"
+        )
+    return None
+
+
+def pruefe_generator_einschwingzeit(wert: object, kontext: ProxyKontext) -> str | None:
+    """S18: ``Generator.SteadyStateTime`` (s): endlich, >= 0."""
+    if (grund := _anregung_vorbereitung(kontext)) is not None:
+        return grund
+    if not (isinstance(wert, float) and math.isfinite(wert) and wert >= 0.0):
+        return f"SteadyStateTime: endlicher float >= 0 erwartet, erhalten {wert!r}"
+    return None
+
+
+def pruefe_signalform_objekt(wert: object, kontext: ProxyKontext) -> str | None:
+    """S18: ``Generator.Waveform = obj`` nur mit einem neu erzeugten Signalform-Proxy."""
+    if (grund := _anregung_vorbereitung(kontext)) is not None:
+        return grund
+    if not (isinstance(wert, WhitelistProxy) and wert.typ == TYP_NEUE_SIGNALFORM):
+        return "erwartet eine neu erzeugte Signalform (über den Proxy, konfigurierte ProgID)"
+    return None
+
+
+SIGNALFORM_PROZENT_MAX = 100.0
+"""Obergrenze von ``BurstStartEx``/``BurstLengthEx`` (Handbuch: Angabe „in percent“)."""
+SIGNALFORM_PROZENT: frozenset[str] = frozenset({"BurstStartEx", "BurstLengthEx"})
+
+
+def _signalform_parameter(positiv: bool, name: str) -> WertPruefung:
+    def pruefe(wert: object, kontext: ProxyKontext) -> str | None:
+        if (grund := _anregung_vorbereitung(kontext)) is not None:
+            return grund
+        if not _ist_float(wert):
+            return f"{name}: endlicher float erwartet, erhalten {wert!r}"
+        assert isinstance(wert, float)
+        if wert < 0.0 or (positiv and wert == 0.0):
+            return f"{name}: Wert {'> 0' if positiv else '>= 0'} erwartet, erhalten {wert!r}"
+        if name in SIGNALFORM_PROZENT and wert > SIGNALFORM_PROZENT_MAX:
+            return f"{name}: Prozentwert <= {SIGNALFORM_PROZENT_MAX:g} erwartet, erhalten {wert!r}"
+        return None
+
+    return pruefe
+
+
+def pruefe_signalausgabe(wert: object, kontext: ProxyKontext) -> str | None:
+    """S19: ``Acquisition.GeneratorsOn``.
+
+    ``False`` (Abschalten) nur bei offenem Fenster: Eine **fremde** Ausgabe wird nie
+    abgeschaltet. ``True`` nur im Fenster mit Amplitudengrenze und ``ausgabe_bereit`` (Parameter
+    geschrieben, zurückgelesen, gleich Soll, innerhalb der Grenze). Der Zugriff wechselt die
+    Phase **vor** dem Schreiben von VORBEREITET nach AUSGABE (Zustand danach unklar); die
+    Richtlinie sieht ``True`` daher in AUSGABE. Dort sind die Parameter gesperrt, ``ausgabe_bereit``
+    bleibt gesetzt und jeder Wiederholungsversuch erfüllt dieselben Vorbedingungen.
+    """
+    if not isinstance(wert, bool):
+        return f"GeneratorsOn: bool erwartet, erhalten {wert!r}"
+    if not kontext.messen_erlaubt:
+        return "Betriebsart erlaubt keine Anregung (nur Messen)"
+    if wert is False:
+        if kontext.anregung_phase is None:
+            return "Abschalten nur im Anregungsfenster (fremde Ausgabe wird nie angefasst)"
+        return None
+    if kontext.anregung_phase not in (ANREGUNG_VORBEREITET, ANREGUNG_AUSGABE):
+        return f"Einschalten nur im Anregungsfenster (Phase: {kontext.anregung_phase})"
+    if (grund := _anregung_grenze(kontext)) is not None:
+        return grund
+    if not kontext.ausgabe_bereit:
+        return "Parameter nicht geschrieben, zurückgelesen und gleich Soll (ausgabe_bereit fehlt)"
+    if kontext.eigene_messung_aktiv:
+        return "eigene Messung aktiv"
+    return None
+
+
+def pruefe_start_dauermessung(args: tuple[Any, ...], kontext: ProxyKontext) -> str | None:
+    """S20: ``Start(ptcAcqStartContinuous = 1)``: Phase AUSGABE, State == Stopped davor."""
+    if not kontext.messen_erlaubt:
+        return "Betriebsart erlaubt keine Anregung (nur Messen)"
+    if len(args) != 1 or not _ist_int(args[0]) or args[0] != AcqStartMode.CONTINUOUS:
+        return "nur Start(ptcAcqStartContinuous=1) freigegeben"
+    if kontext.anregung_phase != ANREGUNG_AUSGABE:
+        return (
+            f"Start nur im Anregungsfenster nach dem Einschalten (Phase: {kontext.anregung_phase})"
+        )
+    if (grund := _anregung_grenze(kontext)) is not None:
+        return grund
+    if not kontext.ausgabe_bereit:
+        return "Parameter nicht geschrieben, zurückgelesen und gleich Soll (ausgabe_bereit fehlt)"
+    letzter = kontext.letzter_aufruf
+    if (
+        letzter is None
+        or letzter[:2] != ("Acquisition.State", "get")
+        or ganzzahl_oder_none(letzter[2]) != AcqState.STOPPED
+    ):
+        return "Acquisition.State == Stopped wurde nicht unmittelbar davor geprüft"
+    return None
+
+
+def pruefe_laser_lesen(args: tuple[Any, ...], kontext: ProxyKontext) -> str | None:
+    """S21: ``GetLaserOn(scanHeadIndex)`` mit 1 (oben), 2 (links), 3 (rechts) oder -1 (alle)."""
+    if len(args) == 1 and _ist_int(args[0]) and args[0] in (1, 2, 3, -1):
+        return None
+    return "erwartet genau einen Scankopfindex aus (1, 2, 3, -1)"
+
+
+def pruefe_messpunkte_lesen(args: tuple[Any, ...], kontext: ProxyKontext) -> str | None:
+    """S21: ``GetSelectedMeasPoints([labels: bool])`` (nur lesend)."""
+    if not args or (len(args) == 1 and isinstance(args[0], bool)):
+        return None
+    return "erwartet höchstens ein optionales bool (labels)"
+
+
+def pruefe_signalpegel_lesen(args: tuple[Any, ...], kontext: ProxyKontext) -> str | None:
+    """S21: ``GetSignalAmplitudes(kanalindizes)``: Tupel 1-basierter Kanalindizes (leer = alle)."""
+    if (
+        len(args) == 1
+        and isinstance(args[0], tuple | list)
+        and all(_ist_int(i) and i >= 1 for i in args[0])
+    ):
+        return None
+    return "erwartet genau ein Tupel 1-basierter Kanalindizes (int >= 1, leer = alle)"
+
+
+def _anregung_objekte() -> dict[str, dict[str, Mitglied]]:
+    return {
+        "Generator": {
+            **_lesen("Active", "Amplitude", "Offset", "SteadyStateTime"),
+            "Waveform": _objekt("Waveform"),
+        },
+        TYP_NEUE_SIGNALFORM: _lesen("Type", "Name", *SIGNALFORM_FLOAT_FELDER),
+    }
+
+
+def _widerrufe_freigabe(wert: object, kontext: ProxyKontext) -> None:
+    """Jedes Schreiben eines Generator- oder Signalformfelds nimmt die Ausgabefreigabe zurück."""
+    kontext.ausgabe_bereit = False
+
+
+def _merke_amplitude(wert: object, kontext: ProxyKontext) -> None:
+    kontext.ausgabe_bereit = False
+    kontext.generator_amplitude_v = float(wert) if isinstance(wert, float) else None
+
+
+def _merke_offset(wert: object, kontext: ProxyKontext) -> None:
+    kontext.ausgabe_bereit = False
+    kontext.generator_offset_v = float(wert) if isinstance(wert, float) else None
+
+
+def _schreibrechte_anregung() -> dict[str, dict[str, Schreibrecht]]:
+    def recht(
+        nr: str,
+        pruefung: WertPruefung,
+        text: str,
+        wirkung: Callable[[object, ProxyKontext], None] | None = _widerrufe_freigabe,
+    ) -> Schreibrecht:
+        return Schreibrecht(
+            pruefung=pruefung, begruendung=f"{nr}: ADR-035 {text}", vor_schreiben=wirkung
+        )
+
+    return {
+        "Generator": {
+            "Active": recht("S18", pruefe_generator_aktiv, "nur Anregungsfenster VORBEREITET"),
+            "Amplitude": recht(
+                "S18",
+                pruefe_generator_amplitude,
+                "nur VORBEREITET, höchstens Amplitudengrenze",
+                _merke_amplitude,
+            ),
+            "Offset": recht(
+                "S18", pruefe_generator_offset, "nur VORBEREITET, Betrag begrenzt", _merke_offset
+            ),
+            "SteadyStateTime": recht(
+                "S18", pruefe_generator_einschwingzeit, "nur Anregungsfenster VORBEREITET"
+            ),
+            "Waveform": recht("S18", pruefe_signalform_objekt, "neue Signalform, nur VORBEREITET"),
+        },
+        TYP_NEUE_SIGNALFORM: {
+            name: recht("S18", _signalform_parameter(positiv, name), "Signalformparameter")
+            for name, positiv in SIGNALFORM_FLOAT_FELDER.items()
+        },
+        "Acquisition": {
+            "GeneratorsOn": recht(
+                "S19",
+                pruefe_signalausgabe,
+                "Ein nur VORBEREITET mit ausgabe_bereit, Aus im Fenster",
+                None,
+            ),
+        },
+    }
+
+
+ANREGUNG_SCHREIBZIELE: frozenset[tuple[str, str]] = frozenset(
+    (typ, name) for typ, rechte in _schreibrechte_anregung().items() for name in rechte
+)
+"""Schreibziele S18-S19 (Generator, Signalform, ``GeneratorsOn``): nicht im Einstellungskatalog,
+sondern nur über die Anregungsschicht (Test: Schreibrechte der Richtlinie = Katalog + S1-S9 +
+dieses Set)."""
+
+
 # --- Richtlinie --------------------------------------------------------------------------
 
 
@@ -765,7 +1106,9 @@ def filter_progid_problem(progid: object) -> str | None:
 
 
 def erstelle_richtlinie(
-    katalog: Parameterkatalog = KATALOG, filter_progids: Collection[str] = ()
+    katalog: Parameterkatalog = KATALOG,
+    filter_progids: Collection[str] = (),
+    signalform_progids: Collection[str] = (),
 ) -> Richtlinie:
     """Produktiv-Richtlinie; Wertebereiche von S3/S4 aus ``katalog`` (Adapterkonfiguration).
 
@@ -776,25 +1119,36 @@ def erstelle_richtlinie(
     filter_progids : collection of str
         ProgIDs der Digitalfilter-Objekte, die per ``Dispatch`` erzeugt werden dürfen (S17);
         Standard: keine (dann ist der Filtertyp nicht schreibbar).
+    signalform_progids : collection of str
+        ProgIDs der Signalform-Objekte (S18); Standard: keine (dann ist die Signalform nicht
+        schreibbar, fail-closed).
 
     Raises
     ------
     ValueError
-        Wenn eine ProgID nicht dem Präfix :data:`PROGID_PRAEFIX_DIGITALFILTER` entspricht.
+        Wenn eine ProgID nicht dem Präfix :data:`PROGID_PRAEFIX_DIGITALFILTER` bzw.
+        :data:`PROGID_PRAEFIX_SIGNALFORM` entspricht.
     """
     for progid in filter_progids:
         if (problem := filter_progid_problem(progid)) is not None:
             raise ValueError(problem)
+    for progid in signalform_progids:
+        if (problem := signalform_progid_problem(progid)) is not None:
+            raise ValueError(problem)
     bandbreite = bandbreiten_pruefung(katalog)
     linien = linien_pruefung(katalog)
-    return _richtlinie(bandbreite, linien, tuple(filter_progids))
+    return _richtlinie(bandbreite, linien, tuple(filter_progids), tuple(signalform_progids))
 
 
 def _richtlinie(
-    pruefe_bandbreite: WertPruefung, pruefe_linien: WertPruefung, filter_progids: tuple[str, ...]
+    pruefe_bandbreite: WertPruefung,
+    pruefe_linien: WertPruefung,
+    filter_progids: tuple[str, ...],
+    signalform_progids: tuple[str, ...],
 ) -> Richtlinie:
     pruefe_von, pruefe_bis = frequenzbereich_pruefung()
     r090 = _schreibrechte_r090()
+    anregung = _schreibrechte_anregung()
     return Richtlinie(
         objekte={
             "AcquisitionInstance": {
@@ -836,7 +1190,28 @@ def _richtlinie(
                 "Stop": Mitglied(
                     zugriff="call",
                     pruefung=pruefe_stop,
-                    begruendung="S8: R-018 Abbruch und Zeitlimit, nur eigene Messung",
+                    begruendung="S8: R-018 Abbruch und Zeitlimit, nur eigene Messung/Anregung",
+                ),
+                "Start": Mitglied(
+                    zugriff="call",
+                    pruefung=pruefe_start_dauermessung,
+                    vor_aufruf=_merke_eigene_messung,
+                    begruendung="S20: ADR-035 Dauermessung der Probe-Anregung, nur Phase AUSGABE",
+                ),
+                "GetLaserOn": Mitglied(
+                    zugriff="call",
+                    pruefung=pruefe_laser_lesen,
+                    begruendung="S21: lesend, Laserzustand (Laserregeln offen, kein Schreiben)",
+                ),
+                "GetSelectedMeasPoints": Mitglied(
+                    zugriff="call",
+                    pruefung=pruefe_messpunkte_lesen,
+                    begruendung="S21: lesend, gewählte Messpunkte",
+                ),
+                "GetSignalAmplitudes": Mitglied(
+                    zugriff="call",
+                    pruefung=pruefe_signalpegel_lesen,
+                    begruendung="S21: lesend, Aussteuerung in Prozent",
                 ),
             },
             "AcquisitionProperties": {
@@ -876,7 +1251,7 @@ def _richtlinie(
                 "Count": Mitglied(zugriff="get"),
                 "Item": _element("Generator"),
             },
-            "Generator": {**_lesen("Active", "Amplitude"), "Waveform": _objekt("Waveform")},
+            **_anregung_objekte(),
             "Waveform": _lesen("Type", "Name"),
             "Infos": {
                 **_lesen("HasHardware", "HasMeasPoints", "HasAlignments", "HasVibrometers"),
@@ -939,13 +1314,16 @@ def _richtlinie(
                     pruefung=pruefe_scan_dateiname,
                     begruendung="S6: R-001; leer würde PSV per Dialog fragen",
                 ),
+                **anregung["Acquisition"],
             },
             **{t: r for t, r in r090.items() if t != "FftValidator"},
+            **{t: r for t, r in anregung.items() if t != "Acquisition"},
         },
         existenz={"FftProperties": frozenset({"FftAcqPropertiesValidator"})},
         einstieg={
             PROGID_ACQUISITION_INSTANCE: "AcquisitionInstance",
             **dict.fromkeys(filter_progids, TYP_NEUER_FILTER),
+            **dict.fromkeys(signalform_progids, TYP_NEUE_SIGNALFORM),
         },
     )
 
@@ -960,7 +1338,10 @@ def _aufrufe(typ: str, *namen: str) -> list[tuple[str, str, str, Any]]:
 
 NIE_KATALOG: tuple[tuple[str, str, str, Any], ...] = (
     # Start, Scan ohne Ex, andere Scanmodi bzw. Optionen
-    *_aufrufe("Acquisition", "Start", "Scan"),
+    *_aufrufe("Acquisition", "Scan"),
+    # Start(Continuous) ist seit M8 im Anregungsfenster freigegeben (FENSTER_FREIGABEN); ohne
+    # Fenster und mit anderen Argumenten bleibt jeder Aufruf verweigert.
+    ("Acquisition", "Start", "args", ()),
     ("Acquisition", "ScanEx", "args", (int(ScanMode.CONTINUE), 0)),
     ("Acquisition", "ScanEx", "args", (int(ScanMode.REMEASURE), 0)),
     ("Acquisition", "ScanEx", "args", (int(ScanMode.REMEASURE_AUTO_RANGE), 0)),
@@ -979,7 +1360,9 @@ NIE_KATALOG: tuple[tuple[str, str, str, Any], ...] = (
         "GeometryScan",
         "SetSelectedMeasPoints",
     ),
-    # Generator
+    # Generator. Die Einträge mit Typ/Name in FENSTER_FREIGABEN sind seit M8 (ADR-035) nur im
+    # Anregungsfenster freigegeben; im Standardkontext der „Nie“-Tests (kein Fenster) bleiben sie
+    # verweigert. Je Bedingung prüfen die Fenster-Tests (test_geraet_com_anregung.py).
     ("Acquisition", "GeneratorsOn", "set", True),
     ("Acquisition", "GeneratorsOn", "set", False),
     ("Generator", "Active", "set", True),
@@ -987,6 +1370,9 @@ NIE_KATALOG: tuple[tuple[str, str, str, Any], ...] = (
     ("Generator", "Offset", "set", 0.0),
     ("Generator", "Waveform", "set", None),
     ("Waveform", "Type", "set", 0),
+    # M8: weiter verboten, auch im Fenster: Start in anderen Modi als Continuous
+    ("Acquisition", "Start", "args", (0,)),
+    ("Acquisition", "Start", "args", (2,)),
     # Modus und Application-Einstellungen
     ("Acquisition", "Mode", "set", 1),
     ("Application", "Mode", "set", 1),
@@ -1039,12 +1425,14 @@ NIE_KATALOG: tuple[tuple[str, str, str, Any], ...] = (
     ("FftProperties", "Overlap", "set", 50.0),
     ("FftProperties", "SampleFrequency", "set", 1.0),
     ("Hardware", "TedsSensors", "set", "x"),
-    # Generator, solange M8 (Anregungsfenster) fehlt: auch die übrigen Felder
+    # Generator: SteadyStateTime ist seit M8 im Fenster freigegeben (FENSTER_FREIGABEN); die
+    # übrigen Felder bleiben auch im Fenster verboten (nicht im Plan PL-090 Abschnitt 2.1)
     ("Generator", "SteadyStateTime", "set", 0.0),
     ("Generator", "UseAmplitudeCorrection", "set", True),
     ("Generator", "ActiveChannels", "set", 1),
     ("Waveform", "Frequency", "set", 100.0),
-    # Objekterzeugung: nur Filterobjekte (und nur mit konfigurierter ProgID), nie Signalformen
+    # Objekterzeugung: nur konfigurierte ProgIDs (Filter, seit M8 Signalformen); die
+    # Standardrichtlinie hat keine, daher bleibt jeder Dispatch verboten
     ("Dispatch", "PolyWaveforms.WaveformSine", "dispatch", None),
     ("Dispatch", "PolyDigitalFilters.DigitalFilterLowpass", "dispatch", None),
     # Vibrometer: nur Messbereich und Trackingfilter schreibbar (S16), sonst nur Anzeige

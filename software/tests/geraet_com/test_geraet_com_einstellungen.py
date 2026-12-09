@@ -21,6 +21,7 @@ from ldv_automation.geraet.com.adapter import (
 )
 from ldv_automation.geraet.com.einstellungen_zugriff import VibrometerWeg
 from ldv_automation.geraet.com.richtlinie import (
+    ANREGUNG_SCHREIBZIELE,
     KATALOG_SCHREIBZIELE,
     PRODUKTIV,
     schreibbegruendungen,
@@ -197,7 +198,9 @@ def test_a2_schreibrechte_stimmen_mit_katalog_ueberein() -> None:
         ("FftProperties", "Lines"),
         ("Acquisition", "ScanFileName"),
     }
-    assert in_richtlinie == schreibziele | s1_s9
+    # M8: Generator, Signalform und GeneratorsOn stehen nicht im Katalog (Schreiblogik nur über
+    # die Anregungsschicht, S18-S19); ihre Bedingungen prüft test_geraet_com_anregung.py.
+    assert in_richtlinie == schreibziele | s1_s9 | ANREGUNG_SCHREIBZIELE
     assert set(KATALOG_SCHREIBZIELE) == {s.schluessel for s in _schreibbare()}
 
 
@@ -240,16 +243,22 @@ def test_a3_anzeigefelder_sind_nicht_schreibbar(schluessel: str) -> None:
 
 
 def test_a3_generator_start_und_scan_nicht_in_der_richtlinie() -> None:
-    assert "Generator" not in PRODUKTIV.schreiben
+    """Umgestellt für M8 (ADR-035): Generator, ``GeneratorsOn`` und ``Start`` sind nur im
+    Anregungsfenster freigegeben (Bedingungen: test_geraet_com_anregung.py); Waveform-Typ, Laser und
+    Scan bleiben ganz verboten."""
     assert "Waveform" not in PRODUKTIV.schreiben
-    for typ, name in (
-        ("Acquisition", "GeneratorsOn"),
-        ("Acquisition", "Start"),
-        ("Acquisition", "SetLaserOn"),
-    ):
+    assert set(PRODUKTIV.schreiben["Generator"]) == {
+        "Active",
+        "Amplitude",
+        "Offset",
+        "SteadyStateTime",
+        "Waveform",
+    }
+    for typ, name in (("Acquisition", "SetLaserOn"), ("Acquisition", "SetSelectedMeasPoints")):
         assert name not in PRODUKTIV.schreiben.get(typ, {})
-        m = PRODUKTIV.objekte.get(typ, {}).get(name)
-        assert m is None or m.zugriff != "call"
+        assert name not in PRODUKTIV.objekte.get(typ, {})
+    for name in ("Scan", "ScanEx"):
+        assert name in ("ScanEx",) or name not in PRODUKTIV.objekte["Acquisition"]
 
 
 def test_a3_filter_progid_ausserhalb_des_praefixes_wird_abgelehnt() -> None:

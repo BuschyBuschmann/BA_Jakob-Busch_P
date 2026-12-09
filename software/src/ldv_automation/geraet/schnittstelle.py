@@ -39,6 +39,14 @@ Offene Punkte für U2/U3
 * Die Vorprüfung (M1) und der Soll/Ist-Vergleich (M5) liegen in der Steuerung; der
   Vergleich selbst steht in ``ParameterSpec.stimmt_ueberein``.
 
+Anregung (PL-090 M8, ADR-035)
+-----------------------------
+Die Anregung (Generator, ``GeneratorsOn``, ``Start(Continuous)``) ist ein eigenes Protocol
+(:class:`Anregungssteuerung`) neben :class:`Messgeraet`; Simulator und COM-Adapter erfüllen
+beide. Das Gerät führt ein **Anregungsfenster** (Phasen VORBEREITET und AUSGABE, siehe
+:mod:`ldv_automation.geraet.com.richtlinie`); die Zustandsmaschine und der Stoppweg liegen in
+:mod:`ldv_automation.ablauf.anregung`. Ohne Amplitudengrenze öffnet sich kein Fenster.
+
 Abgleichstatus (R-003a/b, Plan P-R003)
 --------------------------------------
 Das Lesen des Abgleichs ist bewusst ein **eigenes** Protocol (:class:`Abgleichsleser`) neben
@@ -392,6 +400,60 @@ class AbgleichStand:
     hinweis: str = ""
 
 
+@dataclass(frozen=True, kw_only=True)
+class GeneratorSoll:
+    """Sollwerte der Generator-Parameter für die Anregung (Spannungen in V, Zeit in s).
+
+    Parameters
+    ----------
+    amplitude_v : float
+        ``Generator.Amplitude`` (Spitze, eingestellte Spannung; Abschlussimpedanz und
+        Verstärker sind per COM nicht lesbar, O15 2.9).
+    offset_v : float
+        ``Generator.Offset`` (PSV kann ihn selbst ändern, [HB] 7-32; Rücklesen).
+    signalform : str or None
+        Name der Signalform (Katalog ``generator.signalform``); ``None``: nicht ändern.
+        Schreibbar nur mit konfigurierter Signalform-ProgID (O15 V6), sonst Fehler.
+    einschwingzeit_s : float or None
+        ``Generator.SteadyStateTime``; ``None``: nicht ändern.
+    """
+
+    amplitude_v: float
+    offset_v: float = 0.0
+    signalform: str | None = None
+    einschwingzeit_s: float | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class GeneratorLesung:
+    """Gelesener Generatorzustand (nur lesend); ``None``: nicht lesbar (Grund in ``nicht_lesbar``).
+
+    Parameters
+    ----------
+    signalausgabe_ein : bool or None
+        ``Acquisition.GeneratorsOn``.
+    aktiv : bool or None
+        ``Generator.Active`` des ersten Generators.
+    amplitude_v, offset_v, einschwingzeit_s : float or None
+        ``Amplitude`` (V), ``Offset`` (V), ``SteadyStateTime`` (s).
+    signalform : str or None
+        Name der Signalform (aus ``Waveform.Type``).
+    anzahl : int or None
+        Anzahl der Generatoren (der Adapter liest nur den ersten).
+    nicht_lesbar : mapping
+        Feld → Grund.
+    """
+
+    signalausgabe_ein: bool | None = None
+    aktiv: bool | None = None
+    amplitude_v: float | None = None
+    offset_v: float | None = None
+    einschwingzeit_s: float | None = None
+    signalform: str | None = None
+    anzahl: int | None = None
+    nicht_lesbar: Mapping[str, str] = field(default_factory=dict)
+
+
 # --- Protocol ----------------------------------------------------------------------------
 
 
@@ -539,5 +601,64 @@ class Abgleichsleser(Protocol):
         ------
         GeraeteFehler
             Nur bei fehlender Verbindung; :class:`ZeitlimitFehler` bei einem Hänger.
+        """
+        ...
+
+
+@runtime_checkable
+class Anregungssteuerung(Protocol):
+    """Anregung des Vibrometers (Generator) im Anregungsfenster (ADR-035).
+
+    Alle Methoden laufen im Geräte-Thread. Jede Verweigerung (Fenster zu, falsche Phase,
+    Betriebsart, keine Amplitudengrenze) ist ein :class:`VerweigertFehler` **ohne** Zugriff
+    auf das Gerät. :class:`ZeitlimitFehler` wird nie in einen anderen Fehler verwandelt.
+    """
+
+    def oeffne_anregungsfenster(self, amplitude_max_v: float | None) -> None:
+        """Öffnet das Fenster in Phase VORBEREITET (Generator-Parameter schreibbar).
+
+        Raises
+        ------
+        VerweigertFehler
+            Betriebsart ohne Messen, ``amplitude_max_v`` fehlt (``None``), nicht endlich oder
+            ``<= 0``, oder Fenster schon offen.
+        """
+        ...
+
+    def schreibe_generator(self, soll: GeneratorSoll) -> None:
+        """Schreibt die Parameter (nur VORBEREITET, Zustand gestoppt), liest zurück, vergleicht.
+
+        Nur wenn alle Ist-Werte gleich Soll sind (Toleranz ``REL_TOL_ZURUECKLESEN``) und
+        Amplitude plus Betrag des Offsets die Grenze nicht überschreiten, wird die Ausgabe
+        freigegeben (``ausgabe_bereit``); sonst :class:`AbweichungFehler` bzw. Verweigerung.
+        """
+        ...
+
+    def lies_generator(self) -> GeneratorLesung:
+        """Liest den Generatorzustand (immer erlaubt, ohne Wirkung am Gerät)."""
+        ...
+
+    def schalte_signalausgabe(self, an: bool) -> None:
+        """Setzt ``GeneratorsOn`` (Ein nur in VORBEREITET mit Freigabe, Aus im Fenster).
+
+        Mit ``an=True`` wechselt das Fenster **vor** dem Schreiben nach AUSGABE (Zustand
+        danach unklar, wenn das Schreiben scheitert); dann gilt nur noch Abschalten und Stop.
+        """
+        ...
+
+    def starte_dauermessung(self) -> None:
+        """``Start(Continuous)`` (nur Phase AUSGABE, Zustand unmittelbar davor gestoppt)."""
+        ...
+
+    def stoppe_anregung(self) -> bool:
+        """Sendet ``Stop`` an die eigene Dauermessung; ``False`` (No-op), wenn keine läuft."""
+        ...
+
+    def schliesse_anregungsfenster(self) -> None:
+        """Schließt das Fenster.
+
+        Aus Phase AUSGABE nur, wenn ``GeneratorsOn`` ``False`` gelesen wird und der Zustand
+        ``GESTOPPT`` ist; sonst :class:`GeraeteFehler` und das Fenster bleibt offen (nur
+        Abschalten und Stop erlaubt).
         """
         ...

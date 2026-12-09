@@ -38,6 +38,7 @@ from ldv_automation.domaene.parameter import (
     Parameterkatalog,
     ParameterWert,
 )
+from ldv_automation.geraet.com.anregung_zugriff import AnregungsZugriff
 from ldv_automation.geraet.com.bindung import ComBindung
 from ldv_automation.geraet.com.einstellungen_zugriff import (
     EinstellungsZugriff,
@@ -55,12 +56,14 @@ from ldv_automation.geraet.com.konstanten import (
     lademaske_text,
 )
 from ldv_automation.geraet.com.richtlinie import (
+    ANREGUNG_AUSGABE,
     PROGID_ACQUISITION_INSTANCE,
     STANDARD_LADEMASKE,
     erstelle_richtlinie,
     filter_progid_problem,
     ganzzahl_oder_none,
     pfad_unter,
+    signalform_progid_problem,
 )
 from ldv_automation.geraet.com.whitelist import (
     Aufruf,
@@ -80,6 +83,8 @@ from ldv_automation.geraet.schnittstelle import (
     EinstellungsStand,
     EinstellungsWert,
     Fortschritt,
+    GeneratorLesung,
+    GeneratorSoll,
     GeraeteFehler,
     GeraeteInfo,
     GeraeteZustand,
@@ -157,6 +162,10 @@ class ComKonfiguration:
         Katalog-Filtertyp (``Lowpass``, ``Highpass``, ``Bandpass``, ``Notch``, ``None``) →
         ProgID des Digitalfilter-Objekts (Präfix ``PolyDigitalFilters.``); am Gerät ungeprüft
         (O15 V4). Fehlt der Typ, ist er nicht schreibbar.
+    signalform_progids : mapping
+        Signalformname (Katalog ``generator.signalform``) → ProgID des Signalform-Objekts (Präfix
+        ``PolyWaveforms.``); am Gerät ungeprüft (O15 V6), kein Standardwert. Fehlt der Name, ist
+        die Signalform nicht schreibbar (fail-closed).
     existiert : callable or None
         Existenzprüfung für Pfade (Tests); ``None`` = ``os.path.lexists``.
     uhr : callable
@@ -172,6 +181,7 @@ class ComKonfiguration:
     katalog: Parameterkatalog = field(default=KATALOG)
     vibrometer_weg: VibrometerWeg = VibrometerWeg.AUS
     filter_progids: Mapping[str, str] = field(default_factory=dict)
+    signalform_progids: Mapping[str, str] = field(default_factory=dict)
     existiert: Callable[[str], bool] | None = None
     uhr: Callable[[], float] = time.monotonic
 
@@ -180,6 +190,10 @@ class ComKonfiguration:
             problem = filter_progid_problem(progid)
             if problem is not None:
                 raise ValueError(f"filter_progids['{typ}']: {problem}")
+        for name, progid in self.signalform_progids.items():
+            problem = signalform_progid_problem(progid)
+            if problem is not None:
+                raise ValueError(f"signalform_progids['{name}']: {problem}")
 
 
 # Einstellungsstand: (COM-Property, Schlüssel mit Einheit). Einheiten nach I5 2.5.
@@ -387,7 +401,15 @@ class PsvComGeraet:
         self._thread_initialisiert = False
         self._psv_prozesse: tuple[str, ...] | None = None
         self._richtlinie = erstelle_richtlinie(
-            konfiguration.katalog, tuple(konfiguration.filter_progids.values())
+            konfiguration.katalog,
+            tuple(konfiguration.filter_progids.values()),
+            tuple(konfiguration.signalform_progids.values()),
+        )
+        self._anregung = AnregungsZugriff(
+            kontext=self._kontext,
+            richtlinie=self._richtlinie,
+            dispatch=lambda progid: self._bindung.dispatch(progid),
+            signalform_progids=konfiguration.signalform_progids,
         )
         self._zugriff = EinstellungsZugriff(
             katalog=konfiguration.katalog,
@@ -671,6 +693,7 @@ class PsvComGeraet:
         self._app = self._acq = self._info = None
         self._kontext.messfreigabe = False
         self._kontext.eigene_messung_aktiv = False
+        self._anregung.setze_zurueck()
         if self._thread_initialisiert:
             self._thread_initialisiert = False
             self._bindungsaufruf("beende_thread", self._bindung.beende_thread)
@@ -680,7 +703,10 @@ class PsvComGeraet:
         """Liest ``Acquisition.State`` (vergröbert). Beendet ggf. das Flag „eigene Messung“."""
         zustand = self._lies_zustand_roh()
         if zustand is AcqState.STOPPED:
-            self._kontext.eigene_messung_aktiv = False
+            if self._kontext.anregung_phase != ANREGUNG_AUSGABE:
+                # In Phase AUSGABE bleibt das Flag: Ein verzögert anlaufendes ``Start`` muss
+                # noch gestoppt werden können (Stop braucht „eigene Messung“).
+                self._kontext.eigene_messung_aktiv = False
             return GeraeteZustand.GESTOPPT
         if zustand in SCAN_ZUSTAENDE:
             return GeraeteZustand.SCANNT
@@ -1085,6 +1111,59 @@ class PsvComGeraet:
             return False
         acq.Stop()
         return True
+
+    # --- Anregung (PL-090 M8, ADR-035) -------------------------------------------------
+
+    @_geraeteaufruf
+    def oeffne_anregungsfenster(self, amplitude_max_v: float | None) -> None:
+        """Öffnet das Anregungsfenster (Phase VORBEREITET); ohne Amplitudengrenze verweigert."""
+        self._verbunden()
+        self._verlange_schreiben("oeffne_anregungsfenster")
+        self._anregung.oeffne(amplitude_max_v)
+
+    @_geraeteaufruf
+    def schreibe_generator(self, soll: GeneratorSoll) -> None:
+        """Schreibt Amplitude, Offset, ggf. Einschwingzeit und Signalform; liest zurück.
+
+        Raises
+        ------
+        VerweigertFehler
+            Außerhalb der Phase VORBEREITET, über der Grenze oder bei ungültigen Werten.
+        AbweichungFehler
+            Wenn ein zurückgelesener Wert vom Soll abweicht (keine Ausgabefreigabe).
+        """
+        self._verbunden()
+        self._anregung.schreibe(soll, self._eigenschaften(), self._verlange_gestoppt)
+
+    @_geraeteaufruf
+    def lies_generator(self) -> GeneratorLesung:
+        """Liest ``GeneratorsOn`` und den Generator 1 feldweise tolerant (ohne Wirkung)."""
+        _, acq, _ = self._verbunden()
+        return self._anregung.lies_generator_props(self._eigenschaften(), acq)
+
+    @_geraeteaufruf
+    def schalte_signalausgabe(self, an: bool) -> None:
+        """``GeneratorsOn`` setzen (Ein nur VORBEREITET mit Freigabe, Aus im Fenster)."""
+        _, acq, _ = self._verbunden()
+        self._anregung.schalte(acq, an)
+
+    @_geraeteaufruf
+    def starte_dauermessung(self) -> None:
+        """``Start(Continuous)`` in Phase AUSGABE; Zustand gestoppt unmittelbar davor."""
+        _, acq, _ = self._verbunden()
+        self._anregung.starte(acq, self._verlange_gestoppt)
+
+    @_geraeteaufruf
+    def stoppe_anregung(self) -> bool:
+        """``Stop`` an die eigene Dauermessung; ``False``, wenn keine läuft."""
+        _, acq, _ = self._verbunden()
+        return self._anregung.stoppe(acq, self._lies_zustand_roh)
+
+    @_geraeteaufruf
+    def schliesse_anregungsfenster(self) -> None:
+        """Schließt das Fenster; aus AUSGABE nur bei bestätigtem ``GeneratorsOn = False``."""
+        _, acq, _ = self._verbunden()
+        self._anregung.schliesse(acq, self._lies_zustand_roh)
 
     def fortschritt(self) -> Fortschritt | None:
         """Ohne Ereignisbetrieb nicht ermittelbar: ``None`` (Zeitschätzung in der Steuerung)."""

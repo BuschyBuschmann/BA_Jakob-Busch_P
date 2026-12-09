@@ -155,6 +155,7 @@ class FakePsv:
     geladen: list[tuple[str, int]] = field(default_factory=list)
     gespeichert: list[str] = field(default_factory=list)
     gestartet: bool = False
+    starts: list[int] = field(default_factory=list)
     kanaele: list[FakeKnoten] = field(default_factory=list)
     trigger: FakeKnoten | None = None
     general: FakeKnoten | None = None
@@ -375,7 +376,15 @@ def baue_psv(
     kanaele = FakeKnoten("ChannelsProperties", welt, {"Count": 2}, {"Item": kanal})
     waveform = FakeKnoten("Waveform", welt, {"Type": 7, "Name": "Periodic Chirp"})
     generator = FakeKnoten(
-        "Generator", welt, {"Active": False, "Amplitude": 0.5, "Waveform": waveform}
+        "Generator",
+        welt,
+        {
+            "Active": False,
+            "Amplitude": 0.5,
+            "Offset": 0.0,
+            "SteadyStateTime": 0.0,
+            "Waveform": waveform,
+        },
     )
     generatoren = FakeKnoten(
         "GeneratorsProperties", welt, {"Count": 1}, {"Item": lambda i: generator}
@@ -573,6 +582,14 @@ def baue_psv(
 
     acq_werte: dict[str, Any] = {"ScanFileName": "", "Mode": 1, "GeneratorsOn": False}
 
+    def start(modus: int) -> None:
+        psv = psv_ref[0]
+        psv.starts.append(modus)
+        psv.zustand = 2  # Dauermessung
+
+    def setze_generatorson(wert: bool) -> None:
+        acq_werte["GeneratorsOn"] = wert
+
     def setze_dateiname(wert: str) -> None:
         acq_werte["ScanFileName"] = dateiname_echo(wert) if dateiname_echo else wert
 
@@ -580,14 +597,14 @@ def baue_psv(
         "Acquisition",
         welt,
         {"ActiveProperties": props, "Infos": infos},
-        {"ScanEx": scan_ex, "Stop": stop},
+        {"ScanEx": scan_ex, "Stop": stop, "Start": start},
         getter={
             "State": state,
             "ScanFileName": lambda: acq_werte["ScanFileName"],
             "Mode": lambda: acq_werte["Mode"],
             "GeneratorsOn": lambda: acq_werte["GeneratorsOn"],
         },
-        setter={"ScanFileName": setze_dateiname},
+        setter={"ScanFileName": setze_dateiname, "GeneratorsOn": setze_generatorson},
     )
 
     def load(pfad: str, maske: int) -> None:

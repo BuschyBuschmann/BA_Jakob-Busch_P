@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,6 +14,7 @@ from ldv_automation.geraet.schnittstelle import (
     Abgleich3D,
     Abgleichsleser,
     AbgleichStand,
+    GeneratorSoll,
     GeraeteFehler,
     GeraeteZustand,
     GeraetNichtBereitFehler,
@@ -25,6 +27,7 @@ from ldv_automation.geraet.simulator import (
     SIMULATOR_KENNUNG,
     AbgleichBeiLaden,
     AbgleichNichtLesbar,
+    GeneratorBleibtAn,
     HaengenderAufruf,
     Haenger,
     LangsamerAufruf,
@@ -465,3 +468,71 @@ def test_bw2_ausserhalb_einrasten_ist_standard(tmp_path: Path) -> None:
     sim.setze_parameter({"fft.bandbreite_hz": 5600.0})
     fft = _fft(sim)
     assert (fft["bandbreite_hz"], fft["end_frequenz_hz"]) == (5000.0, 5000.0)
+
+
+# --- Anregung (PL-090 M8) -----------------------------------------------------------------------
+
+
+def _anregungs_sim(**konf: Any) -> Simulator:
+    sim = Simulator(
+        Testuhr().monotonic,
+        konfiguration=SimulatorKonfiguration(generatoren_an=False, **konf),
+    )
+    sim.verbinde()
+    sim.setze_messfreigabe(True)
+    return sim
+
+
+def test_anregung_simulator_ohne_fenster_alles_verweigert() -> None:
+    sim = _anregungs_sim()
+    aufrufe: tuple[Callable[[], object], ...] = (
+        lambda: sim.schreibe_generator(GeneratorSoll(amplitude_v=1.0)),
+        lambda: sim.schalte_signalausgabe(True),
+        lambda: sim.schalte_signalausgabe(False),
+        sim.starte_dauermessung,
+    )
+    for aufruf in aufrufe:
+        with pytest.raises(VerweigertFehler):
+            aufruf()
+    assert sim.lies_generator().signalausgabe_ein is False
+
+
+@pytest.mark.parametrize("grenze", [None, 0.0, -1.0, float("nan"), float("inf"), True])
+def test_anregung_simulator_oeffnen_ohne_gueltige_grenze_verweigert(grenze: Any) -> None:
+    sim = _anregungs_sim()
+    with pytest.raises(VerweigertFehler):
+        sim.oeffne_anregungsfenster(grenze)
+    assert sim.anregung_phase is None
+
+
+def test_anregung_simulator_grenze_und_freigabe() -> None:
+    sim = _anregungs_sim()
+    sim.oeffne_anregungsfenster(1.0)
+    with pytest.raises(VerweigertFehler):
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=0.8, offset_v=0.3))
+    with pytest.raises(VerweigertFehler):  # keine Freigabe nach Ablehnung
+        sim.schalte_signalausgabe(True)
+    sim.schreibe_generator(GeneratorSoll(amplitude_v=0.7, offset_v=0.3))
+    sim.schalte_signalausgabe(True)
+    assert sim.anregung_phase == "ausgabe"
+    with pytest.raises(VerweigertFehler):  # in AUSGABE ist nichts mehr nachstellbar
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=0.1))
+    sim.schalte_signalausgabe(False)
+    sim.schliesse_anregungsfenster()
+    assert sim.anregung_phase is None
+
+
+def test_anregung_simulator_fenster_bleibt_offen_solange_generator_an() -> None:
+    sim = _anregungs_sim()
+    sim.oeffne_anregungsfenster(1.0)
+    sim.schreibe_generator(GeneratorSoll(amplitude_v=0.5))
+    sim.schalte_signalausgabe(True)
+    with pytest.raises(GeraeteFehler):
+        sim.schliesse_anregungsfenster()
+    assert sim.anregung_phase == "ausgabe"
+
+
+def test_anregung_simulator_drehbuch_vorgang_minus_eins_erlaubt() -> None:
+    Simulator(Testuhr().monotonic, drehbuch=[GeneratorBleibtAn(vorgang=-1)])
+    with pytest.raises(ValueError, match="Vorgang"):
+        Simulator(Testuhr().monotonic, drehbuch=[GeneratorBleibtAn(vorgang=-2)])

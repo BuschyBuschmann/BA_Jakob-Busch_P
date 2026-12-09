@@ -79,10 +79,14 @@ class Schreibrecht:
         Wertprüfung (Typ, Bereich, Freigaben im Kontext).
     begruendung : str
         Begründung der Schreiboperation (Plan P2, 3.3).
+    vor_schreiben : callable or None
+        Wirkung auf den Kontext, nachdem die Prüfung bestanden hat und bevor geschrieben wird
+        (Argumente: Wert, Kontext); sie läuft auch, wenn das Schreiben am Gerät scheitert.
     """
 
     pruefung: WertPruefung
     begruendung: str
+    vor_schreiben: Callable[[object, ProxyKontext], None] | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -210,7 +214,13 @@ class ProxyKontext:
     Notes
     -----
     ``messfreigabe`` (Durchgangsbestätigung) und ``eigene_messung_aktiv`` werden zur
-    Laufzeit gesetzt. ``letzter_aufruf`` ist der zuletzt weitergereichte Zugriff samt
+    Laufzeit gesetzt. Das **Anregungsfenster** (PL-090 M8, ADR-035) besteht aus
+    ``anregung_phase`` (``None`` = zu; ``"vorbereitet"`` = Generator-Parameter schreibbar,
+    Ausgabe aus; ``"ausgabe"`` = Ausgabe läuft oder unklar, nur noch Abschalten), der
+    Amplitudengrenze ``amplitude_max_v`` (``None`` = nicht konfiguriert, dann ist die
+    Anregung gesperrt) und ``ausgabe_bereit`` (Parameter geschrieben, zurückgelesen und
+    gleich Soll; vom Adapter gesetzt, nie von außen). ``letzter_aufruf`` ist der zuletzt
+    weitergereichte Zugriff samt
     Ergebnis; S7 verlangt, dass unmittelbar davor ``Acquisition.State == Stopped`` gelesen
     wurde.
     """
@@ -237,6 +247,11 @@ class ProxyKontext:
         self.uhr = uhr
         self.messfreigabe = False
         self.eigene_messung_aktiv = False
+        self.anregung_phase: str | None = None
+        self.amplitude_max_v: float | None = None
+        self.ausgabe_bereit = False
+        self.generator_amplitude_v: float | None = None
+        self.generator_offset_v: float | None = None
         self.letzter_aufruf: tuple[str, str, object] | None = None
         self._lock = threading.Lock()
         self._aufrufe: list[Aufruf] = []
@@ -446,6 +461,8 @@ class WhitelistProxy:
         problem = recht.pruefung(value, self._kontext)
         if problem is not None:
             raise self._verweigere(name, "set", problem)
+        if recht.vor_schreiben is not None:
+            recht.vor_schreiben(value, self._kontext)
         obj = self._obj
         roh = _roh(value)
         self._fuehre_aus(name, "set", (value,), lambda: setattr(obj, name, roh))

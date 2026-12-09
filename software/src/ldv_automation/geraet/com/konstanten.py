@@ -27,6 +27,12 @@ SCAN_ZUSTAENDE = frozenset({AcqState.SCAN_ALL, AcqState.SCAN_CONTINUE, AcqState.
 """Zustände, die als „Scan läuft“ gelten."""
 
 
+class AcqStartMode(IntEnum):
+    """``PTCAcqStartMode`` ([BEM] PSV~PTCAcqStartMode). Freigegeben ist nur ``CONTINUOUS``."""
+
+    CONTINUOUS = 1
+
+
 class ScanMode(IntEnum):
     """``PTCScanMode`` ([BEM] PSV~PTCScanMode). Freigegeben ist nur ``ALL``."""
 

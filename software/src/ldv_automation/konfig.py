@@ -16,7 +16,8 @@ Format (UTF-8)::
       "aufruf_warnung_s": 5,
       "stop_frist_s": 10,
       "standard_zeitlimit_s": 600,
-      "abgleich_pruefung": "aus"
+      "abgleich_pruefung": "aus",
+      "generator_amplitude_max_v": null
     }
 
 ``art`` und ``schema_version`` sind Pflicht, jeder weitere Schlüssel ist optional (sonst
@@ -28,6 +29,11 @@ Prüfung des Abgleichs vor der Messung (R-003b, alle optional): ``abgleich_pruef
 ``abgleich_winkel_max_rad`` (rad) und ``abgleich_2d_pruefen`` (true/false). Grenzen haben
 **keinen Standardwert und keine Obergrenze** (jede wäre erfunden); sie müssen endlich und
 > 0 sein und stehen nur hier, nie in der Oberfläche. Das Schema der Datei bleibt 1.
+Anregung (PL-090 M8, ADR-035): ``generator_amplitude_max_v`` (V, optional; der Plan nennt den
+Katalogbegriff ``generator.amplitude_max_v``, die flache JSON-Datei nutzt den Unterstrich) ist
+die Grenze der eingestellten Generatoramplitude. Sie hat **keinen Standardwert und keine
+Obergrenze** (der Wert aus O16 ist offen); fehlt sie oder ist sie ``null``, bleibt jede Anregung
+gesperrt. Sie muss endlich und > 0 sein. Das Schema der Datei bleibt 1.
 Die Lademaske wird nur über die Richtlinie des COM-Adapters
 (``richtlinie.lademaske_freigegeben``) zugelassen. Die Bereichsgrenzen sind Annahmen
 (Schutz vor Tippfehlern), keine Gerätedaten.
@@ -88,6 +94,9 @@ class MessrechnerKonfig:
         Zeiten in s für Steuerung und Sitzung.
     abgleich : AbgleichRegel
         Prüfung des Abgleichs vor der Messung (Standard: aus, keine Grenzen).
+    generator_amplitude_max_v : float or None
+        Grenze der eingestellten Generatoramplitude in V (``generator.amplitude_max_v``);
+        ``None`` (Standard, O16 offen): Anregung gesperrt.
     pfad : str or None
         Absoluter Pfad der Datei; ``None`` bei Standardwerten.
     sha256 : str or None
@@ -101,6 +110,7 @@ class MessrechnerKonfig:
     stop_frist_s: float = 10.0
     standard_zeitlimit_s: float = 600.0
     abgleich: AbgleichRegel = field(default_factory=AbgleichRegel)
+    generator_amplitude_max_v: float | None = None
     pfad: str | None = None
     sha256: str | None = None
 
@@ -130,6 +140,7 @@ class MessrechnerKonfig:
                 "abgleich_position_max_m": self.abgleich.position_max_m,
                 "abgleich_winkel_max_rad": self.abgleich.winkel_max_rad,
                 "abgleich_2d_pruefen": self.abgleich.pruefe_2d,
+                "generator_amplitude_max_v": self.generator_amplitude_max_v,
             },
         }
 
@@ -152,6 +163,7 @@ _ERLAUBT = frozenset(
         "schema_version",
         "validator_rueckfall_direkt",
         "lademaske",
+        "generator_amplitude_max_v",
         *BEREICHE,
         *ABGLEICH_SCHLUESSEL,
     }
@@ -265,6 +277,7 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
         stop_frist_s=_zahl(daten, "stop_frist_s", STANDARD.stop_frist_s),
         standard_zeitlimit_s=_zahl(daten, "standard_zeitlimit_s", STANDARD.standard_zeitlimit_s),
         abgleich=_abgleich_regel(daten),
+        generator_amplitude_max_v=_abgleich_grenze(daten, "generator_amplitude_max_v"),
     )
 
 
@@ -296,6 +309,7 @@ def lade_konfig(pfad: Path) -> MessrechnerKonfig:
         stop_frist_s=konfig.stop_frist_s,
         standard_zeitlimit_s=konfig.standard_zeitlimit_s,
         abgleich=konfig.abgleich,
+        generator_amplitude_max_v=konfig.generator_amplitude_max_v,
         pfad=str(pfad.resolve()),
         sha256=hashlib.sha256(roh).hexdigest(),
     )

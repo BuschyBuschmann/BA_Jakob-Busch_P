@@ -23,7 +23,9 @@ from ldv_automation.domaene.einstellungen import (
     EinstellungsWert,
 )
 from ldv_automation.geraet.schnittstelle import (
+    AbweichungFehler,
     EinstellungsFehler,
+    GeneratorSoll,
     GeraeteFehler,
     GeraetNichtBereitFehler,
     VerweigertFehler,
@@ -227,38 +229,41 @@ def test_a3_generator_ohne_anregungsfenster_verweigert() -> None:
 
 
 def test_generator_im_anregungsfenster_ist_simulatormodell() -> None:
+    """Generator-Felder schreibt nur ``schreibe_generator`` im Fenster (Grenze, Freigabe wie im
+    Adapter); ``setze_parameter`` bleibt auch im offenen Fenster verweigert."""
     sim = _sim(generatoren_an=False)
-    sim.anregungsfenster = True
-    sim.setze_parameter(
-        {
-            "generator.signalform": "Sine",
-            "generator.frequenz_hz": 250.0,
-            "generator.amplitude_v": 0.5,
-            "generator.offset_v": 0.1,
-            "generator.aktiv": True,
-            "generator.signalausgabe_ein": True,
-        }
-    )
+    sim.oeffne_anregungsfenster(5.0)
+    assert sim.anregungsfenster is True
+    for schluessel, wert in (("generator.amplitude_v", 0.5), ("generator.signalausgabe_ein", True)):
+        with pytest.raises(VerweigertFehler, match="Anregungsfenster"):
+            sim.setze_parameter({schluessel: wert})
+    sim.schreibe_generator(GeneratorSoll(amplitude_v=0.5, offset_v=0.1, signalform="Sine"))
+    sim.schalte_signalausgabe(True)
     assert sim.generator_ausgabe_ein is True
     assert _lies(sim, "generator.signalform") == "Sine"
     assert _lies(sim, "generator.amplitude_v") == 0.5
     stand = sim.lies_einstellungsstand()
-    assert stand.generator_aktiv is True and stand.generator_amplitude_v == 0.5
-    assert stand.gruppen["generator"] == {"aktiv": True, "amplitude_v": 0.5, "generatoren_an": True}
-    assert stand.gruppen["generator_signal"]["frequenz_hz"] == 250.0
-    sim.anregungsfenster = False
+    assert stand.generator_amplitude_v == 0.5
+    assert stand.gruppen["generator"]["generatoren_an"] is True
+    sim.schalte_signalausgabe(False)
+    sim.schliesse_anregungsfenster()
+    assert sim.anregungsfenster is False
     with pytest.raises(VerweigertFehler):
         sim.setze_parameter({"generator.signalausgabe_ein": False})
-    assert sim.generator_ausgabe_ein is True  # Verweigerung ändert nichts
 
 
-def test_generator_amplitude_wird_gegen_katalog_geprueft() -> None:
+def test_anregungsfenster_ist_nur_lesbar() -> None:
     sim = _sim()
-    sim.anregungsfenster = True
-    with pytest.raises(GeraeteFehler, match="amplitude_v"):
-        sim.setze_parameter({"generator.amplitude_v": 0.0})  # Minimum exklusiv
-    with pytest.raises(GeraeteFehler, match="amplitude_v"):
-        sim.setze_parameter({"generator.amplitude_v": float("nan")})
+    with pytest.raises(AttributeError):
+        sim.anregungsfenster = True  # type: ignore[misc]
+
+
+def test_generator_amplitude_ungueltig_wird_verweigert() -> None:
+    sim = _sim()
+    sim.oeffne_anregungsfenster(5.0)
+    for ungueltig in (0.0, float("nan"), -1.0):
+        with pytest.raises(VerweigertFehler):
+            sim.schreibe_generator(GeneratorSoll(amplitude_v=ungueltig))
 
 
 # --- A2: stille Änderungen, Einrasten, Kanalfehler, Sperre ----------------------------------
@@ -293,20 +298,20 @@ def test_a2_iepe_schaltet_kopplung_auf_ac() -> None:
 
 
 def test_a2_offset_wird_still_begrenzt_und_ist_abschaltbar() -> None:
-    # Modell: Amplitude + |Offset| <= offset_summe_max_v (Platzhalter 10 V).
+    # Modell: Amplitude + |Offset| <= offset_summe_max_v (Platzhalter 10 V). Der PSV ändert den
+    # Offset still; das Rücklesen deckt es auf und gibt die Ausgabe nicht frei.
     sim = _sim()
-    sim.anregungsfenster = True
-    sim.setze_parameter({"generator.amplitude_v": 8.0, "generator.offset_v": 5.0})
+    sim.oeffne_anregungsfenster(20.0)
+    with pytest.raises(AbweichungFehler):
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=5.0))
     assert _lies(sim, "generator.offset_v") == pytest.approx(2.0)
-    sim.setze_parameter({"generator.offset_v": -5.0})
-    assert _lies(sim, "generator.offset_v") == pytest.approx(-2.0)
-    sim.setze_parameter({"generator.offset_v": 1.5})
-    assert _lies(sim, "generator.offset_v") == 1.5  # innerhalb der Grenze: unverändert
-    sim.setze_parameter({"generator.amplitude_v": 9.5})  # Amplitude drückt den Offset
-    assert _lies(sim, "generator.offset_v") == pytest.approx(0.5)
+    with pytest.raises(VerweigertFehler):  # keine Freigabe nach der Abweichung
+        sim.schalte_signalausgabe(True)
+    sim.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=1.5))  # innerhalb: unverändert
+    assert _lies(sim, "generator.offset_v") == 1.5
     for ohne in (_sim(stille_aenderungen=False), _sim(offset_summe_max_v=None)):
-        ohne.anregungsfenster = True
-        ohne.setze_parameter({"generator.amplitude_v": 8.0, "generator.offset_v": 5.0})
+        ohne.oeffne_anregungsfenster(20.0)
+        ohne.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=5.0))
         assert _lies(ohne, "generator.offset_v") == 5.0
 
 
@@ -678,3 +683,33 @@ def test_m4b_fremde_messung_bleibt_allgemeiner_nicht_bereit_fehler() -> None:
     with pytest.raises(GeraetNichtBereitFehler) as info:
         sim.setze_parameter({"fft.linien": 800})
     assert not isinstance(info.value, EinstellungenGesperrtFehler)
+
+
+def test_a2_offset_vorzeichenrichtig_begrenzt_und_amplitude_drueckt_offset() -> None:
+    sim = _sim()
+    sim.oeffne_anregungsfenster(20.0)
+    with pytest.raises(AbweichungFehler):
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=-5.0))
+    assert _lies(sim, "generator.offset_v") == pytest.approx(-2.0)
+    with pytest.raises(AbweichungFehler):  # Amplitude 9.5 drückt den Offset 1.5 auf 0.5
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=9.5, offset_v=1.5))
+    assert _lies(sim, "generator.offset_v") == pytest.approx(0.5)
+    with pytest.raises(VerweigertFehler):
+        sim.schalte_signalausgabe(True)
+
+
+def test_summe_am_zurueckgelesenen_wert_im_simulator() -> None:
+    """Rücklesen gleich Soll innerhalb rel_tol, Summe über der Grenze: keine Freigabe."""
+    sim = _sim()
+    sim.oeffne_anregungsfenster(2.0)
+    anwenden = sim._modell.anwenden
+
+    def verschoben(plan: object, methode: str) -> None:
+        anwenden(plan, methode)  # type: ignore[arg-type]
+        sim._modell.werte["generator.amplitude_v"] = 1.0 * (1.0 + 5e-10)
+
+    sim._modell.anwenden = verschoben  # type: ignore[method-assign]
+    with pytest.raises(VerweigertFehler, match="überschreitet"):
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=1.0, offset_v=1.0))
+    with pytest.raises(VerweigertFehler):
+        sim.schalte_signalausgabe(True)

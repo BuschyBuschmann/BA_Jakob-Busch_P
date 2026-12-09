@@ -66,10 +66,13 @@ from ldv_automation.geraet.schnittstelle import (
     Abgleich2D,
     Abgleich3D,
     AbgleichStand,
+    AbweichungFehler,
     EinstellungenGesperrtFehler,
     EinstellungsFehler,
     EinstellungsStand,
     Fortschritt,
+    GeneratorLesung,
+    GeneratorSoll,
     GeraeteFehler,
     GeraeteInfo,
     GeraeteZustand,
@@ -210,6 +213,43 @@ class AbgleichNichtLesbar:
     text: str = "Simulator: Abgleich nicht lesbar"
 
 
+@dataclass(frozen=True, kw_only=True)
+class GeneratorFehler:
+    """Der Anregungsaufruf ``methode`` scheitert im Vorgang ``vorgang`` mit ``text``.
+
+    ``methode`` ist ein Name der Anregungsschnittstelle (z. B. ``"schalte_signalausgabe"``,
+    ``"starte_dauermessung"``, ``"stoppe_anregung"``, ``"lies_generator"``). ``haeufigkeit``:
+    wie oft der Fehler auftritt (``None`` = bei jedem Aufruf). ``vorgang=-1``: vor dem ersten
+    Laden.
+    """
+
+    vorgang: int
+    methode: str
+    text: str = "Simulator: Generatorfehler"
+    haeufigkeit: int | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class GeneratorBleibtAn:
+    """``GeneratorsOn = False`` wirkt nicht: Der Generator gibt weiter aus (Rücklesen: ``True``)."""
+
+    vorgang: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class DauerStopWirkungslos:
+    """``Stop`` an die Dauermessung wird angenommen, die Messung läuft aber weiter."""
+
+    vorgang: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class StartOhneWirkung:
+    """``Start(Continuous)`` kehrt zurück, der Zustand bleibt aber ``GESTOPPT``."""
+
+    vorgang: int
+
+
 DrehbuchEreignis: TypeAlias = (
     LadeFehler
     | TeilLaden
@@ -223,6 +263,10 @@ DrehbuchEreignis: TypeAlias = (
     | MeldungBeiPunkt
     | AbgleichBeiLaden
     | AbgleichNichtLesbar
+    | GeneratorFehler
+    | GeneratorBleibtAn
+    | DauerStopWirkungslos
+    | StartOhneWirkung
 )
 
 
@@ -339,6 +383,10 @@ class SimulatorKonfiguration:
         ``PreTriggerPossible``.
     auto_nachmessen_moeglich : bool
         ``IsAutoRemeasurePossible``.
+    stop_schaltet_generator_ab : bool
+        Schaltet ``Stop`` der Dauermessung den Generator ab? Am Gerät unbekannt (O15 5.2,
+        Frage 1); Standard ``False`` (vorsichtig: Die Ausgabe bleibt an, bis ``GeneratorsOn =
+        False`` geschrieben ist).
     """
 
     psv_laeuft: bool = True
@@ -386,6 +434,7 @@ class SimulatorKonfiguration:
     vortrigger_bereich_prozent: tuple[float, float] = (-100.0, 100.0)
     vortrigger_moeglich: bool = True
     auto_nachmessen_moeglich: bool = True
+    stop_schaltet_generator_ab: bool = False
 
     def __post_init__(self) -> None:
         if self.kanal_anzahl < 1:
@@ -1074,7 +1123,19 @@ class Simulator:
                 f"(erlaubt: {', '.join(BETRIEBSARTEN)})"
             )
         for e in drehbuch:
-            minimum = -1 if isinstance(e, HaengenderAufruf | LangsamerAufruf) else 0
+            minimum = (
+                -1
+                if isinstance(
+                    e,
+                    HaengenderAufruf
+                    | LangsamerAufruf
+                    | GeneratorFehler
+                    | GeneratorBleibtAn
+                    | DauerStopWirkungslos
+                    | StartOhneWirkung,
+                )
+                else 0
+            )
             if e.vorgang < minimum:
                 raise ValueError(f"Simulator: Drehbuch-Vorgang muss ≥ {minimum} sein: {e!r}")
         if schlafen is None and any(isinstance(e, LangsamerAufruf) for e in drehbuch):
@@ -1097,6 +1158,11 @@ class Simulator:
         self._sperre = threading.Lock()
         self._haenger_seit_s: float | None = None
         self._haenger_frei = threading.Event()
+        self._phase: str | None = None  # Anregungsfenster: None, "vorbereitet", "ausgabe"
+        self._amplitude_max_v: float | None = None
+        self._ausgabe_bereit = False
+        self._dauer = False  # eigene Dauermessung läuft
+        self._gen_fehler_zaehler: dict[int, int] = {}
 
     # --- Testhilfen ------------------------------------------------------------------
 
@@ -1141,12 +1207,14 @@ class Simulator:
 
     @property
     def anregungsfenster(self) -> bool:
-        """``True``: Generator-Felder sind schreibbar (Simulatormodell für M8, Standard aus)."""
-        return self._modell.anregungsfenster
+        """``True``, solange das Anregungsfenster offen ist (nur lesbar; ein Fensterbegriff).
 
-    @anregungsfenster.setter
-    def anregungsfenster(self, offen: bool) -> None:
-        self._modell.anregungsfenster = offen
+        Das Fenster öffnet und schließt nur :meth:`oeffne_anregungsfenster` bzw.
+        :meth:`schliesse_anregungsfenster`; Generator-Felder schreibt nur
+        :meth:`schreibe_generator` (mit Grenze und Freigabe wie im Adapter), nie
+        :meth:`setze_parameter`.
+        """
+        return self._phase is not None
 
     @property
     def generator_ausgabe_ein(self) -> bool:
@@ -1176,7 +1244,7 @@ class Simulator:
         """Eigener Scan läuft: Schreiben ist verweigert (wie ``eigene_messung_aktiv``)."""
         self._aktualisiere_scan()
         scan = self._scan
-        if scan is not None and not scan.gestoppt:
+        if self._dauer or (scan is not None and not scan.gestoppt):
             raise VerweigertFehler(
                 "Simulator: Einstellungen gesperrt, eigene Messung läuft (Schreiben verweigert)",
                 methode=methode,
@@ -1281,13 +1349,17 @@ class Simulator:
         self._vielleicht_haengen("trenne")
         self._verbunden = False
         self._freigabe = False
+        self._phase = None
+        self._modell.anregungsfenster = False
+        self._amplitude_max_v = None
+        self._ausgabe_bereit = False
 
     def zustand(self) -> GeraeteZustand:
         """Aktueller Zustand; wirft ggf. den :class:`ScanFehler` aus dem Drehbuch."""
         self._protokolliere("zustand")
         self._pruefe_verbunden("zustand")
         self._vielleicht_haengen("zustand")
-        if self._fremd:
+        if self._fremd or self._dauer:
             return GeraeteZustand.BESCHAEFTIGT
         scan = self._scan
         if scan is None:
@@ -1356,7 +1428,7 @@ class Simulator:
         self._pruefe_schreiben("setze_parameter")
         self._vielleicht_haengen("setze_parameter")
         plan = self._modell.vorbereiten(
-            parameter, anregungsfenster=self._modell.anregungsfenster, methode="setze_parameter"
+            parameter, anregungsfenster=False, methode="setze_parameter"
         )
         if plan:
             self._pruefe_keine_eigene_messung("setze_parameter")
@@ -1486,6 +1558,227 @@ class Simulator:
         if wirkt:
             scan.gestoppt = True
         return True
+
+    # --- Anregung (PL-090 M8, ADR-035) -----------------------------------------------
+
+    def _pruefe_anregung(self, methode: str) -> None:
+        """Gemeinsamer Anfang jeder Anregungsmethode: Protokoll, Verbindung, Hänger, Drehbuch."""
+        self._protokolliere(methode)
+        self._pruefe_verbunden(methode)
+        self._vielleicht_haengen(methode)
+        for index, e in enumerate(self._drehbuch):
+            if (
+                isinstance(e, GeneratorFehler)
+                and e.vorgang == self._vorgang
+                and e.methode == methode
+            ):
+                bisher = self._gen_fehler_zaehler.get(index, 0)
+                if e.haeufigkeit is None or bisher < e.haeufigkeit:
+                    self._gen_fehler_zaehler[index] = bisher + 1
+                    raise GeraeteFehler(e.text, methode=methode)
+
+    def _verlange_phase(self, phase: str, methode: str) -> None:
+        if self._phase != phase:
+            raise VerweigertFehler(
+                f"Simulator: {methode} nur in Phase {phase.upper()} des Anregungsfensters "
+                f"(Phase: {self._phase})",
+                methode=methode,
+            )
+
+    def oeffne_anregungsfenster(self, amplitude_max_v: float | None) -> None:
+        """Öffnet das Fenster (Phase VORBEREITET); ohne Amplitudengrenze verweigert."""
+        self._pruefe_anregung("oeffne_anregungsfenster")
+        if self.betriebsart not in _SCAN_ERLAUBT:
+            raise VerweigertFehler(
+                f"Simulator: Anregung in Betriebsart {self.betriebsart} verboten",
+                methode="oeffne_anregungsfenster",
+            )
+        grenze = amplitude_max_v
+        if (
+            isinstance(grenze, bool)
+            or not isinstance(grenze, int | float)
+            or not math.isfinite(grenze)
+            or grenze <= 0.0
+        ):
+            raise VerweigertFehler(
+                f"Simulator: Amplitudengrenze fehlt oder ist ungültig ({amplitude_max_v!r}): "
+                "Anregung gesperrt",
+                methode="oeffne_anregungsfenster",
+            )
+        if self._phase is not None:
+            raise VerweigertFehler(
+                f"Simulator: Anregungsfenster ist schon offen (Phase {self._phase})",
+                methode="oeffne_anregungsfenster",
+            )
+        self._amplitude_max_v = float(grenze)
+        self._ausgabe_bereit = False
+        self._phase = "vorbereitet"
+        self._modell.anregungsfenster = True
+
+    def schreibe_generator(self, soll: GeneratorSoll) -> None:
+        """Schreibt die Parameter (nur VORBEREITET, gestoppt), liest zurück, gibt frei."""
+        methode = "schreibe_generator"
+        self._pruefe_anregung(methode)
+        self._verlange_phase("vorbereitet", methode)
+        self._ausgabe_bereit = False
+        grenze = self._amplitude_max_v
+        assert grenze is not None
+        a, o = soll.amplitude_v, soll.offset_v
+        if not (math.isfinite(a) and math.isfinite(o)) or a <= 0.0:
+            raise VerweigertFehler(
+                f"Simulator: Amplitude {a!r} V / Offset {o!r} V ungültig", methode=methode
+            )
+        if a + abs(o) > grenze:
+            raise VerweigertFehler(
+                f"Simulator: Amplitude {a!r} V plus |Offset| {abs(o)!r} V überschreitet die "
+                f"Grenze {grenze!r} V",
+                methode=methode,
+            )
+        if self.zustand() is not GeraeteZustand.GESTOPPT:
+            raise GeraetNichtBereitFehler(
+                "Simulator: Gerät nicht bereit (Zustand ≠ gestoppt)", methode=methode
+            )
+        parameter: dict[str, object] = {"generator.amplitude_v": a, "generator.offset_v": o}
+        if soll.einschwingzeit_s is not None:
+            parameter["generator.einschwingzeit_s"] = soll.einschwingzeit_s
+        if soll.signalform is not None:
+            parameter["generator.signalform"] = soll.signalform
+        plan = self._modell.vorbereiten(parameter, anregungsfenster=True, methode=methode)
+        self._modell.anwenden(plan, methode)
+        lesung = self._lies_generator_modell()
+        for schluessel, sollwert, ist in (
+            ("generator.amplitude_v", a, lesung.amplitude_v),
+            ("generator.offset_v", o, lesung.offset_v),
+            ("generator.einschwingzeit_s", soll.einschwingzeit_s, lesung.einschwingzeit_s),
+        ):
+            if sollwert is None:
+                continue
+            if ist is None:
+                raise GeraeteFehler(f"Simulator: {schluessel} nicht lesbar", methode=methode)
+            if not math.isclose(float(sollwert), ist, rel_tol=1e-9, abs_tol=0.0):
+                raise AbweichungFehler(schluessel, float(sollwert), ist)
+        if soll.signalform is not None and lesung.signalform != soll.signalform:
+            raise AbweichungFehler("generator.signalform", soll.signalform, str(lesung.signalform))
+        assert lesung.amplitude_v is not None and lesung.offset_v is not None
+        if lesung.amplitude_v + abs(lesung.offset_v) > grenze:
+            raise VerweigertFehler(
+                "Simulator: Zurückgelesen überschreitet Amplitude plus |Offset| die Grenze",
+                methode=methode,
+            )
+        self._ausgabe_bereit = True
+
+    def _lies_generator_modell(self) -> GeneratorLesung:
+        w = self._modell.werte
+
+        def zahl(schluessel: str) -> float | None:
+            wert = w.get(schluessel)
+            return (
+                float(wert)
+                if isinstance(wert, int | float) and not isinstance(wert, bool)
+                else None
+            )
+
+        def wahrheit(schluessel: str) -> bool | None:
+            wert = w.get(schluessel)
+            return wert if isinstance(wert, bool) else None
+
+        form = w.get("generator.signalform")
+        return GeneratorLesung(
+            signalausgabe_ein=wahrheit("generator.signalausgabe_ein"),
+            aktiv=wahrheit("generator.aktiv"),
+            amplitude_v=zahl("generator.amplitude_v"),
+            offset_v=zahl("generator.offset_v"),
+            einschwingzeit_s=zahl("generator.einschwingzeit_s"),
+            signalform=form if isinstance(form, str) else None,
+            anzahl=1,
+        )
+
+    def lies_generator(self) -> GeneratorLesung:
+        """Liest den Generatorzustand (immer erlaubt)."""
+        self._pruefe_anregung("lies_generator")
+        return self._lies_generator_modell()
+
+    def schalte_signalausgabe(self, an: bool) -> None:
+        """``GeneratorsOn``: Ein nur VORBEREITET mit Freigabe, Aus nur bei offenem Fenster."""
+        methode = "schalte_signalausgabe"
+        self._pruefe_anregung(methode)
+        if not an:
+            if self._phase is None:
+                raise VerweigertFehler(
+                    "Simulator: Abschalten nur im Anregungsfenster (fremde Ausgabe wird nie "
+                    "angefasst)",
+                    methode=methode,
+                )
+            if not any(
+                isinstance(e, GeneratorBleibtAn) and e.vorgang == self._vorgang
+                for e in self._drehbuch
+            ):
+                self._modell.werte["generator.signalausgabe_ein"] = False
+            return
+        self._verlange_phase("vorbereitet", methode)
+        if not self._ausgabe_bereit:
+            raise VerweigertFehler(
+                "Simulator: Ausgabe nicht freigegeben (Parameter nicht zurückgelesen)",
+                methode=methode,
+            )
+        self._phase = "ausgabe"  # ab hier ist der Ausgabezustand unklar
+        self._modell.werte["generator.signalausgabe_ein"] = True
+
+    def starte_dauermessung(self) -> None:
+        """``Start(Continuous)`` in Phase AUSGABE; der Zustand wird davor als gestoppt geprüft."""
+        methode = "starte_dauermessung"
+        self._pruefe_anregung(methode)
+        self._verlange_phase("ausgabe", methode)
+        if not self._ausgabe_bereit:
+            raise VerweigertFehler("Simulator: Ausgabe nicht freigegeben", methode=methode)
+        if self.zustand() is not GeraeteZustand.GESTOPPT:
+            raise GeraetNichtBereitFehler(
+                "Simulator: Gerät nicht bereit (Zustand ≠ gestoppt)", methode=methode
+            )
+        if not any(
+            isinstance(e, StartOhneWirkung) and e.vorgang == self._vorgang for e in self._drehbuch
+        ):
+            self._dauer = True
+
+    def stoppe_anregung(self) -> bool:
+        """``Stop`` an die eigene Dauermessung; ``False``, wenn keine läuft."""
+        self._pruefe_anregung("stoppe_anregung")
+        if self._phase is None or not self._dauer:
+            return False
+        if not any(
+            isinstance(e, DauerStopWirkungslos) and e.vorgang == self._vorgang
+            for e in self._drehbuch
+        ):
+            self._dauer = False
+            if self.konfiguration.stop_schaltet_generator_ab:
+                self._modell.werte["generator.signalausgabe_ein"] = False
+        return True
+
+    def schliesse_anregungsfenster(self) -> None:
+        """Schließt das Fenster; aus AUSGABE nur bei ``GeneratorsOn = False`` und gestoppt."""
+        self._pruefe_anregung("schliesse_anregungsfenster")
+        if self._phase == "ausgabe":
+            an = self._modell.werte.get("generator.signalausgabe_ein")
+            if an is not False:
+                raise GeraeteFehler(
+                    f"Simulator: Signalausgabe nicht als aus bestätigt (GeneratorsOn={an!r}): "
+                    "Fenster bleibt offen",
+                    methode="schliesse_anregungsfenster",
+                )
+            if self._dauer:
+                raise GeraetNichtBereitFehler(
+                    "Simulator: Messung läuft noch: Fenster bleibt offen",
+                    methode="schliesse_anregungsfenster",
+                )
+        self._phase = None
+        self._amplitude_max_v = None
+        self._ausgabe_bereit = False
+        self._modell.anregungsfenster = False
+
+    @property
+    def anregung_phase(self) -> str | None:
+        """Phase des Anregungsfensters (Testhilfe): ``None``, ``"vorbereitet"``, ``"ausgabe"``."""
+        return self._phase
 
     def fortschritt(self) -> Fortschritt | None:
         """Erledigte Punkte (nur mit ``fortschritt_ereignisse``), sonst ``None``."""

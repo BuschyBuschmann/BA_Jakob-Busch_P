@@ -16,6 +16,7 @@ from ldv_automation.geraet.com.konstanten import (
     lademaske_text,
 )
 from ldv_automation.geraet.com.richtlinie import (
+    FENSTER_FREIGABEN,
     NIE_KATALOG,
     PRODUKTIV,
     STANDARD_LADEMASKE,
@@ -83,8 +84,17 @@ def test_u3_1_nie_katalog_wird_verweigert_und_protokolliert(
     assert welt.log == []
 
 
+def _freigegebene_namen(typ: str) -> set[str]:
+    return set(PRODUKTIV.objekte.get(typ, {})) | set(PRODUKTIV.schreiben.get(typ, {}))
+
+
 def test_u3_1_katalog_ist_nicht_versehentlich_freigegeben() -> None:
     for typ, name, op, _ in NIE_KATALOG:
+        if (typ, name) in FENSTER_FREIGABEN:
+            # M8 (ADR-035): nur im Anregungsfenster freigegeben. Ohne Fenster verweigert sie der
+            # parametrisierte Test oben; je Bedingung prüft test_geraet_com_anregung.py.
+            assert name in _freigegebene_namen(typ), (typ, name)
+            continue
         if op in ("call", "get"):
             assert name not in PRODUKTIV.objekte.get(typ, {}), (typ, name)
         elif op == "set":
@@ -181,6 +191,33 @@ def test_jede_schreibende_operation_hat_eine_begruendung() -> None:
             ),
             "S17",
         ),
+        # M8 (ADR-035): Anregungsfenster
+        **dict.fromkeys(
+            (
+                f"Generator.{n}="
+                for n in ["Active", "Amplitude", "Offset", "SteadyStateTime", "Waveform"]
+            ),
+            "S18",
+        ),
+        **dict.fromkeys(
+            (
+                f"NeueSignalform.{n}="
+                for n in [
+                    "Frequency",
+                    "StartFrequency",
+                    "EndFrequency",
+                    "SweepTime",
+                    "BurstStartEx",
+                    "BurstLengthEx",
+                ]
+            ),
+            "S18",
+        ),
+        "Acquisition.GeneratorsOn=": "S19",
+        "Acquisition.Start": "S20",
+        "Acquisition.GetLaserOn": "S21",
+        "Acquisition.GetSelectedMeasPoints": "S21",
+        "Acquisition.GetSignalAmplitudes": "S21",
     }
     assert set(begruendungen) == set(erwartet)
     for pfad, nr in erwartet.items():
