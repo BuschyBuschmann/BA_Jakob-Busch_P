@@ -97,7 +97,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Fragen an Daniel aus dem Termin: 3D-Abgleich Index 0 mit Qualität ≈ 1e-10 m; Index 2 mit 1,527 mm bei Soll 1,5 mm und sinnvolle Grenzwerte; „Inv.“ bei Ref1 (M8); O13 Sicherheitskonzept | Jakob | nächster Betreuertermin | in der Nachbesprechung nicht besprochen |
 | ☐ | Nächster Termin am Messrechner: echte Messungen T4–T6, R/A/B, D1–D3, W3–W10, Remotedesktop, X1, B5, AV | Jakob | Termin offen | erst nach Bandbreiten-Paket |
 
-## 3b Stand 2026-12-10 (nach M4b, Commit b552b99; M5/M6 Commit 7ef574d; Einträge vom 2026-12-03 unverändert übernommen)
+## 3b Stand 2026-12-11 (nach M8, Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; Einträge vom 2026-12-03 unverändert übernommen)
 
 | | Aufgabe | Wer | Hinweis |
 |---|---|---|---|
@@ -108,8 +108,11 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☑ | M4b: Zurücklesen, .set laden/speichern, Dialogstatus im Backend (Plan `in_progress/planung/2026-12-09_PL-090b_m4b-zuruecklesen-set.md`) umgesetzt (b552b99), nur Simulator bzw. COM-Fake; am Gerät offen (Prüfpunkte 3.1 bis 3.5) | software-engineer | Laborbuch 2026-12-10_R090-M4b-umsetzung |
 | ☐ | Messrechner-Punkte aus PL-090b Abschnitt 3 klären: 3.1 `Settings.Save` per COM, 3.2 Lesen bei offenem Einstellungsdialog, 3.3 `Settings.Load` mit Lademaske, 3.4 Messmodus nach Laden einer .set, 3.5 Dauer von `Settings.Save` (GUI-Blockade bis 60 s); in die Prüfanleitung aufnehmen (noch nicht erstellt), nicht als bestanden melden | Jakob | noch nicht belegt |
 | ☐ | Visuelles der Einstellungsseite am Gerät prüfen; Darstellung bei Systemschrift 125 % | Jakob | noch nicht belegt |
-| ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer), M8 (Generator-Sicherheit; sonnet Umsetzung, opus Review), M9, M10, M11 gemäß PL-090 | software-engineer, Jakob | M4b erledigt; M7 am Messrechner; O16 offen |
-| ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt |
+| ☑ | M8 Generator-Sicherheitsschicht (R-092; sonnet Umsetzung, opus Review, Re-Reviews FREIGABE) | software-engineer, reviewer | Commit 6e39cc9; Laborbuch 2026-12-11_R092-M8-generator-sicherheit |
+| ☐ | Zwei NITPICKs aus dem M8-Review (wirkungslose Zeilen `ablauf/anregung.py`, Zusatzprüfung in zwei Rücklese-Tests) | software-engineer | kleine Aufgabe; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, Offene Punkte |
+| ☐ | M9 (Opus-Review) und M10 gemäß PL-090; Gesamtplan `in_progress/planung/2026-12-10_PL-SW_gesamtplan-software.md` | software-engineer, reviewer | Hauptthread im Skriptmodus erst mit M9 klärbar |
+| ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer), M11 gemäß PL-090 | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
+| ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 umgesetzt und reviewt (Commit 6e39cc9, nur Simulator, nicht verdrahtet); Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt; Laborbuch 2026-12-11_R092-M8-generator-sicherheit |
 | ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-037, noch nicht angelegt) |
 | ☐ | Frage O16 (Amplitudengrenzen) und Laserregeln an Daniel/Florian | Jakob | bleibt offen; ohne Klärung keine Anregung |
 | ☐ | R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“, Benachrichtigung | software-engineer | |

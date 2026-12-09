@@ -17,7 +17,7 @@ nach BLOCKER/MAJOR. Voller Testlauf nur vor dem Commit.
 |---|---|
 | R-090 Einstellungen | M0–M6, M4b committet (nur Simulator/COM-Fake); M7 am Gerät offen |
 | R-091 ohne .set | M5 committet |
-| R-092 Probe-Anregung | M8 umgesetzt, **Korrektur K-M8 läuft** (Opus-Review: 1 BLOCKER, 1 MAJOR), nicht committet |
+| R-092 Probe-Anregung | M8 committet (6e39cc9, Opus-Review mit Korrekturen, Re-Reviews FREIGABE); M9 und Fachgrundlage R-075/R-076 laufen seit 2026-12-11 |
 | R-080 Skript | am Gerät bestätigt (03.12.) |
 | Auswertung Stufe 1/2, Auswerten-Oberfläche, Animation | umgesetzt, teils am Gerät bestätigt |
 | Offen laut Matrix (ohne Umsetzung) | Muss: R-019 (vorläufig), R-024, R-025, R-070, R-075, R-076, R-081. Soll: R-002, R-026. Kann: R-003c (zurückgestellt), R-056, R-057, R-072 (eingeschränkt), R-074, R-077 |
@@ -28,7 +28,7 @@ Phase A: Messsoftware, in der Cloud möglich
 
 | Paket | Ergebnis | Agent | Modell | Abhängigkeit | Verifikation |
 |---|---|---|---|---|---|
-| A0 K-M8 abschließen | BLOCKER/MAJOR/MINOR aus Opus-Review behoben, Commit M8 | software-engineer, reviewer | sonnet, opus (Re-Review) | läuft | Standard- und GUI-Lauf, Mutationsproben |
+| A0 K-M8 abschließen (erledigt 2026-12-11, 6e39cc9) | BLOCKER/MAJOR/MINOR aus Opus-Review behoben, Commit M8 | software-engineer, reviewer | sonnet, opus (Re-Review) | läuft | Standard- und GUI-Lauf, Mutationsproben |
 | A1 M9 Probe-Anregung Logik + Skript | `probe_start`/`probe_stopp`, `probe_moeglich()`, Punktauswahl; Laser gesperrt ohne Regeln; Schema-4-Bump mit Feld `anregung` (ADR-036) | software-engineer, reviewer | sonnet, opus (Review) | A0 | Simulator inkl. Fehlerpfade; Anregung bleibt gesperrt ohne O16 |
 | A2 M10 UI Probe-Button | UI-18–UI-30 aus dem freigegebenen Brief, Einbau in `EinstellungenSeite.unten` | software-engineer, ui-designer | sonnet | A1 | GUI-Tests offscreen, Design-Abnahme |
 | A3 Integrationspaket | Fassade, Sperren, Protokoll, M5/M6/M9/M10 zusammen | software-engineer, reviewer | sonnet | A2 | Standard- und GUI-Lauf |
