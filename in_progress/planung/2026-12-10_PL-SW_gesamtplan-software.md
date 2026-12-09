@@ -55,7 +55,7 @@ Phase C: Gerät (nur mit Jakob, nie als bestanden melden)
 
 | Paket | Inhalt | Bezug |
 |---|---|---|
-| C1 | M0-Lesecheck (`pruefanleitung_einstellungen_lesen.md`) → ADR-037 Vibrometerweg | R-090 |
+| C1 | M0-Lesecheck (`pruefanleitung_einstellungen_lesen.md`) → ADR-038 Vibrometerweg | R-090 |
 | C2 | FL1–FL4 Skript-Race (`pruefanleitung_skript_flaky.md`) | K-FLAKY |
 | C3 | M4b-Punkte 3.1–3.5 (`Settings.Save`, Lesen/Laden bei offenem Dialog, Save-Dauer) | R-090/R-091 |
 | C4 | M7 Schreiben am Messrechner (Prüfanleitung erstellt der software-engineer vorab) | R-090 |
