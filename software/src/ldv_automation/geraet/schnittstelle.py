@@ -112,6 +112,28 @@ class GeraetNichtBereitFehler(GeraeteFehler):
     """Das Gerät ist nicht bereit: ``zustand() != GESTOPPT`` (z. B. fremde Messung)."""
 
 
+TEXT_EINSTELLUNGEN_GESPERRT = "Einstellungen der Datenerfassung sind gesperrt"
+"""Belegte Wendung der PSV-Fehlermeldung bei gesperrten Einstellungen.
+
+Quelle: Messrechnerprotokolle 2026-11-23 (T6_Linien) und Ablaufplan 2026-12-03: „Die Einstellungen
+der Datenerfassung sind gesperrt und können nicht verändert werden.“ (deutsche PSV-Oberfläche;
+bei anderer Sprache ist der Text am Messrechner zu prüfen)."""
+
+
+def ist_einstellungen_gesperrt_text(text: str | None) -> bool:
+    """Prüft, ob ``text`` die belegte Wendung :data:`TEXT_EINSTELLUNGEN_GESPERRT` enthält."""
+    return text is not None and TEXT_EINSTELLUNGEN_GESPERRT.casefold() in text.casefold()
+
+
+class EinstellungenGesperrtFehler(GeraetNichtBereitFehler):
+    """PSV sperrt die Einstellungen (z. B. offener Einstellungsdialog, Messung läuft).
+
+    Unterklasse von :class:`GeraetNichtBereitFehler`, damit bestehende ``except``-Zweige weiter
+    greifen. Der Adapter wirft sie, wenn der COM-Fehlertext die belegte Wendung
+    :data:`TEXT_EINSTELLUNGEN_GESPERRT` enthält; der Simulator bei :attr:`dialog_offen`.
+    """
+
+
 class VerweigertFehler(GeraeteFehler):
     """Die Operation ist verboten (Default deny, fehlende Messfreigabe, Betriebsart)."""
 

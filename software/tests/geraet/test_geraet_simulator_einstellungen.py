@@ -655,3 +655,26 @@ def test_rueckfall_s4_im_simulator_schreibt_nur_linien_und_sonst_nichts() -> Non
     with pytest.raises(GeraeteFehler, match="nichts geschrieben"):
         sim.setze_parameter({"fft.linien": 1600, "fft.start_frequenz_hz": 10.0})
     assert _lies(sim, "fft.linien") == vorher
+
+
+def test_m4b_dialog_offen_wirft_einstellungen_gesperrt_fehler() -> None:
+    """Simulator und COM-Adapter werfen denselben Typ (M4b); Fremdmessung bleibt der Oberbegriff."""
+    from ldv_automation.geraet.schnittstelle import EinstellungenGesperrtFehler
+
+    sim = _sim()
+    sim.verbinde()
+    sim.dialog_offen = True
+    with pytest.raises(EinstellungenGesperrtFehler) as info:
+        sim.setze_parameter({"fft.linien": 800})
+    assert "Einstellungen gesperrt" in info.value.text
+    assert isinstance(info.value, GeraetNichtBereitFehler)
+
+
+def test_m4b_fremde_messung_bleibt_allgemeiner_nicht_bereit_fehler() -> None:
+    from ldv_automation.geraet.schnittstelle import EinstellungenGesperrtFehler
+
+    sim = _sim(fremde_messung=True)
+    sim.verbinde()
+    with pytest.raises(GeraetNichtBereitFehler) as info:
+        sim.setze_parameter({"fft.linien": 800})
+    assert not isinstance(info.value, EinstellungenGesperrtFehler)

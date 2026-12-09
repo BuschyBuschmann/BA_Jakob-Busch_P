@@ -23,6 +23,7 @@ gelesen). Unbekanntes bleibt ``None``; es wird nichts geraten.
 
 from __future__ import annotations
 
+import concurrent.futures
 import contextlib
 import hashlib
 import math
@@ -39,7 +40,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
-from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis
+from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, EinstellungsLesung
 from ldv_automation.ablauf.fehlerstrategie import Fehlerstrategie
 from ldv_automation.ablauf.geraetestand import (
     GeneratorStand,
@@ -63,6 +64,7 @@ from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
 from ldv_automation.domaene.eintraege import Eintrag, Messung, MessungZustand, Pausenpunkt
 from ldv_automation.domaene.parameter import ParameterWert, ist_stufe
 from ldv_automation.domaene.warteschlange import Warteschlange
+from ldv_automation.geraet.com.richtlinie import pfad_unter
 from ldv_automation.geraet.schnittstelle import GeraeteInfo, GeraeteZustand, Messgeraet
 from ldv_automation.persistenz.warteschlangendatei import (
     lade_warteschlange,
@@ -1336,6 +1338,137 @@ class Sitzung:
     def einstellungs_ergebnis(self) -> EinstellungsErgebnis | None:
         """Ergebnis der letzten Anfrage :meth:`setze_geraete_einstellungen` (``None``: keine)."""
         return self.steuerung.momentaufnahme().einstellungen_ergebnis
+
+    # --- Zurücklesen, .set laden und speichern, Dialogstatus (PL-090b, M4b) -----------------
+
+    def _pruefe_einstellungsbefehl(self, taetigkeit: str) -> None:
+        self._pruefe_ruhe(taetigkeit)
+        if not self.zustandsbild().verbunden:
+            raise ValueError(f"{taetigkeit}: nicht mit dem Gerät verbunden")
+
+    def lies_geraete_einstellungen(self) -> int:
+        """Befehl: Gesamtstand der PSV-Einstellungen lesen, ohne zu schreiben (R-090).
+
+        Läuft im Geräte-Thread; das Ergebnis steht danach in :meth:`einstellungs_lesung`
+        (Ereignis ``einstellungslesung``, gleiche Anfragenummer). Lesen ist bei eigener Messung
+        abgelehnt (dann nur ``ok = False`` in der Lesung), bei fremder Messung erlaubt.
+
+        Returns
+        -------
+        int
+            Nummer der Anfrage.
+
+        Raises
+        ------
+        ValueError
+            Bei laufendem Durchgang oder ohne Verbindung.
+        """
+        self._pruefe_einstellungsbefehl("Einstellungen lesen")
+        return self.steuerung.lies_einstellungen()
+
+    def lade_set_datei(self, pfad: Path) -> int:
+        """Befehl: ``.set`` in PSV laden und den Stand zurücklesen (R-090).
+
+        Die Lademaske ersetzt in PSV auch Messpunkte und 3D-Abgleich (siehe die Meldung der
+        Lesung). Geladen wird nur im Gerätezustand ``GESTOPPT`` (Prüfung im Geräte-Thread,
+        fail-closed); ob ein Laden gelang, steht in :meth:`einstellungs_lesung`.
+
+        Returns
+        -------
+        int
+            Nummer der Anfrage.
+
+        Raises
+        ------
+        ValueError
+            Bei laufendem Durchgang, ohne Verbindung, leerem Pfad, Endung ungleich ``.set`` oder
+            fehlender Datei.
+        """
+        self._pruefe_einstellungsbefehl(".set laden")
+        text = str(pfad)
+        if not text or text == ".":
+            raise ValueError(".set laden: kein Pfad angegeben")
+        if not text.lower().endswith(".set"):
+            raise ValueError(f".set laden: Endung .set erwartet: {text}")
+        if not os.path.isfile(text):
+            raise ValueError(f".set laden: Datei existiert nicht: {text}")
+        return self.steuerung.lade_set(text)
+
+    def speichere_set_datei(self, pfad: Path, *, ueberschreiben: bool = False) -> None:
+        """PSV-Stand als ``.set`` speichern; wartet auf das Gerät (Variante A, PL-090b).
+
+        Nur unter dem Messdaten-Wurzelordner (Richtlinie S9), nie überschreibend. Das Speichern
+        läuft im Geräte-Thread; hier wird höchstens ``aufruf_grenze_s`` der Steuerung gewartet
+        (die Oberfläche blockiert so lange). Ohne laufenden Geräte-Thread (Tests) wird
+        synchron verarbeitet.
+
+        Parameters
+        ----------
+        pfad : pathlib.Path
+            Zieldatei (``.set``, absolut, unter der Messdaten-Wurzel, noch nicht vorhanden).
+        ueberschreiben : bool
+            Nur ``False`` ist zulässig (Nachweisdateien werden nie überschrieben).
+
+        Raises
+        ------
+        ValueError
+            Bei ``ueberschreiben=True``, laufendem Durchgang, ohne Verbindung, ungültigem oder
+            vorhandenem Pfad, Pfad außerhalb der Messdaten-Wurzel, nicht gestopptem Gerät,
+            Gerätefehler und bei Zeitüberschreitung des Wartens. Nach einer Zeitüberschreitung
+            kann der Befehl noch laufen: die Datei prüfen, nicht blind wiederholen.
+        """
+        if ueberschreiben:
+            raise ValueError(
+                "Überschreiben nicht unterstützt (Nachweisdateien werden nie überschrieben)"
+            )
+        self._pruefe_einstellungsbefehl("Speichern")
+        text = str(pfad)
+        if not text or text == ".":
+            raise ValueError("Speichern: kein Pfad angegeben")
+        if not text.lower().endswith(".set"):
+            raise ValueError(f"Speichern: Endung .set erwartet: {text}")
+        if os.path.exists(text):
+            raise ValueError(f"Speichern: Datei existiert bereits (nie überschreiben): {text}")
+        wurzel = self._wurzel
+        if wurzel is None:
+            raise ValueError("Speichern: kein Messdaten-Wurzelordner gesetzt")
+        if not pfad_unter(text, str(wurzel)):
+            raise ValueError(
+                f"Speichern: Pfad liegt nicht unter dem Messdaten-Wurzelordner ({wurzel}): {text}"
+            )
+        ergebnis = self.steuerung.speichere_set(text)
+        if not self.steuerung.thread_laeuft:
+            self.verarbeite()
+        frist_s = self.steuerung.aufruf_grenze_s
+        try:
+            ergebnis.result(timeout=frist_s)
+        except concurrent.futures.TimeoutError:
+            if ergebnis.cancel():
+                raise ValueError(
+                    f"Speichern: keine Antwort des Geräte-Threads innerhalb {frist_s:g} s, "
+                    "nichts gespeichert"
+                ) from None
+            raise ValueError(
+                f"Speichern: keine Antwort des Geräts innerhalb {frist_s:g} s; der Befehl kann "
+                "noch laufen. Datei prüfen, nicht blind wiederholen"
+            ) from None
+
+    def einstellungs_lesung(self) -> EinstellungsLesung | None:
+        """Letzte Lesung (:meth:`lies_geraete_einstellungen`, :meth:`lade_set_datei`)."""
+        return self.steuerung.momentaufnahme().einstellungen_lesung
+
+    def psv_einstellungsdialog_offen(self) -> bool | None:
+        """Stand des PSV-Einstellungsdialogs nach dem **letzten Zugriff** (nicht live).
+
+        ``True``: der letzte Schreib-, Lade- oder Speicherversuch scheiterte an gesperrten
+        Einstellungen. ``False``: der letzte Schreib-, Lade- oder Speicherzugriff gelang; ein
+        erfolgreiches Lesen ändert den Wert nicht (Nutzerentscheid 2026-12-09).
+        ``None``: unbekannt (nach Verbinden, Trennen, Gerätewechsel oder Verlust des Geräts).
+        Eine abfragbare COM-Eigenschaft für „Dialog offen“ ist nicht belegt (am Messrechner
+        zu prüfen); „Aus PSV zurücklesen“ erneuert den Wert, wirkt aber nur, wenn Lesen bei
+        offenem Dialog scheitert.
+        """
+        return self.steuerung.momentaufnahme().psv_dialog_offen
 
     def starte(
         self,

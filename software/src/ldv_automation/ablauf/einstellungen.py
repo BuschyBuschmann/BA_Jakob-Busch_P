@@ -17,13 +17,16 @@ Ablauf (Sicherheitsvorgaben RV-M2M3, Nutzerentscheidung):
 6. Gesamtzustand nachlesen, Soll/Ist je Feld vergleichen, still geänderte Felder melden.
 
 Es wird weder ein Generator noch der Laser noch ein Scan angesprochen.
+
+Zurücklesen (PL-090b, M4b): :func:`lies_einstellungen` liest Gerätestufen und den Gesamtstand
+ohne zu schreiben und liefert eine :class:`EinstellungsLesung`.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, TypeAlias, TypeVar, cast
 
@@ -36,6 +39,7 @@ from ldv_automation.domaene.einstellungen import (
 )
 from ldv_automation.domaene.parameter import REL_TOL_ZURUECKLESEN, ParameterWert
 from ldv_automation.geraet.schnittstelle import (
+    EinstellungenGesperrtFehler,
     EinstellungsFehler,
     GeraeteFehler,
     GeraeteZustand,
@@ -43,6 +47,7 @@ from ldv_automation.geraet.schnittstelle import (
     Messgeraet,
     VerweigertFehler,
     ZeitlimitFehler,
+    ist_einstellungen_gesperrt_text,
 )
 from ldv_automation.protokoll.messprotokoll import einstellungsstand_zu_dict, zeitstempel
 
@@ -138,6 +143,10 @@ class EinstellungsErgebnis:
         Zeitpunkt des Abschlusses.
     teilzustand : bool
         ``True``, wenn nach einem Fehler möglicherweise ein Teil geschrieben wurde.
+    gesperrt : bool
+        ``True``, wenn PSV die Einstellungen als gesperrt gemeldet hat
+        (:class:`EinstellungenGesperrtFehler` bzw. der belegte Fehlertext an einem Feld); nicht
+        Teil von :meth:`als_dict` (Protokollformat unverändert).
     """
 
     anfrage: int
@@ -150,6 +159,7 @@ class EinstellungsErgebnis:
     geraetezustand: str | None = None
     einstellungsstand: Mapping[str, object] | None = None
     teilzustand: bool = False
+    gesperrt: bool = False
 
     @property
     def ok(self) -> bool:
@@ -261,6 +271,154 @@ def _lies_gesamt(
         raise
     except GeraeteFehler as fehler:
         return {}, dict.fromkeys(schluessel, f"Lesen scheiterte: {fehler.text}")
+
+
+@dataclass(frozen=True, kw_only=True)
+class EinstellungsLesung:
+    """Ergebnis eines reinen Lesens des Einstellungsstands (:func:`lies_einstellungen`).
+
+    Erfüllt das Protokoll ``LesungBild`` der Oberfläche (``gui/einstellungen_modell.py``).
+
+    Parameters
+    ----------
+    anfrage : int
+        Laufende Nummer der Anfrage (Steuerung; dieselbe Zählung wie ``setze_einstellungen``).
+    ok : bool
+        ``True``, wenn Gerätestufen und Gesamtstand gelesen wurden. Einzelne nicht lesbare
+        Felder (:attr:`nicht_lesbar`) ändern daran nichts.
+    meldung : str or None
+        Klartext bei Fehler, Ablehnung oder Hinweis.
+    werte : mapping
+        Gelesene Werte je Katalogschlüssel (Kanalfelder ``kanal.<i>.<feld>``).
+    nicht_lesbar : mapping
+        Felder, die nicht gelesen werden konnten, mit Grund.
+    stufen : GeraeteStufen or None
+        Gerätestufen und Kanalanzahl (``None``: nicht gelesen).
+    zeit : datetime
+        Zeitpunkt des Abschlusses.
+    geraetezustand : str or None
+        Gelesener Gerätezustand zum Zeitpunkt der Lesung (``None``: nicht gelesen). Lesen ist
+        auch bei fremder Messung erlaubt; der Zustand wird nur vermerkt.
+    """
+
+    anfrage: int
+    ok: bool
+    meldung: str | None
+    zeit: datetime
+    werte: Mapping[str, object] = field(default_factory=dict)
+    nicht_lesbar: Mapping[str, str] = field(default_factory=dict)
+    stufen: GeraeteStufen | None = None
+    geraetezustand: str | None = None
+
+    def als_dict(self) -> dict[str, object]:
+        """JSON-fähige Form für Ereignis und Protokoll (Tupel werden zu Listen)."""
+        stufen = self.stufen
+        return {
+            "anfrage": self.anfrage,
+            "ok": self.ok,
+            "meldung": self.meldung,
+            "zeit": zeitstempel(self.zeit),
+            "geraetezustand": self.geraetezustand,
+            "werte": {k: _json(v) for k, v in self.werte.items()},
+            "nicht_lesbar": dict(self.nicht_lesbar),
+            "stufen": (
+                None
+                if stufen is None
+                else {
+                    "bandbreiten_hz": _json(stufen.bandbreiten_hz),
+                    "linien": _json(stufen.linien),
+                    "messbereiche": _json(stufen.messbereiche),
+                    "trackingfilter": _json(stufen.trackingfilter),
+                    "kanal_anzahl": stufen.kanal_anzahl,
+                }
+            ),
+        }
+
+    def text(self) -> str:
+        """Kurzer Klartext für Meldungen."""
+        kopf = "Einstellungen gelesen" if self.ok else "Einstellungen nicht gelesen"
+        zeile = f"{kopf}: {len(self.werte)} Felder, {len(self.nicht_lesbar)} nicht lesbar"
+        return zeile + (f" ({self.meldung})" if self.meldung else "")
+
+
+def lies_einstellungen(
+    geraet: Messgeraet,
+    *,
+    aufruf: Aufruf[object],
+    jetzt: Callable[[], datetime],
+    anfrage: int = 0,
+    katalog: Einstellungskatalog = EINSTELLUNGSKATALOG,
+) -> EinstellungsLesung:
+    """Liest Gerätestufen und Gesamtstand (alle lesbaren Katalogfelder außer Generator).
+
+    Rein lesend. Nicht lesbare Einzelfelder (z. B. ``InputRange`` am Vibrometerkanal) stehen in
+    :attr:`EinstellungsLesung.nicht_lesbar`, ``ok`` bleibt ``True``, wenn der Rest gelesen
+    wurde. Generatorfelder werden nicht gelesen (nur im Anregungsfenster lesbar) und fehlen in
+    ``werte`` und ``nicht_lesbar``.
+
+    Parameters
+    ----------
+    geraet : Messgeraet
+        Verbundenes Gerät (Simulator oder Adapter).
+    aufruf : callable
+        ``aufruf(methode, funktion)``: führt einen Geräteaufruf mit Dauermessung aus
+        (:class:`ZeitlimitFehler` bei Hänger, wird nicht gefangen).
+    jetzt : callable
+        Zeitquelle für den Zeitstempel.
+    anfrage : int
+        Laufende Nummer (nur für das Ergebnis).
+    katalog : Einstellungskatalog
+        Katalog (Standard: :data:`EINSTELLUNGSKATALOG`).
+
+    Returns
+    -------
+    EinstellungsLesung
+        Immer ein Ergebnis; ``ok = False`` bei nicht lesbaren Stufen oder nicht lesbarem
+        Gesamtstand (Gerätefehler).
+
+    Raises
+    ------
+    ZeitlimitFehler
+        Wenn ein Geräteaufruf hängt; der Aufrufer behandelt das Gerät als verloren.
+    """
+    try:
+        stufen = _stufen(geraet, aufruf)
+    except ZeitlimitFehler:
+        raise
+    except GeraeteFehler as fehler:
+        return EinstellungsLesung(
+            anfrage=anfrage,
+            ok=False,
+            meldung=f"Gerätestufen nicht lesbar: {fehler.text}",
+            zeit=jetzt(),
+        )
+    schluessel, _ = lesbare_schluessel(katalog, stufen)
+    werte, nicht_lesbar = _lies_gesamt(geraet, schluessel, aufruf)
+    for k in schluessel:  # Invariante: jeder lesbare Schlüssel steht in werte oder nicht_lesbar
+        if k not in werte and k not in nicht_lesbar:
+            nicht_lesbar[k] = "Gerät lieferte keinen Wert"
+    zustand_text: str | None
+    try:
+        zustand_text = cast("GeraeteZustand", aufruf("zustand", geraet.zustand)).value
+    except ZeitlimitFehler:
+        raise
+    except GeraeteFehler:
+        zustand_text = None
+    ok = bool(werte) or not schluessel
+    meldung: str | None = None
+    if not ok:
+        grund = next(iter(nicht_lesbar.values()), "unbekannter Grund")
+        meldung = f"Gesamtstand nicht lesbar: {grund}"
+    return EinstellungsLesung(
+        anfrage=anfrage,
+        ok=ok,
+        meldung=meldung,
+        zeit=jetzt(),
+        werte=werte,
+        nicht_lesbar=nicht_lesbar,
+        stufen=stufen,
+        geraetezustand=zustand_text,
+    )
 
 
 def wende_einstellungen_an(
@@ -532,6 +690,11 @@ def _gesamt(
             meldung += " - Teilzustand: einige Felder wurden bereits geschrieben (siehe felder)"
     if stand_text:
         meldung = (meldung or "") + stand_text
+    gesperrt = ausnahme is not None and (
+        isinstance(ausnahme, EinstellungenGesperrtFehler)
+        or ist_einstellungen_gesperrt_text(ausnahme.text)
+        or any(ist_einstellungen_gesperrt_text(f.text) for f in felder)
+    )
     return EinstellungsErgebnis(
         anfrage=anfrage,
         status=status,
@@ -543,4 +706,5 @@ def _gesamt(
         einstellungsstand=stand,
         zeit=zeit,
         teilzustand=teilzustand,
+        gesperrt=gesperrt,
     )

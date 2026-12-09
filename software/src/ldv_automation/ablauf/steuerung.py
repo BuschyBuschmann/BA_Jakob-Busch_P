@@ -29,6 +29,7 @@ import queue
 import threading
 import traceback
 from collections.abc import Callable, Mapping
+from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum
@@ -47,7 +48,9 @@ from ldv_automation.ablauf.abgleich import (
 )
 from ldv_automation.ablauf.einstellungen import (
     EinstellungsErgebnis,
+    EinstellungsLesung,
     abgelehnt,
+    lies_einstellungen,
     wende_einstellungen_an,
 )
 from ldv_automation.ablauf.fehlerstrategie import (
@@ -78,6 +81,7 @@ from ldv_automation.domaene.warteschlange import Warteschlange
 from ldv_automation.geraet.schnittstelle import (
     Abgleichsleser,
     AbgleichStand,
+    EinstellungenGesperrtFehler,
     EinstellungsStand,
     Fortschritt,
     GeraeteFehler,
@@ -87,6 +91,7 @@ from ldv_automation.geraet.schnittstelle import (
     Messgeraet,
     VerweigertFehler,
     ZeitlimitFehler,
+    ist_einstellungen_gesperrt_text,
 )
 from ldv_automation.persistenz.warteschlangendatei import speichere_warteschlange
 from ldv_automation.protokoll.ablage import (
@@ -118,6 +123,13 @@ _T = TypeVar("_T")
 
 ERWARTETER_MODUS = "Fft"
 """Erfassungsmodus, den der Prototyp nach dem Laden erwartet (Plan P2, M5)."""
+
+HINWEIS_SET_LADEN = (
+    "Das Laden ersetzt in PSV Messpunkte und 3D-Abgleich durch die der .set (Lademaske)."
+)
+"""Hinweis an die Oberfläche in der Lesung nach dem Laden einer ``.set`` (M4b, PL-090b 2.2).
+
+Beleg: Ablaufplan 2026-12-03, die Lademaske umfasst Acquisition, Alignment, APS, 2D und 3D."""
 
 EINSTELLUNGEN_HINWEIS = (
     "Zuletzt per setze_einstellungen gesetzt und zurückgelesen, vor dem Start dieser Messung. "
@@ -370,6 +382,14 @@ class AblaufStand:
     """Herkunft des aktuell verbundenen Geräts; ``None`` ohne Verbindung oder verloren."""
     einstellungen_ergebnis: EinstellungsErgebnis | None = None
     """Ergebnis der letzten Anfrage :meth:`Steuerung.setze_einstellungen` (R-090, M4)."""
+    einstellungen_lesung: EinstellungsLesung | None = None
+    """Letzte Lesung (:meth:`Steuerung.lies_einstellungen`, :meth:`Steuerung.lade_set`)."""
+    psv_dialog_offen: bool | None = None
+    """Stand des letzten Zugriffs, **nicht live**: ``True``, wenn er an gesperrten Einstellungen
+    scheiterte, ``False``, wenn ein Schreib-, Lade- oder Speicherzugriff gelang (erfolgreiches
+    Lesen ändert nichts), ``None`` (unbekannt) nach Verbinden, Trennen, Gerätewechsel und
+    Verlust des
+    Geräts."""
 
 
 # --- Befehle -----------------------------------------------------------------------------
@@ -402,7 +422,26 @@ class _Einstellungen:
     soll: Mapping[str, object]
 
 
-_Befehl: TypeAlias = _Start | _Einfach | _Entscheidung | _Tausch | _Einstellungen
+@dataclass(frozen=True)
+class _Lesen:
+    anfrage: int
+
+
+@dataclass(frozen=True)
+class _LadeSet:
+    anfrage: int
+    pfad: str
+
+
+@dataclass(frozen=True)
+class _SpeichereSet:
+    pfad: str
+    ergebnis: Future[None]
+
+
+_Befehl: TypeAlias = (
+    _Start | _Einfach | _Entscheidung | _Tausch | _Einstellungen | _Lesen | _LadeSet | _SpeichereSet
+)
 
 
 # --- laufende Messung --------------------------------------------------------------------
@@ -533,6 +572,8 @@ class Steuerung:
         self._einstellungen_anfrage = 0
         self._einstellungen_ergebnis: EinstellungsErgebnis | None = None
         self._einstellungen_gesetzt: dict[str, object] | None = None
+        self._einstellungen_lesung: EinstellungsLesung | None = None
+        self._psv_dialog_offen: bool | None = None
         self._geraet_nr = 0
         self._aufruf_haengt = False
         self._geraet_verloren = False
@@ -664,6 +705,8 @@ class Steuerung:
                 einstellungs_kenntnis=dict(self._kenntnis),
                 geraete_herkunft=self._herkunft(),
                 einstellungen_ergebnis=self._einstellungen_ergebnis,
+                einstellungen_lesung=self._einstellungen_lesung,
+                psv_dialog_offen=self._psv_dialog_offen,
             )
 
     # --- Befehle (aus jedem Thread) ----------------------------------------------------
@@ -719,6 +762,75 @@ class Steuerung:
             nummer = self._einstellungen_anfrage
         self._sende(_Einstellungen(nummer, dict(soll)))
         return nummer
+
+    def lies_einstellungen(self) -> int:
+        """Befehl: Gesamtstand der Einstellungen lesen, ohne zu schreiben (PL-090b, M4b).
+
+        Läuft im Geräte-Thread; das Ergebnis steht danach in
+        :attr:`AblaufStand.einstellungen_lesung` (``anfrage`` = Rückgabewert) und im Ereignis
+        ``einstellungslesung``. Gelesen wird nur ohne laufenden Durchgang und ohne eigene
+        Messung, mit Verbindung und mit verwendbarem Gerät; sonst entsteht eine Lesung mit
+        ``ok = False`` und es gibt keinen Gerätezugriff. Bei fremder Messung ist Lesen erlaubt
+        (rein lesend); der Gerätezustand steht in der Lesung.
+
+        Returns
+        -------
+        int
+            Laufende Nummer der Anfrage (gleiche Zählung wie :meth:`setze_einstellungen`).
+        """
+        with self._sperre:
+            self._einstellungen_anfrage += 1
+            nummer = self._einstellungen_anfrage
+        self._sende(_Lesen(nummer))
+        return nummer
+
+    def lade_set(self, pfad: str) -> int:
+        """Befehl: ``.set`` laden und den Stand zurücklesen (PL-090b, M4b).
+
+        Vorbedingungen wie :meth:`lies_einstellungen`, zusätzlich Gerätezustand ``GESTOPPT``
+        unmittelbar vor dem Laden (fail-closed, kein Laden bei fremder Messung). Das Ergebnis
+        steht wie bei :meth:`lies_einstellungen` in :attr:`AblaufStand.einstellungen_lesung`.
+        Ein Fehler beim Laden ergibt ``ok = False``; der Stand wird danach trotzdem gelesen
+        (Teilzustand möglich).
+
+        Returns
+        -------
+        int
+            Laufende Nummer der Anfrage.
+        """
+        with self._sperre:
+            self._einstellungen_anfrage += 1
+            nummer = self._einstellungen_anfrage
+        self._sende(_LadeSet(nummer, pfad))
+        return nummer
+
+    def speichere_set(self, pfad: str) -> Future[None]:
+        """Befehl: aktuellen PSV-Stand als ``.set`` speichern (PL-090b, M4b).
+
+        Läuft im Geräte-Thread. Vorbedingungen wie :meth:`lade_set` (Ruhe, verbunden, Gerät
+        nicht verloren, ``GESTOPPT``). Das Future endet mit ``None`` oder mit einem
+        :class:`ValueError` (Klartext, Ursache in ``__cause__``). Wird das Future vor Beginn des
+        Befehls abgebrochen (``cancel``), wird nichts gespeichert.
+
+        Returns
+        -------
+        concurrent.futures.Future
+            Ergebnis des Speicherns.
+        """
+        ergebnis: Future[None] = Future()
+        self._sende(_SpeichereSet(pfad, ergebnis))
+        return ergebnis
+
+    @property
+    def aufruf_grenze_s(self) -> float:
+        """Grenze in s für einen einzelnen Geräteaufruf (:class:`AblaufKonfiguration`)."""
+        return self._konf.aufruf_grenze_s
+
+    @property
+    def thread_laeuft(self) -> bool:
+        """``True``, solange der Geräte-Thread läuft (:meth:`starte_thread`)."""
+        thread = self._thread
+        return thread is not None and thread.is_alive()
 
     def verbinde(self) -> None:
         """Befehl: mit dem Gerät verbinden (nur ohne laufenden Durchgang)."""
@@ -875,6 +987,7 @@ class Steuerung:
     def _markiere_verloren(self, haengt: bool) -> None:
         """Gerät gilt als verloren; bei ``haengt`` wird es auch zum Trennen nicht mehr gerufen."""
         self._geraet_verloren = True
+        self._psv_dialog_offen = None
         if haengt:
             self._aufruf_haengt = True
 
@@ -1015,6 +1128,18 @@ class Steuerung:
             self._melde("befehl", "Einstellungen setzen", befehl="einstellungen")
             self._einstellungen(befehl)
             return
+        if isinstance(befehl, _Lesen):
+            self._melde("befehl", "Einstellungen lesen", befehl="einstellungen_lesen")
+            self._lesen(befehl)
+            return
+        if isinstance(befehl, _LadeSet):
+            self._melde("befehl", ".set laden", befehl="set_laden")
+            self._lade_set(befehl)
+            return
+        if isinstance(befehl, _SpeichereSet):
+            self._melde("befehl", ".set speichern", befehl="set_speichern")
+            self._speichere_set(befehl)
+            return
         if isinstance(befehl, _Tausch):
             self._melde("befehl", "Gerät tauschen", befehl="geraet_tauschen")
             self._tausche(befehl)
@@ -1116,7 +1241,222 @@ class Steuerung:
             self._einstellungen_ergebnis = ergebnis
             if ergebnis.status != "abgelehnt":
                 self._einstellungen_gesetzt = daten  # kommt in die folgenden Messprotokolle
+            if ergebnis.gesperrt:
+                self._psv_dialog_offen = True
+            elif ergebnis.status in ("gesetzt", "abweichung", "teilweise"):
+                self._psv_dialog_offen = False  # PSV hat geschrieben: nicht gesperrt
         self._melde("einstellungen", ergebnis.text(), **daten)
+
+    # --- Lesen, .set laden und speichern (PL-090b, M4b) ---------------------------------
+
+    def _ruhe_grund(self, taetigkeit: str) -> str | None:
+        """Grund, warum ``taetigkeit`` jetzt nicht erlaubt ist (``None``: erlaubt).
+
+        Wie bei :meth:`_einstellungen`: kein Durchgang und keine eigene Messung
+        (``BEREIT``/``BEENDET``, ``_aktiv`` leer), Gerät vorhanden und nicht verloren,
+        verbunden.
+        """
+        z = self._zustand
+        if z not in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET) or self._aktiv is not None:
+            return f"{taetigkeit} nur ohne laufenden Durchgang möglich (Zustand {z.value})"
+        if self._geraet is None or self._geraet_verloren:
+            return "kein verwendbares Gerät (nach GERAET_UNKLAR verloren oder nicht erzeugt)"
+        if self._verbindung is None:
+            return "nicht mit dem Gerät verbunden"
+        return None
+
+    def _gestoppt_grund(
+        self, geraet: Messgeraet, taetigkeit: str
+    ) -> tuple[str | None, GeraeteZustand | None]:
+        """Liest den Gerätezustand; liefert (Ablehnungsgrund, Zustand).
+
+        Raises
+        ------
+        ZeitlimitFehler
+            Wenn der Zustandsaufruf hängt.
+        """
+        try:
+            zustand = self._aufruf("zustand", geraet.zustand)
+        except ZeitlimitFehler:
+            raise
+        except GeraeteFehler as fehler:
+            return f"Gerätezustand nicht lesbar: {fehler.text}", None
+        if zustand is not GeraeteZustand.GESTOPPT:
+            return (
+                f"Gerät nicht gestoppt (Zustand {zustand.value}); {taetigkeit} nur im Zustand "
+                "'gestoppt'",
+                zustand,
+            )
+        return None, zustand
+
+    def _lesung_abgelehnt(self, anfrage: int, meldung: str) -> EinstellungsLesung:
+        return EinstellungsLesung(
+            anfrage=anfrage, ok=False, meldung=meldung, zeit=self._uhr.jetzt()
+        )
+
+    def _beende_lesung(self, lesung: EinstellungsLesung, *, dialog: bool | None = None) -> None:
+        """Merkt die Lesung und meldet sie (Ereignis ``einstellungslesung``).
+
+        ``dialog``: neuer Dialogstatus (``None``: unverändert).
+        """
+        daten = lesung.als_dict()
+        with self._sperre:
+            self._einstellungen_lesung = lesung
+            if dialog is not None:
+                self._psv_dialog_offen = dialog
+        self._melde("einstellungslesung", lesung.text(), **daten)
+
+    def _lesung_haengt(self, anfrage: int, fehler: ZeitlimitFehler) -> None:
+        """Hänger bei Lesen oder Laden: Gerät verloren (wie bei ``_einstellungen``)."""
+        self._markiere_verloren(haengt=True)
+        text = f"Geräteaufruf '{fehler.methode or 'unbekannt'}' hängt: {fehler.text}"
+        self._beende_lesung(
+            self._lesung_abgelehnt(anfrage, f"{text}; Zustand unklar, PSV am Gerät prüfen")
+        )
+        self._geraet_unklar(None, text, fehler)
+
+    @staticmethod
+    def _lesung_gesperrt(lesung: EinstellungsLesung) -> bool:
+        return ist_einstellungen_gesperrt_text(lesung.meldung) or any(
+            ist_einstellungen_gesperrt_text(t) for t in lesung.nicht_lesbar.values()
+        )
+
+    def _lesen(self, befehl: _Lesen) -> None:
+        """Liest den Gesamtstand (rein lesend); immer mit Lesung, nie still."""
+        grund = self._ruhe_grund("Lesen")
+        geraet = self._geraet
+        if grund is not None or geraet is None:
+            self._beende_lesung(self._lesung_abgelehnt(befehl.anfrage, f"{grund}, nichts gelesen"))
+            return
+        try:
+            lesung = lies_einstellungen(
+                geraet, aufruf=self._aufruf, jetzt=self._uhr.jetzt, anfrage=befehl.anfrage
+            )
+        except ZeitlimitFehler as fehler:
+            self._lesung_haengt(befehl.anfrage, fehler)
+            return
+        # Nutzerentscheid 2026-12-09 (K-M4b-1): erfolgreiches Lesen lässt den Status unverändert
+        dialog = True if self._lesung_gesperrt(lesung) else None
+        self._beende_lesung(lesung, dialog=dialog)
+
+    def _lade_set(self, befehl: _LadeSet) -> None:
+        """Lädt eine ``.set`` und liest den Stand zurück; immer mit Lesung, nie still."""
+        grund = self._ruhe_grund(".set laden")
+        geraet = self._geraet
+        if grund is not None or geraet is None:
+            self._beende_lesung(self._lesung_abgelehnt(befehl.anfrage, f"{grund}, nichts geladen"))
+            return
+        try:
+            grund, zustand = self._gestoppt_grund(geraet, ".set laden")
+            if grund is not None:
+                lesung = self._lesung_abgelehnt(befehl.anfrage, f"{grund}, nichts geladen")
+                self._beende_lesung(
+                    replace(lesung, geraetezustand=None if zustand is None else zustand.value)
+                )
+                return
+            ladefehler: GeraeteFehler | None = None
+            try:
+                self._aufruf("lade_einstellungen", lambda: geraet.lade_einstellungen(befehl.pfad))
+            except ZeitlimitFehler:
+                raise
+            except VerweigertFehler as fehler:
+                self._beende_lesung(
+                    self._lesung_abgelehnt(
+                        befehl.anfrage, f"Laden verweigert, nichts geladen: {fehler.text}"
+                    )
+                )
+                return
+            except GeraeteFehler as fehler:
+                ladefehler = fehler
+            lesung = lies_einstellungen(
+                geraet, aufruf=self._aufruf, jetzt=self._uhr.jetzt, anfrage=befehl.anfrage
+            )
+        except ZeitlimitFehler as fehler:
+            self._lesung_haengt(befehl.anfrage, fehler)
+            return
+        if ladefehler is not None:
+            gesperrt = isinstance(
+                ladefehler, EinstellungenGesperrtFehler
+            ) or ist_einstellungen_gesperrt_text(ladefehler.text)
+            meldung = (
+                f"Laden fehlgeschlagen: {ladefehler.text}; Teilzustand möglich, "
+                "Stand nach dem Fehlschlag gelesen"
+            )
+            if not lesung.ok:
+                meldung += f"; {lesung.meldung}"
+            self._beende_lesung(
+                replace(lesung, ok=False, meldung=meldung), dialog=True if gesperrt else None
+            )
+            return
+        hinweise = [HINWEIS_SET_LADEN]
+        modus = lesung.werte.get("allgemein.modus")
+        if modus is not None and modus != ERWARTETER_MODUS:
+            hinweise.append(
+                f"Modus nach dem Laden {modus!r}, erwartet {ERWARTETER_MODUS!r}; "
+                "der Messablauf lehnt andere Modi ab"
+            )
+        if not lesung.ok:
+            hinweise.insert(0, f".set geladen, aber Stand nicht lesbar: {lesung.meldung}")
+        # Das Laden gelang: PSV hat die Einstellungen angenommen, also nicht gesperrt (auch wenn
+        # der Stand danach nicht lesbar ist).
+        self._beende_lesung(replace(lesung, meldung=" ".join(hinweise)), dialog=False)
+
+    def _speichere_set(self, befehl: _SpeichereSet) -> None:
+        """Speichert den PSV-Stand als ``.set``; das Ergebnis geht an das Future."""
+        ergebnis = befehl.ergebnis
+        if not ergebnis.set_running_or_notify_cancel():
+            self._melde("set_speichern", "Speichern vor dem Start abgebrochen", ok=False)
+            return
+        try:
+            fehler_text = self._speichere_set_fehler(befehl.pfad)
+        except BaseException as fehler:
+            # Das Future wird immer abgeschlossen (Sitzung wartet sonst die volle Frist);
+            # der interne Fehler läuft weiter bis zur Fehlerbehandlung von schritt().
+            ergebnis.set_exception(
+                ValueError(f"Speichern: interner Fehler der Steuerung: {fehler!r}")
+            )
+            raise
+        if fehler_text is None:
+            ergebnis.set_result(None)
+            self._melde(
+                "set_speichern", f".set gespeichert: {befehl.pfad}", ok=True, pfad=befehl.pfad
+            )
+        else:
+            ergebnis.set_exception(ValueError(fehler_text))
+            self._melde("set_speichern", fehler_text, ok=False, pfad=befehl.pfad)
+
+    def _speichere_set_fehler(self, pfad: str) -> str | None:
+        """Führt das Speichern aus; liefert den Fehlertext (``None``: gespeichert)."""
+        grund = self._ruhe_grund("Speichern")
+        geraet = self._geraet
+        if grund is not None or geraet is None:
+            return f"{grund}, nichts gespeichert"
+        try:
+            grund, _ = self._gestoppt_grund(geraet, "Speichern")
+            if grund is not None:
+                return f"{grund}, nichts gespeichert"
+            try:
+                self._aufruf(
+                    "speichere_einstellungen", lambda: geraet.speichere_einstellungen(pfad)
+                )
+            except ZeitlimitFehler:
+                raise
+            except GeraeteFehler as fehler:
+                gesperrt = isinstance(
+                    fehler, EinstellungenGesperrtFehler
+                ) or ist_einstellungen_gesperrt_text(fehler.text)
+                if gesperrt:
+                    with self._sperre:
+                        self._psv_dialog_offen = True
+                return f"Speichern fehlgeschlagen: {fehler.text}"
+        except ZeitlimitFehler as fehler:
+            self._markiere_verloren(haengt=True)
+            text = f"Geräteaufruf '{fehler.methode or 'unbekannt'}' hängt: {fehler.text}"
+            self._geraet_unklar(None, text, fehler)
+            return f"{text}; Zustand unklar, PSV am Gerät prüfen und Datei kontrollieren"
+        with self._sperre:
+            self._psv_dialog_offen = False
+        return None
 
     def _tausche(self, befehl: _Tausch) -> None:
         z = self._zustand
@@ -1148,6 +1488,7 @@ class Steuerung:
                 self._verbindung = None
                 self._geraete_stand = None
                 self._kenntnis = {}
+                self._psv_dialog_offen = None
                 self._geraet_nr += 1
             self._melde("fehler", f"Gerät nicht erzeugt ({befehl.betriebsart}): {fehler}")
             return
@@ -1157,6 +1498,7 @@ class Steuerung:
             self._verbindung = None
             self._geraete_stand = None
             self._einstellungen_gesetzt = None
+            self._psv_dialog_offen = None
             if z is DurchgangZustand.GERAET_UNKLAR or self._geraet_verloren:
                 self._kenntnis = {}  # Zustand der PSV unklar: nichts übernehmen
             # Sonst bleibt das Wissen mit seiner Herkunft erhalten; ob es für das neue
@@ -1231,6 +1573,7 @@ class Steuerung:
         with self._sperre:
             self._verbindung = info
             self._geraete_stand = geraete_stand
+            self._psv_dialog_offen = None  # nach dem Verbinden unbekannt
         self._melde(
             "verbindung",
             f"Verbunden: {info.psv_version}",
@@ -1278,6 +1621,7 @@ class Steuerung:
             self._geraete_stand = None
             self._kenntnis = {}  # nach erneutem Verbinden kann PSV anders eingestellt sein
             self._einstellungen_gesetzt = None
+            self._psv_dialog_offen = None
         self._melde("verbindung", "Getrennt")
         if z is DurchgangZustand.GERAET_UNKLAR:
             self._verlasse_geraet_unklar()

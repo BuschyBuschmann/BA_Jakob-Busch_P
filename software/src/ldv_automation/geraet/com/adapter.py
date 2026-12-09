@@ -76,6 +76,7 @@ from ldv_automation.geraet.schnittstelle import (
     Abgleich3D,
     AbgleichStand,
     AbweichungFehler,
+    EinstellungenGesperrtFehler,
     EinstellungsStand,
     EinstellungsWert,
     Fortschritt,
@@ -86,6 +87,7 @@ from ldv_automation.geraet.schnittstelle import (
     Meldung,
     VerweigertFehler,
     ZeitlimitFehler,
+    ist_einstellungen_gesperrt_text,
 )
 
 HINWEIS_NICHT_REGISTRIERT = (
@@ -325,7 +327,13 @@ def _uebersetze(methode: str) -> Iterator[None]:
     except PermissionError as exc:
         raise VerweigertFehler(str(exc), methode=methode) from exc
     except ComFehler as exc:
-        raise GeraeteFehler(
+        # Gesperrte Einstellungen (belegter PSV-Text) bekommen einen eigenen Typ; Unterklasse von
+        # GeraetNichtBereitFehler, bestehende except-Zweige greifen weiter.
+        gesperrt = ist_einstellungen_gesperrt_text(exc.text) or ist_einstellungen_gesperrt_text(
+            exc.excepinfo
+        )
+        fehlertyp = EinstellungenGesperrtFehler if gesperrt else GeraeteFehler
+        raise fehlertyp(
             exc.text,
             methode=exc.pfad,
             argumente=exc.argumente,

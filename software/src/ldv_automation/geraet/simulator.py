@@ -66,6 +66,7 @@ from ldv_automation.geraet.schnittstelle import (
     Abgleich2D,
     Abgleich3D,
     AbgleichStand,
+    EinstellungenGesperrtFehler,
     EinstellungsFehler,
     EinstellungsStand,
     Fortschritt,
@@ -1182,15 +1183,21 @@ class Simulator:
             )
 
     def _pruefe_einstellungen_frei(self, methode: str) -> None:
-        """Wirft :class:`GeraetNichtBereitFehler`, wenn PSV Einstellungen gerade sperrt."""
+        """Sperrprüfung für Einstellungen.
+
+        Wirft bei offenem Dialog :class:`EinstellungenGesperrtFehler`, bei fremder Messung
+        :class:`GeraetNichtBereitFehler`.
+        """
         if not self.konfiguration.einstellungen_sperre:
             return
         if self._dialog_offen:
-            grund = "PSV-Einstellungsdialog ist offen"
-        else:
-            if not self._fremd:
-                return
-            grund = "eine fremde Messung läuft"
+            raise EinstellungenGesperrtFehler(
+                "Simulator: Einstellungen gesperrt (PSV-Einstellungsdialog ist offen)",
+                methode=methode,
+            )
+        if not self._fremd:
+            return
+        grund = "eine fremde Messung läuft"
         raise GeraetNichtBereitFehler(
             f"Simulator: Einstellungen gesperrt ({grund})", methode=methode
         )
