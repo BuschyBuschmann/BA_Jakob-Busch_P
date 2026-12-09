@@ -97,14 +97,18 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Fragen an Daniel aus dem Termin: 3D-Abgleich Index 0 mit Qualität ≈ 1e-10 m; Index 2 mit 1,527 mm bei Soll 1,5 mm und sinnvolle Grenzwerte; „Inv.“ bei Ref1 (M8); O13 Sicherheitskonzept | Jakob | nächster Betreuertermin | in der Nachbesprechung nicht besprochen |
 | ☐ | Nächster Termin am Messrechner: echte Messungen T4–T6, R/A/B, D1–D3, W3–W10, Remotedesktop, X1, B5, AV | Jakob | Termin offen | erst nach Bandbreiten-Paket |
 
-## 3b Stand 2026-12-03 (nach Messrechner-Termin und Gespräch mit Florian)
+## 3b Stand 2026-12-09 (nach M5/M6, Commit 7ef574d; Einträge vom 2026-12-03 unverändert übernommen)
 
 | | Aufgabe | Wer | Hinweis |
 |---|---|---|---|
 | ☑ | Bandbreite nur als PSV-Stufe, Von/Bis mitsetzen (R-011) und Skriptanbindung R-080 mit Betriebssperre am Gerät bestätigt | Jakob | Laborbuch 2026-12-03_messrechner-skript-bandbreite |
 | ◐ | KB-3: Review-Befunde Rückruf-Logik (M-1/M-2), Anleitung `2026-12-03_bedienung_skriptanbindung`, SK11; uncommittet, voller Testlauf läuft | software-engineer | nach grünem Lauf committen, Word-Anleitung neu erzeugen |
-| ◐ | **R-090 alle PSV-Messeinstellungen** in Oberfläche und Skript: M0–M4 umgesetzt und committet (aa728c7, 905cbd3, 6df53ff; M4 nach Review sonnet mit K-M4 und Re-Review FREIGABE, 3302 Tests grün ohne `tests/gui`, Coverage 88,3 % statt 90 %). **Nächste:** M5 (R-091) und M6 (Oberfläche) parallel, dann M7 am Messrechner; am Gerät nichts bestätigt | software-engineer, ui-designer | Laborbuch 2026-12-04_R090-M0-M3-umsetzung; Laborbuch 2026-12-04_R090-analyse-konzept-plan; ADR-034, ADR-036 |
-| ◐ | R-091 .set laden oder komplett neu erstellen (Plan PL-090, Paket M5; ADR-036) | software-engineer | mit R-090 |
+| ◐ | **R-090 alle PSV-Messeinstellungen** in Oberfläche und Skript: M0–M6 umgesetzt und committet (aa728c7, 905cbd3, 6df53ff, 7ef574d; M4 nach Review sonnet mit K-M4 und Re-Review FREIGABE, 3302 Tests grün ohne `tests/gui`, Coverage 88,3 % statt 90 %; M5/M6 3789 Standardtests grün, 704 GUI-Tests offscreen, Reviews und Design-Abnahme mit Auflagen, umgesetzt). **Nächste:** M4b (Zurücklesen, .set laden/speichern, Dialogstatus), danach M7 am Messrechner; am Gerät nichts bestätigt | software-engineer, ui-designer | Laborbuch 2026-12-04_R090-M0-M3-umsetzung; Laborbuch 2026-12-08_R090-M4-umsetzung; Laborbuch 2026-12-09_R090-M5-M6-umsetzung; ADR-034, ADR-036 |
+| ☑ | R-091 Messung ohne .set (Plan PL-090, Paket M5; ADR-036; Schema 3 bleibt, Bump mit M9) umgesetzt (7ef574d), nur Simulator; am Gerät offen | software-engineer | Laborbuch 2026-12-09_R090-M5-M6-umsetzung |
+| ◐ | M4b: Zurücklesen, .set laden/speichern, Dialogstatus im Backend (Plan `in_progress/planung/2026-12-09_PL-090b_m4b-zuruecklesen-set.md`) | software-engineer | Voraussetzung für die Zurücklesen-Funktion der Seite M6 |
+| ☐ | Messrechner-Punkte aus PL-090b Abschnitt 3 klären: 3.1 `Settings.Save` per COM, 3.2 Lesen bei offenem Einstellungsdialog, 3.3 `Settings.Load` mit Lademaske, 3.4 Messmodus nach Laden einer .set; in die Prüfanleitung aufnehmen, nicht als bestanden melden | Jakob | noch nicht belegt |
+| ☐ | Visuelles der Einstellungsseite am Gerät prüfen; Darstellung bei Systemschrift 125 % | Jakob | noch nicht belegt |
+| ☐ | M7 (Messrechner-Schreiben) und M8–M11 gemäß PL-090 | software-engineer, Jakob | nach M4b bzw. am Messrechner |
 | ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt |
 | ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-037, noch nicht angelegt) |
 | ☐ | Frage O16 (Amplitudengrenzen) und Laserregeln an Daniel/Florian | Jakob | bleibt offen; ohne Klärung keine Anregung |
