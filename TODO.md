@@ -85,19 +85,19 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | | Aufgabe | Wer | Bis | Hinweis |
 |---|---|---|---|---|
 | ◐ | **Bandbreite nur in PSV-Stufen zulassen und „Von/Bis“ mitsetzen** (T2: „Bis“ blieb auf 5 kHz): Software fertig und reviewt (ADR-031, Laborbuch 2026-11-26); offen: `pruefanleitung_bandbreite.md` am Messrechner | Jakob | **vor jeder echten Messung** | R-001, R-011 |
-| ☐ | Abgleich-Meldungen: Warnung nicht nur im Ereignisfeld; Dezimalpunkt und „nicht_bestanden“ in Meldungstexten | software-engineer / ui-designer | – | R-003b |
-| ☐ | Animation: flüssiger (M7 ruckelt leicht); Überlappung von Punktnummern, x-Ticks und y-Beschriftung; Meldung „langsam“ bei 20 Bildern/s fehlt | ui-designer, software-engineer | – | R-071, UI-38 |
-| ☐ | Plausibilitätsprüfung dauert am Messrechner 6,3 s: Ursache prüfen | software-engineer | – | |
-| ☐ | Versionszähler zählt Fehlversuche mit | software-engineer | – | |
-| ☐ | Nachweis-.set entsteht über die Oberfläche nicht | software-engineer | – | |
-| ☐ | 2D-Ansichten gegen restliche matplotlibrc-Abhängigkeiten härten; Status-Regel „bestätigt …“ projektweit | software-engineer | – | KONVENTIONEN 2026-11-19/21 |
+| ☑ | Abgleich-Meldungen: Dezimalkomma, „nicht bestanden“/„nicht prüfbar“ in Meldungstexten, Warnung zusätzlich im Hinweisband (ce203a5, nur Tests) | software-engineer | R-003b; Laborbuch 2026-12-10_A7-kleine-befunde |
+| ☐ | Animation: flüssiger (M7 ruckelt leicht); Überlappung von Punktnummern, x-Ticks und y-Beschriftung; Meldung „langsam“ bei 20 Bildern/s fehlt (nicht Teil von A7) | ui-designer, software-engineer | R-071, UI-38 |
+| ☐ | Plausibilitätsprüfung dauert am Messrechner 6,3 s: Ursache prüfen (nicht Teil von A7) | software-engineer | |
+| ☑ | Versionszähler: Anzeige „Wiederholung“ statt „Versuch n“ (Nutzerentscheidung; Verhalten und Dateinamen unverändert) | software-engineer | Laborbuch 2026-12-10_A7-kleine-befunde |
+| ☑ | Nachweis-.set: Konfigschlüssel `einstellungen_sichern` (Standard `true`), `Settings.Save` je Messung (am Gerät unbestätigt, Prüfpunkte 3.1/3.5 PL-090b) | software-engineer | ADR-039 |
+| ☑ | 2D-Ansichten gegen matplotlibrc gehärtet; Status-Regel „bestätigt …“ projektweit fail-closed (ce203a5) | software-engineer | KONVENTIONEN 2026-11-19/21 |
 | ◐ | **Skript-Steuerung (R-080) und echte Messung aus dem Skript ohne `MESSEN` (R-081)**: R-080 umgesetzt und reviewt (ADR-032, ADR-033, Laborbuch 2026-12-02; offen: Test am Messrechner inkl. Windows-Sperre, Wheel 0.3.0); Sicherheitskonzept SK-3 als Grundlage freigegeben (`in_progress/analysen/2026-12-01_SK-3_sicherheitskonzept-skript-messen.md`), R-081 erst nach Antworten auf F1–F12 | software-engineer, Jakob | – | Lastenheft 2a, sicherheitskritisch |
 | ☐ | Automatischer Bericht als Jupyter-Notebook (R-074, Kann); Inhalte klären (O14) | – | gegen Ende der Arbeit | |
 | ☐ | Fragen an Daniel und Florian zu Skript-Messungen (R-081/O13): F1–F12 aus SK-3 Abschnitt 5 (Anwesenheit, Verantwortung Aufbau, Generator per Skript, Freischaltung je Sitzung, Wiederholen nach Fehler, Trockenlauf aller Messungen, git_dirty, Benachrichtigung, fremde Skripte) | Jakob | nächster Betreuertermin | SK-3 |
 | ☐ | Fragen an Daniel aus dem Termin: 3D-Abgleich Index 0 mit Qualität ≈ 1e-10 m; Index 2 mit 1,527 mm bei Soll 1,5 mm und sinnvolle Grenzwerte; „Inv.“ bei Ref1 (M8); O13 Sicherheitskonzept | Jakob | nächster Betreuertermin | in der Nachbesprechung nicht besprochen |
 | ☐ | Nächster Termin am Messrechner: echte Messungen T4–T6, R/A/B, D1–D3, W3–W10, Remotedesktop, X1, B5, AV | Jakob | Termin offen | erst nach Bandbreiten-Paket |
 
-## 3b Stand 2026-12-10 (nach A3, Commit 2f53f4c; M10 Commit c06fbfc; M9 Commit 07073de; M8 Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; R-075/R-076 Commit afea7f2; Einträge vom 2026-12-03 unverändert übernommen)
+## 3b Stand 2026-12-10 (nach A7, Commit ce203a5; A3, Commit 2f53f4c; M10 Commit c06fbfc; M9 Commit 07073de; M8 Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; R-075/R-076 Commit afea7f2; Einträge vom 2026-12-03 unverändert übernommen)
 
 | | Aufgabe | Wer | Hinweis |
 |---|---|---|---|
@@ -116,7 +116,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Offene A3-Befunde: `setze_probe_messpunkt` akzeptiert in GERAET_UNKLAR noch Eingaben (harmlos); Amplitudenquelle der Leiste vereinheitlichen (Vorschlag nicht umgesetzt, Risiko Lesbarkeit von `Generator.Amplitude` am Gerät unbestätigt); `__main__.py` übergibt Laser-Prüfhaken und Amplitudengrenze nicht (Probe im Programm gesperrt) | software-engineer, Jakob | Laborbuch 2026-12-10_A3-integration |
 | ☐ | A4 R-019 Fehlerverhalten (Kästchen „bei Fehler überspringen“, Benachrichtigung): **Umfang mit Jakob klären (O1)** vor Umsetzung | Jakob, software-engineer | Gesamtplan A4 |
 | ☐ | A6 R-025 Benachrichtigung (E-Mail über Outlook am Messrechner, Webex nur wenn möglich, W2 offen), R-026 Dateiname | software-engineer, reviewer | Gesamtplan A6; Versand am Gerät nur mit Jakob |
-| ☐ | A7 Kleine Befunde 3a (Abgleich-Meldungen, Animation, Versionszähler, Nachweis-.set, matplotlibrc-Härtung, Status-Regel) | software-engineer, ui-designer | Gesamtplan A7 |
+| ◐ | A7 Kleine Befunde 3a: umgesetzt und reviewt (ce203a5, Review FREIGABE MIT AUFLAGEN; ADR-039). **Offen:** Animation (ui-designer, software-engineer) und Plausibilitätsprüfung 6,3 s (siehe Abschnitt 3a) | software-engineer, ui-designer | Gesamtplan A7; Laborbuch 2026-12-10_A7-kleine-befunde |
 | ☐ | B1 R-075/R-076 GUI-Anbindung (Widget bzw. Hintergrundjob, Entscheidung Ansicht 6 oder Dialog, dann Design-Brief) | software-engineer, ui-designer, Jakob | Gesamtplan B1 |
 | ☐ | A5 R-081 Skript-Messung ohne Person: nur nach Klärung O16 (Amplitudengrenzen) und Entscheidung des Nutzers | software-engineer, reviewer | Gesamtplan A5 |
 | ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer), M11 gemäß PL-090 | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
