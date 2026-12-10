@@ -5,9 +5,9 @@
 title: 'Auswertungen für die neue Software, Belege und PSV-Funktionen'
 ---
 
-**Stand:** 2. Dezember 2026
+**Stand:** 10. Dezember 2026 (Abschnitt 5 und drei Punkte in Abschnitt 4 neu; Abschnitte 1 bis 3 unverändert, Stand 2. Dezember 2026)
 
-Dieses Dokument fasst zusammen, welche Auswertungen die neue Auswertungssoftware aufnehmen kann, wer sie einsetzt und was die Polytec-PSV-Software heute bietet.
+Dieses Dokument fasst zusammen, welche Auswertungen die neue Auswertungssoftware aufnehmen kann, wer sie einsetzt und was die Polytec-PSV-Software heute bietet. Abschnitt 5 zeigt für die Auswertungen der Software, was umgesetzt, geplant oder zurückgestellt ist.
 
 ## Legende
 
@@ -151,3 +151,24 @@ Die Aussage zu MDOF beruht darauf, dass die gelesenen Stellen keine Funktion nen
 - Vereinbarkeit einer einmaligen Gegenprobe mit externer Modalsoftware mit dem Projektrahmen (F5).
 - Bedeutung des Kästchens „Inv.“ bei Ref1 (Vorzeichen der Kraft) und Standard-Anregungssignal (F6, F7).
 - PSD-Konvention: Das Signalprozessor-Beispiel im Handbuch weicht um den Faktor 2 mal Fensterbandbreite vom Theory Manual ab. Ein Abgleich am Messrechner steht aus.
+- Schwellen für „gleich“ und „verschieden“ beim MAC sind nicht belegt. Volltexte für die hermitesche MAC-Form und das Zufallsniveau 1/N (Allemang und Brown 1982, Allemang 2003, ECSS-E-ST-32-11C) fehlen noch.
+- Oberfläche für Kennwerttabelle und MAC-Vergleich: Ansicht 6 oder Dialog (Entscheidung offen, danach Design-Brief).
+- Inhalt des Jupyter-Berichts (O14).
+
+## 5 Stand der Umsetzung in der Software
+
+Die Tabelle nennt für die Auswertungen der Software den Stand je Funktion. **umgesetzt** heißt: im Code vorhanden und gegen Beispieldatei, Referenzfälle oder ohne Bildschirm getestet, am Gerät nicht oder nur teilweise geprüft. **geplant** heißt: im Gesamtplan Software vorgesehen, nicht umgesetzt. Quellen: Gesamtplan Software, Nachverfolgungsmatrix und To-do-Liste (Stand 10. Dezember 2026), Fachgrundlage FG-05. Der Gesamtplan enthält keine Kalenderdaten.
+
+| Auswertung | Anforderung | Stand | Anmerkung |
+|---|---|---|---|
+| Auswertung Stufe 1 und 2: Spektren, FRF, Spitzen, Bänder, Dämpfung, Modenfit | R-050 bis R-055 | umgesetzt (an Beispieldatei getestet) | Vergleich mit der PSV-Anzeige teilweise offen. Der Messungsvergleich (R-054) ist nach der Nachverfolgungsmatrix noch in Arbeit. |
+| Oberfläche „Auswerten“: Achsen, Diagramme, Vergleich von bis zu 3 Messungen | R-032, R-058, R-059, R-073 | umgesetzt (ohne Bildschirm getestet) | Prüfpunkt UI-38 am 23.11. am Gerät nicht bestanden, offen. R-058 soll im Lastenheft präzisiert werden. |
+| Animation der Schwingform | R-071 | umgesetzt, am Gerät teilweise geprüft (23.11.) | Kleine Befunde zur Animation sind für das Paket „Kleine Befunde“ (A7) vorgesehen. |
+| Kennwerttabelle über bis zu 3 Messungen | R-075 (Muss) | Funktion umgesetzt (Referenzfälle aus FG-05 als Tests); Oberfläche geplant | Je Mode Resonanzfrequenz, Dämpfung mit Bandgrenzen und Methode sowie Amplitude (Spitzenhöhe, Betragsmittel \|H1\| über die gültigen Punkte); je Messung eine Spalte. Modenzuordnung innerhalb 2·Δf, bei verschiedener Auflösung gilt der größere Δf. Fachabnahme und Review ohne BLOCKER und MAJOR. |
+| MAC-Kreuzmatrix der Schwingformen | R-076 (Muss) | Funktion umgesetzt (Referenzfälle aus FG-05 als Tests); Oberfläche geplant | Hermitesche MAC, Punktzuordnung über das Punktlabel; identische Messungen ergeben auf der Diagonale 1. Weniger als 2 gemeinsame Punkte ergeben NaN, Warnung unter 10 Punkten (einstellbar); verschiedene Phasenkonvention ergibt NaN mit Hinweis. Quellen für die hermitesche Form und 1/N liegen noch nicht im Volltext vor. |
+| Lokales Koordinatensystem am gewählten Messpunkt | R-070 (Muss) | geplant (Paket B2, nach der Kennwerttabelle) | Normale aus der PSV-Geometrie am gewählten Messpunkt (Entscheidung vom 03.12.). |
+| Frequenzachse der Messdatei gegen die Einstellung prüfen | R-024 (Muss) | geplant (Paket B3b) | Linienzahl und Δf der Datei gegen die Einstellung, Warnung im Protokoll. |
+| Spektren und H1 aus Zeitdaten; Masse aus der Massenlinie gegen die gewogene Masse | R-056, R-057 (Kann) | geplant, zurückgestellt bis die Muss-Punkte fertig sind (Paket B3d) | Braucht eine Fachgrundlage. Die Prüflingsmasse ist je Prüfling eine Eingabe. |
+| Jupyter-Bericht aus den Messdaten | R-074 (Kann) | geplant (Paket B4), zuletzt | Inhalte offen (O14). |
+| PSV-Visualisierungen nachbilden (eingeschränkt); Gegenprobe der Dämpfung mit externer Bibliothek; R-003c | R-072, R-077, R-003c | nicht eingeplant (R-003c zurückgestellt) | Nur bei freier Kapazität. |
+| Vorschläge V-C, V-E, V-G und V-I aus Abschnitt 1 | – | Entscheidung offen | Sie gehen in den Lastenheft-Auftrag (Paket B0). Die Entscheidung liegt beim Verfasser und bei den Betreuern. |
