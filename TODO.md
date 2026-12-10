@@ -97,7 +97,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Fragen an Daniel aus dem Termin: 3D-Abgleich Index 0 mit Qualität ≈ 1e-10 m; Index 2 mit 1,527 mm bei Soll 1,5 mm und sinnvolle Grenzwerte; „Inv.“ bei Ref1 (M8); O13 Sicherheitskonzept | Jakob | nächster Betreuertermin | in der Nachbesprechung nicht besprochen |
 | ☐ | Nächster Termin am Messrechner: echte Messungen T4–T6, R/A/B, D1–D3, W3–W10, Remotedesktop, X1, B5, AV | Jakob | Termin offen | erst nach Bandbreiten-Paket |
 
-## 3b Stand 2026-12-10 (nach M9, Commit 07073de; M8 Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; R-075/R-076 Commit afea7f2; Einträge vom 2026-12-03 unverändert übernommen)
+## 3b Stand 2026-12-10 (nach M10, Commit c06fbfc; M9 Commit 07073de; M8 Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; R-075/R-076 Commit afea7f2; Einträge vom 2026-12-03 unverändert übernommen)
 
 | | Aufgabe | Wer | Hinweis |
 |---|---|---|---|
@@ -111,9 +111,10 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☑ | M8 Generator-Sicherheitsschicht (R-092; sonnet Umsetzung, opus Review, Re-Reviews FREIGABE) | software-engineer, reviewer | Commit 6e39cc9; Laborbuch 2026-12-11_R092-M8-generator-sicherheit |
 | ☐ | Zwei NITPICKs aus dem M8-Review (wirkungslose Zeilen `ablauf/anregung.py`, Zusatzprüfung in zwei Rücklese-Tests) | software-engineer | kleine Aufgabe; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, Offene Punkte |
 | ☑ | M9 Probe-Anregung, Logik und Skript (Commit 07073de; Schema 4 mit Feld `anregung`; Opus-Review FREIGABE MIT AUFLAGEN; Skript-Sperre auf Nutzerentscheid entfernt); nur Simulator, am Gerät offen | software-engineer, reviewer | Laborbuch 2026-12-10_R092-M9-probe-anregung |
-| ☐ | **Nächster Schritt: M10** Oberflächen-Button Probe-Anregung (UI-18 bis UI-30 laut Gesamtplan, Einbau in `EinstellungenSeite.unten`), danach Integrationspaket A3 | software-engineer, ui-designer | Gesamtplan `in_progress/planung/2026-12-10_PL-SW_gesamtplan-software.md` (A2, A3) |
+| ☑ | M10 Anregungsleiste (Probe-Button) in der Oberfläche, UI-18 bis UI-30 (Commit c06fbfc; Review FREIGABE MIT AUFLAGEN; Design-Abnahme 1 MAJOR behoben, Re-Abnahme erteilt; alle MINOR laut Nutzerentscheid); nur Simulator, am Gerät nichts bestätigt. Offen aus der Abnahme: Kopfzeile „Fehlerstrategie“ bei 1100 px (vorbestehend), Balkenabstand bei 1100 px (Nachweis fehlt); Einheit und Kanalreihenfolge der Aussteuerung am Gerät | software-engineer, ui-designer | Laborbuch 2026-12-10_R092-M10-probe-button |
+| ☐ | **Nächster Schritt: Integrationspaket A3** (Fassade, Sperren, Protokoll, M5/M6/M9/M10 zusammen; Standard- und GUI-Lauf) | software-engineer, reviewer | Gesamtplan `in_progress/planung/2026-12-10_PL-SW_gesamtplan-software.md` (A3) |
 | ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer), M11 gemäß PL-090 | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
-| ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 und M9 umgesetzt und reviewt (Commits 6e39cc9, 07073de; nur Simulator; Logik und Skript, nicht in der Oberfläche); M10 (Button) nächster Schritt; Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, 2026-12-10_R092-M9-probe-anregung |
+| ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 bis M10 umgesetzt und reviewt (Commits 6e39cc9, 07073de, c06fbfc; nur Simulator; Logik, Skript und Anregungsleiste in der Oberfläche); Start bleibt gesperrt bis O16 und Laserregeln geklärt; M11 (Messrechner) offen; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, 2026-12-10_R092-M9-probe-anregung, 2026-12-10_R092-M10-probe-button |
 | ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-038, noch nicht angelegt) |
 | ☐ | Frage O16 (Amplitudengrenzen) und Laserregeln an Daniel/Florian | Jakob | bleibt offen; ohne Klärung keine Anregung |
 | ☐ | R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“, Benachrichtigung | software-engineer | |

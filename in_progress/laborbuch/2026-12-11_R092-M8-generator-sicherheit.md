@@ -8,7 +8,7 @@
 ## Ziel
 - Sicherheitsschicht für die Probe-Anregung über den Generator des Vibrometers: Zustandsmaschine mit den Phasen AUS, VORBEREITET, AUSGABE, STOPPEND und FEHLER.
 - Gehärteter Stoppweg (Stop, Warten, `GeneratorsOn=False`, Zurücklesen, Alarm).
-- Schreibfreigaben S18 bis S21 nur im Anregungsfenster.
+- Schreibfreigaben S18 bis S20 nur im Anregungsfenster (S18 Generator-Parameter in Phase VORBEREITET, S19 `GeneratorsOn` bei offenem Fenster, `True` in Phase AUSGABE, S20 Dauermessung in Phase AUSGABE). S21 ist rein lesend (`GetLaserOn`, `GetSelectedMeasPoints`, `GetSignalAmplitudes`). *Korrigiert am 2026-12-10: Der ursprüngliche Satz nannte S18 bis S21 als Schreibfreigaben; das war falsch. Grundlage ist `software/src/ldv_automation/geraet/com/richtlinie.py`.*
 - Amplitudengrenze ohne Standardwert: Amplitude plus Betrag des Offsets; ohne Konfiguration ist die Anregung gesperrt.
 - Betriebssperre und `git_dirty` fail-closed; Laser ohne Regeln gesperrt.
 - Nur Simulator-Generator. Nicht in Messablauf oder GUI verdrahtet.
