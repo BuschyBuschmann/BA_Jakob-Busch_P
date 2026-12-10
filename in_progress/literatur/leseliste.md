@@ -304,3 +304,25 @@ Details und Begründung: `2026-12-03_AW-R3_volltexte.md`. Ein frei und legal zug
 | B | pappa1993cmi | **Volltext nötig (Nutzer)**; NASA-Berichtsserver in der Sitzung gesperrt, Vorfassung laut Suche NASA TM 107607 (April 1992, ungeprüft); gesucht: Definition MPC und CMI | Pappa, R. S.; Elliott, K. B.; Schenk, A.: Consistent-mode indicator for the eigensystem realization algorithm. J. Guidance, Control, and Dynamics 16 (1993), S. 852-858, DOI 10.2514/3.21092 |
 | C | fuellekrug2012nonlinearity | Volltext nötig, Zugang/Lizenz am Verlag prüfen | Füllekrug, U.: Non-linearity in structural dynamics and experimental modal analysis. In: Nonlinearity, Bifurcation and Chaos - Theory and Applications, InTech 2012, ISBN 978-953-51-0816-0 |
 | erledigt | ecss2022testing | ECSS-E-ST-10-03C Rev.1 (31.05.2022) im Volltext (teilweise) gelesen, kein weiterer Bedarf; Kapitel 4 (Toleranzen) und 2012-Fassung ungelesen | – |
+
+## Paket R-MAC (2026-12-09): komplexe MAC-Form, Missbrauch, Zufallsniveau
+
+Hintergrund: FG-05 Abschnitt 3.2 (hermitesche Form), 3.4 (Voraussetzungen), 3.4 (Zufallsniveau 1/N), Abschnitt 8 Quellenlage. Ergebnis der Websuche: **keine verifizierte Quelle** für die komplexe (hermitesche) MAC-Form und für das Zufallsniveau 1/N gefunden. Die Quellenlage in FG-05 („keine Quelle für die komplexe Form“) bleibt bestehen.
+
+| Prio | bibkey | Quelle | Status | Konkrete Fragen an den Volltext |
+|---|---|---|---|---|
+| A | allemang1982mac | Allemang, R. J.; Brown, D. L.: A correlation coefficient for modal vector analysis. Proc. 1st IMAC, Orlando 1982, S. 110-116 (kein DOI) | Existenz nur über Sekundärzitate (SEM-/Riverpublishers-Literaturlisten); Volltext nicht gefunden | Gilt die Definition für komplexe Vektoren, mit Betragsquadrat und konjugiertem Transponieren? Auf welcher Seite steht die Definition (S. ?)? Wird Zufallsniveau oder Schwellenwert genannt (S. ?)? Wird die Konjugation erläutert (S. ?)? |
+| A | allemang2003mac | Allemang, R. J.: The Modal Assurance Criterion – Twenty Years of Use and Abuse. Sound and Vibration 37(8), S. 14-23 (Endseite widersprüchlich: 14-21 laut einer Quelle) | Existenz über BibBase und Literaturlisten; Volltext nicht erreichbar (sandv.com nicht freigegeben) | Seitenbereich am gedruckten Heft prüfen (14-21 oder 14-23)? Abschnitt zu Missbrauch (Schwellenwerte, Vergleich ungleicher Frequenzachsen, Gewichtung, Vergleich komplexer Formen): welche Seiten? Angabe zum Zufallsniveau, falls vorhanden (S. ?)? Wörtliche Definition des MAC für komplexe Formen (S. ?)? |
+| A | ecss2008modalsurvey | ECSS-E-ST-32-11C, 31.07.2008 (Space engineering – Modal survey assessment). Offizielle PDF unter ecss.nl (URL im Bib-Eintrag). Die Datei ist urheberrechtlich geschützt und liegt nicht im Repo. | Volltext benötigt zum Gegenlesen. Hinweis: Der Bib-Eintrag führt 3.2.26 (S. 15) und 5.7.1 (S. 43-45) als gelesen (AW-R2). FG-05 stützt sich dagegen nur auf die Literaturnotiz AW-R1 und nennt die Stellen als nicht selbst gegengelesen. Ob der Eintrag stimmt, ist ohne PDF nicht prüfbar. | Wortlaut von 3.2.26 (MAC; reelle oder komplexe Formen, Transponierte oder hermitesche Schreibweise?) (S. 15). Wortlaut 5.7.1 (S. 43-45): Angaben zu Orthogonalität, Massenfreiheit und Schwellen; keine Zahlenwerte als normativ übernehmen. |
+
+**Bitte an den Nutzer:** Die Datei der ECSS-Norm (Ausgabe 31.07.2008, MD5 2055fc2b13a3b373421eea24921a1d48 laut Bib-Eintrag) in `Input/literatur/` legen. Die Quellen Allemang 1982 und Allemang 2003 über die Bibliothek (UB RWTH, Fachbibliothek oder SEM-Proceedings-Archiv) beschaffen und als PDF in `Input/literatur/` ablegen.
+
+**Zusätzlich gefunden, nicht eingetragen:** Pastor, Binda, Harčarik 2012, Procedia Engineering 48, S. 543-548, DOI 10.1016/j.proeng.2012.09.551 (Katalogeintrag CVTISR, `pastor2012mac`, Prüfstand metadaten, DOI nicht per doi.org aufgelöst). Übersichtsartikel, Behandlung der komplexen Form unbekannt. Priorität C, nur wenn die Volltexte von Allemang nicht reichen.
+
+**Lead ohne Eintrag:** ONERA-Konferenzbeitrag zur MAC-Erweiterung auf komplexe Moden (Hermitesche Form). Autoren, Titel und Jahr nicht bestätigt; über Websuche nur als Treffer gesehen. Nicht in `literatur.bib` übernommen. Erst beschaffen, dann prüfen.
+
+Lücken (R-MAC):
+- Komplexe (hermitesche) MAC-Form: keine verifizierte Primärquelle. Sicherster Weg: Allemang 1982/2003 im Volltext prüfen, sonst Lehrbuch (Ewins 2000 oder Heylen/Lammens/Sas) über die Bibliothek.
+- Zufallsniveau E[MAC]=1/N für komplexe Vektoren: keine Quelle gefunden. Die Herleitung in FG-05 (RF-M9) bleibt eigene Herleitung [A].
+- Missbrauchsfälle: nur über Allemang 2003 (Titel und Sekundärnennungen) belegt; Inhalt nicht gelesen.
+- Netzfreigaben fehlen für doi.org und www.sandv.com. Ohne Freigabe sind DOI-Auflösung und Originalprüfung nicht möglich.

@@ -17,15 +17,19 @@ Kanalpaar; beide werden nur gelesen.
   ``frac`` :math:`= |\sum H^{A*}H^B|^2/(\sum|H^A|^2\sum|H^B|^2)`,
   ``pegel_db`` :math:`= 10\log_{10}(\sum|H^B|^2/\sum|H^A|^2)`,
   ``diff_rel`` :math:`= \lVert H^B - H^A\rVert_2/\lVert H^A\rVert_2`.
-- MAC (4.4):
+- MAC (4.4, FG-05 3.2 bis 3.5):
   :math:`|\phi_A^\mathsf{H}\phi_B|^2/((\phi_A^\mathsf{H}\phi_A)(\phi_B^\mathsf{H}\phi_B))`
-  über die zugeordneten Punkte (3D: X, Y, Z je Punkt hintereinander), Auto-MAC je Messung.
-  Eine Schwelle wird nicht festgelegt.
+  über die gemeinsame Punktmenge (zugeordnet, gültig, alle Komponenten endlich; 3D: X, Y, Z je
+  Punkt hintereinander), Auto-MAC je Messung. Eine Schwelle wird nicht festgelegt. Die
+  Kreuz-MAC-Matrix (:func:`kreuz_mac`) rechnet alle Elemente auf **einer** Punktmenge; ab zwei
+  gemeinsamen Punkten definiert, Warnung unter 10 Punkten (FG-05 3.4, N3).
 - Drift (4.5): lineare Regression :math:`f_{r,p} = b_0 + b_1 t_p` mit Standardfehler aus der
   Streuung um die Gerade; ``drift_signifikant`` bei :math:`|b_1| > 3\sigma_{b_1}`.
 
-Zwischen Linien wird nicht interpoliert. Haben A und B verschiedene Frequenzachsen, werden
-nur Spitzen verglichen.
+Zwischen Linien wird nicht interpoliert. Haben A und B verschiedene Frequenzachsen, entfällt der
+FRF-Vergleich; Spitzenpaarung und MAC (je Messung an der eigenen Spitzenlinie) bleiben
+(FG-05 N5). Verschiedene Phasenkonvention (Konjugation, Vorzeichen der Antwortkanäle) ergibt
+MAC = NaN mit Hinweis (FG-05 N7).
 """
 
 from __future__ import annotations
@@ -39,7 +43,7 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
-from .annahmen import AnnahmenStufe2, Bandregel, SchwellenStufe2
+from .annahmen import Annahmen, AnnahmenStufe2, Bandregel, SchwellenStufe2
 from .baender import band_linien
 from .daten import ComplexArray, FloatArray, IntArray, Punkte, bereite_paar
 from .frf import berechne_frf
@@ -58,13 +62,27 @@ PASSPUNKTE_UNGENAU = "passpunkte_ungenau"
 SIGNIFIKANT = "signifikant"
 DRIFT_SIGNIFIKANT = "drift_signifikant"
 
-HINWEIS_ACHSEN = "Achsen verschieden: nur Spitzenpaarung (kein FRF-Vergleich, kein MAC)"
+HINWEIS_ACHSEN = (
+    "Achsen verschieden: kein FRF-Vergleich; Spitzenpaarung und MAC je Messung an eigener Linie"
+)
 HINWEIS_KEINE_ZUORDNUNG = "keine zugeordneten Punkte: MAC und FRF-Vergleich NaN"
 HINWEIS_WENIG_LINIEN = "weniger als {n} gemeinsame Linien im Band: frac, pegel_db, diff_rel NaN"
+HINWEIS_NULLVEKTOR = (
+    "Form {nr} von {seite} ist auf der gemeinsamen Punktmenge ein Nullvektor: Zeile/Spalte NaN"
+)
+HINWEIS_KEINE_ZUORDNUNG_MAC = "keine zugeordneten Punkte: MAC NaN"
 HINWEIS_NULL_FRF = "‖H^A‖ = 0 oder ‖H^B‖ = 0 im Band: frac, pegel_db bzw. diff_rel NaN"
 HINWEIS_OHNE_PHASE = "ohne gültige Phase ist der MAC nicht definiert (NaN)"
 HINWEIS_MAC_1D = (
     "MAC aus 1D-Amplituden des Paars (X, Y, Z nicht vollständig): Komponenten nicht gedreht"
+)
+HINWEIS_PHASENKONVENTION = (
+    "Phasenkonvention verschieden (Konjugation oder Vorzeichen eines Antwortkanals): "
+    "MAC nicht berechenbar (NaN)"
+)
+HINWEIS_MAC_PUNKTE = (
+    "MAC nur aus {n} gemeinsamen Punkten (N = {n_frei} Freiheitsgrade); {ausgeschlossen} "
+    "zugeordnete Punkte ungültig oder nicht endlich ausgeschlossen"
 )
 HINWEIS_MAC_SCHWELLE = (
     "MAC ohne Schwelle; Polytec nennt im Beispiel < 0,9 verschieden, > 0,9 ähnlich (SM 9-38)"
@@ -75,6 +93,18 @@ HINWEIS_UNGUELTIG = (
     "ungültige Punkte (M6) ausgeschlossen: {paare} zugeordnete Paare mit ungültigem A- oder "
     "B-Punkt (FRF-Vergleich, MAC); Auto-MAC ohne {n_a} ungültige Punkte in A und {n_b} in B"
 )
+
+ZU_WENIGE_PUNKTE = "zu_wenige_punkte"
+FORMEN_ABHAENGIG = "formen_abhaengig"
+WENIGE_PUNKTE = "wenige_punkte"
+MAC_N_MIN = 2
+"""Kleinste Zahl gemeinsamer **Punkte**, ab der ein MAC berechnet wird (FG-05 3.4 mit
+Nutzerentscheidung 2026-12-10/11: bei einem Punkt ist der 1D-MAC für jede Form ≠ 0 gleich 1;
+gilt auch bei 3D)."""
+MAC_WARN_N = 10
+"""Vorgabe der Warnschwelle ``wenige_punkte`` in **Punkten** (< 10, auch bei 3D). **Nicht belegt**
+(FG-05 N3: Übertragung der 10-%-Nebendiagonalgrenze von ECSS-E-ST-32-11C S. 44 ist eine
+Annahme); einstellbar über den Parameter ``warn_n``."""
 
 Quelle = Literal["cph", "h1"]
 """Quelle der Amplituden für MAC (FG-02 3.6): CPH (Voreinstellung) oder H1."""
@@ -113,6 +143,198 @@ def auto_mac(formen: Sequence[npt.ArrayLike]) -> FloatArray:
         for j in range(i, s):
             matrix[i, j] = matrix[j, i] = mac(formen[i], formen[j])
     return matrix
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class KreuzMac:
+    r"""Kreuz-MAC-Matrix auf **einer** gemeinsamen Punktmenge (FG-05 3.4, 3.5).
+
+    Attributes
+    ----------
+    matrix : numpy.ndarray
+        ``(S_A, S_B)``; Zeile ``i`` = Form ``i`` von A, Spalte ``j`` = Form ``j`` von B.
+        NaN, wo eine Form fehlt (``None``), ein Nullvektor ist (mit Hinweis) oder weniger als
+        zwei gemeinsame Punkte vorliegen.
+    auto_a, auto_b : numpy.ndarray
+        Auto-MAC von A bzw. B auf derselben Punktmenge ``(S_A, S_A)`` bzw. ``(S_B, S_B)``
+        (zur Selbstprüfung; nicht der Auto-MAC über alle gültigen Punkte).
+    n_gemeinsam : int
+        Zahl der Punkte :math:`\lvert\mathcal P_{XY}\rvert`.
+    n_freiheitsgrade : int
+        :math:`N = c\,\lvert\mathcal P_{XY}\rvert` (c = Komponenten je Punkt).
+    n_ausgeschlossen : int
+        Zugeordnete Punkte, die wegen Ungültigkeit (M6) oder nicht endlicher Komponenten
+        entfielen.
+    kennzeichen : tuple of str
+        ``zu_wenige_punkte`` (< 2 Punkte), ``formen_abhaengig`` (N < Zahl der Formen),
+        ``wenige_punkte`` (< ``warn_n`` Punkte).
+    hinweise : tuple of str
+        Hinweise.
+    """
+
+    matrix: FloatArray
+    auto_a: FloatArray
+    auto_b: FloatArray
+    n_gemeinsam: int
+    n_freiheitsgrade: int
+    n_ausgeschlossen: int
+    kennzeichen: tuple[str, ...]
+    hinweise: tuple[str, ...]
+
+
+def kreuz_mac_zugeordnet(
+    formen_a: Sequence[npt.ArrayLike | None],
+    formen_b: Sequence[npt.ArrayLike | None],
+    index_a: npt.ArrayLike,
+    index_b: npt.ArrayLike,
+    *,
+    gueltig_a: npt.ArrayLike | None = None,
+    gueltig_b: npt.ArrayLike | None = None,
+    warn_n: int = MAC_WARN_N,
+) -> KreuzMac:
+    r"""Kreuz-MAC über bereits zugeordnete Punkte (FG-05 3.4, 3.5).
+
+    Parameters
+    ----------
+    formen_a, formen_b : sequence of array_like or None
+        Je Form ``(P, c)`` komplex über alle Punkte der Messung (``c`` = 3: X, Y, Z je Punkt
+        hintereinander); ``None`` = Form fehlt (Zeile bzw. Spalte NaN). B liegt bereits im
+        Koordinatensystem von A. ``c`` ist in allen Formen gleich.
+    index_a, index_b : array_like of int
+        Zugeordnete Punktindizes ``(Z,)``.
+    gueltig_a, gueltig_b : array_like of bool, optional
+        Punktgültigkeit (M6); ``None`` = alle gültig.
+    warn_n : int
+        Schwelle für ``wenige_punkte`` in Punkten. Vorgabe :data:`MAC_WARN_N` (nicht belegt).
+
+    Notes
+    -----
+    Ein Punkt scheidet **als ganzer Punkt** aus, wenn er ungültig ist oder irgendeine
+    Komponente in irgendeiner übergebenen Form von A bzw. B nicht endlich ist; die Menge ist
+    für alle Matrixelemente dieselbe. Hermitesches Skalarprodukt (:func:`mac`).
+
+    Raises
+    ------
+    ValueError
+        Bei verschiedener Länge der Indizes oder unterschiedlicher Komponentenzahl der Formen.
+    """
+    ia = np.asarray(index_a, dtype=np.int64).ravel()
+    ib = np.asarray(index_b, dtype=np.int64).ravel()
+    if ia.shape != ib.shape:
+        raise ValueError(f"Indizes verschieden lang: {ia.shape} und {ib.shape}")
+    fa = [None if f is None else np.asarray(f, dtype=np.complex128) for f in formen_a]
+    fb = [None if f is None else np.asarray(f, dtype=np.complex128) for f in formen_b]
+    vorhanden = [f for f in (*fa, *fb) if f is not None]
+    for f in vorhanden:
+        if f.ndim != 2:
+            raise ValueError(f"Form muss (P, c) sein: {f.shape}")
+    if len({f.shape[1] for f in vorhanden}) > 1:
+        raise ValueError("Formen mit verschiedener Komponentenzahl")
+    c = vorhanden[0].shape[1] if vorhanden else 1
+    ok = np.ones(ia.shape, dtype=bool)
+    if gueltig_a is not None:
+        ok &= np.asarray(gueltig_a, dtype=bool)[ia]
+    if gueltig_b is not None:
+        ok &= np.asarray(gueltig_b, dtype=bool)[ib]
+    for fx in fa:
+        if fx is not None:
+            ok &= np.all(np.isfinite(fx[ia]), axis=1)
+    for fy in fb:
+        if fy is not None:
+            ok &= np.all(np.isfinite(fy[ib]), axis=1)
+    ia, ib = ia[ok], ib[ok]
+    n_gem = int(ia.size)
+    n_frei = c * n_gem
+    n_aus = int(np.count_nonzero(~ok))
+    kennzeichen: list[str] = []
+    hinweise: list[str] = []
+    m = max(sum(f is not None for f in fa), sum(f is not None for f in fb))
+    # Nutzerentscheidung 2026-12-10/11 (N3): Mindestzahl und Warnschwelle zählen PUNKTE (auch
+    # bei 3D); nur formen_abhaengig zählt Freiheitsgrade.
+    if n_gem < MAC_N_MIN:
+        kennzeichen.append(ZU_WENIGE_PUNKTE)
+    if n_frei < m:
+        kennzeichen.append(FORMEN_ABHAENGIG)
+    if MAC_N_MIN <= n_gem < warn_n:
+        kennzeichen.append(WENIGE_PUNKTE)
+    if n_gem == 0:
+        hinweise.append(HINWEIS_KEINE_ZUORDNUNG_MAC)
+    elif n_aus or kennzeichen:
+        hinweise.append(HINWEIS_MAC_PUNKTE.format(n=n_gem, n_frei=n_frei, ausgeschlossen=n_aus))
+    matrix = np.full((len(fa), len(fb)), np.nan)
+    auto_a = np.full((len(fa), len(fa)), np.nan)
+    auto_b = np.full((len(fb), len(fb)), np.nan)
+    va_n: list[float] = [math.nan] * len(fa)
+    vb_n: list[float] = [math.nan] * len(fb)
+    if n_gem >= MAC_N_MIN:
+        va = [None if f is None else f[ia] for f in fa]
+        vb = [None if f is None else f[ib] for f in fb]
+        va_n = [math.nan if f is None else float(np.vdot(f, f).real) for f in va]
+        vb_n = [math.nan if f is None else float(np.vdot(f, f).real) for f in vb]
+        for i, x in enumerate(va):
+            for j, y in enumerate(vb):
+                if x is not None and y is not None:
+                    matrix[i, j] = mac(x, y)
+            for k, x2 in enumerate(va):
+                if x is not None and x2 is not None:
+                    auto_a[i, k] = mac(x, x2)
+        for i, y in enumerate(vb):
+            for k, y2 in enumerate(vb):
+                if y is not None and y2 is not None:
+                    auto_b[i, k] = mac(y, y2)
+    for seite, formen, v in (("A", fa, va_n), ("B", fb, vb_n)):
+        for i, nv in enumerate(v):
+            if formen[i] is not None and nv == 0.0:
+                hinweise.append(HINWEIS_NULLVEKTOR.format(seite=seite, nr=i + 1))
+    return KreuzMac(
+        matrix=matrix,
+        auto_a=auto_a,
+        auto_b=auto_b,
+        n_gemeinsam=n_gem,
+        n_freiheitsgrade=n_frei,
+        n_ausgeschlossen=n_aus,
+        kennzeichen=tuple(kennzeichen),
+        hinweise=tuple(hinweise),
+    )
+
+
+def kreuz_mac(
+    formen_a: Sequence[npt.ArrayLike | None],
+    formen_b: Sequence[npt.ArrayLike | None],
+    labels_a: npt.ArrayLike,
+    labels_b: npt.ArrayLike,
+    *,
+    gueltig_a: npt.ArrayLike | None = None,
+    gueltig_b: npt.ArrayLike | None = None,
+    warn_n: int = MAC_WARN_N,
+) -> KreuzMac:
+    """Kreuz-MAC mit Punktzuordnung über das **Label** (FG-05 3.4, R-076).
+
+    Wie :func:`kreuz_mac_zugeordnet`; die Punkte mit gleichem Label in A und B bilden die
+    Zuordnung (nie die Reihenfolge). Punkte ohne Partner stehen nicht in der Menge.
+
+    Raises
+    ------
+    ValueError
+        Bei doppelten Labels in A oder B (Zuordnung nicht eindeutig).
+    """
+    la = np.asarray(labels_a, dtype=np.int64).ravel()
+    lb = np.asarray(labels_b, dtype=np.int64).ravel()
+    for name, lab in (("A", la), ("B", lb)):
+        werte, anzahl = np.unique(lab, return_counts=True)
+        if np.any(anzahl > 1):
+            raise ValueError(f"doppelte Labels in {name}: {werte[anzahl > 1].tolist()}")
+    nach_label = {int(x): j for j, x in enumerate(lb)}
+    paare = [(i, nach_label[int(x)]) for i, x in enumerate(la) if int(x) in nach_label]
+    return kreuz_mac_zugeordnet(
+        formen_a,
+        formen_b,
+        [i for i, _ in paare],
+        [j for _, j in paare],
+        gueltig_a=gueltig_a,
+        gueltig_b=gueltig_b,
+        warn_n=warn_n,
+    )
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -922,7 +1144,10 @@ class Vergleich:
     mac_3d : bool
         MAC aus X, Y, Z (sonst 1D).
     auto_mac_a, auto_mac_b : numpy.ndarray
-        Auto-MAC über die Spitzen je Messung (alle Punkte).
+        Auto-MAC über die Spitzen je Messung auf **allen gültigen Punkten der Messung**. Das ist
+        eine andere Punktmenge als beim Kreuz-MAC (``mac``: gemeinsame, zugeordnete Punkte);
+        beide Größen sind bei verschiedenen Punktmengen nicht elementweise vergleichbar
+        (FG-05 3.4). Auto-MAC auf der gemeinsamen Menge: :func:`kreuz_mac`.
     hinweise : tuple of str
         Hinweise.
     daempfung_a, daempfung_b : tuple of SpitzenDaempfung or None
@@ -942,6 +1167,23 @@ class Vergleich:
     hinweise: tuple[str, ...]
     daempfung_a: tuple[SpitzenDaempfung | None, ...] = ()
     daempfung_b: tuple[SpitzenDaempfung | None, ...] = ()
+
+
+def phasenkonvention_gleich(
+    annahmen_a: Annahmen, annahmen_b: Annahmen, antwortkanaele: Sequence[str]
+) -> bool:
+    r"""Gleiche Phasenkonvention für den MAC (FG-05 3.2 Nr. 6, 3.4, N7).
+
+    Gleich sind die Konjugation :math:`\mathcal C` (M1) und das Vorzeichen :math:`s_c` (M8)
+    der **Antwortkanäle**. Ein Vorzeichen des Referenzkanals wirkt nur als globaler Faktor und
+    ist für den MAC folgenlos (Eigenschaft 2), wird daher nicht verglichen.
+    """
+    if annahmen_a.konjugieren != annahmen_b.konjugieren:
+        return False
+    return all(
+        annahmen_a.vorzeichen_kanal.get(k, 1) == annahmen_b.vorzeichen_kanal.get(k, 1)
+        for k in antwortkanaele
+    )
 
 
 def _b1_werte(
@@ -1054,7 +1296,7 @@ def vergleiche_messungen(
     paarung = paare_spitzen(
         fa,
         fb,
-        schwellen2.df_tol_faktor * df,
+        schwellen2.df_tol_faktor * max(df, b.daten.delta_f_hz),  # FG-05 N1: größeres Δf
         sd_a_hz=sda,
         sd_b_hz=sdb,
         zeta_a=za,
@@ -1083,10 +1325,10 @@ def vergleiche_messungen(
     n_b = int(np.count_nonzero(~g_b))
     if paare_ungueltig or n_a or n_b:
         hinweise.append(HINWEIS_UNGUELTIG.format(paare=paare_ungueltig, n_a=n_a, n_b=n_b))
+    ia, ib = zuordnung.index_a[beide], zuordnung.index_b[beide]
     if not gleich:
         hinweise.append(HINWEIS_ACHSEN)
     else:
-        ia, ib = zuordnung.index_a[beide], zuordnung.index_b[beide]
         for f_u, f_o in baender:
             frf.append(
                 vergleiche_frf(
@@ -1102,13 +1344,22 @@ def vergleiche_messungen(
                     min_linien=schwellen2.frac_min_linien,
                 )
             )
-        if not phase:
-            hinweise.append(HINWEIS_OHNE_PHASE)
-        elif ia.size:
-            for n, sp in enumerate(paarung.paare):
-                mac_werte[n] = mac(
-                    amp_a[ia, :, sp_a[sp.index_a].k], amp_b[ib, :, sp_b[sp.index_b].k]
-                )
+    # MAC (FG-05 N5: auch bei verschiedenen Achsen, je Messung an der eigenen Spitzenlinie)
+    if not phase:
+        hinweise.append(HINWEIS_OHNE_PHASE)
+    elif not phasenkonvention_gleich(a.annahmen, b.annahmen, (paar[0], *KOMPONENTEN_3D)):
+        hinweise.append(HINWEIS_PHASENKONVENTION)  # N7: fail-closed
+    elif zuordnung.index_a.size and paarung.paare:
+        km = kreuz_mac_zugeordnet(
+            [amp_a[:, :, sp_a[p.index_a].k] for p in paarung.paare],
+            [amp_b[:, :, sp_b[p.index_b].k] for p in paarung.paare],
+            zuordnung.index_a,
+            zuordnung.index_b,
+            gueltig_a=g_a,
+            gueltig_b=g_b,
+        )
+        mac_werte = np.diag(km.matrix).copy()
+        hinweise.extend(km.hinweise)
     if zuordnung.index_a.size == 0:
         hinweise.append(HINWEIS_KEINE_ZUORDNUNG)
     if phase:
