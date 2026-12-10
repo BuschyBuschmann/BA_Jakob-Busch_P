@@ -73,6 +73,7 @@ class SitzungsFassade(Protocol):
         messen_bestaetigt: bool = False,
         erwartete_betriebsart: Betriebsart | None = None,
         erwartete_kennung: str | None = None,
+        bei_fehler_ueberspringen: bool = False,
     ) -> None:
         """Durchgang starten (auch aus ``BEENDET``), gebunden an den Schnappschuss."""
 

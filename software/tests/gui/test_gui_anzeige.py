@@ -395,7 +395,7 @@ def test_ui_12_fehlerentscheidung() -> None:
     assert h is not None and h.fall == "4" and h.alarm and h.stil == "fehler"
     assert h.text == (
         "✖ Messung 02 „Platte_Mitte“ fehlgeschlagen: Zeitlimit überschritten. "
-        "Vorläufiges Verhalten (O1): Durchgang angehalten."
+        "Durchgang angehalten; keine weitere Messung startet, bis du entscheidest."
     )
     assert [k.schluessel for k in h.knoepfe] == ["wiederholen", "ueberspringen", "abbrechen"]
     assert not any(k.primaer for k in h.knoepfe)

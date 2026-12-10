@@ -276,6 +276,8 @@ class Zustandsbild:
     zusammenfassung: Mapping[str, int] | None
     messen_voraussetzungen: tuple[Voraussetzung, ...]
     fehlerstrategie: str
+    bei_fehler_ueberspringen: bool
+    """``True``, wenn im laufenden bzw. letzten Durchgang der Haken R-019 galt."""
     messdaten_wurzel: str | None
     paket_version: str
     git_hash: str | None
@@ -381,7 +383,8 @@ class Sitzung:
         Wurzelordner der Messdaten. Ein ungeeigneter Ordner wird übernommen, aber mit
         seinen Problemen im Zustandsbild gemeldet; Start und ``MESSEN`` sind dann gesperrt.
     fehlerstrategie : Fehlerstrategie or None
-        Fehlerverhalten (Standard: vorläufige Strategie der Steuerung).
+        Feste Vorgabe des Fehlerverhaltens (Tests); sonst gilt je Durchgang der Haken
+        ``bei_fehler_ueberspringen`` von :meth:`starte` (R-019).
     konfiguration : AblaufKonfiguration or None
         Einstellungen der Steuerung.
     aufruf_warnung_s : float
@@ -602,6 +605,7 @@ class Sitzung:
                 stand.verbindung, self._trockenlauf_gueltig(stand)
             ),
             fehlerstrategie=stand.fehlerstrategie,
+            bei_fehler_ueberspringen=stand.bei_fehler_ueberspringen,
             messdaten_wurzel=str(self._wurzel) if self._wurzel else None,
             paket_version=self._build.paket_version,
             git_hash=self._build.git_hash,
@@ -1582,6 +1586,7 @@ class Sitzung:
         erwartete_kennung: str | None = None,
         quelle: str = QUELLE_OBERFLAECHE,
         skript: Mapping[str, object] | None = None,
+        bei_fehler_ueberspringen: bool = False,
     ) -> None:
         """Startet einen Durchgang, auch direkt aus ``BEENDET`` (B7).
 
@@ -1607,6 +1612,12 @@ class Sitzung:
         skript : mapping or None
             Bei ``quelle == "skript"`` Pflicht: ``pfad``, ``sha256``, ``grund`` der Skriptdatei;
             sonst ``None``.
+        bei_fehler_ueberspringen : bool
+            Haken „bei Fehler überspringen“ (R-019, Standard ``False``): Ohne Haken hält der
+            Durchgang nach einem Fehler an und fragt; mit Haken wird eine fehlerhafte Messung
+            übersprungen und die nächste startet. ``GERAET_UNKLAR``, Gerätehänger und
+            Verweigerungen/Abweichungen halten immer an. Gilt für diesen Durchgang und steht im
+            Messprotokoll (``fehlerstrategie``).
 
         Raises
         ------
@@ -1679,6 +1690,7 @@ class Sitzung:
                 startangaben=startangaben,
                 quelle=quelle,
                 skript=dict(skript) if skript is not None else None,
+                bei_fehler_ueberspringen=bei_fehler_ueberspringen,
             )
         )
 
@@ -1715,7 +1727,7 @@ class Sitzung:
         self.steuerung.bestaetige()
 
     def entscheide(self, entscheidung: Fehlerentscheidung) -> None:
-        """Fehlerentscheidung: Wiederholen, Überspringen oder Abbrechen (vorläufig)."""
+        """Fehlerentscheidung: Wiederholen, Überspringen oder Abbrechen (R-019)."""
         self._erwarte("Fehlerentscheidung", DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG)
         self.steuerung.entscheide(entscheidung)
 

@@ -76,7 +76,13 @@ class Aufbau:
     def ws(self) -> Warteschlange:
         return self.steuerung.warteschlange
 
-    def starte(self, *, trockenlauf: bool = False, freigabe: bool = True) -> None:
+    def starte(
+        self,
+        *,
+        trockenlauf: bool = False,
+        freigabe: bool = True,
+        bei_fehler_ueberspringen: bool = False,
+    ) -> None:
         self.steuerung.starte(
             DurchgangsAuftrag(
                 name="Test",
@@ -85,6 +91,7 @@ class Aufbau:
                 betriebsart=self.steuerung.betriebsart,
                 trockenlauf=trockenlauf,
                 messfreigabe=freigabe,
+                bei_fehler_ueberspringen=bei_fehler_ueberspringen,
             )
         )
 

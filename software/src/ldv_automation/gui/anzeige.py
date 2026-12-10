@@ -91,8 +91,19 @@ BETRIEBSART_TOOLTIP: Mapping[Betriebsart, str] = {
     ),
 }
 
-FEHLERSTRATEGIE_VERMERK = "Fehlerstrategie: vorläufig (O1)"
-FEHLERSTRATEGIE_TOOLTIP = "Verhalten bei Fehlern ist mit dem Betreuer noch zu klären (O1/F20)."
+FEHLERSTRATEGIE_VERMERK = "Bei Fehler: anhalten und fragen"
+FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN = "Bei Fehler: überspringen"
+FEHLERSTRATEGIE_TOOLTIP = (
+    "Ohne Haken hält der Durchgang nach einer fehlgeschlagenen Messung an; keine weitere "
+    "Messung startet, bis du Wiederholen, Überspringen oder Abbrechen wählst."
+)
+UEBERSPRINGEN_KASTEN = "bei Fehler überspringen"
+UEBERSPRINGEN_TOOLTIP = (
+    "Mit Haken wird eine fehlgeschlagene Messung (z. B. Fehlermeldung der PSV-Software, "
+    "Zeitüberschreitung) übersprungen, im Protokoll als übersprungen vermerkt und die nächste "
+    "startet. Gerät unklar, Hänger, Verweigerung und Abweichung halten den Durchgang immer "
+    "an. Gilt ab dem nächsten Start; während eines Durchgangs nicht änderbar."
+)
 
 LEER_TEXT = "Noch keine Messung. Mit „+ Messung“ anlegen oder eine Warteschlange laden."
 UNZULAESSIGE_NAMENSZEICHEN = '\\/:*?"<>|'
@@ -839,7 +850,7 @@ def hinweis(bild: Zustandsbild, *, beendet_quittiert: bool = False) -> Hinweis |
         return Hinweis(
             "4",
             f"{symbol('fehler')} {wer} fehlgeschlagen: {fehlertext}. "
-            "Vorläufiges Verhalten (O1): Durchgang angehalten.",
+            "Durchgang angehalten; keine weitere Messung startet, bis du entscheidest.",
             "fehler",
             (
                 BandKnopf("wiederholen", "Wiederholen"),

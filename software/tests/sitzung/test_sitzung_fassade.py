@@ -247,7 +247,7 @@ def test_zustandsbild_felder_einer_messung(tmp_path: Path) -> None:
     assert bild.fehler_eintrag_id == fehlt.id
     assert bild.fehlertext is not None and "fehlt" in bild.fehlertext
     assert bild.eintraege[1].fehlerart == "vorpruefung"
-    assert "vorläufig" in bild.fehlerstrategie
+    assert "überspringen: aus" in bild.fehlerstrategie
     s.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
     s.verarbeite()
     bild = s.zustandsbild()

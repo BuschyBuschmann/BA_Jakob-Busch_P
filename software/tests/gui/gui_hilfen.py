@@ -136,7 +136,8 @@ def bild(**felder: Any) -> Zustandsbild:
         "durchgangsordner": None,
         "zusammenfassung": None,
         "messen_voraussetzungen": VORAUSSETZUNGEN_ERFUELLT,
-        "fehlerstrategie": "PausierenUndNachfragen (vorläufig, O1)",
+        "fehlerstrategie": "PausierenUndNachfragen (R-019, bei Fehler überspringen: aus)",
+        "bei_fehler_ueberspringen": False,
         "messdaten_wurzel": "/tmp/messdaten",
         "paket_version": "0.1.0",
         "git_hash": "c" * 40,
@@ -216,6 +217,7 @@ class AttrappenSitzung:
         self.ladeergebnis: tuple[EintragBild, ...] = ()
         self.ladewarnungen: tuple[str, ...] = ()
         self.letzter_start: tuple[Betriebsart | None, str | None] | None = None
+        self.letzter_haken: bool | None = None
 
     # Hilfen für Tests
     def setze(self, **felder: Any) -> Zustandsbild:
@@ -319,8 +321,10 @@ class AttrappenSitzung:
         messen_bestaetigt: bool = False,
         erwartete_betriebsart: Betriebsart | None = None,
         erwartete_kennung: str | None = None,
+        bei_fehler_ueberspringen: bool = False,
     ) -> None:
         self.letzter_start = (erwartete_betriebsart, erwartete_kennung)
+        self.letzter_haken = bei_fehler_ueberspringen
         self._befehl("starte", name, messen_bestaetigt)
 
     def setze_einstellungen(self, messdaten_wurzel: Path, standard_zeitlimit_s: float) -> None:

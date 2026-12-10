@@ -29,6 +29,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QDialog,
     QFileDialog,
     QFrame,
@@ -56,7 +57,10 @@ from ldv_automation.gui.anzeige import (
     BETRIEBSART_WORT,
     FEHLERSTRATEGIE_TOOLTIP,
     FEHLERSTRATEGIE_VERMERK,
+    FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN,
     RUHE_ZUSTAENDE,
+    UEBERSPRINGEN_KASTEN,
+    UEBERSPRINGEN_TOOLTIP,
     WARTEND,
     Knopf,
     abbruch_laeuft_messung,
@@ -356,6 +360,11 @@ class Hauptfenster(QMainWindow):
         self.lbl_fehlerstrategie = KurzLabel(FEHLERSTRATEGIE_VERMERK)
         self.lbl_fehlerstrategie.setObjectName("lbl_fehlerstrategie")
         self.lbl_fehlerstrategie.setToolTip(f"{FEHLERSTRATEGIE_VERMERK}. {FEHLERSTRATEGIE_TOOLTIP}")
+        self.chk_ueberspringen = QCheckBox(UEBERSPRINGEN_KASTEN)
+        self.chk_ueberspringen.setObjectName("chk_bei_fehler_ueberspringen")
+        self.chk_ueberspringen.setToolTip(UEBERSPRINGEN_TOOLTIP)
+        self.chk_ueberspringen.setChecked(False)
+        self.chk_ueberspringen.toggled.connect(lambda _c: self._zeige(self._bild))
         self.btn_verbinden = QPushButton("Verbinden")
         self.btn_verbinden.setObjectName("btn_verbinden")
         self.btn_geraet = QPushButton("Gerät …")
@@ -370,6 +379,7 @@ class Hauptfenster(QMainWindow):
         a.addWidget(self.lbl_durchgang, 3)
         a.addWidget(self.lbl_verbindung, 3)
         a.addWidget(self.lbl_anregung)
+        a.addWidget(self.chk_ueberspringen)
         a.addWidget(self.lbl_fehlerstrategie, 2)
         a.addSpacing(8)
         a.addWidget(self.btn_verbinden)
@@ -787,6 +797,18 @@ class Hauptfenster(QMainWindow):
             min(self.lbl_durchgang.sizeHint().width(), DURCHGANG_MAX_BREITE_PX)
         )
         self.lbl_verbindung.setText(verbindung_text(bild))
+        # R-019: Der Haken gilt ab dem nächsten Start; während des Durchgangs gilt, was beim
+        # Start eingestellt war (Zustandsbild.fehlerstrategie), und der Haken ist gesperrt.
+        frei = z in (Z.BEREIT, Z.BEENDET)
+        self.chk_ueberspringen.setEnabled(frei)
+        ueberspringen = (
+            self.chk_ueberspringen.isChecked() if frei else bild.bei_fehler_ueberspringen
+        )
+        vermerk = (
+            FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN if ueberspringen else FEHLERSTRATEGIE_VERMERK
+        )
+        self.lbl_fehlerstrategie.setText(vermerk)
+        self.lbl_fehlerstrategie.setToolTip(f"{vermerk}. {FEHLERSTRATEGIE_TOOLTIP}")
 
         k = bedienbarkeit(bild, self.tabelle.gewaehlte_id())
         ba = k["betriebsart"]
@@ -1220,6 +1242,7 @@ class Hauptfenster(QMainWindow):
                 messen_bestaetigt=bestaetigt,
                 erwartete_betriebsart=bild.betriebsart,
                 erwartete_kennung=bild.warteschlangen_kennung,
+                bei_fehler_ueberspringen=self.chk_ueberspringen.isChecked(),
             )
         )
 

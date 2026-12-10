@@ -16,7 +16,8 @@ Die Warteschlange der Einträge wird direkt (unter ihrer eigenen Sperre) bearbei
 Steuerung beansprucht Einträge atomar mit ``naechsten_beanspruchen()`` und arbeitet mit
 der eingefrorenen Kopie (R-016).
 
-Fehlerverhalten (R-019) ist **vorläufig** und über :class:`Fehlerstrategie` austauschbar.
+Fehlerverhalten (R-019, O1 beantwortet in N6) folgt dem Haken „bei Fehler überspringen“ des
+Durchgangsauftrags und ist über :class:`Fehlerstrategie` austauschbar.
 Ein Messprotokoll entsteht für jeden Messversuch, auch bei Fehler und Abbruch (R-020).
 Die Fehlerentscheidung des Nutzers kommt erst nach dem Protokoll; sie steht deshalb im
 Ereignisprotokoll, im Messprotokoll steht ``fehlerentscheidung = "ausstehend"``.
@@ -56,11 +57,13 @@ from ldv_automation.ablauf.einstellungen import (
     wende_einstellungen_an,
 )
 from ldv_automation.ablauf.fehlerstrategie import (
+    IMMER_ANHALTEN,
     FehlerArt,
     FehlerEreignis,
     FehlerReaktion,
     Fehlerstrategie,
     PausierenUndNachfragen,
+    UeberspringenBeiFehler,
 )
 from ldv_automation.ablauf.geraetestand import (
     UNBEKANNTER_GENERATOR,
@@ -231,7 +234,7 @@ class DurchgangErgebnis(Enum):
 
 
 class Fehlerentscheidung(Enum):
-    """Entscheidung des Nutzers in ``WARTET_AUF_ENTSCHEIDUNG`` (vorläufig, O1/F20)."""
+    """Entscheidung des Nutzers in ``WARTET_AUF_ENTSCHEIDUNG`` (R-019, O1 beantwortet in N6)."""
 
     WIEDERHOLEN = "wiederholen"
     UEBERSPRINGEN = "ueberspringen"
@@ -330,6 +333,10 @@ class DurchgangsAuftrag:
     skript : mapping or None
         Bei ``quelle == "skript"``: ``pfad``, ``sha256`` und ``grund`` der Skriptdatei
         (SK-2); sonst ``None``.
+    bei_fehler_ueberspringen : bool
+        Haken „bei Fehler überspringen“ (R-019): ``False`` (Standard) hält nach einem Fehler an
+        und fragt; ``True`` überspringt gewöhnliche Messfehler. Gerätehänger,
+        ``GERAET_UNKLAR`` und die Arten in ``IMMER_ANHALTEN`` halten immer an.
 
     Notes
     -----
@@ -347,6 +354,7 @@ class DurchgangsAuftrag:
     startangaben: tuple[Mapping[str, object], ...] = ()
     quelle: str = QUELLE_OBERFLAECHE
     skript: Mapping[str, object] | None = None
+    bei_fehler_ueberspringen: bool = False
 
     def __post_init__(self) -> None:
         if self.quelle not in (QUELLE_OBERFLAECHE, QUELLE_SKRIPT):
@@ -420,6 +428,7 @@ class AblaufStand:
     durchgang_id: UUID | None
     durchgangsordner: Path | None
     fehlerstrategie: str
+    bei_fehler_ueberspringen: bool
     trockenlauf_ok: bool
     trockenlauf_messung: Messung | None
     geraet_verloren: bool
@@ -594,7 +603,9 @@ class Steuerung:
     build_info : BuildInfo
         Versionsangaben für die Protokolle.
     fehlerstrategie : Fehlerstrategie
-        Fehlerverhalten (Standard: vorläufige :class:`PausierenUndNachfragen`).
+        Feste Vorgabe des Fehlerverhaltens (Tests). Ohne sie wählt jeder Durchgang nach
+        ``DurchgangsAuftrag.bei_fehler_ueberspringen`` zwischen :class:`PausierenUndNachfragen`
+        (Standard) und :class:`UeberspringenBeiFehler`.
     konfiguration : AblaufKonfiguration
         Takt, Zeitlimit, Fristen.
     bei_ereignis : callable or None
@@ -627,6 +638,7 @@ class Steuerung:
         self._betriebsart = betriebsart
         self._uhr = uhr
         self._build = build_info
+        self._strategie_vorgabe = fehlerstrategie
         self._strategie: Fehlerstrategie = fehlerstrategie or PausierenUndNachfragen()
         self._konf = konfiguration or AblaufKonfiguration()
         self._bei_ereignis = bei_ereignis
@@ -798,6 +810,7 @@ class Steuerung:
                 durchgang_id=self._durchgang_id,
                 durchgangsordner=self._ordner,
                 fehlerstrategie=self._strategie.bezeichnung,
+                bei_fehler_ueberspringen=isinstance(self._strategie, UeberspringenBeiFehler),
                 trockenlauf_ok=self._trockenlauf_messung is not None,
                 trockenlauf_messung=self._trockenlauf_messung,
                 geraet_verloren=self._geraet_verloren,
@@ -845,7 +858,7 @@ class Steuerung:
         self._sende(_Einfach("bestaetigen"))
 
     def entscheide(self, entscheidung: Fehlerentscheidung) -> None:
-        """Befehl: Fehlerentscheidung (vorläufig, O1/F20)."""
+        """Befehl: Fehlerentscheidung (R-019, O1 beantwortet in N6)."""
         self._sende(_Entscheidung(entscheidung))
 
     def quittiere(self) -> None:
@@ -2212,6 +2225,11 @@ class Steuerung:
             return
         with self._sperre:
             self._auftrag = auftrag
+            self._strategie = self._strategie_vorgabe or (
+                UeberspringenBeiFehler()
+                if auftrag.bei_fehler_ueberspringen
+                else PausierenUndNachfragen()
+            )
             self._durchgang_id = uuid4()
             self._ordner = ordner
             self._ergebnis = None
@@ -2235,6 +2253,7 @@ class Steuerung:
             git_hash=self._build.git_hash,
             git_dirty=self._build.git_dirty,
             fehlerstrategie=self._strategie.bezeichnung,
+            bei_fehler_ueberspringen=auftrag.bei_fehler_ueberspringen,
             konfiguration=self._konfig_info,
             startangaben=[dict(a) for a in auftrag.startangaben],
         )
@@ -2921,6 +2940,8 @@ class Steuerung:
         else:
             ereignis = FehlerEreignis(art=art, text=text, messung=m, gestartet=aktiv.scan_gestartet)
             reaktion = self._strategie.entscheide(ereignis)
+            if reaktion is FehlerReaktion.UEBERSPRINGEN and art in IMMER_ANHALTEN:
+                reaktion = FehlerReaktion.ANHALTEN_UND_FRAGEN  # Sicherheit: nie weitermessen
             entscheidung = (
                 "ausstehend" if reaktion is FehlerReaktion.ANHALTEN_UND_FRAGEN else reaktion.value
             )

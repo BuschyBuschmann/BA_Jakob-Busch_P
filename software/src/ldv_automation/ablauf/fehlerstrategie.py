@@ -1,9 +1,11 @@
-"""Austauschbares Fehlerverhalten der Ablaufsteuerung (R-019, **vorläufig**).
+"""Austauschbares Fehlerverhalten der Ablaufsteuerung (R-019, O1 beantwortet in N6).
 
-Wie die Software auf eine fehlgeschlagene Messung reagieren soll, ist mit dem Betreuer
-noch zu klären (offene Frage O1, Betreuerfrage F20). Bis dahin gilt die vorläufige
-Strategie :class:`PausierenUndNachfragen`: Der Durchgang hält an, der Nutzer entscheidet
-zwischen Wiederholen, Überspringen und Abbrechen.
+Wie die Software auf eine fehlgeschlagene Messung reagiert, legt das Kästchen „bei Fehler
+überspringen“ fest (Betreuertermin N6, 03.12.). Ohne Haken gilt
+:class:`PausierenUndNachfragen`: Der Durchgang hält an, keine weitere Messung startet, und
+der Nutzer entscheidet zwischen Wiederholen, Überspringen und Abbrechen. Mit Haken gilt
+:class:`UeberspringenBeiFehler`: Die fehlerhafte Messung wird übersprungen und die nächste
+startet; die Arten in :data:`IMMER_ANHALTEN` halten den Durchgang trotzdem an.
 
 Eine andere Strategie ist eine neue Klasse, die :class:`Fehlerstrategie` erfüllt. Die
 Steuerung (``ablauf/steuerung.py``) ändert sich dafür nicht (Plan P2, 2.6).
@@ -75,6 +77,24 @@ class FehlerReaktion(Enum):
     ABBRECHEN = "abbrechen"
 
 
+IMMER_ANHALTEN: frozenset[FehlerArt] = frozenset(
+    {
+        FehlerArt.GERAET_UNKLAR,
+        FehlerArt.GERAET_NICHT_BEREIT,
+        FehlerArt.VERWEIGERT,
+        FehlerArt.ABWEICHUNG,
+        FehlerArt.ABGLEICH,
+    }
+)
+"""Fehlerarten, bei denen nie automatisch weitergemessen wird (Sicherheit).
+
+``GERAET_UNKLAR`` (Gerätehänger, unklarer Zustand), ``GERAET_NICHT_BEREIT`` (fremde Aktivität am
+Gerät), ``VERWEIGERT`` (Whitelist, Messfreigabe, Sperre), ``ABWEICHUNG`` (zurückgelesener Wert
+weicht ab) und ``ABGLEICH`` (Verweigerung des Abgleichs) sind keine gewöhnlichen Messfehler:
+Dort entscheidet immer der Nutzer. Übersprungen wird nur bei ``VORPRUEFUNG``, ``GERAET``,
+``ZEITLIMIT`` und ``KEINE_DATEI``."""
+
+
 @runtime_checkable
 class Fehlerstrategie(Protocol):
     """Entscheidet, wie der Durchgang nach einem Fehler weitergeht."""
@@ -90,17 +110,38 @@ class Fehlerstrategie(Protocol):
 
 
 class PausierenUndNachfragen:
-    """**Vorläufige** Strategie (O1/F20): immer anhalten und den Nutzer fragen.
+    """Strategie ohne Haken (R-019, O1/N6): immer anhalten und den Nutzer fragen.
 
-    Der Nutzer wählt danach Wiederholen, Überspringen oder Durchgang abbrechen. Die
-    Kennzeichnung "vorläufig" steht in :attr:`bezeichnung` und damit im Messprotokoll.
+    Der Nutzer wählt danach Wiederholen, Überspringen oder Durchgang abbrechen. Die Einstellung
+    steht in :attr:`bezeichnung` und damit im Messprotokoll.
     """
 
     @property
     def bezeichnung(self) -> str:
-        """``"PausierenUndNachfragen (vorläufig, O1/F20)"``."""
-        return "PausierenUndNachfragen (vorläufig, O1/F20)"
+        """``"PausierenUndNachfragen (R-019, bei Fehler überspringen: aus)"``."""
+        return "PausierenUndNachfragen (R-019, bei Fehler überspringen: aus)"
 
     def entscheide(self, ereignis: FehlerEreignis) -> FehlerReaktion:
         """Gibt immer :attr:`FehlerReaktion.ANHALTEN_UND_FRAGEN` zurück."""
         return FehlerReaktion.ANHALTEN_UND_FRAGEN
+
+
+class UeberspringenBeiFehler:
+    """Strategie mit Haken „bei Fehler überspringen“ (R-019, O1/N6).
+
+    Gewöhnliche Messfehler (alle Arten außer :data:`IMMER_ANHALTEN`) führen zu
+    :attr:`FehlerReaktion.UEBERSPRINGEN`: Die Messung steht als übersprungen im Protokoll, die
+    nächste startet. Alle Arten in :data:`IMMER_ANHALTEN` führen wie ohne Haken zu
+    :attr:`FehlerReaktion.ANHALTEN_UND_FRAGEN`.
+    """
+
+    @property
+    def bezeichnung(self) -> str:
+        """``"UeberspringenBeiFehler (R-019, bei Fehler überspringen: an)"``."""
+        return "UeberspringenBeiFehler (R-019, bei Fehler überspringen: an)"
+
+    def entscheide(self, ereignis: FehlerEreignis) -> FehlerReaktion:
+        """Überspringen, außer bei den Arten in :data:`IMMER_ANHALTEN`."""
+        if ereignis.art in IMMER_ANHALTEN:
+            return FehlerReaktion.ANHALTEN_UND_FRAGEN
+        return FehlerReaktion.UEBERSPRINGEN

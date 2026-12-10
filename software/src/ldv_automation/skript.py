@@ -269,7 +269,9 @@ class FehlerPolitik(Enum):
     ABBRECHEN = "abbrechen"
     """Durchgang abbrechen."""
     UEBERSPRINGEN = "ueberspringen"
-    """Fehlgeschlagene Messung überspringen, mit der nächsten weitermachen."""
+    """Haken „bei Fehler überspringen“ (R-019): Die Steuerung überspringt gewöhnliche Messfehler
+    selbst. Fehler, die sie nicht überspringt (Gerät unklar, Verweigerung, Abweichung, fremde
+    Aktivität), lässt das Skript stehen: :class:`EntscheidungNoetig`."""
     WIEDERHOLEN = "wiederholen"
     """Messung wiederholen, höchstens ``max_wiederholungen`` Mal je Messung, danach abbrechen."""
 
@@ -287,9 +289,10 @@ class PausenPolitik(Enum):
 class Politik:
     """Entscheidungen, die :meth:`Durchgang.warte` anstelle einer Person trifft.
 
-    Die Steuerung bleibt unverändert (``PausierenUndNachfragen``): Der Durchgang hält bei jedem
-    Fehler und Pausenpunkt an; die Hülle beantwortet das über ``Sitzung.entscheide`` bzw.
-    ``bestaetige`` wie eine Person in der Oberfläche.
+    Ohne ``UEBERSPRINGEN`` gilt die Strategie ``PausierenUndNachfragen``: Der Durchgang hält bei
+    jedem Fehler und Pausenpunkt an; die Hülle beantwortet das über ``Sitzung.entscheide`` bzw.
+    ``bestaetige`` wie eine Person in der Oberfläche. ``fehler=UEBERSPRINGEN`` setzt beim Start
+    den Haken „bei Fehler überspringen“ (R-019) wie in der Oberfläche.
 
     Parameters
     ----------
@@ -721,8 +724,10 @@ class Durchgang:
         if politik is FehlerPolitik.ANHALTEN:
             raise EntscheidungNoetig(anlass, self)
         if politik is FehlerPolitik.UEBERSPRINGEN:
-            sitzung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
-        elif politik is FehlerPolitik.WIEDERHOLEN and anlass.eintrag_id is not None:
+            # Die Steuerung hat alles Überspringbare selbst übersprungen (R-019); was hier noch
+            # wartet, ist ein Fehler, der immer anhält (Sicherheit).
+            raise EntscheidungNoetig(anlass, self)
+        if politik is FehlerPolitik.WIEDERHOLEN and anlass.eintrag_id is not None:
             bisher = self._wiederholt.get(anlass.eintrag_id, 0)
             if bisher < self.politik.max_wiederholungen:
                 self._wiederholt[anlass.eintrag_id] = bisher + 1
@@ -1488,7 +1493,12 @@ class SkriptSitzung:
         self._stelle_betriebsart(ziel)
         bild = sitzung.zustandsbild()
         durchgangsname = name if name is not None else bild.durchgangsname
-        sitzung.starte(durchgangsname, quelle=QUELLE_SKRIPT, skript=self._skript)
+        sitzung.starte(
+            durchgangsname,
+            quelle=QUELLE_SKRIPT,
+            skript=self._skript,
+            bei_fehler_ueberspringen=politik.fehler is FehlerPolitik.UEBERSPRINGEN,
+        )
         return Durchgang(self, durchgangsname, politik, bild.durchgangsordner)
 
     def starte_trockenlauf(

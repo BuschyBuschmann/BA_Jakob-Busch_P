@@ -1,4 +1,4 @@
-"""Uhr und vorläufige Fehlerstrategie."""
+"""Uhr und Fehlerstrategie (R-019)."""
 
 from __future__ import annotations
 
@@ -44,10 +44,10 @@ def test_echtzeituhr() -> None:
     assert uhr.jetzt().tzinfo is not None
 
 
-def test_vorlaeufige_strategie_fragt_immer(tmp_path: Path) -> None:
+def test_strategie_ohne_haken_fragt_immer(tmp_path: Path) -> None:
     strategie = PausierenUndNachfragen()
     assert isinstance(strategie, Fehlerstrategie)
-    assert "vorläufig" in strategie.bezeichnung
+    assert "überspringen: aus" in strategie.bezeichnung
     for art in FehlerArt:
         ereignis = FehlerEreignis(
             art=art, text="x", messung=messung(tmp_path, "M"), gestartet=False

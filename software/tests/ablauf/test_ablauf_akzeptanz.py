@@ -206,7 +206,7 @@ def test_u2_5_fehler_fuehrt_zu_entscheidung_wiederholen_v2(tmp_path: Path) -> No
     hash_vorher = hashlib.sha256(erste.read_bytes()).hexdigest()
     p1 = a.protokoll("01_M1")
     assert p1["status"] == "fehler"
-    assert "vorläufig" in str(p1["fehlerstrategie"])
+    assert "überspringen: aus" in str(p1["fehlerstrategie"])
     assert p1["fehlerentscheidung"] == "ausstehend"
     assert p1["messdatei_sha256"] == hash_vorher
 
@@ -218,7 +218,7 @@ def test_u2_5_fehler_fuehrt_zu_entscheidung_wiederholen_v2(tmp_path: Path) -> No
     p1v2 = a.protokoll("01_M1_v2")
     assert p1v2["versuch"] == 2
     assert p1v2["status"] == "fertig"
-    assert "vorläufig" in str(p1v2["fehlerstrategie"])
+    assert "überspringen: aus" in str(p1v2["fehlerstrategie"])
     assert _zustaende(a) == ["fertig", "fertig"]
     entscheidungen = [z for z in a.ereignisprotokoll() if z["art"] == "fehlerentscheidung"]
     assert [z["entscheidung"] for z in entscheidungen] == ["wiederholen"]

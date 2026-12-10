@@ -73,11 +73,23 @@ mindestens eine Messung fertig wurde und nichts fehlschlug oder übersprungen wu
 ## 4. Politik und Live-Eingriffe
 
 Die Steuerung hält bei jedem Fehler und Pausenpunkt an; die Hülle antwortet wie eine Person.
+Ausnahme ist der Haken „bei Fehler überspringen“ (R-019, O1 beantwortet in N6), siehe unten.
 `Politik(fehler, max_wiederholungen, pausenpunkt)`:
 
 * Fehler: `ANHALTEN` (Standard, wirft `EntscheidungNoetig`, der Durchgang bleibt stehen),
   `ABBRECHEN`, `UEBERSPRINGEN`, `WIEDERHOLEN`. Wiederholen **nur mit Obergrenze**
   `max_wiederholungen ≥ 1` je Messung, danach Abbruch.
+* `fehler=FehlerPolitik.UEBERSPRINGEN` entspricht dem Kästchen „bei Fehler überspringen“ der
+  Oberfläche (R-019) und wird beim Start an die Steuerung übergeben (`Sitzung.starte(...,
+  bei_fehler_ueberspringen=True)`). Die Steuerung überspringt dann gewöhnliche Messfehler
+  (Vorprüfung, Gerätefehler der Messsoftware, Zeitlimit, fehlende Messdatei) selbst: Die Messung
+  steht im Messprotokoll mit `fehlerentscheidung: "ueberspringen"` und
+  `fehlerstrategie: "UeberspringenBeiFehler (R-019, bei Fehler überspringen: an)"`, die nächste
+  startet. **Immer angehalten** bleiben `GERAET_UNKLAR` und Gerätehänger (`GeraetUnklar`) sowie
+  Verweigerung, Abweichung, fremde Aktivität am Gerät und Abgleich-Verweigerung: `warte` wirft dort
+  `EntscheidungNoetig`, auch mit `UEBERSPRINGEN`. Ohne Haken steht
+  `PausierenUndNachfragen (R-019, bei Fehler überspringen: aus)` im Protokoll.
+  *Verhaltensänderung:* Früher übersprang `UEBERSPRINGEN` auch diese Sicherheitsfälle.
 * Pausenpunkt: `ANHALTEN` (Standard) oder `BESTAETIGEN` (das Skript bestätigt selbst und übernimmt
   damit die Verantwortung der Person, z. B. für das Umsetzen des Sensors; nur bewusst einsetzen).
 * Die Rückrufe `bei_fehler(anlass)` und `bei_pausenpunkt(anlass)` gehen der Politik vor und

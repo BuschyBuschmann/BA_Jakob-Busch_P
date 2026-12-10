@@ -48,7 +48,12 @@ from ldv_automation.ablauf.steuerung import DurchgangErgebnis, Fehlerentscheidun
 from ldv_automation.ablauf.uhr import Echtzeituhr
 from ldv_automation.domaene import KATALOG, Messung, Parameterkatalog, ParameterSpec, Pausenpunkt
 from ldv_automation.geraet.schnittstelle import Messgeraet
-from ldv_automation.geraet.simulator import HaengenderAufruf, Simulator, SimulatorKonfiguration
+from ldv_automation.geraet.simulator import (
+    HaengenderAufruf,
+    Simulator,
+    SimulatorKonfiguration,
+    StartFehler,
+)
 from ldv_automation.gui import stil
 from ldv_automation.gui.dialoge import (
     DurchgangStartenDialog,
@@ -671,8 +676,8 @@ def test_ui_12_fehlerentscheidung(
     assert w.hinweisband.property("fall") == "4"
     text = w.hinweisband.text.text()
     assert "Messung 01 „Platte_Mitte“ fehlgeschlagen: Zeitlimit überschritten" in text
-    assert "vorläufiges verhalten (o1)" in text.lower()
-    assert w.lbl_fehlerstrategie.text() == "Fehlerstrategie: vorläufig (O1)"
+    assert "keine weitere messung startet" in text.lower()
+    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: anhalten und fragen"
     for k in ("wiederholen", "ueberspringen", "abbrechen"):
         b = w.hinweisband.knopf(k)
         assert b is not None and not b.isDefault() and not b.autoDefault()
@@ -1647,7 +1652,7 @@ def test_k_u4_5_statuszeile_durchgangstext_hat_vorrang(baue: Any) -> None:
     QApplication.processEvents()
     lbl = w.lbl_durchgang
     assert lbl.width() >= lbl.fontMetrics().horizontalAdvance(lbl.volltext())
-    assert w.lbl_fehlerstrategie.toolTip().startswith("Fehlerstrategie: vorläufig (O1).")
+    assert w.lbl_fehlerstrategie.toolTip().startswith("Bei Fehler: anhalten und fragen.")
     assert w.lbl_verbindung.toolTip() == w.lbl_verbindung.volltext()
 
 
@@ -1887,3 +1892,76 @@ def test_u5_b3_einstellungen_fehler_des_zeitlimits_unter_dem_feld(
     assert gesehen["ordner_fehler_sichtbar"] == "False"
     assert int(gesehen["breite"]) >= 480
     assert s.namen() == ["einstellungen"]
+
+
+# --- R-019: Kästchen „bei Fehler überspringen“ ----------------------------------------------
+
+
+def test_r019_kasten_standard_aus_mit_tooltip(baue: Any) -> None:
+    w, _ = baue(AttrappenSitzung(bild(eintraege=[eintrag()])))
+    k = w.chk_ueberspringen
+    assert k.text() == "bei Fehler überspringen" and not k.isChecked() and k.isEnabled()
+    assert "immer an" in k.toolTip()
+    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: anhalten und fragen"
+
+
+def test_r019_haken_geht_mit_dem_start_und_aendert_anzeige(baue: Any) -> None:
+    s = AttrappenSitzung(bild(eintraege=[eintrag()]))
+    w, _ = baue(s)
+    w.chk_ueberspringen.click()
+    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: überspringen"
+    QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
+    assert s.letzter_haken is True
+
+
+def test_r019_ohne_haken_start_ohne_ueberspringen(baue: Any) -> None:
+    s = AttrappenSitzung(bild(eintraege=[eintrag()]))
+    w, _ = baue(s)
+    QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
+    assert s.letzter_haken is False
+
+
+def test_r019_kasten_waehrend_des_durchgangs_gesperrt(baue: Any) -> None:
+    w, _ = baue(AttrappenSitzung(bild(durchgang=Z.LAEUFT, eintraege=[eintrag(zustand="laeuft")])))
+    assert not w.chk_ueberspringen.isEnabled()
+
+
+def test_r019_echte_sitzung_haken_ueberspringt_im_gui_durchgang(baue: Any, tmp_path: Path) -> None:
+    s, _f, _u = echte_sitzung(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    s.einfuegen(0, Messung(name="M1", einstellungsdatei=set_datei(tmp_path)))
+    s.einfuegen(1, Messung(name="M2", einstellungsdatei=set_datei(tmp_path)))
+    w, _ = baue(s)
+    w.chk_ueberspringen.click()
+    QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
+    s.verarbeite()
+    w.aktualisiere()
+    assert w.bild.durchgang is Z.BEENDET
+    assert [zelle(w, r, 1) for r in range(2)][1] == "✔ fertig"
+    assert "überspringen: an" in w.bild.fehlerstrategie
+    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: überspringen"
+
+
+def test_r019_echte_sitzung_ohne_haken_haelt_an(baue: Any, tmp_path: Path) -> None:
+    s, _f, _u = echte_sitzung(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    s.einfuegen(0, Messung(name="M1", einstellungsdatei=set_datei(tmp_path)))
+    s.einfuegen(1, Messung(name="M2", einstellungsdatei=set_datei(tmp_path)))
+    w, _ = baue(s)
+    QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
+    s.verarbeite()
+    w.aktualisiere()
+    assert w.bild.durchgang is Z.WARTET_AUF_ENTSCHEIDUNG
+    assert zelle(w, 1, 1) != "✔ fertig"
+
+
+def test_r019_anzeige_waehrend_durchgang_folgt_dem_bild_flag(baue: Any) -> None:
+    w, _ = baue(
+        AttrappenSitzung(
+            bild(
+                durchgang=Z.LAEUFT,
+                eintraege=[eintrag(zustand="laeuft")],
+                bei_fehler_ueberspringen=True,
+            )
+        )
+    )
+    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: überspringen"
+    assert not w.chk_ueberspringen.isChecked()

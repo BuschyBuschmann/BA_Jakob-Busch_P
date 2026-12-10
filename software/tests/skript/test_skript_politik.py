@@ -110,6 +110,25 @@ def test_fehler_ueberspringen_ist_vollstaendig_aber_nicht_fehlerfrei(tmp_path: P
     assert dict(bericht.zusammenfassung) == {"fertig": 1, "fehler": 1, "uebersprungen": 1}
 
 
+def test_fehler_ueberspringen_setzt_den_haken_im_protokoll(tmp_path: Path) -> None:
+    """R-019: ``UEBERSPRINGEN`` ist der Haken „bei Fehler überspringen“, sichtbar im Protokoll."""
+    huelle, _, _ = an_sync(tmp_path, drehbuch=(StartFehler(vorgang=0),))
+    with huelle as s:
+        _zwei_messungen(s, tmp_path)
+        bericht = s.messen(politik=Politik(fehler=FehlerPolitik.UEBERSPRINGEN))
+    erstes = bericht.lese_messprotokolle()[0]
+    assert "überspringen: an" in str(erstes["fehlerstrategie"])
+    assert erstes["fehlerentscheidung"] == "ueberspringen"
+
+
+def test_fehler_ueberspringen_laesst_geraet_unklar_stehen(tmp_path: Path) -> None:
+    huelle, _, _ = an_sync(tmp_path, drehbuch=(Haenger(vorgang=0, stop_wirkt=False),))
+    with huelle as s:
+        _zwei_messungen(s, tmp_path)
+        with pytest.raises(GeraetUnklar):
+            s.messen(politik=Politik(fehler=FehlerPolitik.UEBERSPRINGEN))
+
+
 def test_fehler_wiederholen_mit_obergrenze(tmp_path: Path) -> None:
     huelle, _, _ = an_sync(tmp_path, drehbuch=(StartFehler(vorgang=0), StartFehler(vorgang=1)))
     with huelle as s:
