@@ -106,7 +106,7 @@ def test_a5_trockenlauf_mit_eigenen_einstellungen_und_protokoll(tmp_path: Path) 
     zeilen = {z["schluessel"]: z for z in feld["angewendet"]["felder"]}
     assert zeilen["fft.linien"]["soll"] == 1600 and zeilen["fft.linien"]["status"] == "gesetzt"
     assert zeilen["kanal.3.aktiv"]["ist"] is False
-    assert protokoll["schema_version"] == 3 and protokoll["quelle"] == "skript"
+    assert protokoll["schema_version"] == 4 and protokoll["quelle"] == "skript"
     json.dumps(protokoll, allow_nan=False)
 
 
@@ -131,5 +131,5 @@ def test_r091_messung_ohne_set_trockenlauf_und_protokoll(tmp_path: Path) -> None
     assert protokoll["fehler"] is None
     gruppen = protokoll["einstellungen_ist"]["gruppen"]  # type: ignore[index]
     assert gruppen["fft"]["linien"] == 1600
-    assert protokoll["schema_version"] == 3
+    assert protokoll["schema_version"] == 4
     json.dumps(protokoll, allow_nan=False)

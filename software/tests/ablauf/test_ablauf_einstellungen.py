@@ -289,7 +289,7 @@ def test_a2_messprotokoll_enthaelt_soll_ist_status_je_feld(tmp_path: Path) -> No
     a.starte(trockenlauf=True)
     a.steuerung.bis_ruhe()
     protokoll = json.loads(next(a.ordner().glob("*.protokoll.json")).read_text("utf-8"))
-    assert protokoll["schema_version"] == 3
+    assert protokoll["schema_version"] == 4
     feld = protokoll["einstellungen"]
     assert "überschreiben" in feld["hinweis"]
     zeilen = {z["schluessel"]: z for z in feld["angewendet"]["felder"]}

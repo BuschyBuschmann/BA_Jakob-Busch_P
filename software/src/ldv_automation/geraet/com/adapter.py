@@ -79,6 +79,7 @@ from ldv_automation.geraet.schnittstelle import (
     Abgleich3D,
     AbgleichStand,
     AbweichungFehler,
+    AussteuerungsLesung,
     EinstellungenGesperrtFehler,
     EinstellungsStand,
     EinstellungsWert,
@@ -1158,6 +1159,30 @@ class PsvComGeraet:
         """``Stop`` an die eigene Dauermessung; ``False``, wenn keine läuft."""
         _, acq, _ = self._verbunden()
         return self._anregung.stoppe(acq, self._lies_zustand_roh)
+
+    @_geraeteaufruf
+    def lies_aussteuerung(self) -> AussteuerungsLesung:
+        """Liest ``GetSignalAmplitudes(())`` (alle Kanäle, Prozent vom Maximalpegel), nur lesend.
+
+        Einheit und Kanalreihenfolge laut Polytec-Dokumentation, am Gerät unbestätigt (O15 5.2);
+        nicht verwendbare Werte stehen als ``None`` mit Grund, ein COM-Fehler ist ein Fehler.
+        """
+        _, acq, _ = self._verbunden()
+        roh = acq.GetSignalAmplitudes(())
+        if not isinstance(roh, tuple | list):
+            raise GeraeteFehler(
+                f"GetSignalAmplitudes lieferte {type(roh).__name__} statt einer Folge",
+                methode="lies_aussteuerung",
+            )
+        pegel: list[float | None] = []
+        grund: dict[str, str] = {}
+        for i, wert in enumerate(roh, start=1):
+            if isinstance(wert, int | float) and not isinstance(wert, bool) and math.isfinite(wert):
+                pegel.append(float(wert))
+            else:
+                pegel.append(None)
+                grund[str(i)] = f"Wert {wert!r} nicht verwendbar (keine endliche Zahl)"
+        return AussteuerungsLesung(pegel_prozent=tuple(pegel), nicht_lesbar=grund)
 
     @_geraeteaufruf
     def schliesse_anregungsfenster(self) -> None:

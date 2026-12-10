@@ -29,7 +29,7 @@ def test_optionales_feld_steht_nach_den_pflichtfeldern_und_ist_lesbar(tmp_path: 
     schreibe_messprotokoll(pfad, daten)
     gelesen = lese_messprotokoll(pfad)
     assert tuple(gelesen) == (*PFLICHTFELDER, *OPTIONALE_FELDER)
-    assert SCHEMA_VERSION == 3
+    assert SCHEMA_VERSION == 4
     assert gelesen["einstellungen"]["angewendet"]["felder"][0]["soll"] == "NaN"  # type: ignore[index]
 
 

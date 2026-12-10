@@ -454,6 +454,45 @@ class GeneratorLesung:
     nicht_lesbar: Mapping[str, str] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, kw_only=True)
+class AussteuerungsLesung:
+    """Gelesene Aussteuerung der Signalkanäle (``GetSignalAmplitudes``, nur lesend, PL-090 M9).
+
+    Parameters
+    ----------
+    pegel_prozent : tuple of float or None
+        Pegel je Kanal in Prozent des Maximalpegels, in der Reihenfolge der Kanäle (Position
+        ``i`` = Kanalindex ``i + 1``); ``None``: nicht lesbar. Bedeutung und Einheit laut
+        Polytec-Dokumentation, **am Gerät unbestätigt**.
+    nicht_lesbar : mapping
+        Kanalindex (Text) → Grund.
+    """
+
+    pegel_prozent: tuple[float | None, ...] = ()
+    nicht_lesbar: Mapping[str, str] = field(default_factory=dict)
+
+    @property
+    def max_prozent(self) -> float | None:
+        """Größter lesbarer Pegel in Prozent (``None``: keiner lesbar)."""
+        werte = [p for p in self.pegel_prozent if p is not None]
+        return max(werte) if werte else None
+
+    @property
+    def ueber_maximalpegel(self) -> bool:
+        """``True``, wenn ein lesbarer Pegel den Maximalpegel (100 %) überschreitet."""
+        wert = self.max_prozent
+        return wert is not None and wert > 100.0
+
+    def als_dict(self) -> dict[str, object]:
+        """JSON-fähige Form."""
+        return {
+            "pegel_prozent": list(self.pegel_prozent),
+            "max_prozent": self.max_prozent,
+            "ueber_maximalpegel": self.ueber_maximalpegel,
+            "nicht_lesbar": dict(self.nicht_lesbar),
+        }
+
+
 # --- Protocol ----------------------------------------------------------------------------
 
 
@@ -601,6 +640,22 @@ class Abgleichsleser(Protocol):
         ------
         GeraeteFehler
             Nur bei fehlender Verbindung; :class:`ZeitlimitFehler` bei einem Hänger.
+        """
+        ...
+
+
+@runtime_checkable
+class Aussteuerungsleser(Protocol):
+    """Liest die Aussteuerung der Signalkanäle (``GetSignalAmplitudes``); rein lesend."""
+
+    def lies_aussteuerung(self) -> AussteuerungsLesung:
+        """Liest den Pegel aller Kanäle in Prozent; nicht lesbare Werte stehen als ``None``.
+
+        Raises
+        ------
+        GeraeteFehler
+            Bei fehlender Verbindung oder wenn der Aufruf scheitert;
+            :class:`ZeitlimitFehler` bei einem Hänger.
         """
         ...
 

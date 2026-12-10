@@ -101,10 +101,10 @@ unverändert durchgereicht; es gelten alle Prüfungen von `Sitzung.starte`.
 
 ## 6. Kennzeichnung im Protokoll
 
-Messprotokoll `schema_version` **3** und Ereignis `durchgang_start` tragen `quelle`
+Messprotokoll `schema_version` **4** und Ereignis `durchgang_start` tragen `quelle`
 (`"skript"` bzw. `"oberflaeche"`) und bei Skripten `skript = {pfad, sha256, grund}` (aus
 `__main__.__file__` bzw. `sys.argv[0]`; ist beides nicht ermittelbar, stehen `null` und der Grund
-darin). Protokolle mit `schema_version` 2 bleiben lesbar (`lese_messprotokoll`). Sonst entsprechen
+darin). Protokolle mit `schema_version` 2 und 3 bleiben lesbar (`lese_messprotokoll`). Sonst entsprechen
 Ablauf und Protokoll einem Durchgang aus der Oberfläche (Test: `tests/skript`).
 
 ## 7. Sperre zwischen Skript und Oberfläche (nur echte PSV)
@@ -171,7 +171,7 @@ with oeffne(messdaten=Path("D:/Messdaten")) as s:
   änderten), `einstellungsstand`. Mit `streng=True` (Standard) wirft alles außer `gesetzt`
   `EinstellungenFehlgeschlagen`; `e.ergebnis` enthält auch den Teilzustand.
 * **Protokoll:** Ereignis `einstellungen` und, bis zum Trennen, in jedem folgenden Messprotokoll das
-  optionale Feld `einstellungen` (Schema bleibt 3). `angewendet` gilt nur für die Messung direkt
+  optionale Feld `einstellungen` (Schema 4). `angewendet` gilt nur für die Messung direkt
   danach, nicht für spätere: die Messung lädt ihre `.set`, die die Werte überschreiben kann;
   maßgeblich ist `einstellungen_ist`. Ein Durchgang ganz ohne `.set`: siehe Abschnitt 9a.
 * **Timeout** (`SkriptTimeout`): Der Befehl kann noch in der Warteschlange stehen und später
@@ -191,7 +191,7 @@ with oeffne(messdaten=Path("D:/Messdaten")) as s:
 * `einstellungsdatei` ist optional (`None`). Die Messung lädt dann nichts; Anfangszustand ist der
   PSV-Stand beim Start (Ergebnis von `setze_einstellungen` bzw. was in PSV eingestellt ist).
   `parameter` wirken wie bisher auf diesen Stand.
-* **Protokoll** (Schema bleibt 3): `einstellungsdatei` = `{"pfad": null, "sha256": null,
+* **Protokoll** (Schema 4): `einstellungsdatei` = `{"pfad": null, "sha256": null,
   "quelle": "neu"}` (mit `.set`: `quelle` = `"set"`); den vollständigen Ist-Stand enthält
   `einstellungen_ist`. Messpunkte und Abgleich kommen aus dem PSV-Stand, nicht aus einer `.set`.
   Das Protokollfeld `einstellungen.hinweis` nennt das und steht bei jeder Messung ohne `.set`
@@ -200,4 +200,45 @@ with oeffne(messdaten=Path("D:/Messdaten")) as s:
   (anders als bei einer `.set`).
 * Im Dialog „Durchgang starten“ sind Messpunkte und Generator solcher Messungen vorab unbekannt.
 * Eine gespeicherte Warteschlange darf `"einstellungsdatei": null` enthalten.
+
+## 10. Probe-Anregung (R-092, ADR-035)
+
+Der Generator (Anregung) wird aus dem Skript nur über die Zustandsmaschine der Anregung bedient
+(`AUS -> VORBEREITET -> AUSGABE -> STOPPEND -> AUS`), jeder Austritt endet im gehärteten Stoppweg
+(Generator aus, Messung stoppen, Fenster schließen, `GeneratorsOn = False` zurücklesen).
+
+```python
+with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
+    s.setze_einstellungen(fft__linien=800)  # Einstellungen müssen gesetzt sein
+    s.waehle_messpunkt(1)  # nur Auswahl der Software, kein Gerätezugriff
+    if s.probe_moeglich().moeglich:  # alle Gründe in .gruende / .text
+        with s.probe(1.0, offset_v=0.0) as status:  # Spannung in V (Spitze)
+            ...  # s.probe_status: Aussteuerung live
+    # nach dem Block: Generator aus, ``s.probe_status.phase == "beendet"``
+```
+
+* **Gesperrt** (`ProbeGesperrt`, Gerät unberührt, `e.code`, `e.status`): keine Amplitudengrenze
+  (`generator_amplitude_max_v` in der Konfiguration, **O16 offen: ohne sie ist jede Anregung
+  gesperrt**), Amplitude plus `|offset|` über der Grenze, `git_dirty` oder unbekannt, Betriebssperre
+  nicht gehalten, Einstellungen nicht gesetzt, kein Messpunkt, keine Laserprüfung
+  (`probe_laserpruefung` der `Sitzung`; Laserregeln offen, daher ohne Haken immer gesperrt),
+  Laserprüfung lehnt den Punkt ab, Durchgang aktiv.
+* **Laser:** Die Software schreibt keinen Messpunkt ins Gerät und schaltet keinen Laser
+  (`SetSelectedMeasPoints`/`SetLaserOn` bleiben verboten). Der Messpunkt ist die Wahl der Software
+  und geht nur an den Prüf-Haken.
+* **Echte PSV:** Es gibt keine zusätzliche Skript-Sperre; es gelten nur die Sperren oben
+  (Amplitudengrenze O16, Laser-Haken, Betriebssperre, `git_dirty`, Einstellungen, Messpunkt).
+  Der Hardwaretest (V7) steht aus.
+* **Während der Probe** sind Durchgänge, `setze_einstellungen` und Lesen der Einstellungen
+  abgelehnt; Trennen und Gerätetausch stoppen sie zuerst und werden verworfen, wenn der Generator
+  nicht als aus bestätigt ist. Scheitert der Stopp, steht die Phase `fehler` (Alarm, Probe bleibt
+  aktiv); hängt der Aufruf, wird das Gerät als verloren markiert (`ZeitlimitFehler` wird nie
+  verschluckt).
+* **Strg+C und Threads:** `KeyboardInterrupt` trifft nur den Hauptthread, in dem das Skript läuft.
+  `probe()` stößt darauf `probe_stopp` an; der Stoppweg selbst läuft im Geräte-Thread (Daemon).
+  Ein zweites Strg+C beendet das Warten, nicht den Stoppweg. Stirbt der Prozess, bevor der Stoppweg
+  fertig ist, kann der Generator weiter ausgeben: dann in PSV den Generator prüfen (offen: O15 V7
+  Frage 6, am Gerät unbestätigt).
+* **Protokoll:** Feld `anregung` = `{"proben": [...], "hinweise": [...]}` (höchstens 50 Proben) im
+  **nächsten** Messprotokoll derselben Verbindung (nur dann, Schema 4; sonst `null`).
 

@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ldv_automation.ablauf.fehlerstrategie import Fehlerstrategie
+from ldv_automation.ablauf.probe import ProbeHaken
 from ldv_automation.ablauf.steuerung import (
     AblaufEreignis,
     AblaufKonfiguration,
@@ -126,6 +127,7 @@ def aufbau(
     betriebsart: str = "simulator",
     verbinden: bool = True,
     huelle: Callable[[Simulator], Messgeraet] | None = None,
+    probe_haken: ProbeHaken | None = None,
 ) -> Aufbau:
     uhr = Testuhr()
     sim = Simulator(
@@ -147,6 +149,7 @@ def aufbau(
         fehlerstrategie=strategie,
         konfiguration=konfiguration,
         bei_ereignis=ereignisse.append,
+        probe_haken=probe_haken,
     )
     ergebnis = Aufbau(steuerung=steuerung, sim=sim, uhr=uhr, wurzel=wurzel, ereignisse=ereignisse)
     if verbinden:

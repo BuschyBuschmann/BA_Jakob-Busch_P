@@ -61,7 +61,7 @@ def test_r080_skript_legt_warteschlange_an_aendert_wert_und_startet_trockenlauf(
     assert zeilen["fft.linien"]["soll"] == 800
     assert {z["schluessel"] for z in p2["geaenderte_parameter"]} == {"mittelung.anzahl"}  # type: ignore[attr-defined]
     for p in (p1, p2):
-        assert p["schema_version"] == 3 and p["status"] == "trockenlauf"
+        assert p["schema_version"] == 4 and p["status"] == "trockenlauf"
         assert p["quelle"] == "skript"
         assert p["skript"] == {
             "pfad": str(tmp_path / "mein_skript.py"),

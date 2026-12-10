@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import contextlib
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -43,7 +43,16 @@ from types import TracebackType
 from uuid import UUID
 
 from ldv_automation import sperre as _sperre
+from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, FeldErgebnis
+from ldv_automation.ablauf.probe import (
+    PHASE_AUSGABE,
+    PHASE_FEHLER,
+    PHASE_GESPERRT,
+    PHASE_UNKLAR,
+    ProbeMoeglich,
+    ProbeStatus,
+)
 from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG, Einstellungskatalog
 from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
@@ -81,6 +90,10 @@ __all__ = [
     "PausenPolitik",
     "PausenpunktRef",
     "Politik",
+    "ProbeFehlgeschlagen",
+    "ProbeGesperrt",
+    "ProbeMoeglich",
+    "ProbeStatus",
     "SkriptFehler",
     "SkriptSitzung",
     "SkriptTimeout",
@@ -96,6 +109,12 @@ VERBINDEN_TIMEOUT_S = 30.0
 
 EINSTELLUNGEN_TIMEOUT_S = 300.0
 """Wie lange Einstellungen setzen höchstens dauert (Zeit der Hülle-Uhr; unbelegte Annahme)."""
+
+PROBE_TIMEOUT_S = 60.0
+"""Wie lange Starten und Stoppen der Probe-Anregung höchstens dauern (Hülle-Uhr; unbelegte Annahme).
+
+Der Start enthält Schreiben, Rücklesen und das Warten auf den Gerätezustand (Frist 5 s), der
+Stoppweg enthält ``Stop``, das Warten auf ``GESTOPPT`` (``stop_frist_s``) und das Abschalten."""
 
 AUFRAEUMEN_TIMEOUT_S = 15.0
 """Wie lange das Beenden (Abbrechen, Trennen) höchstens wartet."""
@@ -202,6 +221,37 @@ class EinstellungenFehlgeschlagen(SkriptFehler):
     def __init__(self, ergebnis: EinstellungsErgebnis) -> None:
         super().__init__(ergebnis.text())
         self.ergebnis = ergebnis
+
+
+class ProbeGesperrt(SkriptFehler):
+    """Die Probe-Anregung ist gesperrt (R-092, ADR-035); am Gerät wurde nichts verändert.
+
+    Parameters
+    ----------
+    code : str
+        Grund (``ldv_automation.ablauf.anregung.CODE_*``, oder ``probe_nicht_moeglich``).
+    text : str
+        Klartext.
+    status : ProbeStatus or None
+        Status der Probe (``None``: die Hülle hat schon vor dem Befehl abgelehnt).
+    """
+
+    def __init__(self, code: str, text: str, status: ProbeStatus | None = None) -> None:
+        super().__init__(f"Probe-Anregung gesperrt ({code}): {text}")
+        self.code = code
+        self.status = status
+
+
+class ProbeFehlgeschlagen(SkriptFehler):
+    """Start oder Stoppweg der Probe-Anregung ist gescheitert (Generator evtl. noch an).
+
+    ``status.phase`` ist ``fehler`` oder ``unklar``; ``status.stopp`` nennt die Abweichungen des
+    Stoppwegs. **PSV am Gerät prüfen:** ob der Generator ausgibt, ist dann nicht bestätigt.
+    """
+
+    def __init__(self, text: str, status: ProbeStatus) -> None:
+        super().__init__(text)
+        self.status = status
 
 
 class SkriptTimeout(SkriptFehler):
@@ -828,6 +878,11 @@ class SkriptSitzung:
         sauber = False  # nur wenn Abbrechen und Trennen gelungen sind, wird die Sperre freigegeben
         try:
             bild = sitzung.zustandsbild()
+            if bild.probe_aktiv:
+                # Zuerst die Probe: Der Stoppweg läuft im Geräte-Thread (auch bei Strg+C im
+                # Hauptthread) und bestätigt den Generator als aus, bevor getrennt wird.
+                self._stoppe_probe_beim_beenden()
+                bild = sitzung.zustandsbild()
             if bild.durchgang in _ABBRECHBAR:
                 with contextlib.suppress(ValueError):
                     sitzung.brich_ab()
@@ -872,6 +927,20 @@ class SkriptSitzung:
                 probleme.append("Geräte- oder Wächter-Thread endete nicht rechtzeitig.")
         for text in probleme:
             print(f"Warnung (Skript beenden): {text}", file=sys.stderr)
+
+    def _stoppe_probe_beim_beenden(self) -> None:
+        """Stoppt eine aktive Probe vor dem Trennen; bleibt der Generator unbestätigt, Fehler."""
+        nummer = self.sitzung.probe_stopp()
+        bild = self._warte_bis(
+            lambda b: b.probe_befehle_fertig >= nummer,
+            was="Probe-Anregung stoppen",
+            timeout_s=AUFRAEUMEN_TIMEOUT_S,
+            verworfen=(),
+        )
+        if bild.probe_aktiv:
+            raise SkriptFehler(
+                f"Probe-Anregung nicht gestoppt ({bild.probe.phase}): {bild.probe.meldung}"
+            )
 
     # --- Hilfen zum Takten und Warten ---------------------------------------------------------
 
@@ -1026,6 +1095,204 @@ class SkriptSitzung:
         if streng and not ergebnis.ok:
             raise EinstellungenFehlgeschlagen(ergebnis)
         return ergebnis
+
+    # --- Probe-Anregung (R-092, PL-090 M9) ----------------------------------------------------
+
+    def waehle_messpunkt(self, nummer: int | None) -> None:
+        """Wählt den Messpunkt der Probe (1-basiert; nur die Auswahl der Software).
+
+        Die Software schreibt den Messpunkt nicht ins Gerät und schaltet keinen Laser: Ob der
+        Laser am gewählten Punkt steht und die Anregung zulässig ist, prüft allein der
+        Prüf-Haken ``probe_laserpruefung`` der Sitzung (Laserregeln offen).
+
+        Raises
+        ------
+        ValueError
+            Bei laufender Probe, unbekannter Punktzahl oder einer Nummer außerhalb ``1 ... Anzahl``.
+        """
+        self._treibe()
+        self.sitzung.setze_probe_messpunkt(nummer)
+
+    def probe_moeglich(self) -> ProbeMoeglich:
+        """Ausgrau-Bedingungen der Probe (``moeglich`` und alle Gründe), ohne Geräteaufruf."""
+        self._treibe()
+        return self.sitzung.probe_moeglich()
+
+    @property
+    def probe_status(self) -> ProbeStatus:
+        """Aktueller Status der Probe (Phase, Aussteuerung live, Stoppergebnis)."""
+        self._treibe()
+        return self.sitzung.probe_status()
+
+    def probe_start(
+        self,
+        amplitude_v: float,
+        *,
+        offset_v: float = 0.0,
+        signalform: str | None = None,
+        einschwingzeit_s: float | None = None,
+        von_hz: float | None = None,
+        bis_hz: float | None = None,
+        timeout_s: float = PROBE_TIMEOUT_S,
+    ) -> ProbeStatus:
+        """Startet die Probe-Anregung (Generator an, ``Start(Continuous)``) und wartet darauf.
+
+        Läuft ausschließlich durch die Zustandsmaschine der Anregung (ADR-035). **Ohne
+        konfigurierte Amplitudengrenze** (``generator_amplitude_max_v`` in der Konfiguration, O16
+        offen), ohne Messpunkt/Laserprüfung, bei ``git_dirty``, ohne Betriebssperre, ohne
+        gesetzte Einstellungen oder bei laufendem Durchgang bleibt sie gesperrt: Es geschieht
+        nichts am Gerät. Danach ist die Probe aktiv, bis :meth:`probe_stopp` (bzw. das Ende des
+        ``with``-Blocks von :meth:`probe`) sie beendet; :meth:`setze_einstellungen` und Durchgänge
+        sind währenddessen nicht möglich.
+
+        Parameters
+        ----------
+        amplitude_v : float
+            Eingestellte Spannung in V (Spitze), > 0 und mit ``|offset_v|`` höchstens die Grenze.
+        offset_v : float
+            Offset in V.
+        signalform, einschwingzeit_s, von_hz, bis_hz
+            Optionale Generatorparameter (siehe
+            :class:`~ldv_automation.ablauf.anregung.AnregungsAuftrag`).
+        timeout_s : float
+            Wartezeit der Hülle (unbelegte Annahme). Bei Ablauf wird ein Stopp angestoßen.
+
+        Returns
+        -------
+        ProbeStatus
+            Phase ``ausgabe`` mit dem zurückgelesenen Zustand beim Start.
+
+        Raises
+        ------
+        ProbeGesperrt
+            Eine Sperre greift; am Gerät wurde nichts verändert.
+        ProbeFehlgeschlagen
+            Rücklesen weicht ab, Start ohne Wirkung oder Stoppweg unvollständig (PSV prüfen).
+        SkriptTimeout
+            Das Gerät antwortet nicht in ``timeout_s``; der Stopp ist angestoßen.
+        """
+        auftrag = AnregungsAuftrag(
+            amplitude_v=amplitude_v,
+            offset_v=offset_v,
+            signalform=signalform,
+            einschwingzeit_s=einschwingzeit_s,
+            von_hz=von_hz,
+            bis_hz=bis_hz,
+        )
+        nummer = self.sitzung.probe_start(auftrag)
+        try:
+            bild = self._warte_bis(
+                lambda b: b.probe_befehle_fertig >= nummer,
+                was="Probe-Anregung starten",
+                timeout_s=timeout_s,
+                verworfen=(),
+            )
+        except BaseException:
+            # Timeout oder Strg+C beim Warten: der Stopp steht hinter dem Start in der Befehls-
+            # schlange des Geräte-Threads und läuft dort unabhängig vom Hauptthread.
+            self._stoppe_probe_still()
+            raise
+        status = bild.probe
+        if status.phase == PHASE_GESPERRT:
+            raise ProbeGesperrt(status.code or "unbekannt", status.meldung or "", status)
+        if status.phase != PHASE_AUSGABE:  # fehler oder unklar
+            raise ProbeFehlgeschlagen(
+                f"Probe-Anregung nicht gestartet ({status.phase}): {status.meldung}"
+                + (
+                    " Generator nicht als aus bestätigt: PSV am Gerät prüfen."
+                    if bild.probe_aktiv
+                    else ""
+                ),
+                status,
+            )
+        return status
+
+    def probe_stopp(self, *, timeout_s: float = PROBE_TIMEOUT_S) -> ProbeStatus:
+        """Stoppt die Probe-Anregung: ``Stop``, ``GeneratorsOn = False``, Rücklesen (idempotent).
+
+        Ohne aktive Probe geschieht nichts am Gerät (eine fremde Ausgabe wird nie angefasst).
+
+        Returns
+        -------
+        ProbeStatus
+            Phase ``beendet`` mit dem Ergebnis des Stoppwegs (``status.stopp``).
+
+        Raises
+        ------
+        ProbeFehlgeschlagen
+            Der Generator ist nicht als aus bestätigt (Alarm, Fenster bleibt offen; weiter mit
+            :meth:`probe_stopp` oder PSV am Gerät prüfen).
+        SkriptTimeout
+            Das Gerät antwortet nicht in ``timeout_s`` (der Stopp läuft im Geräte-Thread weiter).
+        """
+        nummer = self.sitzung.probe_stopp()
+        bild = self._warte_bis(
+            lambda b: b.probe_befehle_fertig >= nummer,
+            was="Probe-Anregung stoppen",
+            timeout_s=timeout_s,
+            verworfen=(),
+        )
+        status = bild.probe
+        if bild.probe_aktiv or status.phase in (PHASE_FEHLER, PHASE_UNKLAR):
+            raise ProbeFehlgeschlagen(
+                f"Probe-Anregung nicht sicher gestoppt ({status.phase}): {status.meldung}. "
+                "Der Generator gibt möglicherweise noch aus: PSV am Gerät prüfen.",
+                status,
+            )
+        return status
+
+    def _stoppe_probe_still(self) -> None:
+        """Stößt den Stopp an, ohne zu warten oder zu werfen (Fehlerpfade)."""
+        with contextlib.suppress(Exception):
+            self.sitzung.probe_stopp()
+
+    @contextlib.contextmanager
+    def probe(
+        self,
+        amplitude_v: float,
+        *,
+        offset_v: float = 0.0,
+        signalform: str | None = None,
+        einschwingzeit_s: float | None = None,
+        von_hz: float | None = None,
+        bis_hz: float | None = None,
+        timeout_s: float = PROBE_TIMEOUT_S,
+    ) -> Iterator[ProbeStatus]:
+        """Probe-Anregung für die Dauer eines ``with``-Blocks; jeder Austritt stoppt sie.
+
+        Normalende, Ausnahme und Strg+C führen durch :meth:`probe_stopp`. Scheitert der Stopp
+        bei einer Ausnahme, bleibt die ursprüngliche Ausnahme erhalten (mit Notiz und Warnung
+        auf stderr); beim Normalende wirft :class:`ProbeFehlgeschlagen`.
+
+        **Strg+C:** ``KeyboardInterrupt`` trifft nur den Hauptthread, in dem das Skript läuft.
+        Der Stoppweg läuft im Geräte-Thread und wird vom Skript nur angestoßen; ein zweites
+        Strg+C beendet das Warten, nicht den Stoppweg. Stirbt der Prozess vorher (Daemon-Thread),
+        kann der Generator weiter ausgeben (O15 V7 Frage 6): PSV am Gerät prüfen.
+        """
+        status = self.probe_start(
+            amplitude_v,
+            offset_v=offset_v,
+            signalform=signalform,
+            einschwingzeit_s=einschwingzeit_s,
+            von_hz=von_hz,
+            bis_hz=bis_hz,
+            timeout_s=timeout_s,
+        )
+        try:
+            yield status
+        except BaseException as fehler:
+            try:
+                self.probe_stopp(timeout_s=timeout_s)
+            except BaseException as stopp_fehler:  # auch ein zweites Strg+C; nie maskieren
+                notiz = (
+                    f"Probe-Anregung stoppen: {type(stopp_fehler).__name__}: {stopp_fehler}; "
+                    "PSV am Gerät prüfen, ob der Generator noch ausgibt"
+                )
+                fehler.add_note(notiz)
+                print(f"Warnung (Probe-Anregung): {notiz}", file=sys.stderr)
+            raise
+        else:
+            self.probe_stopp(timeout_s=timeout_s)
 
     # --- Warteschlange ------------------------------------------------------------------------
 

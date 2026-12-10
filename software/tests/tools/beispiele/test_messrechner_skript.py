@@ -81,7 +81,7 @@ def test_simulator_ist_standard_und_laeuft_vollstaendig(
     assert "Zusammenfassung: {'fertig': 2}" in ausgabe
     protokolle = _protokolle(tmp_path)
     assert [p["name"] for p in protokolle] == ["Skript_Mitte", "Skript_Rand"]
-    assert all(p["schema_version"] == 3 and p["quelle"] == "skript" for p in protokolle)
+    assert all(p["schema_version"] == 4 and p["quelle"] == "skript" for p in protokolle)
     assert protokolle[0]["skript"]["sha256"]  # Skriptprüfsumme im Protokoll
     soll = {z["schluessel"]: z["soll"] for z in protokolle[0]["geaenderte_parameter"]}
     assert soll["fft.bandbreite_hz"] == 6250.0 and soll["mittelung.anzahl"] == 5

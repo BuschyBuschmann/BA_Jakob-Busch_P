@@ -1,6 +1,6 @@
 """Messprotokoll je Messung und Ereignisprotokoll je Durchgang (R-020, Plan P2 4.3).
 
-Messprotokoll: JSON, ``schema_version`` 3, eine Datei je Messversuch, Modus ``"x"``.
+Messprotokoll: JSON, ``schema_version`` 4, eine Datei je Messversuch, Modus ``"x"``.
 Pflichtfelder siehe :data:`PFLICHTFELDER`; jedes Feld ist immer vorhanden, auch bei
 ``fehler`` und ``abgebrochen`` (dann ggf. mit ``null``). Einheiten stehen im Feldnamen.
 
@@ -87,6 +87,20 @@ der PSV-Stand beim Start, der vollständige Ist-Stand steht in ``einstellungen_i
 ohne ``quelle`` (ältere) sind ``"set"``. Bei ``"neu"`` kommen Messpunkte und Abgleich aus dem
 PSV-Stand, nicht aus einer ``.set``.
 
+Feld ``anregung`` (Probe-Anregung, R-092, PL-090 M9, ADR-036; ab ``schema_version`` 4, Pflichtfeld):
+``null``, wenn seit dem letzten Verbinden bzw. Gerätewechsel keine Probe-Anregung versucht wurde,
+sonst ``{"proben": [...], "hinweise": [...]}`` (bei mehr als 50 Proben zusätzlich
+``aeltere_proben_verworfen``). Je Probe: ``anfrage``, ``phase`` (``gesperrt``, ``ausgabe``,
+``beendet``, ``fehler``, ``unklar``), ``ok``, ``meldung``, ``code``, ``messpunkt`` (1-basiert,
+Auswahl der Software), ``auftrag`` (Sollwerte in V, Hz, s), ``amplitude_max_v`` (Grenze beim
+Start), ``start_ergebnis`` (zurückgelesen: Amplitude, Offset, Signalform, Band und ``GeneratorsOn``
+nach dem Start), ``stopp`` (Ergebnis des Stoppwegs mit ``generator_aus_gelesen``, dem Rücklesen
+von ``GeneratorsOn`` nach dem Abschalten), ``aussteuerung_max_prozent`` (größter gelesener Pegel
+in Prozent des Maximalpegels, am Gerät unbestätigt) und die Zeiten ``zeit_start``/``zeit_stopp``.
+Die Proben stammen aus derselben Verbindung wie die Messung; eine Probe steht erst im Protokoll der
+nächsten Messung. ``schema_version`` 4 fasst außerdem ``einstellungen`` und
+``einstellungsdatei.quelle`` (ADR-036) zusammen; Protokolle der Versionen 2 und 3 bleiben lesbar.
+
 Zeitstempel sind Objekte ``{"lokal": "<ISO 8601 mit Zone>", "utc": "<ISO 8601, UTC>"}``.
 
 Ereignisprotokoll: JSON Lines, eine Zeile je Ereignis, nur anhängend.
@@ -109,8 +123,11 @@ from ldv_automation.geraet.schnittstelle import (
 )
 from ldv_automation.protokoll.ablage import haenge_an, schreibe_neu
 
-SCHEMA_VERSION = 3
-"""Version 3 (Paket SK-2, Nutzerentscheidung 2026-12-01): zusätzlich ``quelle`` und ``skript``.
+SCHEMA_VERSION = 4
+"""Version 4 (PL-090 M9, ADR-036, Nutzerentscheidung 2026-12-04): zusätzlich das Pflichtfeld
+``anregung``; ``einstellungen`` und ``einstellungsdatei.quelle`` (R-090/R-091) gehören formal zu
+dieser Version. Version 3 (Paket SK-2, Nutzerentscheidung 2026-12-01): zusätzlich ``quelle``
+und ``skript``.
 Version 2 (Felder ``frequenzachse`` und ``abgleich``) ist mit Wheel 0.2.0 auf dem Messrechner
 ausgeliefert; ihre Protokolle bleiben lesbar (:data:`LESBARE_SCHEMA_VERSIONEN`). Vorbehalt der
 Einheit von ``blockdauer_s`` im Hinweistext; ``delta_f_berechnet_hz`` ist ``null`` (mit Grund in
@@ -118,7 +135,7 @@ Einheit von ``blockdauer_s`` im Hinweistext; ``delta_f_berechnet_hz`` ist ``null
 Bandbreite und sehr großer Linienzahl).
 """
 
-LESBARE_SCHEMA_VERSIONEN: tuple[int, ...] = (2, 3)
+LESBARE_SCHEMA_VERSIONEN: tuple[int, ...] = (2, 3, 4)
 """Schema-Versionen, die :func:`lese_messprotokoll` akzeptiert."""
 
 QUELLE_OBERFLAECHE = "oberflaeche"
@@ -177,6 +194,8 @@ PFLICHTFELDER: tuple[str, ...] = (
     "einschraenkungen",
     # Konfigurationsdatei des Messrechners (K-U5): Pfad, SHA-256, verwendete Werte
     "konfiguration",
+    # Probe-Anregung seit dem Verbinden (Schema 4, R-092)
+    "anregung",
 )
 """Felder, die jedes Messprotokoll enthält (Plan P2, 4.3)."""
 
@@ -463,9 +482,12 @@ def schreibe_messprotokoll(pfad: Path, daten: Mapping[str, object]) -> None:
 #: Felder, die erst ab Schema 3 vorkommen (Schema-2-Protokolle haben sie nicht).
 FELDER_AB_SCHEMA_3: tuple[str, ...] = ("quelle", "skript")
 
+#: Felder, die erst ab Schema 4 vorkommen (Schema 2 und 3 haben sie nicht).
+FELDER_AB_SCHEMA_4: tuple[str, ...] = ("anregung",)
+
 
 def lese_messprotokoll(pfad: Path) -> dict[str, object]:
-    """Liest ein Messprotokoll der Schema-Versionen 2 und 3.
+    """Liest ein Messprotokoll der Schema-Versionen 2, 3 und 4.
 
     Parameters
     ----------
@@ -475,8 +497,8 @@ def lese_messprotokoll(pfad: Path) -> dict[str, object]:
     Returns
     -------
     dict
-        Das Protokoll unverändert (Schema 2 bleibt ohne ``quelle``/``skript``; es wird nichts
-        ergänzt oder erraten).
+        Das Protokoll unverändert (Schema 2 bleibt ohne ``quelle``/``skript``, Schema 2 und 3
+        ohne ``anregung``; es wird nichts ergänzt oder erraten).
 
     Raises
     ------
@@ -496,7 +518,12 @@ def lese_messprotokoll(pfad: Path) -> dict[str, object]:
             f"Messprotokoll {pfad.name}: schema_version {version!r} nicht lesbar "
             f"(lesbar: {', '.join(str(v) for v in LESBARE_SCHEMA_VERSIONEN)})"
         )
-    erwartet = [f for f in PFLICHTFELDER if version >= 3 or f not in FELDER_AB_SCHEMA_3]
+    erwartet = [
+        f
+        for f in PFLICHTFELDER
+        if (version >= 3 or f not in FELDER_AB_SCHEMA_3)
+        and (version >= 4 or f not in FELDER_AB_SCHEMA_4)
+    ]
     fehlend = [f for f in erwartet if f not in daten]
     if fehlend:
         raise ValueError(f"Messprotokoll {pfad.name}: Pflichtfelder fehlen: {fehlend}")

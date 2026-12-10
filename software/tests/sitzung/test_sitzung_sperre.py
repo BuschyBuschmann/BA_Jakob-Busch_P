@@ -258,7 +258,7 @@ def test_start_aus_der_oberflaeche_ist_standard(tmp_path: Path) -> None:
     start = _start_ereignis(ordner)
     assert start["quelle"] == "oberflaeche" and start["skript"] is None
     protokoll = json.loads(next(ordner.glob("*.protokoll.json")).read_text("utf-8"))
-    assert protokoll["schema_version"] == 3
+    assert protokoll["schema_version"] == 4
     assert protokoll["quelle"] == "oberflaeche" and protokoll["skript"] is None
 
 

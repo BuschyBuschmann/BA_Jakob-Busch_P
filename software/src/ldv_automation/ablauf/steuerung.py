@@ -46,6 +46,7 @@ from ldv_automation.ablauf.abgleich import (
     pruefung_nicht_ausgefuehrt_zu_dict,
     pruefung_zu_dict,
 )
+from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import (
     EinstellungsErgebnis,
     EinstellungsLesung,
@@ -69,6 +70,15 @@ from ldv_automation.ablauf.geraetestand import (
     generator_aus_stand,
     pfad_schluessel,
 )
+from ldv_automation.ablauf.probe import (
+    CODE_NICHT_MOEGLICH,
+    ProbeHaken,
+    ProbeLauf,
+    ProbeMoeglich,
+    ProbeStatus,
+    ProbeVoraussetzungen,
+)
+from ldv_automation.ablauf.probe import probe_moeglich as _probe_moeglich
 from ldv_automation.ablauf.uhr import Uhr
 from ldv_automation.domaene.eintraege import (
     Messung,
@@ -81,6 +91,7 @@ from ldv_automation.domaene.warteschlange import Warteschlange
 from ldv_automation.geraet.schnittstelle import (
     Abgleichsleser,
     AbgleichStand,
+    Anregungssteuerung,
     EinstellungenGesperrtFehler,
     EinstellungsStand,
     Fortschritt,
@@ -172,6 +183,11 @@ class DurchgangZustand(Enum):
     BEENDET = "beendet"
 
 
+_GERAETEWECHSEL_ZUSTAENDE = frozenset(
+    {DurchgangZustand.BEREIT, DurchgangZustand.BEENDET, DurchgangZustand.GERAET_UNKLAR}
+)
+"""Zustände, in denen Trennen und Gerätetausch erlaubt sind (vorher wird eine Probe gestoppt)."""
+
 AKTIVE_ZUSTAENDE = frozenset(
     {DurchgangZustand.LAEUFT, DurchgangZustand.PAUSE_ANGEFORDERT, DurchgangZustand.ABBRUCH_LAEUFT}
 )
@@ -223,6 +239,9 @@ class AblaufKonfiguration:
         Messung, weil ``ScanEx`` möglicherweise bis zum Scanende blockiert (am Gerät
         unbestätigt). Standardwert 60 s ist eine **unbelegte Annahme, am Montag
         einzustellen**. Getrennt davon warnt die Sitzung schon ab ``aufruf_warnung_s``.
+    generator_amplitude_max_v : float or None
+        Grenze der eingestellten Generatoramplitude in V (``generator.amplitude_max_v``, PL-090
+        M8/M9, ADR-035). **Kein Standardwert:** ``None`` (O16 offen) sperrt jede Anregung.
     """
 
     poll_s: float = 0.5
@@ -232,8 +251,17 @@ class AblaufKonfiguration:
     einstellungen_sichern: bool = False
     aufruf_grenze_s: float = 60.0
     abgleich: AbgleichRegel = field(default_factory=AbgleichRegel)
+    generator_amplitude_max_v: float | None = None
 
     def __post_init__(self) -> None:
+        grenze = self.generator_amplitude_max_v
+        if grenze is not None and (
+            isinstance(grenze, bool) or not math.isfinite(grenze) or grenze <= 0
+        ):
+            raise ValueError(
+                "AblaufKonfiguration: generator_amplitude_max_v muss endlich und > 0 sein "
+                "oder fehlen"
+            )
         for name in (
             "poll_s",
             "zeitlimit_s",
@@ -384,6 +412,16 @@ class AblaufStand:
     """Ergebnis der letzten Anfrage :meth:`Steuerung.setze_einstellungen` (R-090, M4)."""
     einstellungen_lesung: EinstellungsLesung | None = None
     """Letzte Lesung (:meth:`Steuerung.lies_einstellungen`, :meth:`Steuerung.lade_set`)."""
+    probe: ProbeStatus = field(default_factory=ProbeStatus)
+    """Status der Probe-Anregung (PL-090 M9); Lesungen im Takt werden live aktualisiert."""
+    probe_aktiv: bool = False
+    """``True``, solange die Anregung nicht ``AUS`` ist (auch ``FEHLER``, Fenster offen)."""
+    probe_messpunkt: int | None = None
+    """Gewählter Messpunkt der Probe (1-basiert); ``None``: keiner."""
+    probe_moeglich: ProbeMoeglich = field(default_factory=lambda: ProbeMoeglich(False))
+    """Ausgrau-Bedingungen der Probe (:func:`~ldv_automation.ablauf.probe.probe_moeglich`)."""
+    probe_befehle_fertig: int = 0
+    """Anzahl der abgeschlossenen Probe-Befehle (Start/Stopp), Gegenstück zu den Rückgaben."""
     psv_dialog_offen: bool | None = None
     """Stand des letzten Zugriffs, **nicht live**: ``True``, wenn er an gesperrten Einstellungen
     scheiterte, ``False``, wenn ein Schreib-, Lade- oder Speicherzugriff gelang (erfolgreiches
@@ -439,8 +477,28 @@ class _SpeichereSet:
     ergebnis: Future[None]
 
 
+@dataclass(frozen=True)
+class _ProbeStart:
+    anfrage: int
+    auftrag: AnregungsAuftrag
+
+
+@dataclass(frozen=True)
+class _ProbeStopp:
+    anfrage: int
+
+
 _Befehl: TypeAlias = (
-    _Start | _Einfach | _Entscheidung | _Tausch | _Einstellungen | _Lesen | _LadeSet | _SpeichereSet
+    _Start
+    | _Einfach
+    | _Entscheidung
+    | _Tausch
+    | _Einstellungen
+    | _Lesen
+    | _LadeSet
+    | _SpeichereSet
+    | _ProbeStart
+    | _ProbeStopp
 )
 
 
@@ -516,6 +574,9 @@ class Steuerung:
     konfiguration_info : mapping or None
         Herkunft und Werte der Konfigurationsdatei (K-U5); steht in jedem Messprotokoll
         (Feld ``konfiguration``) und im Ereignis ``durchgang_start``.
+    probe_haken : ProbeHaken or None
+        Prüfungen der Probe-Anregung (Betriebssperre, Messpunkt und Laser). Ohne sie bleibt die
+        Probe gesperrt (fail-closed, Laserregeln offen).
     """
 
     def __init__(
@@ -530,6 +591,7 @@ class Steuerung:
         konfiguration: AblaufKonfiguration | None = None,
         bei_ereignis: Callable[[AblaufEreignis], None] | None = None,
         konfiguration_info: Mapping[str, object] | None = None,
+        probe_haken: ProbeHaken | None = None,
     ) -> None:
         self._konfig_info = dict(konfiguration_info) if konfiguration_info is not None else None
         self._ws = warteschlange
@@ -579,6 +641,19 @@ class Steuerung:
         self._geraet_verloren = False
         self._durchgang_offen = False
         self._aktiv: _Aktiv | None = None
+        self._probe_haken = probe_haken or ProbeHaken()
+        self._probe = ProbeLauf(
+            uhr=uhr,
+            aufruf=self._aufruf,
+            alarm=self._probe_alarm,
+            poll_s=self._konf.poll_s,
+            stop_frist_s=self._konf.stop_frist_s,
+        )
+        self._probe_anfrage = 0
+        self._probe_fertig = 0
+        self._probe_messpunkt: int | None = None
+        self._probe_einstellungen_ok = False
+        self._probe_letzte_phase = ""
 
     # --- Lesen -------------------------------------------------------------------------
 
@@ -706,6 +781,11 @@ class Steuerung:
                 geraete_herkunft=self._herkunft(),
                 einstellungen_ergebnis=self._einstellungen_ergebnis,
                 einstellungen_lesung=self._einstellungen_lesung,
+                probe=self._probe.status,
+                probe_aktiv=self._probe.aktiv,
+                probe_messpunkt=self._probe_messpunkt,
+                probe_moeglich=self.probe_moeglich(),
+                probe_befehle_fertig=self._probe_fertig,
                 psv_dialog_offen=self._psv_dialog_offen,
             )
 
@@ -821,6 +901,109 @@ class Steuerung:
         self._sende(_SpeichereSet(pfad, ergebnis))
         return ergebnis
 
+    # --- Probe-Anregung (PL-090 M9, R-092, ADR-035) -------------------------------------
+
+    def setze_probe_messpunkt(self, nummer: int | None) -> None:
+        """Wählt den Messpunkt der Probe (nur die Auswahl der Software; kein Gerätezugriff).
+
+        Die Software schreibt den Messpunkt **nicht** ins Gerät und schaltet keinen Laser
+        (Laserregeln offen); der Prüf-Haken (:class:`ProbeHaken`) entscheidet beim Start.
+
+        Parameters
+        ----------
+        nummer : int or None
+            Messpunkt, 1-basiert, höchstens die vom Gerät gemeldete Anzahl; ``None`` hebt die
+            Auswahl auf.
+
+        Raises
+        ------
+        ValueError
+            Bei laufender Probe, unbekannter bzw. nicht positiver Punktzahl des Geräts oder
+            einer Nummer außerhalb ``1 ... Anzahl``.
+        """
+        with self._sperre:
+            if self._probe.aktiv:
+                raise ValueError("Messpunkt der Probe ist bei aktiver Anregung nicht änderbar")
+            if nummer is None:
+                self._probe_messpunkt = None
+                return
+            if isinstance(nummer, bool) or not isinstance(nummer, int):
+                raise ValueError(f"Messpunkt muss eine ganze Zahl sein, erhalten {nummer!r}")
+            stand = self._geraete_stand
+            anzahl = stand.messpunkte if stand is not None else None
+            if anzahl is None or anzahl < 1:
+                raise ValueError(
+                    "Anzahl der Messpunkte ist unbekannt oder 0: kein Messpunkt wählbar "
+                    "(.set mit Messpunkten laden bzw. Verbindung prüfen)"
+                )
+            if not 1 <= nummer <= anzahl:
+                raise ValueError(f"Messpunkt {nummer} außerhalb 1 ... {anzahl}")
+            self._probe_messpunkt = nummer
+
+    def probe_moeglich(self) -> ProbeMoeglich:
+        """Ausgrau-Bedingungen der Probe-Anregung (thread-sicher, ohne Geräteaufruf)."""
+        return _probe_moeglich(self._probe_voraussetzungen())
+
+    def _probe_voraussetzungen(self) -> ProbeVoraussetzungen:
+        haken = self._probe_haken
+        sperre_ok = False
+        if haken.sperre_gehalten is not None:
+            try:
+                sperre_ok = bool(haken.sperre_gehalten())
+            except Exception:  # eine fehlerhafte Prüfung sperrt (fail-closed)
+                sperre_ok = False
+        return ProbeVoraussetzungen(
+            einstellungen_gesetzt=self._probe_einstellungen_ok,
+            messpunkt_gesetzt=self._probe_messpunkt is not None,
+            verbunden=(
+                self._verbindung is not None
+                and self._geraet is not None
+                and not self._geraet_verloren
+            ),
+            ruhe=(
+                self._zustand in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET)
+                and self._aktiv is None
+                and not self._probe.aktiv
+            ),
+            git_dirty=self._build.git_dirty,
+            betriebssperre_gehalten=sperre_ok,
+            amplitude_max_v=self._konf.generator_amplitude_max_v,
+            laserpruefung_vorhanden=haken.punkt_laser_pruefung is not None,
+        )
+
+    def probe_start(self, auftrag: AnregungsAuftrag) -> int:
+        """Befehl: Probe-Anregung starten (nur über die Zustandsmaschine :class:`Anregung`).
+
+        Läuft im Geräte-Thread; das Ergebnis steht in :attr:`AblaufStand.probe` und im Ereignis
+        ``probe``. Jede Sperre (:func:`probe_moeglich`, Amplitudengrenze, ``git_dirty``,
+        Betriebssperre, Messpunkt/Laser) lehnt ohne Geräteaufruf ab (Phase ``gesperrt``).
+
+        Returns
+        -------
+        int
+            Nummer des Befehls; abgeschlossen, wenn :attr:`AblaufStand.probe_befehle_fertig`
+            sie erreicht.
+        """
+        with self._sperre:
+            self._probe_anfrage += 1
+            nummer = self._probe_anfrage
+        self._sende(_ProbeStart(nummer, auftrag))
+        return nummer
+
+    def probe_stopp(self) -> int:
+        """Befehl: Probe-Anregung stoppen (gehärteter Stoppweg; ohne Anregung ohne Wirkung).
+
+        Returns
+        -------
+        int
+            Nummer des Befehls (siehe :meth:`probe_start`).
+        """
+        with self._sperre:
+            self._probe_anfrage += 1
+            nummer = self._probe_anfrage
+        self._sende(_ProbeStopp(nummer))
+        return nummer
+
     @property
     def aufruf_grenze_s(self) -> float:
         """Grenze in s für einen einzelnen Geräteaufruf (:class:`AblaufKonfiguration`)."""
@@ -880,7 +1063,10 @@ class Steuerung:
                 break
             befehle = True
             self._verarbeite(befehl)
-        if befehle or not self.ist_aktiv():
+        if befehle:
+            return
+        self._probe_takt()
+        if not self.ist_aktiv():
             return
         aktiv = self._aktiv
         if aktiv is not None:
@@ -944,13 +1130,17 @@ class Steuerung:
         return not thread.is_alive()
 
     def _thread_schleife(self) -> None:
-        while not self._thread_ende.is_set():
-            self.schritt()
-            if self.braucht_takt():
-                self._uhr.sleep(self._konf.poll_s)
-            elif not self.ist_aktiv():
-                self._signal.wait(self._konf.poll_s)
-                self._signal.clear()
+        try:
+            while not self._thread_ende.is_set():
+                self.schritt()
+                if self.braucht_takt():
+                    self._uhr.sleep(self._konf.poll_s)
+                elif not self.ist_aktiv():
+                    self._signal.wait(self._konf.poll_s)
+                    self._signal.clear()
+        finally:
+            # Jeder Austritt des Geräte-Threads schaltet eine laufende Probe ab (ADR-035).
+            self._probe_notstopp()
 
     def _aufruf(
         self, methode: str, ausfuehren: Callable[[], _T], *, grenze_s: float | None = None
@@ -1031,6 +1221,21 @@ class Steuerung:
                 folgefehler.append(f"Messfreigabe entziehen hängt: {exc!r}")
             except Exception as exc:  # best effort, Folgefehler wird gemeldet
                 folgefehler.append(f"Messfreigabe entziehen: {exc!r}")
+        if self._probe.aktiv and not self._aufruf_haengt and geraet is not None:
+            try:
+                self._melde_probe(
+                    self._probe.stoppe("Probe-Anregung nach internem Fehler gestoppt")
+                )
+            except ZeitlimitFehler as exc:
+                self._markiere_verloren(haengt=True)
+                folgefehler.append(f"Probe stoppen hängt: {exc!r}")
+            except Exception as exc:  # best effort, Folgefehler wird gemeldet
+                folgefehler.append(f"Probe stoppen: {exc!r}")
+        if self._probe.aktiv:
+            self._probe_alarm(
+                "Interner Fehler der Steuerung bei aktiver Probe-Anregung: der Generator gibt "
+                "möglicherweise noch aus, PSV am Gerät prüfen"
+            )
         self._freigabe_gesetzt = False
         self._geraet_verloren = True
         with self._sperre:
@@ -1140,6 +1345,20 @@ class Steuerung:
             self._melde("befehl", ".set speichern", befehl="set_speichern")
             self._speichere_set(befehl)
             return
+        if isinstance(befehl, _ProbeStart):
+            self._melde("befehl", "Probe-Anregung starten", befehl="probe_start")
+            try:
+                self._probe_start(befehl)
+            finally:
+                self._probe_fertig = befehl.anfrage
+            return
+        if isinstance(befehl, _ProbeStopp):
+            self._melde("befehl", "Probe-Anregung stoppen", befehl="probe_stopp")
+            try:
+                self._probe_stopp()
+            finally:
+                self._probe_fertig = befehl.anfrage
+            return
         if isinstance(befehl, _Tausch):
             self._melde("befehl", "Gerät tauschen", befehl="geraet_tauschen")
             self._tausche(befehl)
@@ -1200,6 +1419,8 @@ class Steuerung:
         grund: str | None = None
         if z not in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET) or self._aktiv is not None:
             grund = f"Einstellungen nur ohne laufenden Durchgang setzbar (Zustand {z.value})"
+        elif self._probe.aktiv:
+            grund = "Einstellungen nicht setzbar, solange die Probe-Anregung aktiv ist"
         elif geraet is None or self._geraet_verloren:
             grund = "kein verwendbares Gerät (nach GERAET_UNKLAR verloren oder nicht erzeugt)"
         elif self._verbindung is None:
@@ -1241,11 +1462,152 @@ class Steuerung:
             self._einstellungen_ergebnis = ergebnis
             if ergebnis.status != "abgelehnt":
                 self._einstellungen_gesetzt = daten  # kommt in die folgenden Messprotokolle
+                # Nur ein vollständig gesetztes und zurückgelesenes Soll gilt für die Probe.
+                self._probe_einstellungen_ok = ergebnis.status == "gesetzt"
             if ergebnis.gesperrt:
                 self._psv_dialog_offen = True
             elif ergebnis.status in ("gesetzt", "abweichung", "teilweise"):
                 self._psv_dialog_offen = False  # PSV hat geschrieben: nicht gesperrt
         self._melde("einstellungen", ergebnis.text(), **daten)
+
+    # --- Probe-Anregung im Geräte-Thread (PL-090 M9) -------------------------------------
+
+    def _probe_alarm(self, text: str) -> None:
+        """Alarmmeldung (R-025): Ereignis ``probe_alarm``; blockiert nie."""
+        self._melde("probe_alarm", text)
+
+    def _melde_probe(self, status: ProbeStatus) -> None:
+        self._probe_letzte_phase = status.phase
+        text = f"Probe-Anregung: {status.phase}" + (
+            f" ({status.meldung})" if status.meldung else ""
+        )
+        self._melde("probe", text, **status.als_dict())
+
+    def _probe_start(self, befehl: _ProbeStart) -> None:
+        """Startet die Probe; jede Ablehnung ohne Geräteaufruf, nie still."""
+        geraet = self._geraet
+        messpunkt = self._probe_messpunkt
+        if self._probe.aktiv:
+            # Ein Fehler-/Alarmstatus bleibt sichtbar: nie mit einer Ablehnung überschreiben.
+            self._verwerfen("probe_start", "Probe-Anregung noch aktiv; zuerst stoppen")
+            return
+        moeglich = self.probe_moeglich()
+        if not moeglich.moeglich or geraet is None or messpunkt is None:
+            self._melde_probe(
+                self._probe.lehne_ab(
+                    befehl.anfrage,
+                    code=CODE_NICHT_MOEGLICH,
+                    meldung=moeglich.text or "Probe-Anregung nicht möglich",
+                    messpunkt=messpunkt,
+                    auftrag=befehl.auftrag,
+                )
+            )
+            return
+        if not isinstance(geraet, Anregungssteuerung):
+            self._melde_probe(
+                self._probe.lehne_ab(
+                    befehl.anfrage,
+                    code=CODE_NICHT_MOEGLICH,
+                    meldung="Das Gerät hat keine Anregungsschnittstelle",
+                    messpunkt=messpunkt,
+                    auftrag=befehl.auftrag,
+                )
+            )
+            return
+        try:
+            status = self._probe.starte(
+                geraet,
+                befehl.auftrag,
+                anfrage=befehl.anfrage,
+                messpunkt=messpunkt,
+                amplitude_max_v=self._konf.generator_amplitude_max_v,
+                git_dirty=self._build.git_dirty,
+                haken=self._probe_haken,
+            )
+        except ZeitlimitFehler as fehler:
+            self._probe_haenger(fehler)
+            return
+        self._melde_probe(status)
+
+    def _probe_stopp(self) -> None:
+        """Stoppt die Probe (Stoppweg der Zustandsmaschine); ohne Anregung ohne Wirkung."""
+        if not self._probe.aktiv:
+            return
+        try:
+            status = self._probe.stoppe("Probe-Anregung gestoppt")
+        except ZeitlimitFehler as fehler:
+            self._probe_haenger(fehler)
+            return
+        self._melde_probe(status)
+
+    def _probe_takt(self) -> None:
+        """Fragt eine laufende Probe im Takt ab (Gerätezustand, Generator, Aussteuerung)."""
+        geraet = self._geraet
+        if not self._probe.laeuft or geraet is None or not isinstance(geraet, Anregungssteuerung):
+            return
+        try:
+            status = self._probe.takt(geraet)
+        except ZeitlimitFehler as fehler:
+            self._probe_haenger(fehler)
+            return
+        if status is not None and status.phase != self._probe_letzte_phase:
+            self._melde_probe(status)
+
+    def _probe_haenger(self, fehler: ZeitlimitFehler) -> None:
+        """Hängender Geräteaufruf bei der Probe: Gerät verloren, Alarm, ``GERAET_UNKLAR``."""
+        self._markiere_verloren(haengt=True)
+        text = f"Geräteaufruf '{fehler.methode or 'unbekannt'}' hängt: {fehler.text}"
+        self._melde_probe(self._probe.haenger(text))
+        self._geraet_unklar(None, f"Probe-Anregung: {text}", fehler)
+
+    def _probe_vor_geraetewechsel(self, befehl: str) -> bool:
+        """Stoppt eine aktive Probe vor Trennen bzw. Gerätetausch.
+
+        Returns
+        -------
+        bool
+            ``True``: weitermachen (keine Probe, sauber gestoppt oder Gerät ohnehin verloren);
+            ``False``: Befehl verworfen, weil der Generator nicht als aus bestätigt ist.
+        """
+        if not self._probe.aktiv:
+            return True
+        if self._geraet is None or self._geraet_verloren or self._aufruf_haengt:
+            self._melde_probe(self._probe.haenger("Gerät verloren, Probe nicht mehr stoppbar"))
+            return True
+        try:
+            status = self._probe.stoppe("Probe-Anregung vor dem Trennen gestoppt")
+        except ZeitlimitFehler as fehler:
+            self._probe_haenger(fehler)
+            return True
+        self._melde_probe(status)
+        if self._probe.aktiv:
+            self._verwerfen(
+                befehl,
+                "Der Generator ist nicht als aus bestätigt (Probe-Anregung im Fehlerzustand): "
+                "zuerst probe_stopp erfolgreich ausführen bzw. PSV am Gerät prüfen",
+            )
+            return False
+        return True
+
+    def _probe_notstopp(self) -> None:
+        """Beim Ende des Geräte-Threads: eine aktive Probe stoppen (best effort, nie werfen)."""
+        if not self._probe.aktiv:
+            return
+        try:
+            if self._geraet is None or self._geraet_verloren or self._aufruf_haengt:
+                self._melde_probe(self._probe.haenger("Geräte-Thread endet, Gerät verloren"))
+            else:
+                self._melde_probe(self._probe.stoppe("Probe-Anregung beim Beenden gestoppt"))
+        except ZeitlimitFehler as fehler:
+            self._probe_haenger(fehler)
+        except Exception as fehler:  # Beenden darf nicht scheitern; der Alarm meldet es laut
+            self._probe_alarm(f"Probe-Anregung beim Beenden nicht gestoppt: {fehler!r}")
+
+    def _probe_zuruecksetzen(self) -> None:
+        """Vergisst Einstellungs- und Punktwahl der Probe (Gerätestand ist nicht mehr gültig)."""
+        with self._sperre:
+            self._probe_einstellungen_ok = False
+            self._probe_messpunkt = None
 
     # --- Lesen, .set laden und speichern (PL-090b, M4b) ---------------------------------
 
@@ -1259,6 +1621,8 @@ class Steuerung:
         z = self._zustand
         if z not in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET) or self._aktiv is not None:
             return f"{taetigkeit} nur ohne laufenden Durchgang möglich (Zustand {z.value})"
+        if self._probe.aktiv:
+            return f"{taetigkeit} nicht möglich, solange die Probe-Anregung aktiv ist"
         if self._geraet is None or self._geraet_verloren:
             return "kein verwendbares Gerät (nach GERAET_UNKLAR verloren oder nicht erzeugt)"
         if self._verbindung is None:
@@ -1346,6 +1710,8 @@ class Steuerung:
         if grund is not None or geraet is None:
             self._beende_lesung(self._lesung_abgelehnt(befehl.anfrage, f"{grund}, nichts geladen"))
             return
+        # Erst nach bestandener Ruhe-Prüfung: Einstellungen/Punkte ändern sich (oder sind unklar)
+        self._probe_zuruecksetzen()
         try:
             grund, zustand = self._gestoppt_grund(geraet, ".set laden")
             if grund is not None:
@@ -1397,6 +1763,9 @@ class Steuerung:
             )
         if not lesung.ok:
             hinweise.insert(0, f".set geladen, aber Stand nicht lesbar: {lesung.meldung}")
+        else:
+            with self._sperre:  # geladen und zurückgelesen: Einstellungen für die Probe gesetzt
+                self._probe_einstellungen_ok = True
         # Das Laden gelang: PSV hat die Einstellungen angenommen, also nicht gesperrt (auch wenn
         # der Stand danach nicht lesbar ist).
         self._beende_lesung(replace(lesung, meldung=" ".join(hinweise)), dialog=False)
@@ -1459,6 +1828,10 @@ class Steuerung:
         return None
 
     def _tausche(self, befehl: _Tausch) -> None:
+        if self._zustand in _GERAETEWECHSEL_ZUSTAENDE and (
+            not self._probe_vor_geraetewechsel("geraet_tauschen")
+        ):
+            return
         z = self._zustand
         if z not in (
             DurchgangZustand.BEREIT,
@@ -1499,6 +1872,9 @@ class Steuerung:
             self._geraete_stand = None
             self._einstellungen_gesetzt = None
             self._psv_dialog_offen = None
+            self._probe_einstellungen_ok = False
+            self._probe_messpunkt = None
+            self._probe.neue_verbindung()
             if z is DurchgangZustand.GERAET_UNKLAR or self._geraet_verloren:
                 self._kenntnis = {}  # Zustand der PSV unklar: nichts übernehmen
             # Sonst bleibt das Wissen mit seiner Herkunft erhalten; ob es für das neue
@@ -1517,6 +1893,9 @@ class Steuerung:
     def _verbinden(self) -> None:
         if self._zustand not in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET):
             self._verwerfen("verbinden", f"Zustand {self._zustand.value}")
+            return
+        if self._probe.aktiv:
+            self._verwerfen("verbinden", "Probe-Anregung aktiv; zuerst stoppen")
             return
         if self._geraet is None:
             self._verwerfen("verbinden", "kein Gerät vorhanden")
@@ -1570,6 +1949,7 @@ class Steuerung:
             self._melde("fehler", f"Gerätestand beim Verbinden nicht lesbar: {fehler.text}")
         else:
             geraete_stand = self._geraete_stand_aus(stand, "beim Verbinden")
+        self._probe_zuruecksetzen()
         with self._sperre:
             self._verbindung = info
             self._geraete_stand = geraete_stand
@@ -1590,6 +1970,10 @@ class Steuerung:
         )
 
     def _trennen(self) -> None:
+        if self._zustand in _GERAETEWECHSEL_ZUSTAENDE and (
+            not self._probe_vor_geraetewechsel("trennen")
+        ):
+            return
         z = self._zustand
         if z not in (
             DurchgangZustand.BEREIT,
@@ -1622,6 +2006,8 @@ class Steuerung:
             self._kenntnis = {}  # nach erneutem Verbinden kann PSV anders eingestellt sein
             self._einstellungen_gesetzt = None
             self._psv_dialog_offen = None
+        self._probe_zuruecksetzen()
+        self._probe.neue_verbindung()
         self._melde("verbindung", "Getrennt")
         if z is DurchgangZustand.GERAET_UNKLAR:
             self._verlasse_geraet_unklar()
@@ -1708,6 +2094,10 @@ class Steuerung:
         if self._zustand is not DurchgangZustand.BEREIT:
             self._verwerfen("start", f"Zustand {self._zustand.value}")
             return
+        if self._probe.aktiv:
+            self._verwerfen("start", "Probe-Anregung aktiv: zuerst probe_stopp")
+            return
+        self._probe_zuruecksetzen()  # der Durchgang lädt eigene Einstellungen und Punkte
         if self._verbindung is None:
             self._verwerfen("start", "keine Verbindung zum Gerät")
             return
@@ -2579,6 +2969,7 @@ class Steuerung:
             "fortschritt_quelle": aktiv.fortschritt_quelle,
             "einschraenkungen": einschraenkungen,
             "konfiguration": self._konfig_info,
+            "anregung": self._probe.protokoll(),
         }
         with self._sperre:
             gesetzt = self._einstellungen_gesetzt

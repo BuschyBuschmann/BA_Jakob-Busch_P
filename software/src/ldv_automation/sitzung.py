@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
+from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, EinstellungsLesung
 from ldv_automation.ablauf.fehlerstrategie import Fehlerstrategie
 from ldv_automation.ablauf.geraetestand import (
@@ -49,6 +50,7 @@ from ldv_automation.ablauf.geraetestand import (
     pfad_schluessel,
     uebertragbar,
 )
+from ldv_automation.ablauf.probe import ProbeHaken, ProbeMoeglich, ProbeStatus
 from ldv_automation.ablauf.steuerung import (
     AblaufEreignis,
     AblaufKonfiguration,
@@ -81,6 +83,7 @@ from ldv_automation.protokoll.version import BuildInfo, ermittle_build_info
 from ldv_automation.sperre import Betriebssperre, SperreBelegt, SperrStand, SperrZustand
 
 __all__ = [
+    "AnregungsAuftrag",
     "Betriebsart",
     "DurchgangErgebnis",
     "DurchgangZustand",
@@ -93,6 +96,8 @@ __all__ = [
     "GeraeteFabrik",
     "GeraeteInfo",
     "GeraeteStand",
+    "ProbeMoeglich",
+    "ProbeStatus",
     "Sitzung",
     "SitzungsEreignis",
     "SperrBild",
@@ -298,6 +303,16 @@ class Zustandsbild:
     """Herkunft und Werte der Konfigurationsdatei (K-U5); ``None``, wenn nicht angegeben."""
     sperre: SperrBild | None = None
     """Betriebssperre Skript ↔ Oberfläche (SK-2); ``None``, wenn die Sitzung keine Sperre nutzt."""
+    probe: ProbeStatus = field(default_factory=ProbeStatus)
+    """Status der Probe-Anregung (PL-090 M9, R-092); Aussteuerung live aus dem Takt."""
+    probe_aktiv: bool = False
+    """``True``, solange die Anregung nicht ``AUS`` ist (auch im Fehlerzustand, Fenster offen)."""
+    probe_messpunkt: int | None = None
+    """Gewählter Messpunkt der Probe (1-basiert)."""
+    probe_moeglich: ProbeMoeglich = field(default_factory=lambda: ProbeMoeglich(False))
+    """Ausgrau-Bedingungen der Probe (Button), mit allen Gründen."""
+    probe_befehle_fertig: int = 0
+    """Abgeschlossene Probe-Befehle (Gegenstück zu den Rückgaben von start/stopp)."""
 
     @property
     def verbunden(self) -> bool:
@@ -388,6 +403,11 @@ class Sitzung:
         Sagt je Betriebsart, ob sie die Betriebssperre braucht. Die Sperre schützt die echte PSV;
         Verbindungen zum Simulator nehmen und prüfen sie nicht (Standard: jede Betriebsart; der
         Einstieg übergibt :func:`ldv_automation.zusammenbau.braucht_sperre`).
+    probe_laserpruefung : callable or None
+        Prüft Messpunkt und Laser der Probe-Anregung (PL-090 M9): erhält den gewählten
+        Messpunkt (1-basiert) und liefert ``None`` (erfüllt) oder den Ablehnungsgrund. **Die
+        Laserregeln sind offen:** Ohne diese Prüfung (Standard, auch im Produktivbetrieb) bleibt
+        jede Probe-Anregung gesperrt (fail-closed).
 
     Raises
     ------
@@ -412,6 +432,7 @@ class Sitzung:
         konfiguration_info: Mapping[str, object] | None = None,
         betriebssperre: Betriebssperre | None = None,
         sperre_pflicht: Callable[[Betriebsart], bool] = lambda _art: True,
+        probe_laserpruefung: Callable[[int], str | None] | None = None,
     ) -> None:
         if betriebsart is Betriebsart.MESSEN:
             raise ValueError("Sitzung: MESSEN nur über setze_betriebsart nach Freischaltung")
@@ -448,6 +469,10 @@ class Sitzung:
             konfiguration=konfiguration,
             bei_ereignis=self._bei_ablauf,
             konfiguration_info=konfiguration_info,
+            probe_haken=ProbeHaken(
+                sperre_gehalten=self._probe_sperre_gehalten,
+                punkt_laser_pruefung=probe_laserpruefung,
+            ),
         )
         self._tausche(betriebsart)
 
@@ -593,6 +618,11 @@ class Sitzung:
             warteschlangen_kennung=self._kennung(alle, art),
             konfiguration=self._konfig_info,
             sperre=self._sperr_bild(),
+            probe=stand.probe,
+            probe_aktiv=stand.probe_aktiv,
+            probe_messpunkt=stand.probe_messpunkt,
+            probe_moeglich=stand.probe_moeglich,
+            probe_befehle_fertig=stand.probe_befehle_fertig,
         )
 
     def _start_vorschau(
@@ -832,16 +862,19 @@ class Sitzung:
         nach Prozessende als verwaist, bis ein Mensch sie gezielt aufhebt.
 
         Die Verbindung zum Gerät wird nicht getrennt; vorher :meth:`trenne` aufrufen.
+        Bei aktiver Probe-Anregung wird die Sperre **nicht** freigegeben (fail-closed): erst
+        :meth:`probe_stopp`.
 
         Returns
         -------
         bool
             ``True``, wenn die Sperre frei ist (auch ohne Sperre); ``False``, wenn sie wegen
-            unklaren Gerätezustands gehalten bleibt.
+            unklaren Gerätezustands oder aktiver Probe gehalten bleibt.
         """
         if self._bsperre is None:
             return True
-        if self.steuerung.momentaufnahme().geraet_verloren:
+        stand = self.steuerung.momentaufnahme()
+        if stand.geraet_verloren or stand.probe_aktiv:
             return False
         with self._sperre:
             self._bs_verbinden_offen = False
@@ -1338,6 +1371,67 @@ class Sitzung:
     def einstellungs_ergebnis(self) -> EinstellungsErgebnis | None:
         """Ergebnis der letzten Anfrage :meth:`setze_geraete_einstellungen` (``None``: keine)."""
         return self.steuerung.momentaufnahme().einstellungen_ergebnis
+
+    # --- Probe-Anregung (PL-090 M9, R-092, ADR-035) -----------------------------------------
+
+    def _probe_sperre_gehalten(self) -> bool:
+        """Betriebssperre für die Anregung: gehalten, bzw. für den Simulator nicht nötig."""
+        if not self._sperre_pflicht(self.betriebsart):  # Simulator: kein Wettbewerb um die PSV
+            return True
+        sperre = self._bsperre
+        return sperre is not None and sperre.haelt
+
+    def setze_probe_messpunkt(self, nummer: int | None) -> None:
+        """Wählt den Messpunkt der Probe (nur Auswahl der Software, kein Gerätezugriff).
+
+        Raises
+        ------
+        ValueError
+            Siehe :meth:`Steuerung.setze_probe_messpunkt`.
+        """
+        self.steuerung.setze_probe_messpunkt(nummer)
+
+    def probe_moeglich(self) -> ProbeMoeglich:
+        """Ausgrau-Bedingungen der Probe (Button): ``moeglich`` und alle Gründe."""
+        return self.steuerung.probe_moeglich()
+
+    def probe_start(self, auftrag: AnregungsAuftrag) -> int:
+        """Befehl: Probe-Anregung starten (nur über die Zustandsmaschine, alle Sperren).
+
+        Ob der Start gesperrt ist (Amplitudengrenze, ``git_dirty``, Betriebssperre, Messpunkt,
+        Laser, Einstellungen), steht danach in :attr:`Zustandsbild.probe` (Phase ``gesperrt``,
+        ``code``, ``meldung``); es geschieht dann nichts am Gerät.
+
+        Returns
+        -------
+        int
+            Nummer des Befehls (abgeschlossen bei ``probe_befehle_fertig >= Nummer``).
+
+        Raises
+        ------
+        ValueError
+            Bei laufendem Durchgang oder ohne Verbindung.
+        """
+        self._pruefe_ruhe("Probe-Anregung")
+        if not self.zustandsbild().verbunden:
+            raise ValueError("Probe-Anregung: nicht mit dem Gerät verbunden")
+        return self.steuerung.probe_start(auftrag)
+
+    def probe_stopp(self) -> int:
+        """Befehl: Probe-Anregung stoppen (Stoppweg; ohne Anregung ohne Wirkung).
+
+        Wirkt in jedem Zustand (auch ``GERAET_UNKLAR``), damit der Stopp nie am Zustand scheitert.
+
+        Returns
+        -------
+        int
+            Nummer des Befehls.
+        """
+        return self.steuerung.probe_stopp()
+
+    def probe_status(self) -> ProbeStatus:
+        """Aktueller Status der Probe-Anregung."""
+        return self.steuerung.momentaufnahme().probe
 
     # --- Zurücklesen, .set laden und speichern, Dialogstatus (PL-090b, M4b) -----------------
 

@@ -47,7 +47,7 @@ def test_a1_trockenlauf_ohne_set_laeuft_durch_und_laedt_nichts(tmp_path: Path) -
     }
     ist = p["einstellungen_ist"]
     assert isinstance(ist, dict) and isinstance(ist.get("gruppen"), dict)  # Ist-Stand vollständig
-    assert p["schema_version"] == 3
+    assert p["schema_version"] == 4
     json.dumps(p, allow_nan=False)
 
 

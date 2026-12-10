@@ -121,6 +121,7 @@ class MessrechnerKonfig:
             stop_frist_s=self.stop_frist_s,
             aufruf_grenze_s=self.aufruf_grenze_s,
             abgleich=self.abgleich,
+            generator_amplitude_max_v=self.generator_amplitude_max_v,
         )
 
     def protokoll_info(self) -> dict[str, object]:

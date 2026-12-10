@@ -67,6 +67,7 @@ from ldv_automation.geraet.schnittstelle import (
     Abgleich3D,
     AbgleichStand,
     AbweichungFehler,
+    AussteuerungsLesung,
     EinstellungenGesperrtFehler,
     EinstellungsFehler,
     EinstellungsStand,
@@ -387,6 +388,10 @@ class SimulatorKonfiguration:
         Schaltet ``Stop`` der Dauermessung den Generator ab? Am Gerät unbekannt (O15 5.2,
         Frage 1); Standard ``False`` (vorsichtig: Die Ausgabe bleibt an, bis ``GeneratorsOn =
         False`` geschrieben ist).
+    aussteuerung_prozent : tuple of float
+        Pegel je Kanal in Prozent, den :meth:`Simulator.lies_aussteuerung` während der Ausgabe
+        meldet (**Platzhalter**; ohne laufende Ausgabe 0). Negative oder nicht endliche Werte sind
+        ungültig.
     """
 
     psv_laeuft: bool = True
@@ -435,8 +440,11 @@ class SimulatorKonfiguration:
     vortrigger_moeglich: bool = True
     auto_nachmessen_moeglich: bool = True
     stop_schaltet_generator_ab: bool = False
+    aussteuerung_prozent: tuple[float, ...] = (35.0, 20.0, 20.0)
 
     def __post_init__(self) -> None:
+        if any(not math.isfinite(p) or p < 0 for p in self.aussteuerung_prozent):
+            raise ValueError("aussteuerung_prozent: nur endliche Werte >= 0 erlaubt")
         if self.kanal_anzahl < 1:
             raise ValueError("SimulatorKonfiguration: kanal_anzahl muss >= 1 sein")
         if not self.messbereiche or not self.trackingfilter:
@@ -1486,6 +1494,13 @@ class Simulator:
             assert isinstance(e, AbgleichNichtLesbar)
             raise GeraeteFehler(e.text, methode="lies_abgleich")
         return self._abgleich
+
+    def lies_aussteuerung(self) -> AussteuerungsLesung:
+        """Liest die Aussteuerung (``GetSignalAmplitudes``): Platzhalterpegel nur bei Ausgabe."""
+        self._pruefe_anregung("lies_aussteuerung")
+        laeuft = self._dauer and self._modell.werte.get("generator.signalausgabe_ein") is True
+        pegel = self.konfiguration.aussteuerung_prozent
+        return AussteuerungsLesung(pegel_prozent=tuple(float(p) if laeuft else 0.0 for p in pegel))
 
     def speichere_einstellungen(self, pfad: str) -> None:
         """Legt eine Platzhalter-Einstellungsdatei an (nie überschreiben)."""
