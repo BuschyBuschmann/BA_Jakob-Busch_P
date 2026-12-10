@@ -394,7 +394,7 @@ class DurchgangBericht:
     vollstaendig: bool
 
     def lese_messprotokolle(self) -> list[dict[str, object]]:
-        """Liest die Messprotokolle (Schema 2 und 3, :func:`lese_messprotokoll`)."""
+        """Liest die Messprotokolle (Schema 2, 3 und 4, :func:`lese_messprotokoll`)."""
         return [lese_messprotokoll(p) for p in self.messprotokolle]
 
 

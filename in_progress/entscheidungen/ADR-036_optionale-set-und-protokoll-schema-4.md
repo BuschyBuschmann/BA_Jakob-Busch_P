@@ -30,3 +30,6 @@ Ohne .set-Datei muss der Ausgangszustand dokumentiert werden, damit eine Messung
 - Paket M4 setzt die Skriptparameter für alle Reiter um.
 - Alte Protokolle (Schema 3) werden weiter gelesen.
 - Die Matrix-Einträge R-090 bis R-092 bleiben bis zur Umsetzung auf „offen“.
+
+## Nachtrag 2026-12-10 (Nutzerentscheidung, Paket K-A3)
+Eine per Steuerung bzw. Oberfläche geladene .set und eine spätere Messung ohne eigene .set: `einstellungsdatei` bleibt unverändert (`null`, Quelle `neu`, keine Schemaänderung). Der Hinweis in `einstellungen.hinweis` nennt zusätzlich Pfad und SHA-256 (vor dem Laden berechnet) der zuletzt geladenen .set. Wurden danach Einstellungen gesetzt, lautet er „.set geladen, danach Einstellungen geändert“. Nach Ladefehler, Verbinden, Trennen, Gerätetausch oder einer Messung mit eigener .set bzw. Parametern entfällt der Hinweis.

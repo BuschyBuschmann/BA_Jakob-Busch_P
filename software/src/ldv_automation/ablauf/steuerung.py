@@ -157,6 +157,26 @@ EINSTELLUNGEN_HINWEIS_OHNE_SET = (
     "Messpunkte und Abgleich stammen aus dem PSV-Stand, nicht aus einer .set."
 )
 
+
+@dataclass(frozen=True)
+class _GeladeneSet:
+    """Zuletzt per ``lade_set`` geladene .set (Pfad, SHA-256 vor dem Laden) und ihr Stand."""
+
+    pfad: str
+    sha256: str | None
+    veraendert: bool = False
+
+    def hinweis(self) -> str:
+        """Protokollhinweis ohne Schemaänderung (ADR-036, Nachtrag 2026-12-10)."""
+        hash_text = self.sha256 if self.sha256 is not None else "nicht bestimmbar"
+        if self.veraendert:
+            return (
+                f".set geladen, danach Einstellungen geändert (zuletzt geladen: {self.pfad}, "
+                f"sha256 {hash_text})."
+            )
+        return f"Zuletzt per Steuerung geladene .set: {self.pfad}, sha256 {hash_text}."
+
+
 QUELLE_EINSTELLUNGEN_SET = "set"
 """Wert von ``einstellungsdatei.quelle`` im Messprotokoll: Einstellungen aus einer .set."""
 
@@ -634,6 +654,7 @@ class Steuerung:
         self._einstellungen_anfrage = 0
         self._einstellungen_ergebnis: EinstellungsErgebnis | None = None
         self._einstellungen_gesetzt: dict[str, object] | None = None
+        self._geladene_set: _GeladeneSet | None = None  # per lade_set geladen (K-A3, ADR-036)
         self._einstellungen_lesung: EinstellungsLesung | None = None
         self._psv_dialog_offen: bool | None = None
         self._geraet_nr = 0
@@ -1462,6 +1483,8 @@ class Steuerung:
             self._einstellungen_ergebnis = ergebnis
             if ergebnis.status != "abgelehnt":
                 self._einstellungen_gesetzt = daten  # kommt in die folgenden Messprotokolle
+                if self._geladene_set is not None:
+                    self._geladene_set = replace(self._geladene_set, veraendert=True)
                 # Nur ein vollständig gesetztes und zurückgelesenes Soll gilt für die Probe.
                 self._probe_einstellungen_ok = ergebnis.status == "gesetzt"
             if ergebnis.gesperrt:
@@ -1699,6 +1722,13 @@ class Steuerung:
         except ZeitlimitFehler as fehler:
             self._lesung_haengt(befehl.anfrage, fehler)
             return
+        try:
+            self._lies_geraete_stand_neu(
+                geraet, "nach Zurücklesen", lesbar=lesung.ok, grund=lesung.meldung or ""
+            )
+        except ZeitlimitFehler as fehler:
+            self._lesung_haengt(befehl.anfrage, fehler)
+            return
         # Nutzerentscheid 2026-12-09 (K-M4b-1): erfolgreiches Lesen lässt den Status unverändert
         dialog = True if self._lesung_gesperrt(lesung) else None
         self._beende_lesung(lesung, dialog=dialog)
@@ -1721,6 +1751,12 @@ class Steuerung:
                 )
                 return
             ladefehler: GeraeteFehler | None = None
+            with self._sperre:  # Teilzustand oder neuer Stand: die frühere .set gilt nicht mehr
+                self._geladene_set = None
+            try:
+                sha = sha256_datei(Path(befehl.pfad))
+            except OSError:
+                sha = None
             try:
                 self._aufruf("lade_einstellungen", lambda: geraet.lade_einstellungen(befehl.pfad))
             except ZeitlimitFehler:
@@ -1734,8 +1770,17 @@ class Steuerung:
                 return
             except GeraeteFehler as fehler:
                 ladefehler = fehler
+            if ladefehler is None:
+                with self._sperre:
+                    self._geladene_set = _GeladeneSet(pfad=str(befehl.pfad), sha256=sha)
             lesung = lies_einstellungen(
                 geraet, aufruf=self._aufruf, jetzt=self._uhr.jetzt, anfrage=befehl.anfrage
+            )
+            # Immer (auch nach einem Ladefehler: Teilzustand; auch bei unlesbarem Stand: dann
+            # unbekannt, fail-closed): der Stand „beim Verbinden“ gilt nach dem Laden nicht mehr.
+            wann = "nach Laden" if ladefehler is None else "nach fehlgeschlagenem Laden"
+            self._lies_geraete_stand_neu(
+                geraet, f"{wann} von {befehl.pfad}", lesbar=lesung.ok, grund=lesung.meldung or ""
             )
         except ZeitlimitFehler as fehler:
             self._lesung_haengt(befehl.anfrage, fehler)
@@ -1769,6 +1814,43 @@ class Steuerung:
         # Das Laden gelang: PSV hat die Einstellungen angenommen, also nicht gesperrt (auch wenn
         # der Stand danach nicht lesbar ist).
         self._beende_lesung(replace(lesung, meldung=" ".join(hinweise)), dialog=False)
+
+    def _lies_geraete_stand_neu(
+        self, geraet: Messgeraet, quelle: str, *, lesbar: bool = True, grund: str = ""
+    ) -> None:
+        """Liest Messpunktzahl und Generator nach Laden oder Zurücklesen neu (lesend).
+
+        Laden und Zurücklesen betreffen Messpunkte und Generatoreinstellung in PSV; ohne
+        diese Aktualisierung blieben Punktauswahl und Amplitude der Probe-Anregung auf dem
+        Stand „beim Verbinden“ (A3-Befund F1). Nicht lesbar (``lesbar=False`` oder Lesefehler):
+        Stand unbekannt (fail-closed, kein Punkt wählbar, keine Amplitude).
+
+        Raises
+        ------
+        ZeitlimitFehler
+            Wenn der Aufruf hängt (nie verschluckt).
+        """
+        fehler_text = None if lesbar else f"Stand nicht lesbar: {grund}"
+        stand = None
+        if lesbar:
+            try:
+                stand = self._aufruf("lies_einstellungsstand", geraet.lies_einstellungsstand)
+            except ZeitlimitFehler:
+                raise
+            except GeraeteFehler as fehler:
+                fehler_text = fehler.text
+        if stand is not None:
+            neu = self._geraete_stand_aus(stand, quelle)
+        else:
+            neu = GeraeteStand(
+                messpunkte=None,
+                generator=UNBEKANNTER_GENERATOR,
+                quelle=quelle,
+                zeit=self._uhr.jetzt(),
+                fehler=fehler_text,
+            )
+        with self._sperre:
+            self._geraete_stand = neu
 
     def _speichere_set(self, befehl: _SpeichereSet) -> None:
         """Speichert den PSV-Stand als ``.set``; das Ergebnis geht an das Future."""
@@ -1871,6 +1953,7 @@ class Steuerung:
             self._verbindung = None
             self._geraete_stand = None
             self._einstellungen_gesetzt = None
+            self._geladene_set = None
             self._psv_dialog_offen = None
             self._probe_einstellungen_ok = False
             self._probe_messpunkt = None
@@ -2005,6 +2088,7 @@ class Steuerung:
             self._geraete_stand = None
             self._kenntnis = {}  # nach erneutem Verbinden kann PSV anders eingestellt sein
             self._einstellungen_gesetzt = None
+            self._geladene_set = None
             self._psv_dialog_offen = None
         self._probe_zuruecksetzen()
         self._probe.neue_verbindung()
@@ -2305,6 +2389,9 @@ class Steuerung:
                     None,
                 )
                 return
+            if m.einstellungsdatei is not None or m.parameter:
+                with self._sperre:  # die Messung ersetzt bzw. ändert den PSV-Stand
+                    self._geladene_set = None
             if m.einstellungsdatei is not None:
                 datei = m.einstellungsdatei
                 self._aufruf("lade_einstellungen", lambda: self.geraet.lade_einstellungen(datei))
@@ -2973,12 +3060,13 @@ class Steuerung:
         }
         with self._sperre:
             gesetzt = self._einstellungen_gesetzt
+            geladen = self._geladene_set
         if m.einstellungsdatei is None:
             # R-091: Hinweis gilt immer, auch wenn setze_einstellungen nie lief (angewendet None).
-            daten["einstellungen"] = {
-                "angewendet": gesetzt,
-                "hinweis": EINSTELLUNGEN_HINWEIS_OHNE_SET,
-            }
+            hinweis = EINSTELLUNGEN_HINWEIS_OHNE_SET
+            if geladen is not None:  # ADR-036 Nachtrag 2026-12-10: zuletzt per Steuerung geladen
+                hinweis += " " + geladen.hinweis()
+            daten["einstellungen"] = {"angewendet": gesetzt, "hinweis": hinweis}
         elif gesetzt is not None:  # optionales Feld, Schema bleibt 3 (alte Protokolle ohne es)
             daten["einstellungen"] = {"angewendet": gesetzt, "hinweis": EINSTELLUNGEN_HINWEIS}
         try:
