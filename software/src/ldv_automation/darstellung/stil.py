@@ -20,6 +20,7 @@ __all__ = [
     "DIVERGIEREND_FARBEN_BUNT",
     "LINIENARTEN",
     "STANDARD_RC_SCHLUESSEL",
+    "STANDARD_RC_SCHLUESSEL_2D",
     "THESIS_STIL",
     "ZYKLISCHE_SKALA",
     "Plotstil",
@@ -81,6 +82,52 @@ selbst setzt (gemessen am PNG-/PDF-Hash des Standbilds mit abweichendem Wert je 
 Gitter, Wände, Achsenlinien, Ticks, Schriftgewicht, Hinting, Antialiasing, Speicherfläche). Der
 Animations-Kontext (:meth:`Plotstil.text_rc`) setzt sie auf den Matplotlib-Standard, damit eine
 fremde ``matplotlibrc`` des Rechners Bildschirm und Standbild nicht verändert."""
+
+STANDARD_RC_SCHLUESSEL_2D: tuple[str, ...] = (
+    "axes.axisbelow",
+    "axes.grid",
+    "axes.labelpad",
+    "axes.labelweight",
+    "axes.spines.bottom",
+    "axes.spines.left",
+    "axes.spines.right",
+    "axes.spines.top",
+    "axes.titlepad",
+    "axes.titleweight",
+    "axes.xmargin",
+    "axes.ymargin",
+    "font.weight",
+    "grid.alpha",
+    "grid.linestyle",
+    "grid.linewidth",
+    "legend.frameon",
+    "legend.framealpha",
+    "lines.antialiased",
+    "patch.antialiased",
+    "patch.linewidth",
+    "text.antialiased",
+    "text.hinting",
+    "xtick.direction",
+    "xtick.major.pad",
+    "xtick.major.size",
+    "xtick.major.width",
+    "xtick.minor.size",
+    "xtick.minor.visible",
+    "xtick.top",
+    "ytick.direction",
+    "ytick.major.pad",
+    "ytick.major.size",
+    "ytick.major.width",
+    "ytick.minor.size",
+    "ytick.minor.visible",
+    "ytick.right",
+)
+"""``rcParams``-Schlüssel, die das Bild der 2D-Ansichten (1, 3, 4, 5) ändern, obwohl die
+Zeichnung sie nicht selbst setzt (Paket A7: gemessen am PNG-Hash mit abweichendem Wert je
+Schlüssel: Gitterstil, Ticks, Schriftgewicht, Hinting, Antialiasing, Spines, Legende). Dazu
+einige verwandte Schlüssel ohne gemessene Wirkung (Gitterbreite, Ränder, Titel), damit die
+Liste je Gruppe vollständig ist. :meth:`Plotstil.rc` setzt sie auf den Matplotlib-Standard;
+``grid.color`` und die Farben kommen weiter aus dem Stil."""
 
 _STANDARD: dict[Any, Any] = dict(rcParamsDefault)
 """Matplotlib-Standard der ``rcParams`` (unveränderliche Kopie beim Import)."""
@@ -215,6 +262,7 @@ class Plotstil:
     def rc(self) -> dict[Any, Any]:
         """``rcParams``-Wörterbuch für ``matplotlib.rc_context`` (kein globaler Zustand)."""
         return {
+            **{k: _STANDARD[k] for k in STANDARD_RC_SCHLUESSEL_2D},
             **self.schrift_rc(),
             "font.size": self.schrift_pt,
             "axes.labelsize": self.schrift_pt,

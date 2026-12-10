@@ -115,12 +115,29 @@ class AbgleichPruefung:
     befunde: tuple[str, ...] = ()
 
 
+def _komma(text: str) -> str:
+    """Dezimalkomma in Meldungstexten (KONVENTIONEN: Fließtext mit Dezimalkomma)."""
+    return text.replace(".", ",")
+
+
 def _mm(wert_m: float) -> str:
-    return f"{wert_m * 1e3:.4g} mm ({wert_m:.6g} m)"
+    return _komma(f"{wert_m * 1e3:.4g} mm ({wert_m:.6g} m)")
 
 
 def _winkel(wert_rad: float) -> str:
-    return f"{math.degrees(wert_rad):.4g} Grad ({wert_rad * 1e3:.4g} mrad)"
+    return _komma(f"{math.degrees(wert_rad):.4g} Grad ({wert_rad * 1e3:.4g} mrad)")
+
+
+def ergebnis_text(ergebnis: PruefErgebnis) -> str:
+    """Lesbares Ergebnis für Meldungstexte („nicht bestanden“ statt ``nicht_bestanden``).
+
+    Der Protokollwert (``PruefErgebnis.value``) bleibt unverändert.
+    """
+    return (
+        ergebnis.value.replace("_", " ")
+        .replace("pruefbar", "prüfbar")
+        .replace("geprueft", "geprüft")
+    )
 
 
 class _Sammler:

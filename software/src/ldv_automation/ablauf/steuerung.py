@@ -42,6 +42,7 @@ from ldv_automation.ablauf.abgleich import (
     AbgleichRegel,
     PruefErgebnis,
     abgleich_hinweise,
+    ergebnis_text,
     pruefe_abgleich,
     pruefung_nicht_ausgefuehrt_zu_dict,
     pruefung_zu_dict,
@@ -85,6 +86,7 @@ from ldv_automation.domaene.eintraege import (
     MessungZustand,
     Pausenpunkt,
     PausenpunktZustand,
+    wiederholung_text,
 )
 from ldv_automation.domaene.parameter import KATALOG, REL_TOL_ZURUECKLESEN, ParameterWert
 from ldv_automation.domaene.warteschlange import Warteschlange
@@ -131,6 +133,12 @@ from ldv_automation.protokoll.messprotokoll import (
 from ldv_automation.protokoll.version import BuildInfo
 
 _T = TypeVar("_T")
+
+
+def _wdh(versuch: int) -> str:
+    """Anhang „ (Wiederholung k)“ für Meldungstexte; leer beim ersten Lauf."""
+    return f" ({wiederholung_text(versuch)})" if versuch > 1 else ""
+
 
 ERWARTETER_MODUS = "Fft"
 """Erfassungsmodus, den der Prototyp nach dem Laden erwartet (Plan P2, M5)."""
@@ -563,7 +571,7 @@ def _hinweis(eintrag: Messung | Pausenpunkt) -> str | None:
         return None
     if isinstance(eintrag, Messung) and eintrag.versuch > 1:
         return (
-            f"Wiederholung (Versuch {eintrag.versuch}) nicht gestartet; "
+            f"{wiederholung_text(eintrag.versuch)} nicht gestartet; "
             "frühere Versuche siehe Messprotokolle"
         )
     return "nicht gestartet"
@@ -2328,7 +2336,7 @@ class Steuerung:
             return
         self._melde(
             "eintrag_zustand",
-            f"Messung gestartet: {eintrag.name} (Versuch {eintrag.versuch})",
+            f"Messung gestartet: {eintrag.name}{_wdh(eintrag.versuch)}",
             eintrag_id=str(eintrag.id),
             von="wartend",
             nach=eintrag.zustand.value,
@@ -2573,11 +2581,11 @@ class Steuerung:
         self._letzter_abgleich_hinweis = text
         if pruefung.ergebnis not in (PruefErgebnis.NICHT_BESTANDEN, PruefErgebnis.NICHT_PRUEFBAR):
             return False
-        meldung = f"Abgleich {pruefung.ergebnis.value}: " + "; ".join(pruefung.befunde)
+        meldung = f"Abgleich {ergebnis_text(pruefung.ergebnis)}: " + "; ".join(pruefung.befunde)
         if regel.modus is AbgleichModus.WARNEN:
             self._melde(
                 "abgleich_warnung",
-                f"Messung '{m.name}' (Versuch {m.versuch}): {meldung}",
+                f"Messung '{m.name}'{_wdh(m.versuch)}: {meldung}",
                 eintrag_id=str(m.id),
             )
             return False
@@ -2918,7 +2926,7 @@ class Steuerung:
             )
         self._melde(
             "fehler",
-            f"Messung '{m.name}' (Versuch {m.versuch}): {text}",
+            f"Messung '{m.name}'{_wdh(m.versuch)}: {text}",
             eintrag_id=str(m.id),
             art_fehler=art.value,
             reaktion=reaktion.value,

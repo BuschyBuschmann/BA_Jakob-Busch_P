@@ -176,6 +176,15 @@ class Messung:
         )
 
 
+def wiederholung_text(versuch: int) -> str:
+    """„Wiederholung k“ für ``versuch`` > 1 (k = versuch - 1), sonst leer.
+
+    Der Zähler ``versuch`` zählt jeden Lauf einer Messung mit; ab dem zweiten heißt er in
+    Anzeige und Meldungen „Wiederholung“ (Dateisuffix ``_v<versuch>`` bleibt, nie überschreiben).
+    """
+    return f"Wiederholung {versuch - 1}" if versuch > 1 else ""
+
+
 @dataclass(frozen=True, kw_only=True)
 class Pausenpunkt:
     """Pausenpunkt: Der Durchgang hält hier an, bis der Nutzer bestätigt (R-017).

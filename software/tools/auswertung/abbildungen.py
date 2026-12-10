@@ -93,7 +93,14 @@ def fusszeile(meta: dict[str, Any]) -> str:
     git_hash = software.get("git_hash") or "ohne Git-Hash"
     git_hash = f"{git_hash[:10]}+Änderungen" if software.get("git_dirty") else git_hash[:10]
     quelle = (herkunft.get("messdatei_sha256") or "unbekannt")[:12]
-    offen = [a["nr"] for a in meta.get("annahmen", []) if a.get("status") == "Annahme"]
+    # Bestätigungsregel (KONVENTIONEN 2026-11-19): nur Status ab „bestätigt“ gilt als bestätigt.
+    # Absichtlich gleich ``auswertung.annahmen.ist_status_bestaetigt`` (dieses Werkzeug
+    # importiert nichts aus dem Paket); ein Test vergleicht beide Regeln.
+    offen = [
+        a["nr"]
+        for a in meta.get("annahmen", [])
+        if not str(a.get("status", "")).strip().casefold().startswith("bestätigt")
+    ]
     offen_text = ", ".join(dict.fromkeys(offen)) or "keine"
     return (
         f"{SKRIPT} · Software {git_hash} · Messdatei SHA-256 {quelle}…\n"

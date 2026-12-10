@@ -19,7 +19,7 @@ from typing import Any, Literal
 import numpy as np
 import numpy.typing as npt
 
-from .annahmen import Annahmen, Schwellen
+from .annahmen import Annahmen, Schwellen, ist_status_bestaetigt
 from .daten import BoolArray, ComplexArray, FloatArray, Messdaten, zaehle_negative
 from .frf import FrfErgebnis
 from .spitzen import kandidaten
@@ -410,7 +410,7 @@ def p10_punktstatus(annahmen: Annahmen, anzahl_punkte: int) -> Pruefergebnis:
         status: Status = "hinweis"
     else:
         grund = f"alle {anzahl_punkte} Punkte gültig (M6: {status_m6})"
-        status = "hinweis" if status_m6 == "Annahme" else "ok"
+        status = "ok" if ist_status_bestaetigt(status_m6) else "hinweis"
     return Pruefergebnis(
         id="P-10", titel="Punktstatus", status=status, wert=float(ungueltig), grund=grund
     )

@@ -77,6 +77,7 @@ def test_nur_kopf_ergibt_standardwerte_und_werte_werden_uebernommen(tmp_path: Pa
         "abgleich_winkel_max_rad": None,
         "abgleich_2d_pruefen": False,
         "generator_amplitude_max_v": None,
+        "einstellungen_sichern": True,
     }
 
 
@@ -333,3 +334,14 @@ def test_generator_amplitude_max_v_nicht_endlich(tmp_path: Path, zahl: str) -> N
     )
     with pytest.raises(KonfigFehler, match="generator_amplitude_max_v"):
         lade_konfig(pfad)
+
+
+def test_ablauf_konfiguration_sichert_einstellungen_standardmaessig_als_nachweis() -> None:
+    """Befund 3a: Über die Oberfläche entstand kein Nachweis-.set (Schalter nie gesetzt)."""
+    assert STANDARD.ablauf_konfiguration().einstellungen_sichern is True
+    aus = pruefe_konfig({**KOPF, "einstellungen_sichern": False})
+    assert aus.einstellungen_sichern is False
+    assert aus.ablauf_konfiguration().einstellungen_sichern is False
+    assert pruefe_konfig(KOPF).einstellungen_sichern is True
+    with pytest.raises(KonfigFehler):
+        pruefe_konfig({**KOPF, "einstellungen_sichern": "ja"})

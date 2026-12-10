@@ -17,6 +17,7 @@ from ldv_automation.ablauf.abgleich import (
     AbgleichRegel,
     PruefErgebnis,
     abgleich_hinweise,
+    ergebnis_text,
     pruefe_abgleich,
     pruefung_nicht_ausgefuehrt_zu_dict,
     pruefung_zu_dict,
@@ -223,8 +224,8 @@ def test_befundtexte_nennen_lesbare_einheiten() -> None:
         _regel(qualitaet_max_m=0.002, winkel_max_rad=math.radians(1.0)),
     )
     text = " | ".join(p.befunde)
-    assert "3 mm (0.003 m) über Grenze 2 mm (0.002 m)" in text
-    assert "2 Grad (34.91 mrad) über Grenze 1 Grad (17.45 mrad)" in text
+    assert "3 mm (0,003 m) über Grenze 2 mm (0,002 m)" in text
+    assert "2 Grad (34,91 mrad) über Grenze 1 Grad (17,45 mrad)" in text
 
 
 @pytest.mark.parametrize(
@@ -282,3 +283,12 @@ def test_pruefung_zu_dict() -> None:
             "kein 2D-Abgleich vorhanden (Count = 0)",
         ],
     }
+
+
+def test_ergebnis_text_ohne_unterstrich_mit_umlaut() -> None:
+    """Meldungstexte: „nicht bestanden“, „nicht prüfbar“; Protokollwerte bleiben unverändert."""
+    assert ergebnis_text(PruefErgebnis.NICHT_BESTANDEN) == "nicht bestanden"
+    assert ergebnis_text(PruefErgebnis.NICHT_PRUEFBAR) == "nicht prüfbar"
+    assert ergebnis_text(PruefErgebnis.NICHT_GEPRUEFT) == "nicht geprüft"
+    assert ergebnis_text(PruefErgebnis.BESTANDEN) == "bestanden"
+    assert PruefErgebnis.NICHT_BESTANDEN.value == "nicht_bestanden"

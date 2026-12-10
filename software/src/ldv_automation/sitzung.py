@@ -313,6 +313,8 @@ class Zustandsbild:
     """Ausgrau-Bedingungen der Probe (Button), mit allen Gründen."""
     probe_befehle_fertig: int = 0
     """Abgeschlossene Probe-Befehle (Gegenstück zu den Rückgaben von start/stopp)."""
+    abgleich_warnung: str | None = None
+    """Letzte Abgleich-Warnung (R-003b, Modus „warnen“) des laufenden Durchgangs; sonst ``None``."""
 
     @property
     def verbunden(self) -> bool:
@@ -447,6 +449,7 @@ class Sitzung:
         )
         self._warnung_s = aufruf_warnung_s
         self._sperre = threading.RLock()
+        self._abgleich_warnung: str | None = None
         self._revision = 0
         self._ereignisse: queue.Queue[SitzungsEreignis] = queue.Queue()
         self._waechter_gemeldet = False
@@ -618,6 +621,7 @@ class Sitzung:
             warteschlangen_kennung=self._kennung(alle, art),
             konfiguration=self._konfig_info,
             sperre=self._sperr_bild(),
+            abgleich_warnung=self._abgleich_warnung,
             probe=stand.probe,
             probe_aktiv=stand.probe_aktiv,
             probe_messpunkt=stand.probe_messpunkt,
@@ -750,6 +754,11 @@ class Sitzung:
 
     def _bei_ablauf(self, ereignis: AblaufEreignis) -> None:
         self._pflege_sperre(ereignis.art)
+        if ereignis.art in ("abgleich_warnung", "durchgang_start"):
+            with self._sperre:  # Warnung gilt für den laufenden Durchgang (R-003b, A7)
+                self._abgleich_warnung = (
+                    ereignis.text if ereignis.art == "abgleich_warnung" else None
+                )
         self._neues_ereignis(ereignis.art, ereignis.text, ereignis.daten)
 
     # --- Betriebssperre Skript <-> Oberfläche (SK-2) -------------------------------------

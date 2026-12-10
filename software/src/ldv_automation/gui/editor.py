@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from ldv_automation.domaene import KATALOG, Parameterkatalog, ParameterSpec, ParameterWert
+from ldv_automation.domaene.eintraege import wiederholung_text
 from ldv_automation.domaene.parameter import REL_TOL_ZURUECKLESEN, ist_stufe
 from ldv_automation.gui import tokens as t
 from ldv_automation.gui.anzeige import (
@@ -671,7 +672,10 @@ class Editor(QFrame):
     def _detailtext(e: EintragBild) -> str:
         zeilen = [f"Status: {zeilenstatus(e).text}"]
         if e.versuch is not None:
-            zeilen.append(f"Versuch: {e.versuch}")
+            zeilen.append(
+                f"Lauf: {e.versuch}"
+                + (f" ({wiederholung_text(e.versuch)})" if e.versuch > 1 else "")
+            )
         if e.zeit_start is not None:
             zeilen.append(f"Start: {e.zeit_start:%Y-%m-%d %H:%M:%S}")
         if e.zeit_ende is not None:

@@ -97,6 +97,9 @@ class MessrechnerKonfig:
     generator_amplitude_max_v : float or None
         Grenze der eingestellten Generatoramplitude in V (``generator.amplitude_max_v``);
         ``None`` (Standard, O16 offen): Anregung gesperrt.
+    einstellungen_sichern : bool
+        ``True`` (Standard): je Messung wird die Einstellung als ``.einstellungen.set``
+        gesichert (Nachweis, R-020; Paket A7). Eigener Schlüssel ``einstellungen_sichern``.
     pfad : str or None
         Absoluter Pfad der Datei; ``None`` bei Standardwerten.
     sha256 : str or None
@@ -111,6 +114,7 @@ class MessrechnerKonfig:
     standard_zeitlimit_s: float = 600.0
     abgleich: AbgleichRegel = field(default_factory=AbgleichRegel)
     generator_amplitude_max_v: float | None = None
+    einstellungen_sichern: bool = True
     pfad: str | None = None
     sha256: str | None = None
 
@@ -122,6 +126,7 @@ class MessrechnerKonfig:
             aufruf_grenze_s=self.aufruf_grenze_s,
             abgleich=self.abgleich,
             generator_amplitude_max_v=self.generator_amplitude_max_v,
+            einstellungen_sichern=self.einstellungen_sichern,
         )
 
     def protokoll_info(self) -> dict[str, object]:
@@ -142,6 +147,7 @@ class MessrechnerKonfig:
                 "abgleich_winkel_max_rad": self.abgleich.winkel_max_rad,
                 "abgleich_2d_pruefen": self.abgleich.pruefe_2d,
                 "generator_amplitude_max_v": self.generator_amplitude_max_v,
+                "einstellungen_sichern": self.einstellungen_sichern,
             },
         }
 
@@ -165,6 +171,7 @@ _ERLAUBT = frozenset(
         "validator_rueckfall_direkt",
         "lademaske",
         "generator_amplitude_max_v",
+        "einstellungen_sichern",
         *BEREICHE,
         *ABGLEICH_SCHLUESSEL,
     }
@@ -263,6 +270,9 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
     rueckfall = daten.get("validator_rueckfall_direkt", False)
     if not isinstance(rueckfall, bool):
         raise KonfigFehler(f"$.validator_rueckfall_direkt: true/false erwartet, {rueckfall!r}")
+    sichern = daten.get("einstellungen_sichern", True)
+    if not isinstance(sichern, bool):
+        raise KonfigFehler(f"$.einstellungen_sichern: true/false erwartet, {sichern!r}")
     grenze = _zahl(daten, "aufruf_grenze_s", STANDARD.aufruf_grenze_s)
     warnung = _zahl(daten, "aufruf_warnung_s", STANDARD.aufruf_warnung_s)
     if warnung > grenze:
@@ -279,6 +289,7 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
         standard_zeitlimit_s=_zahl(daten, "standard_zeitlimit_s", STANDARD.standard_zeitlimit_s),
         abgleich=_abgleich_regel(daten),
         generator_amplitude_max_v=_abgleich_grenze(daten, "generator_amplitude_max_v"),
+        einstellungen_sichern=sichern,
     )
 
 
@@ -311,6 +322,7 @@ def lade_konfig(pfad: Path) -> MessrechnerKonfig:
         standard_zeitlimit_s=konfig.standard_zeitlimit_s,
         abgleich=konfig.abgleich,
         generator_amplitude_max_v=konfig.generator_amplitude_max_v,
+        einstellungen_sichern=konfig.einstellungen_sichern,
         pfad=str(pfad.resolve()),
         sha256=hashlib.sha256(roh).hexdigest(),
     )

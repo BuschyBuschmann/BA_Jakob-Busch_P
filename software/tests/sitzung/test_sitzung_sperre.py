@@ -439,3 +439,16 @@ def test_sk5_start_ohne_wartende_messung_in_der_sitzung(tmp_path: Path) -> None:
     s.verarbeite()
     with pytest.raises(ValueError, match="keine wartende Messung"):
         s.starte("x")
+
+
+def test_zustandsbild_traegt_abgleich_warnung_bis_zum_naechsten_durchgang() -> None:
+    """R-003b (A7): Warnung im Zustandsbild, vom Start eines neuen Durchgangs gelöscht."""
+    from ldv_automation.ablauf.steuerung import AblaufEreignis
+
+    uhr = Testuhr()
+    s = Sitzung(geraete_fabrik=Fabrik(uhr), uhr=uhr, build_info=GIT)
+    assert s.zustandsbild().abgleich_warnung is None
+    s._bei_ablauf(AblaufEreignis(art="abgleich_warnung", text="Abgleich nicht bestanden: x"))
+    assert s.zustandsbild().abgleich_warnung == "Abgleich nicht bestanden: x"
+    s._bei_ablauf(AblaufEreignis(art="durchgang_start", text="Start"))
+    assert s.zustandsbild().abgleich_warnung is None

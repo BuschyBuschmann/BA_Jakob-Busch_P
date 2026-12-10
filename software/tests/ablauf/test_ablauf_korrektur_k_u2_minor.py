@@ -121,5 +121,5 @@ def test_nitpick_zusammenfassung_wiederholung_nicht_gestartet(tmp_path: Path) ->
     eintraege = ende["eintraege"]
     assert isinstance(eintraege, list)
     hinweise = [e["hinweis"] for e in eintraege]
-    assert hinweise[0].startswith("Wiederholung (Versuch 2) nicht gestartet")
+    assert hinweise[0].startswith("Wiederholung 1 nicht gestartet")
     assert hinweise[1] == "nicht gestartet"

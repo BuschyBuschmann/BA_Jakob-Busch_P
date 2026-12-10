@@ -242,3 +242,16 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
 * **Protokoll:** Feld `anregung` = `{"proben": [...], "hinweise": [...]}` (höchstens 50 Proben) im
   **nächsten** Messprotokoll derselben Verbindung (nur dann, Schema 4; sonst `null`).
 
+
+## 10. Zähler „Versuch“ und Nachweis-.set (Paket A7)
+
+* **Wiederholung:** `Messung.versuch` zählt jeden Lauf einer Messung (beginnt bei 1; „Wiederholen“ nach
+  einem Fehler erhöht ihn). Jeder Lauf schreibt ein eigenes Protokoll und eine eigene Datei mit dem Suffix
+  `_v<versuch>`; nichts wird überschrieben, deshalb zählen auch Fehlversuche mit. In Oberfläche und
+  Meldungen heißt der zweite Lauf „Wiederholung 1“, der dritte „Wiederholung 2“ usw.
+* **Nachweis-.set:** Der Konfigurationsschlüssel `einstellungen_sichern` (Standard `true`) sichert je
+  Messung (auch im Trockenlauf) die PSV-Einstellung als `<nn>_<name>[_v<k>].einstellungen.set` im
+  Durchgangsordner. `false` schaltet das ab. **`Settings.Save` ist am Gerät unbestätigt** (U3 2-4 über
+  die Oberfläche am Messrechner noch nicht erfolgreich beobachtet).
+* **Abgleich-Warnung (R-003b):** Im Modus `warnen` steht die Warnung zusätzlich im Hinweisband (solange
+  der Durchgang läuft und in der Zusammenfassung am Ende).

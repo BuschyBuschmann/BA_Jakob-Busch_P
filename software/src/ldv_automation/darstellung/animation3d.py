@@ -301,9 +301,9 @@ def ist_bestaetigt(eintrag: AnnahmeEintrag) -> bool:
     """Ausdrücklicher Bestätigungsvermerk: Status beginnt mit „bestätigt“ (fail-closed).
 
     Groß-/Kleinschreibung und führender Leerraum zählen nicht; jeder andere Text („Annahme“,
-    „offen“ …) lässt das Kennzeichen stehen. Gilt nur für die Animation.
+    „offen“ …) lässt das Kennzeichen stehen. Projektweite Regel: :func:`ist_status_bestaetigt`.
     """
-    return eintrag.status.strip().casefold().startswith("bestätigt")
+    return eintrag.ist_bestaetigt
 
 
 def skaliere_einheit(wert: float, einheit: str) -> tuple[float, str]:

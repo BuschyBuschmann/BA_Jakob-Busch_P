@@ -179,8 +179,9 @@ def speichere_arbeitsbild(
             if ylim is not None:
                 ax.set_ylim(*ylim)
         # Stempel und Speichern im Kontext der Zeichnung (Animation: Matplotlib-Standard für
-        # Hinting, Antialiasing, Schriftgewicht, Speicherfläche), sonst nur in der Stilschrift
-        with rc_context(zeichnung.hilfsobjekte.get("zeichen_rc", {})):
+        # Hinting, Antialiasing, Schriftgewicht, Speicherfläche), sonst im Kontext der 2D-Ansichten
+        # (``stil.rc()``, A7: Hinting und Antialiasing wirken erst beim Zeichnen im Speichern)
+        with rc_context(zeichnung.hilfsobjekte.get("zeichen_rc", stil.rc())):
             for n, zeile in enumerate(reversed(stempel.zeilen)):
                 fig.text(
                     0.01,

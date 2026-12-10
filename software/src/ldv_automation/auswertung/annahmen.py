@@ -21,6 +21,17 @@ import numpy.typing as npt
 ANNAHME = "Annahme"
 """Status eines nicht bestätigten Parameters."""
 
+
+def ist_status_bestaetigt(status: str) -> bool:
+    """Bestätigungsregel (KONVENTIONEN, Nutzerentscheidung 2026-11-19), fail-closed.
+
+    Eine Annahme gilt nur als bestätigt, wenn ihr Status mit „bestätigt“ beginnt
+    (Groß-/Kleinschreibung und führender Leerraum zählen nicht). Jeder andere Text
+    („Annahme“, „offen“, „Annahme (geprüft)“ …) lässt sie offen.
+    """
+    return status.strip().casefold().startswith("bestätigt")
+
+
 STATUS_BESTAETIGT_2026_11_02 = "bestätigt am 2026-11-02"
 """Status der am Messrechner bestätigten Annahmen (FG-02 Abschnitt 11, Stand 56dce6c)."""
 
@@ -78,9 +89,14 @@ class AnnahmeEintrag:
     beschreibung: str
 
     @property
+    def ist_bestaetigt(self) -> bool:
+        """``True``, wenn der Status mit „bestätigt“ beginnt (:func:`ist_status_bestaetigt`)."""
+        return ist_status_bestaetigt(self.status)
+
+    @property
     def ist_annahme(self) -> bool:
-        """``True``, solange der Wert nicht bestätigt ist."""
-        return self.status == ANNAHME
+        """``True``, solange der Wert nicht ausdrücklich bestätigt ist (fail-closed)."""
+        return not self.ist_bestaetigt
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)

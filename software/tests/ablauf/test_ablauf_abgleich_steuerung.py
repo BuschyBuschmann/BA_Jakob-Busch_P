@@ -202,7 +202,8 @@ def test_a5_verweigern_ungueltiger_abgleich_startet_keinen_scan(tmp_path: Path) 
     assert _fehlerart(a) == "abgleich"
     fehler = a.protokoll("01_M1")["fehler"]
     assert isinstance(fehler, dict)
-    assert "Abgleich nicht_bestanden" in str(fehler["text"])
+    assert "Abgleich nicht bestanden" in str(fehler["text"])
+    assert "nicht_bestanden" not in str(fehler["text"])
     assert "3D-Abgleich 0: ungültig (Valid = False)" in str(fehler["text"])
     feld = _abgleich(a)
     assert feld["gelesen"] is True and _pruefung(a)["ergebnis"] == "nicht_bestanden"
@@ -296,7 +297,8 @@ def test_warnen_misst_weiter_und_meldet_warnung(tmp_path: Path) -> None:
     assert a.protokoll("01_M1")["status"] == "fertig"
     assert "starte_scan" in a.sim.aufgerufene_methoden()
     (warnung,) = _art(a, "abgleich_warnung")
-    assert "Abgleich nicht_bestanden" in warnung and "Messung 'M1'" in warnung
+    assert "Abgleich nicht bestanden" in warnung and "Messung 'M1'" in warnung
+    assert "nicht_bestanden" not in warnung
     assert _pruefung(a)["ergebnis"] == "nicht_bestanden"
 
 
@@ -513,3 +515,11 @@ def test_mehr_als_16_abgleiche_ist_nicht_pruefbar_mit_hinweis(tmp_path: Path) ->
     assert _pruefung(a)["ergebnis"] == "nicht_pruefbar"
     hinweise = _art(a, "abgleich_hinweis")
     assert len(hinweise) == 1 and "nur 1 von 20" in str(hinweise[0])
+
+
+def test_wiederholung_text_statt_versuch_n() -> None:
+    from ldv_automation.domaene.eintraege import wiederholung_text
+
+    assert wiederholung_text(1) == ""
+    assert wiederholung_text(2) == "Wiederholung 1"
+    assert wiederholung_text(4) == "Wiederholung 3"

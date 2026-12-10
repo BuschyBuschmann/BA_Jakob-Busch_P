@@ -185,7 +185,7 @@ def test_ui_2_einfuegeort_text() -> None:
     ("art", "zustand", "felder", "text", "stil"),
     [
         ("messung", "wartend", {}, "○ wartend", "normal"),
-        ("messung", "wartend", {"versuch": 2}, "○ wartend (Versuch 2)", "normal"),
+        ("messung", "wartend", {"versuch": 2}, "○ wartend (Wiederholung 1)", "normal"),
         ("messung", "laeuft", {}, "▶ läuft", "laeuft"),
         ("messung", "fertig", {}, "✔ fertig", "ok"),
         ("messung", "fertig", {"trockenlauf": True}, "✔ fertig (Trockenlauf)", "ok"),
@@ -483,6 +483,19 @@ def test_ui_1_betriebsart_hinweis_und_leer() -> None:
     assert a.hinweis(bild(betriebsart=Betriebsart.NUR_LESEN)) is None
     assert a.hinweis(bild(betriebsart=Betriebsart.MESSEN)) is None
     assert a.hinweis(bild(durchgang=Z.LAEUFT)) is None
+
+
+def test_abgleich_warnung_steht_im_hinweisband_mit_dezimalkomma() -> None:
+    """R-003b (A7): Warnung nicht nur im Ereignisfeld, auch im Band; Ruhe bleibt unberührt."""
+    text = "Abgleich nicht bestanden: 3D-Abgleich 2 Qualität: 1,527 mm über Grenze 1,5 mm"
+    h = a.hinweis(bild(durchgang=Z.LAEUFT, abgleich_warnung=text))
+    assert h is not None and h.fall == "10" and h.stil == "warn" and text in h.text
+    assert a.hinweis(bild(durchgang=Z.LAEUFT)) is None
+    ende = a.hinweis(bild(durchgang=Z.BEENDET, abgleich_warnung=text))
+    assert ende is not None and ende.fall == "7" and text in ende.text
+    pause = a.hinweis(bild(durchgang=Z.PAUSIERT, abgleich_warnung=text))
+    assert pause is not None and pause.fall == "6b" and text in pause.text
+    assert "Durchgang pausiert." in pause.text and pause.knoepfe  # Fortsetzen bleibt
 
 
 # --- UI-8: Fortschritt 3.6 -----------------------------------------------------------------

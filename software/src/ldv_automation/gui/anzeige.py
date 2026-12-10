@@ -20,6 +20,7 @@ from pathlib import PurePath, PureWindowsPath
 from uuid import UUID
 
 from ldv_automation.domaene import KATALOG, Parameterkatalog, ParameterSpec, ParameterWert
+from ldv_automation.domaene.eintraege import wiederholung_text
 from ldv_automation.gui.tokens import symbol
 from ldv_automation.sitzung import (
     Betriebsart,
@@ -542,7 +543,11 @@ def zeilenstatus(e: EintragBild) -> ZeilenStatus:
             return ZeilenStatus(f"{symbol('fertig')} bestätigt", "normal")
     else:
         if e.zustand == WARTEND:
-            zusatz = f" (Versuch {e.versuch})" if e.versuch is not None and e.versuch > 1 else ""
+            zusatz = (
+                f" ({wiederholung_text(e.versuch)})"
+                if e.versuch is not None and e.versuch > 1
+                else ""
+            )
             return ZeilenStatus(f"{symbol('wartend')} wartend{zusatz}", "normal")
         if e.zustand == "laeuft":
             return ZeilenStatus(f"{symbol('laeuft')} läuft", "laeuft")
@@ -871,10 +876,14 @@ def hinweis(bild: Zustandsbild, *, beendet_quittiert: bool = False) -> Hinweis |
             naechste = "Keine wartende Messung mehr."
         return Hinweis(
             "6b",
-            f"{symbol('pause')} Durchgang pausiert. {naechste}",
+            f"{symbol('pause')} Durchgang pausiert. {naechste}"
+            + (f" {symbol('warnung')} {bild.abgleich_warnung}" if bild.abgleich_warnung else ""),
             "neutral",
             (BandKnopf("fortsetzen", "Fortsetzen (F6)"),),
         )
+    if bild.abgleich_warnung and z not in RUHE_ZUSTAENDE:
+        # Fall 10 (A7, R-003b): Abgleich-Warnung im Band, solange der Durchgang läuft.
+        return Hinweis("10", f"{symbol('warnung')} {bild.abgleich_warnung}", "warn")
     if z is Z.BEENDET and not beendet_quittiert:
         knoepfe: list[BandKnopf] = []
         if bild.zuruecksetzen_moeglich:
@@ -882,7 +891,10 @@ def hinweis(bild: Zustandsbild, *, beendet_quittiert: bool = False) -> Hinweis |
         if bild.durchgangsordner:
             knoepfe.append(BandKnopf("ordner", "Ordner öffnen"))
         knoepfe.append(BandKnopf("schliessen", "Schließen"))
-        return Hinweis("7", zusammenfassung_text(bild), "neutral", tuple(knoepfe))
+        text7 = zusammenfassung_text(bild)
+        if bild.abgleich_warnung:
+            text7 += f" {symbol('warnung')} {bild.abgleich_warnung}"
+        return Hinweis("7", text7, "neutral", tuple(knoepfe))
     if z in RUHE_ZUSTAENDE and bild.zuruecksetzen_moeglich:
         # Fall 7b (Nachtrag 2026-10-27): über Fall 8. Auch in BEENDET nach „Schließen“,
         # damit der Knopf genau dann sichtbar ist, wenn Zurücksetzen möglich ist (UI-29).
