@@ -15,6 +15,7 @@ from uuid import UUID
 from ldv_automation.domaene import Eintrag
 from ldv_automation.gui.einstellungen_modell import ErgebnisBild, LesungBild
 from ldv_automation.sitzung import (
+    AnregungsAuftrag,
     Betriebsart,
     Fehlerentscheidung,
     SitzungsEreignis,
@@ -145,3 +146,24 @@ class EinstellungenLeser(Protocol):
 
     def psv_einstellungsdialog_offen(self) -> bool | None:
         """Meldet, ob der Einstellungsdialog in PSV offen ist (``None``: unbekannt)."""
+
+
+@runtime_checkable
+class ProbeSteuerung(Protocol):
+    """Von der Anregungsleiste (R-092, M10) benutzte Befehle der Sitzung (M9).
+
+    Die Oberfläche trifft keine Sicherheitsentscheidung: ob die Probe möglich ist, steht in
+    ``Zustandsbild.probe_moeglich``; ``probe_start`` läuft in der Sitzung durch alle Sperren.
+    """
+
+    def zustandsbild(self) -> Zustandsbild:
+        """Aktuelles Zustandsbild (mit ``probe``, ``probe_moeglich``, ``probe_messpunkt``)."""
+
+    def setze_probe_messpunkt(self, nummer: int | None) -> None:
+        """Wählt den Messpunkt der Probe (nur Auswahl, kein Gerätezugriff; ``ValueError``)."""
+
+    def probe_start(self, auftrag: AnregungsAuftrag) -> int:
+        """Probe-Anregung starten; Nummer des Befehls (``ValueError`` ohne Ruhe/Verbindung)."""
+
+    def probe_stopp(self) -> int:
+        """Probe-Anregung stoppen (jederzeit); Nummer des Befehls."""

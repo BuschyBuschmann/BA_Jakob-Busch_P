@@ -2,8 +2,8 @@
 
 Aufbau von oben nach unten: Hinweisband, Kopfleiste (Quelle, Laden, Zurücklesen, Speichern,
 Übernehmen, Stand), Arbeitsfläche (Reiterliste 160 px links, Formularfläche rechts). Die
-Anregungsleiste (M10) ist nicht Teil dieses Pakets; :attr:`EinstellungenSeite.unten` nimmt sie
-später auf, ohne mitzuscrollen.
+Anregungsleiste (M10, :class:`~.anregungsleiste.Anregungsleiste`) steht fest in
+:attr:`EinstellungenSeite.unten`, ohne mitzuscrollen.
 
 Die Seite schreibt nie direkt: „Einstellungen übernehmen“ ruft nur
 ``Sitzung.setze_geraete_einstellungen`` (M4); Lesen, ``.set`` laden und speichern laufen über
@@ -13,6 +13,7 @@ das optionale Protokoll :class:`~.fassade.EinstellungenLeser`. Fehlt es, zeigt d
 
 from __future__ import annotations
 
+import itertools
 from collections.abc import Collection
 from pathlib import Path
 
@@ -38,6 +39,7 @@ from PySide6.QtWidgets import (
 
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG, EinstellungsSpec, Reiter
 from ldv_automation.gui import tokens as t
+from ldv_automation.gui.anregungsleiste import Anregungsleiste
 from ldv_automation.gui.anzeige import Hinweis
 from ldv_automation.gui.dialoge import frage
 from ldv_automation.gui.einstellungen_felder import (
@@ -178,6 +180,12 @@ class EinstellungenSeite(QWidget):
         self.unten = QVBoxLayout()
         self.unten.setContentsMargins(0, 0, 0, 0)
         haupt.addLayout(self.unten)
+        self.leiste = Anregungsleiste(self._sitzung)
+        self.leiste.zum_generator.connect(
+            lambda: self.liste.setCurrentRow(REITER_NAMEN.index("Generator"))
+        )
+        self.leiste.zustand_geaendert.connect(self._zeige)
+        self.unten.addWidget(self.leiste)
 
         self.setTabOrder(self.btn_uebernehmen, self.liste)
         self.liste.setCurrentRow(0)
@@ -272,7 +280,22 @@ class EinstellungenSeite(QWidget):
             return
         self.stapel.setCurrentIndex(zeile)
         self._baue_flaeche(zeile)
+        self._ordne_tab()
         self._zeige()
+
+    def _ordne_tab(self) -> None:
+        """Tab-Reihenfolge: Reiterliste, Felder der Fläche, dann die Anregungsleiste (Brief)."""
+        inhalt = self.flaechen[self.stapel.currentIndex()].widget()
+        if inhalt is None:
+            return
+        felder = [
+            w
+            for w in inhalt.findChildren(QWidget)
+            if w.focusPolicy() != Qt.FocusPolicy.NoFocus and w.focusProxy() is None
+        ]
+        kette = [self.liste, *felder, self.leiste.cb_punkt]
+        for a, b in itertools.pairwise(kette):
+            QWidget.setTabOrder(a, b)
 
     def _baue_flaeche(self, i: int) -> None:
         """Baut die Fläche des Reiters ``i`` neu, wenn Kanalzahl oder Signalform sich änderten."""
@@ -492,12 +515,52 @@ class EinstellungenSeite(QWidget):
     def _band_knopf(self, schluessel: str) -> None:
         if schluessel == "wiederholen":
             self._lesen()
+        elif schluessel == "quittieren":
+            self.leiste.quittiere()
+            self._zeige()
 
     # --- Aktualisierung --------------------------------------------------------------------------
 
     def setze_anregung_laeuft(self, laeuft: bool) -> None:
-        """Meldet eine laufende Anregung (Gesamtsperre; M10 ruft das auf)."""
+        """Meldet eine laufende Anregung (Gesamtsperre; die Anregungsleiste meldet sie selbst)."""
         self._anregung_laeuft = laeuft
+
+    def anregung_aktiv(self) -> bool:
+        """Gibt ``True`` zurück, wenn eine Anregung läuft oder nicht sicher gestoppt ist (UI-29)."""
+        return self.leiste.anregung_aktiv()
+
+    def anregung_status_text(self) -> str:
+        """Text für die Statuszeile des Hauptfensters (leer ohne aktive Anregung)."""
+        return self.leiste.status_text()
+
+    def stoppe_anregung(self, warte_s: float | None = None) -> bool:
+        """Stoppt die Anregung und wartet auf den bestätigten Stopp (Fenster schließen, UI-29)."""
+        ok = (
+            self.leiste.stoppe_und_warte()
+            if warte_s is None
+            else self.leiste.stoppe_und_warte(warte_s)
+        )
+        self._zeige()
+        return ok
+
+    def _wert_generator(self, schluessel: str) -> object:
+        f = self.modell.felder.get(schluessel)
+        return f.ist if f is not None and f.ist_bekannt else None
+
+    def _generator_amplitude(self) -> object:
+        """Amplitude aus dem Generator-Feld, sonst aus dem zuletzt gelesenen Gerätestand."""
+        wert = self._wert_generator("generator.amplitude_v")
+        if wert is None and self._bild.geraete_stand is not None:
+            wert = self._bild.geraete_stand.generator.amplitude_v
+        return wert
+
+    def _aktualisiere_leiste(self) -> None:
+        self.leiste.aktualisiere(
+            self._bild,
+            amplitude_v=self._generator_amplitude(),
+            offset_v=self._wert_generator("generator.offset_v"),
+            aenderungen_offen=self.modell.anzahl_aenderungen() > 0,
+        )
 
     def aktualisiere(self, bild: Zustandsbild | None = None) -> None:
         """Holt Ergebnisse ab und zeigt den Stand (vom Hauptfenster im Takt gerufen)."""
@@ -556,13 +619,16 @@ class EinstellungenSeite(QWidget):
     def _sperre_jetzt(self) -> Gesamtsperre | None:
         psv = self._leser.psv_einstellungsdialog_offen() if self._leser is not None else None
         sperre = gesamtsperre(
-            self._bild, psv_dialog_offen=psv, anregung_laeuft=self._anregung_laeuft
+            self._bild,
+            psv_dialog_offen=psv,
+            anregung_laeuft=self._anregung_laeuft or self.leiste.sperrt_einstellungen(),
         )
         if sperre is None and self._busy:
             return Gesamtsperre("beschaeftigt", self._busy, "", lesen_erlaubt=False)
         return sperre
 
     def _zeige_intern(self) -> None:
+        self._aktualisiere_leiste()
         sperre = self._sperre_jetzt()
         self._sperre = sperre
         i = self.stapel.currentIndex()
@@ -614,7 +680,10 @@ class EinstellungenSeite(QWidget):
                 item.setData(Qt.ItemDataRole.AccessibleTextRole, text.replace("\n", ", "))
         # Hinweisband
         hinweis: Hinweis | None
-        if sperre is not None and sperre.art != "beschaeftigt":
+        alarm = self.leiste.hinweis()
+        if alarm is not None:
+            hinweis = alarm
+        elif sperre is not None and sperre.art != "beschaeftigt":
             hinweis = hinweis_sperre(sperre)
         elif self._meldung is not None:
             hinweis = self._meldung
@@ -626,6 +695,8 @@ class EinstellungenSeite(QWidget):
             hinweis = None
         self.hinweisband.zeige(hinweis)
         setze_eigenschaft(self.lbl_stand, "art", "fehler" if self.modell.anzahl_fehler() else "")
+        # Leiste nach Änderungen der Eingaben (nicht übernommen) neu bewerten.
+        self._aktualisiere_leiste()
 
     def _zeige_tabelle(self, fl: _ReiterFlaeche, sperre: Gesamtsperre | None) -> None:
         tabelle = fl.tabelle

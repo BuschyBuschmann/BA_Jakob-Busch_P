@@ -626,8 +626,8 @@ def gesamtsperre(
     if anregung_laeuft:
         return Gesamtsperre(
             "anregung",
-            "Anregung läuft; Einstellungen sind gesperrt.",
-            "Zum Ändern stoppen und neu starten.",
+            "Anregung läuft; zum Ändern stoppen und neu starten.",
+            "",
             lesen_erlaubt=True,
         )
     if psv_dialog_offen:

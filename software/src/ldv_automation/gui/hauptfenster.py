@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 
 from ldv_automation.domaene import KATALOG, Messung, Parameterkatalog, Pausenpunkt
 from ldv_automation.gui import tokens as t
+from ldv_automation.gui.anregungsleiste import TEXT_ALARM, TEXT_FRAGE_SCHLIESSEN
 from ldv_automation.gui.anzeige import (
     BETRIEBSART_TOOLTIP,
     BETRIEBSART_WORT,
@@ -224,6 +225,7 @@ class Hauptfenster(QMainWindow):
         self._baue_oberflaeche()
         self._verbinde_signale()
 
+        self._schliesse_stoppt = False
         self._timer = QTimer(self)
         self._timer.setObjectName("aktualisierung")
         self._timer.timeout.connect(self.aktualisiere)
@@ -347,6 +349,10 @@ class Hauptfenster(QMainWindow):
         self.lbl_durchgang.setFont(schrift(fett=True))
         self.lbl_verbindung = KurzLabel()
         self.lbl_verbindung.setObjectName("lbl_verbindung")
+        self.lbl_anregung = QLabel()
+        self.lbl_anregung.setObjectName("lbl_anregung")
+        self.lbl_anregung.setFont(schrift(fett=True))
+        self.lbl_anregung.setVisible(False)
         self.lbl_fehlerstrategie = KurzLabel(FEHLERSTRATEGIE_VERMERK)
         self.lbl_fehlerstrategie.setObjectName("lbl_fehlerstrategie")
         self.lbl_fehlerstrategie.setToolTip(f"{FEHLERSTRATEGIE_VERMERK}. {FEHLERSTRATEGIE_TOOLTIP}")
@@ -363,6 +369,7 @@ class Hauptfenster(QMainWindow):
         a.addSpacing(8)
         a.addWidget(self.lbl_durchgang, 3)
         a.addWidget(self.lbl_verbindung, 3)
+        a.addWidget(self.lbl_anregung)
         a.addWidget(self.lbl_fehlerstrategie, 2)
         a.addSpacing(8)
         a.addWidget(self.btn_verbinden)
@@ -750,6 +757,9 @@ class Hauptfenster(QMainWindow):
         self._automatik(bild)
         if self.einstellungen_seite is not None:
             self.einstellungen_seite.aktualisiere(bild)
+            anregung = self.einstellungen_seite.anregung_status_text()
+            self.lbl_anregung.setText(anregung)
+            self.lbl_anregung.setVisible(bool(anregung))
         verbindung = bild.verbindung
         if verbindung is None:
             self.editor.setze_bandbreiten_stufen(None, HINWEIS_OFFLINE)
@@ -1351,6 +1361,47 @@ class Hauptfenster(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802  # Qt-Name
         """Verhindert das Schließen im Lauf; fragt bei ungespeicherter Warteschlange."""
         self.aktualisiere()
+        if (
+            self.einstellungen_seite is not None
+            and self.einstellungen_seite.anregung_aktiv()
+            and not self._schliesse_stoppt
+        ):
+            unklar = self._bild.probe.phase in ("fehler", "unklar")
+            box, ja = frage(
+                self,
+                "Anregung läuft",
+                TEXT_FRAGE_SCHLIESSEN
+                + (
+                    "\nDas Fenster schließt erst, wenn der Generator als aus bestätigt ist."
+                    if unklar
+                    else ""
+                ),
+                "Stoppen und schließen",
+                "Nein, offen lassen",
+                ja_gefahr=True,
+                symbol=QMessageBox.Icon.Warning,
+            )
+            box.setObjectName("dialog_anregung_schliessen")
+            self._fuehre_aus(box)
+            if box.clickedButton() is not ja:
+                event.ignore()
+                return
+            # Zuerst stoppen; geschlossen wird nur mit bestätigtem Stopp (Generator aus).
+            self._schliesse_stoppt = True
+            try:
+                bestaetigt = self.einstellungen_seite.stoppe_anregung()
+            finally:
+                self._schliesse_stoppt = False
+            if not bestaetigt:
+                fehler = self._sitzung.zustandsbild().probe.phase in ("fehler", "unklar")
+                self._meldung(
+                    QMessageBox.Icon.Critical,
+                    "Stopp noch nicht bestätigt",
+                    (f"{TEXT_ALARM}. " if fehler else "Stopp noch nicht bestätigt. ")
+                    + "Das Fenster bleibt offen; bitte Shaker prüfen und erneut versuchen.",
+                )
+                event.ignore()
+                return
         entscheidung = schliessen_entscheidung(self._bild, ungespeichert=self.ungespeichert())
         if entscheidung == "sperren":
             self._meldung(
