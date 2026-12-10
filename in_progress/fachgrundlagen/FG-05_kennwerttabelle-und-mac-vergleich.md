@@ -1,4 +1,4 @@
-<!-- Fachgrundlage FG-05: Kennwerttabelle (R-075) und Schwingformvergleich mit MAC (R-076). Erstellt im Paket FG-R075-R076 von strukturdynamik-experte, Stand 2026-12-09. Status: ZUR FREIGABE. -->
+<!-- Fachgrundlage FG-05: Kennwerttabelle (R-075) und Schwingformvergleich mit MAC (R-076). Erstellt im Paket FG-R075-R076 von strukturdynamik-experte, Stand 2026-12-09. Status: FREIGEGEBEN (Nutzer, 2026-12-11). -->
 
 # FG-05 – Kennwerttabelle (R-075) und Schwingformvergleich mit MAC (R-076)
 

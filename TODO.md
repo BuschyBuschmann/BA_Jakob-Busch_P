@@ -3,7 +3,7 @@
 Zentrale Übersicht über offene Aufgaben der Bachelorarbeit. Wird nach jedem Arbeitsschritt
 und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
-**Stand:** 2026-12-03
+**Stand:** 2026-12-10
 **Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin 03.12. durchgeführt (Wheel 0.3.0, Build 01a0ef9; Laborbuch `2026-12-03_messrechner-skript-bandbreite`), Gespräch mit Florian (`2026-12-03_betreuergespraech-florian`), Entscheidungen (`2026-12-03_entscheidungen-anforderungen`). Daten vom 03.12. sichert Jakob am Montag 07.12.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
@@ -97,7 +97,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Fragen an Daniel aus dem Termin: 3D-Abgleich Index 0 mit Qualität ≈ 1e-10 m; Index 2 mit 1,527 mm bei Soll 1,5 mm und sinnvolle Grenzwerte; „Inv.“ bei Ref1 (M8); O13 Sicherheitskonzept | Jakob | nächster Betreuertermin | in der Nachbesprechung nicht besprochen |
 | ☐ | Nächster Termin am Messrechner: echte Messungen T4–T6, R/A/B, D1–D3, W3–W10, Remotedesktop, X1, B5, AV | Jakob | Termin offen | erst nach Bandbreiten-Paket |
 
-## 3b Stand 2026-12-11 (nach M8, Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; Einträge vom 2026-12-03 unverändert übernommen)
+## 3b Stand 2026-12-10 (nach M9, Commit 07073de; M8 Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; R-075/R-076 Commit afea7f2; Einträge vom 2026-12-03 unverändert übernommen)
 
 | | Aufgabe | Wer | Hinweis |
 |---|---|---|---|
@@ -110,14 +110,17 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Visuelles der Einstellungsseite am Gerät prüfen; Darstellung bei Systemschrift 125 % | Jakob | noch nicht belegt |
 | ☑ | M8 Generator-Sicherheitsschicht (R-092; sonnet Umsetzung, opus Review, Re-Reviews FREIGABE) | software-engineer, reviewer | Commit 6e39cc9; Laborbuch 2026-12-11_R092-M8-generator-sicherheit |
 | ☐ | Zwei NITPICKs aus dem M8-Review (wirkungslose Zeilen `ablauf/anregung.py`, Zusatzprüfung in zwei Rücklese-Tests) | software-engineer | kleine Aufgabe; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, Offene Punkte |
-| ☐ | M9 (Opus-Review) und M10 gemäß PL-090; Gesamtplan `in_progress/planung/2026-12-10_PL-SW_gesamtplan-software.md` | software-engineer, reviewer | Hauptthread im Skriptmodus erst mit M9 klärbar |
+| ☑ | M9 Probe-Anregung, Logik und Skript (Commit 07073de; Schema 4 mit Feld `anregung`; Opus-Review FREIGABE MIT AUFLAGEN; Skript-Sperre auf Nutzerentscheid entfernt); nur Simulator, am Gerät offen | software-engineer, reviewer | Laborbuch 2026-12-10_R092-M9-probe-anregung |
+| ☐ | **Nächster Schritt: M10** Oberflächen-Button Probe-Anregung (UI-18 bis UI-30 laut Gesamtplan, Einbau in `EinstellungenSeite.unten`), danach Integrationspaket A3 | software-engineer, ui-designer | Gesamtplan `in_progress/planung/2026-12-10_PL-SW_gesamtplan-software.md` (A2, A3) |
 | ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer), M11 gemäß PL-090 | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
-| ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 umgesetzt und reviewt (Commit 6e39cc9, nur Simulator, nicht verdrahtet); Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt; Laborbuch 2026-12-11_R092-M8-generator-sicherheit |
+| ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 und M9 umgesetzt und reviewt (Commits 6e39cc9, 07073de; nur Simulator; Logik und Skript, nicht in der Oberfläche); M10 (Button) nächster Schritt; Amplitudengrenzen O16 offen; Anregung gesperrt bis O16 geklärt; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, 2026-12-10_R092-M9-probe-anregung |
 | ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-038, noch nicht angelegt) |
 | ☐ | Frage O16 (Amplitudengrenzen) und Laserregeln an Daniel/Florian | Jakob | bleibt offen; ohne Klärung keine Anregung |
 | ☐ | R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“, Benachrichtigung | software-engineer | |
 | ☐ | R-081 Skript-Messung ohne Person: Umsetzung nach SK-3 und den Entscheidungen vom 03.12. | software-engineer (Review opus) | Amplitude O16 offen |
-| ☐ | Auswertung: R-058 (bis 3 Messungen), R-075 Kennwerttabelle, R-076 MAC, danach R-070 lokales Koordinatensystem | software-engineer, strukturdynamik-experte (Fachgrundlage) | parallel zur Messsoftware |
+| ☑ | R-075 Kennwerttabelle und R-076 MAC-Kreuzmatrix nach FG-05 umgesetzt (Commit afea7f2; Fachabnahme und Review ohne BLOCKER/MAJOR) | software-engineer, strukturdynamik-experte | Laborbuch 2026-12-10_R075-R076-kennwerte-mac |
+| ☐ | **R-075/R-076 GUI-Folgepaket:** Widget bzw. Hintergrundjob in der Oberfläche; Entscheidung Ansicht 6 oder Dialog, dann Design-Brief. Dazu: FG-03-Nachtrag (N5), Kopf von FG-05 aktualisieren, Volltexte für hermitesche MAC-Form und 1/N (Allemang/Brown 1982, Allemang 2003, ECSS-E-ST-32-11C) nach `Input/literatur/` | software-engineer, ui-designer, Jakob | Leseliste `in_progress/literatur/leseliste.md` |
+| ☐ | Auswertung: R-058 (bis 3 Messungen), danach R-070 lokales Koordinatensystem | software-engineer, strukturdynamik-experte (Fachgrundlage) | parallel zur Messsoftware |
 | ☐ | R-025 E-Mail an Daniel und Florian (Webex wenn möglich), R-026 Dateinamen | software-engineer | nach Messsoftware |
 | ☐ | R-074 Jupyter-Bericht | – | zuletzt |
 | ☐ | Beschaffen: Göge 2005, Ewins 2000 (wichtig), Pappa 1993 (RWTH-Bibliothek, nach `Input/literatur/`) | Jakob | `in_progress/literatur/2026-12-03_AW-R3_volltexte.md` |
