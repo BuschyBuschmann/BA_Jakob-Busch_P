@@ -7,6 +7,9 @@ unverändert). Nur dieses Modul, ``__main__`` und ``konfig`` dürfen neben ``sit
 ``geraet.simulator`` und ``geraet.com`` importieren (Importtest). Die Abbildung ist die einzige
 Zuordnung der Sitzungs-Betriebsart zur Betriebsart des Geräts (Entscheidung B9: kein
 gemeinsamer Aufzählungstyp in ``geraet/schnittstelle.py``).
+
+Ebenso baut :func:`baue_benachrichtiger` aus der Konfiguration (``email_kanal``) den
+Benachrichtiger (R-025); ohne ``email_kanal`` gibt es keinen.
 """
 
 from __future__ import annotations
@@ -15,6 +18,14 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from ldv_automation.benachrichtigung import (
+    Benachrichtiger,
+    Kanal,
+    MailAttrappe,
+    Zeitquelle,
+    lade_adressbuch,
+)
+from ldv_automation.benachrichtigung.outlook import OutlookKanal
 from ldv_automation.geraet.com.adapter import ComBetriebsart
 from ldv_automation.geraet.schnittstelle import Messgeraet
 from ldv_automation.geraet.simulator import Simulator
@@ -104,3 +115,40 @@ def erzeuge_fabrik(
         )
 
     return fabrik
+
+
+def baue_benachrichtiger(
+    konfig: MessrechnerKonfig, uhr: Zeitquelle | None = None
+) -> Benachrichtiger | None:
+    """Baut den Benachrichtiger zu ``konfig.email_kanal`` (R-025).
+
+    Parameters
+    ----------
+    konfig : MessrechnerKonfig
+        ``email_kanal`` (``aus``: kein Benachrichtiger), ``benachrichtigung_frist_s`` und
+        ``benachrichtigung_datei`` (Adressbuch, Pflicht bei Kanal ungleich ``aus``).
+    uhr : object with ``jetzt()``, optional
+        Zeitquelle für Zeitpunkte in Nachrichten (Standard: lokale Echtzeit).
+
+    Returns
+    -------
+    Benachrichtiger or None
+        ``None`` bei ``email_kanal == "aus"``. Outlook wird nur bei ``"outlook"`` angelegt,
+        unabhängig von PSV und Betriebsart.
+
+    Raises
+    ------
+    ldv_automation.benachrichtigung.AdressbuchFehler
+        Wenn das Adressbuch fehlt oder ungültig ist (Text ohne Adressen).
+    """
+    if konfig.email_kanal == "aus":
+        return None
+    if konfig.benachrichtigung_datei is None:  # die Konfigurationsprüfung verhindert das
+        raise ValueError("benachrichtigung_datei fehlt trotz email_kanal ungleich 'aus'")
+    kanal: Kanal = OutlookKanal() if konfig.email_kanal == "outlook" else MailAttrappe()
+    return Benachrichtiger(
+        [kanal],
+        lade_adressbuch(Path(konfig.benachrichtigung_datei)),
+        frist_s=konfig.benachrichtigung_frist_s,
+        uhr=uhr,
+    )

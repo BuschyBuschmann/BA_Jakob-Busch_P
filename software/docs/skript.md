@@ -267,3 +267,61 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
   die Oberfläche am Messrechner noch nicht erfolgreich beobachtet).
 * **Abgleich-Warnung (R-003b):** Im Modus `warnen` steht die Warnung zusätzlich im Hinweisband (solange
   der Durchgang läuft und in der Zusammenfassung am Ende).
+
+
+## 11. Benachrichtigung per E-Mail (R-025, Paket A6)
+
+Die Software meldet Ereignisse eines Durchgangs per E-Mail an Daniel und Florian über das Konto des
+Messrechners (Outlook). Webex ist zurückgestellt (W2 offen); ein zweiter Kanal braucht nur das Protokoll
+`ldv_automation.benachrichtigung.kanal.Kanal`.
+
+**Einschalten (Konfiguration des Messrechners, Schema bleibt 1):** `email_kanal` (`"aus"` Standard,
+`"outlook"`, `"attrappe"`), `benachrichtigung_datei` (absoluter Pfad der Adressbuchdatei, Pflicht bei
+`email_kanal` ungleich `"aus"`) und `benachrichtigung_frist_s` (Frist je Zustellung, Standard 30 s,
+Bereich 1 bis 300 s, **unbelegte Annahme**). `"outlook"` hängt weder von `psv` noch von der Betriebsart ab;
+Outlook wird nie ohne `email_kanal: "outlook"` angesprochen. `"attrappe"` sendet nichts (nur Tests).
+
+**Adressen** stehen **nur** in der Adressbuchdatei `benachrichtigung.json` auf dem Messrechner, nie im
+Repository, nie in der Konfiguration und nie im Protokoll. Aufbau und Platzhalter:
+`software/konfig/beispiel_benachrichtigung.json` (Adressen `...@example.invalid`). Jede Zeile
+`"Name": {"outlook": "adresse"}`; `"standard"` nennt die Standardempfänger (Daniel, Florian).
+
+**Anlässe** (je Ereignis genau eine Nachricht): Messung fertig, Messung fehlgeschlagen (Durchgang wartet
+auf Entscheidung), Messung fehlgeschlagen und übersprungen (R-019), Messung abgebrochen (Durchgang
+beendet), Pausenpunkt erreicht, Durchgang abgeschlossen, Durchgang abgebrochen (ohne laufende Messung),
+Gerätezustand unklar, Testnachricht. Nach jeder Messung geht eine Nachricht heraus, bei der letzten
+zusätzlich eine für den Durchgang. **Trockenläufe senden nie.** Alarme der Probe-Anregung lösen nichts aus.
+
+**Inhalt:** nur Messungsname, Ereignis (fester Kurztext), Uhrzeit (lokal) und Durchgangsname. Keine Pfade,
+Messdaten, PSV-Fehlertexte oder Fehlerarten. Namen werden von Steuer- und Zeilenumbruchzeichen befreit
+und auf 200 Zeichen gekürzt.
+
+```python
+with oeffne(messdaten=Path("D:/Messdaten"), konfig=Path("D:/Messrechner/konfig.json")) as s:
+    s.benachrichtige_an("Daniel")  # nur Namen aus dem Adressbuch (sonst ValueError)
+    ergebnisse = s.sende_testnachricht()  # wartet auf das Ergebnis je Empfänger
+    s.benachrichtige_standard()  # wieder Daniel und Florian (Anfangswert jeder Sitzung)
+    s.benachrichtige_aus()  # in dieser Sitzung keine Nachrichten
+    for z in s.zustellungen():  # nur lesen
+        print(z.empfaenger, z.status.value, z.detail)
+```
+
+Die Empfängerwahl gilt nur für die Sitzung und wird nicht gespeichert; es gibt keine freie
+Adresseneingabe. Ist `email_kanal` `"aus"`, werfen alle diese Funktionen `ValueError`. Ein Beispielskript
+steht in `tools/beispiele/skript_benachrichtigung.py`.
+
+**Ergebnisse:** `uebergeben` heißt nur „an Outlook übergeben“, nicht „zugestellt“. `fehler`, `zeitlimit`
+(Frist überschritten) und `verworfen` (Warteschlange voll, Kanal hängt, Sitzung beendet) sind Ergebnisse, nie
+Ausnahmen; sie halten die Messung nie an und machen den Durchgang nie zum Fehler. Die Ergebnisse stehen als
+Ereignis `benachrichtigung_zustellung` im Ereignisprotokoll des Durchgangs (solange er offen ist) und in
+`s.zustellungen()`. Das Messprotokoll nennt nur Kanäle, Empfängernamen und den SHA-256 der Adressbuchdatei.
+
+**Bekannte Einschränkungen:** (1) `GERAET_UNKLAR` während einer Probe-Anregung außerhalb eines Durchgangs löst
+bewusst **keine** Nachricht aus (Nutzerentscheidung); nur innerhalb eines Durchgangs wird gemeldet.
+(2) Zustellergebnisse nach Durchgangsende stehen nur als Sitzungsereignis und in `s.zustellungen()`, nicht im
+Ereignisprotokoll.
+
+**Sicherheit:** Der Versand läuft in eigenen Threads (je Kanal einer) mit Frist und darf den Geräte-Thread,
+die Anregung und deren Sicherheitswege nie verzögern. Beim Beenden der Sitzung (`with`-Ende) wartet das
+Skript höchstens `benachrichtigung_frist_s` auf ausstehende Nachrichten. Das „neue Outlook“ hat keine
+COM-Schnittstelle; am Messrechner muss das klassische Outlook laufen. **Am Gerät unbestätigt** (Gerätetest C8).

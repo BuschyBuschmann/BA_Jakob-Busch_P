@@ -135,6 +135,7 @@ def aufbau(
     verbinden: bool = True,
     huelle: Callable[[Simulator], Messgeraet] | None = None,
     probe_haken: ProbeHaken | None = None,
+    benachrichtigung: bool = False,
 ) -> Aufbau:
     uhr = Testuhr()
     sim = Simulator(
@@ -157,6 +158,7 @@ def aufbau(
         konfiguration=konfiguration,
         bei_ereignis=ereignisse.append,
         probe_haken=probe_haken,
+        benachrichtigung=benachrichtigung,
     )
     ergebnis = Aufbau(steuerung=steuerung, sim=sim, uhr=uhr, wurzel=wurzel, ereignisse=ereignisse)
     if verbinden:

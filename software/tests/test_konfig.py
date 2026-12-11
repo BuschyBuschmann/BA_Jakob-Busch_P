@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 from pathlib import Path
@@ -11,11 +12,13 @@ import pytest
 
 import ldv_automation.__main__ as einstieg
 from ldv_automation.ablauf.abgleich import AbgleichModus, AbgleichRegel
+from ldv_automation.benachrichtigung import AdressbuchFehler
 from ldv_automation.geraet.com.adapter import PsvComGeraet
 from ldv_automation.geraet.com.richtlinie import STANDARD_LADEMASKE
 from ldv_automation.gui.anzeige import konfiguration_text
 from ldv_automation.konfig import STANDARD, KonfigFehler, lade_konfig, pruefe_konfig
 from ldv_automation.sitzung import Betriebsart
+from ldv_automation.zusammenbau import baue_benachrichtiger
 
 BEISPIEL = Path(__file__).resolve().parent.parent / "konfig" / "beispiel_messrechner.json"
 KOPF: dict[str, Any] = {"art": "ldv-messrechner-konfig", "schema_version": 1}
@@ -78,6 +81,8 @@ def test_nur_kopf_ergibt_standardwerte_und_werte_werden_uebernommen(tmp_path: Pa
         "abgleich_2d_pruefen": False,
         "generator_amplitude_max_v": None,
         "einstellungen_sichern": True,
+        "email_kanal": "aus",
+        "benachrichtigung_frist_s": 30.0,
     }
 
 
@@ -345,3 +350,124 @@ def test_ablauf_konfiguration_sichert_einstellungen_standardmaessig_als_nachweis
     assert pruefe_konfig(KOPF).einstellungen_sichern is True
     with pytest.raises(KonfigFehler):
         pruefe_konfig({**KOPF, "einstellungen_sichern": "ja"})
+
+
+# --- Benachrichtigung (R-025, Paket A6) ---------------------------------------------------
+
+
+def test_benachrichtigung_standard_ist_aus_ohne_datei() -> None:
+    assert STANDARD.email_kanal == "aus" and STANDARD.benachrichtigung_datei is None
+    assert STANDARD.benachrichtigung_frist_s == 30.0
+    werte = STANDARD.protokoll_info()["werte"]
+    assert werte["email_kanal"] == "aus" and werte["benachrichtigung_frist_s"] == 30.0  # type: ignore[index]
+    assert "benachrichtigung_datei" not in werte  # type: ignore[operator]  # Pfad bleibt aus dem Protokoll
+
+
+@pytest.mark.parametrize("kanal", ["outlook", "attrappe"])
+def test_email_kanal_mit_datei_wird_uebernommen(tmp_path: Path, kanal: str) -> None:
+    datei = str(tmp_path / "benachrichtigung.json")
+    k = lade_konfig(
+        _datei(
+            tmp_path,
+            email_kanal=kanal,
+            benachrichtigung_frist_s=12.5,
+            benachrichtigung_datei=datei,
+        )
+    )
+    assert (k.email_kanal, k.benachrichtigung_frist_s, k.benachrichtigung_datei) == (
+        kanal,
+        12.5,
+        datei,
+    )
+    assert k.protokoll_info()["werte"]["email_kanal"] == kanal  # type: ignore[index]
+    assert datei not in json.dumps(k.protokoll_info())  # nur Kanal und Frist, kein Pfad
+
+
+def test_email_kanal_aus_darf_eine_datei_nennen(tmp_path: Path) -> None:
+    k = pruefe_konfig({**KOPF, "benachrichtigung_datei": str(tmp_path / "b.json")})
+    assert k.email_kanal == "aus" and k.benachrichtigung_datei
+
+
+@pytest.mark.parametrize(
+    ("werte", "teil"),
+    [
+        ({"email_kanal": "webex"}, r"\$.email_kanal"),
+        ({"email_kanal": True}, r"\$.email_kanal"),
+        ({"email_kanal": None}, r"\$.email_kanal"),
+        ({"email_kanal": "outlook"}, "benachrichtigung_datei"),
+        ({"email_kanal": "attrappe"}, "benachrichtigung_datei"),
+        ({"benachrichtigung_datei": 5}, "benachrichtigung_datei"),
+        ({"benachrichtigung_datei": ""}, "benachrichtigung_datei"),
+        ({"benachrichtigung_datei": "relativ/b.json"}, "absoluter Pfad"),
+        ({"benachrichtigung_frist_s": 0.5}, "benachrichtigung_frist_s"),
+        ({"benachrichtigung_frist_s": 301}, "benachrichtigung_frist_s"),
+        ({"benachrichtigung_frist_s": "30"}, "benachrichtigung_frist_s"),
+        ({"benachrichtigung_frist_s": True}, "benachrichtigung_frist_s"),
+        ({"benachrichtigung_empfaenger": ["a@example.invalid"]}, "unbekannte Schlüssel"),
+        ({"email_adresse": "a@example.invalid"}, "unbekannte Schlüssel"),
+    ],
+)
+def test_benachrichtigung_konfiguration_wird_streng_geprueft(
+    tmp_path: Path, werte: dict[str, Any], teil: str
+) -> None:
+    with pytest.raises(KonfigFehler, match=teil):
+        lade_konfig(_datei(tmp_path, **werte))
+
+
+def test_frist_grenzen_sind_eingeschlossen() -> None:
+    assert pruefe_konfig({**KOPF, "benachrichtigung_frist_s": 1}).benachrichtigung_frist_s == 1.0
+    assert (
+        pruefe_konfig({**KOPF, "benachrichtigung_frist_s": 300}).benachrichtigung_frist_s == 300.0
+    )
+
+
+def test_baue_benachrichtiger_je_email_kanal(tmp_path: Path) -> None:
+    buch = tmp_path / "benachrichtigung.json"
+    buch.write_text(
+        json.dumps(
+            {
+                "art": "ldv-benachrichtigung",
+                "schema_version": 1,
+                "adressbuch": {"Daniel": {"outlook": "d@example.invalid"}},
+                "standard": ["Daniel"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert baue_benachrichtiger(STANDARD) is None  # aus: weder Outlook noch Datei
+    for kanal in ("attrappe", "outlook"):
+        k = lade_konfig(
+            _datei(
+                tmp_path,
+                email_kanal=kanal,
+                benachrichtigung_datei=str(buch),
+                benachrichtigung_frist_s=7,
+            )
+        )
+        b = baue_benachrichtiger(k)
+        assert b is not None
+        assert b.kanalnamen == (kanal,) and b.frist_s == 7.0
+        assert b.empfaenger_namen == ("Daniel",) and b.adressbuch.sha256
+        b.schliesse(0.1)
+
+
+def test_baue_benachrichtiger_ohne_oder_mit_kaputtem_adressbuch_scheitert_laut(
+    tmp_path: Path,
+) -> None:
+    fehlt = lade_konfig(
+        _datei(tmp_path, email_kanal="attrappe", benachrichtigung_datei=str(tmp_path / "x.json"))
+    )
+    with pytest.raises(AdressbuchFehler, match="nicht lesbar"):
+        baue_benachrichtiger(fehlt)
+    with pytest.raises(ValueError, match="benachrichtigung_datei fehlt"):
+        baue_benachrichtiger(dataclasses.replace(fehlt, benachrichtigung_datei=None))
+
+
+def test_gui_start_mit_kaputtem_adressbuch_bricht_mit_code_2_ab(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    konfig = _datei(
+        tmp_path, email_kanal="attrappe", benachrichtigung_datei=str(tmp_path / "fehlt.json")
+    )
+    assert einstieg.main(["gui", "--konfig", str(konfig)]) == 2
+    assert "Abbruch: Adressbuch nicht lesbar" in capsys.readouterr().err

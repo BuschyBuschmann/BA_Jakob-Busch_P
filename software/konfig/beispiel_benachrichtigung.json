@@ -1,0 +1,9 @@
+{
+  "art": "ldv-benachrichtigung",
+  "schema_version": 1,
+  "adressbuch": {
+    "Daniel": {"outlook": "beispiel1@example.invalid"},
+    "Florian": {"outlook": "beispiel2@example.invalid"}
+  },
+  "standard": ["Daniel", "Florian"]
+}

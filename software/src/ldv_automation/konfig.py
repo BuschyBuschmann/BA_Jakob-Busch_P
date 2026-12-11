@@ -17,7 +17,10 @@ Format (UTF-8)::
       "stop_frist_s": 10,
       "standard_zeitlimit_s": 600,
       "abgleich_pruefung": "aus",
-      "generator_amplitude_max_v": null
+      "generator_amplitude_max_v": null,
+      "email_kanal": "aus",
+      "benachrichtigung_frist_s": 30,
+      "benachrichtigung_datei": null
     }
 
 ``art`` und ``schema_version`` sind Pflicht, jeder weitere Schlüssel ist optional (sonst
@@ -34,6 +37,13 @@ Katalogbegriff ``generator.amplitude_max_v``, die flache JSON-Datei nutzt den Un
 die Grenze der eingestellten Generatoramplitude. Sie hat **keinen Standardwert und keine
 Obergrenze** (der Wert aus O16 ist offen); fehlt sie oder ist sie ``null``, bleibt jede Anregung
 gesperrt. Sie muss endlich und > 0 sein. Das Schema der Datei bleibt 1.
+Benachrichtigung (R-025, Paket A6): ``email_kanal`` (``"aus"`` Standard, ``"outlook"``,
+``"attrappe"``; ``"outlook"`` ist unabhängig von Betriebsart und PSV),
+``benachrichtigung_frist_s`` (Frist je Zustellung in s, Standard 30, Bereich 1 bis 300; unbelegte
+Annahme) und ``benachrichtigung_datei`` (absoluter Pfad der Adressbuchdatei
+``benachrichtigung.json`` auf dem Messrechner, Pflicht bei ``email_kanal`` ungleich ``"aus"``).
+**Adressen stehen nie in dieser Datei**, nur in der Adressbuchdatei
+(:mod:`ldv_automation.benachrichtigung.adressbuch`). Das Schema bleibt 1.
 Die Lademaske wird nur über die Richtlinie des COM-Adapters
 (``richtlinie.lademaske_freigegeben``) zugelassen. Die Bereichsgrenzen sind Annahmen
 (Schutz vor Tippfehlern), keine Gerätedaten.
@@ -56,6 +66,9 @@ from ldv_automation.geraet.com.richtlinie import STANDARD_LADEMASKE, lademaske_f
 ART = "ldv-messrechner-konfig"
 SCHEMA_VERSION = 1
 
+EMAIL_KANAELE = ("aus", "outlook", "attrappe")
+"""Zulässige Werte von ``email_kanal`` (R-025); ``aus`` ist der Standard."""
+
 LADEGRUPPEN_NAMEN: Mapping[str, SettingsMask] = {
     "Acquisition": SettingsMask.ACQUISITION,
     "Alignment": SettingsMask.ALIGNMENT,
@@ -72,6 +85,7 @@ BEREICHE: Mapping[str, tuple[float, float]] = {
     "aufruf_warnung_s": (0.5, 3600.0),
     "stop_frist_s": (1.0, 600.0),
     "standard_zeitlimit_s": (1.0, 864_000.0),
+    "benachrichtigung_frist_s": (1.0, 300.0),
 }
 """Zulässige Bereiche in s (einschließlich); zusätzlich gilt Warnung ≤ Grenze."""
 
@@ -100,6 +114,12 @@ class MessrechnerKonfig:
     einstellungen_sichern : bool
         ``True`` (Standard): je Messung wird die Einstellung als ``.einstellungen.set``
         gesichert (Nachweis, R-020; Paket A7). Eigener Schlüssel ``einstellungen_sichern``.
+    email_kanal : str
+        ``"aus"`` (Standard), ``"outlook"`` oder ``"attrappe"`` (R-025, Paket A6).
+    benachrichtigung_frist_s : float
+        Frist je Zustellung in s (Standard 30 s, **unbelegte Annahme**).
+    benachrichtigung_datei : str or None
+        Absoluter Pfad der Adressbuchdatei auf dem Messrechner (nie Adressen in dieser Datei).
     pfad : str or None
         Absoluter Pfad der Datei; ``None`` bei Standardwerten.
     sha256 : str or None
@@ -115,6 +135,9 @@ class MessrechnerKonfig:
     abgleich: AbgleichRegel = field(default_factory=AbgleichRegel)
     generator_amplitude_max_v: float | None = None
     einstellungen_sichern: bool = True
+    email_kanal: str = "aus"
+    benachrichtigung_frist_s: float = 30.0
+    benachrichtigung_datei: str | None = None
     pfad: str | None = None
     sha256: str | None = None
 
@@ -148,6 +171,8 @@ class MessrechnerKonfig:
                 "abgleich_2d_pruefen": self.abgleich.pruefe_2d,
                 "generator_amplitude_max_v": self.generator_amplitude_max_v,
                 "einstellungen_sichern": self.einstellungen_sichern,
+                "email_kanal": self.email_kanal,
+                "benachrichtigung_frist_s": self.benachrichtigung_frist_s,
             },
         }
 
@@ -172,6 +197,8 @@ _ERLAUBT = frozenset(
         "lademaske",
         "generator_amplitude_max_v",
         "einstellungen_sichern",
+        "email_kanal",
+        "benachrichtigung_datei",
         *BEREICHE,
         *ABGLEICH_SCHLUESSEL,
     }
@@ -249,6 +276,25 @@ def _lademaske(daten: Mapping[str, object]) -> int:
     return maske
 
 
+def _benachrichtigung(daten: Mapping[str, object]) -> tuple[str, str | None]:
+    """Prüft ``email_kanal`` und ``benachrichtigung_datei``."""
+    kanal = daten.get("email_kanal", "aus")
+    if not isinstance(kanal, str) or kanal not in EMAIL_KANAELE:
+        raise KonfigFehler(
+            f"$.email_kanal: eine von {', '.join(EMAIL_KANAELE)} erwartet, erhalten {kanal!r}"
+        )
+    datei = daten.get("benachrichtigung_datei")
+    if datei is not None and (not isinstance(datei, str) or not datei.strip()):
+        raise KonfigFehler("$.benachrichtigung_datei: Pfad (Text) oder null erwartet")
+    if datei is not None and not Path(datei).is_absolute():
+        raise KonfigFehler("$.benachrichtigung_datei: absoluter Pfad erwartet")
+    if kanal != "aus" and datei is None:
+        raise KonfigFehler(
+            f"$.benachrichtigung_datei: Pfad der Adressbuchdatei nötig bei email_kanal {kanal!r}"
+        )
+    return kanal, datei
+
+
 def pruefe_konfig(daten: object) -> MessrechnerKonfig:
     """Prüft den Inhalt einer Konfigurationsdatei streng (ohne Herkunft).
 
@@ -280,6 +326,7 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
             f"$.aufruf_warnung_s: {warnung:g} s darf nicht größer als aufruf_grenze_s "
             f"({grenze:g} s) sein"
         )
+    email_kanal, benachrichtigung_datei = _benachrichtigung(daten)
     return MessrechnerKonfig(
         validator_rueckfall_direkt=rueckfall,
         lademaske=_lademaske(daten),
@@ -290,6 +337,11 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
         abgleich=_abgleich_regel(daten),
         generator_amplitude_max_v=_abgleich_grenze(daten, "generator_amplitude_max_v"),
         einstellungen_sichern=sichern,
+        email_kanal=email_kanal,
+        benachrichtigung_frist_s=_zahl(
+            daten, "benachrichtigung_frist_s", STANDARD.benachrichtigung_frist_s
+        ),
+        benachrichtigung_datei=benachrichtigung_datei,
     )
 
 
@@ -323,6 +375,9 @@ def lade_konfig(pfad: Path) -> MessrechnerKonfig:
         abgleich=konfig.abgleich,
         generator_amplitude_max_v=konfig.generator_amplitude_max_v,
         einstellungen_sichern=konfig.einstellungen_sichern,
+        email_kanal=konfig.email_kanal,
+        benachrichtigung_frist_s=konfig.benachrichtigung_frist_s,
+        benachrichtigung_datei=konfig.benachrichtigung_datei,
         pfad=str(pfad.resolve()),
         sha256=hashlib.sha256(roh).hexdigest(),
     )

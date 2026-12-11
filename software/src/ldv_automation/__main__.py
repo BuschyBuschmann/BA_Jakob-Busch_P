@@ -36,6 +36,7 @@ from pathlib import Path
 
 from ldv_automation import sperre
 from ldv_automation.ablauf.uhr import Testuhr
+from ldv_automation.benachrichtigung import AdressbuchFehler
 from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
 from ldv_automation.geraet.simulator import SIMULATOR_KENNUNG, Simulator
 from ldv_automation.konfig import STANDARD, KonfigFehler, MessrechnerKonfig, lade_konfig
@@ -56,7 +57,7 @@ from ldv_automation.sitzung import (
 # Erneut bereitgestellt (explizit, ``as``-Form): der Zusammenbau liegt seit SK-2 in ``zusammenbau``.
 from ldv_automation.zusammenbau import COM_BETRIEBSART as COM_BETRIEBSART
 from ldv_automation.zusammenbau import SIMULATOR_BETRIEBSART as SIMULATOR_BETRIEBSART
-from ldv_automation.zusammenbau import braucht_sperre
+from ldv_automation.zusammenbau import baue_benachrichtiger, braucht_sperre
 from ldv_automation.zusammenbau import erzeuge_fabrik as erzeuge_fabrik
 
 START_BESTAETIGUNG = "JA"
@@ -168,6 +169,7 @@ def erzeuge_sitzung(
         # Skript und Oberfläche verbinden sich nie gleichzeitig mit dem Gerät (SK-2).
         betriebssperre=sperre.Betriebssperre(sperre.standard_pfad(), sperre.ART_OBERFLAECHE),
         sperre_pflicht=lambda art: braucht_sperre(args.psv, art),  # nur die echte PSV
+        benachrichtiger=baue_benachrichtiger(konfig),
     )
     halter.append(sitzung)
     return sitzung
@@ -212,7 +214,11 @@ def main(argv: Sequence[str] | None = None, eingabe: Callable[[str], str] = inpu
         return 2
     if args.befehl == "selbsttest":
         return selbsttest(Path(args.ordner) if args.ordner else None, konfig=konfig)
-    sitzung = erzeuge_sitzung(args, eingabe, konfig)
+    try:
+        sitzung = erzeuge_sitzung(args, eingabe, konfig)
+    except AdressbuchFehler as fehler:
+        print(f"Abbruch: {fehler}", file=sys.stderr)
+        return 2
     return _starte_gui(sitzung)
 
 

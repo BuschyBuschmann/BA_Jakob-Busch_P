@@ -6,7 +6,12 @@ Regeln (Plan P2, Abschnitt 1)::
     gui -> sitzung -> ablauf -> (domaene, geraet.schnittstelle, protokoll, persistenz)
     geraet.simulator / geraet.com -> geraet.schnittstelle -> domaene
 
-Zusätzlich darf pywin32 nur in ``geraet/com/pywin32_bindung.py`` vorkommen.
+Zusätzlich darf pywin32 nur in ``geraet/com/pywin32_bindung.py`` und
+``benachrichtigung/outlook.py`` vorkommen.
+
+Benachrichtigung (R-025, Paket A6): ``benachrichtigung`` importiert nichts aus dem übrigen Paket
+und nur die Standardbibliothek (pywin32 nur in ``outlook.py``); ``ablauf`` und ``sitzung`` dürfen
+es importieren.
 
 Die Auswertung (``auswertung``, Paket W5-1) ist Qt-frei und importiert nur NumPy, ``olefile``
 (der .svd-Leser liegt seit P-AUSW T1.1 im Paket), die Standardbibliothek und
@@ -52,6 +57,7 @@ SP = f"{PAKET}.sperre"
 ZB = f"{PAKET}.zusammenbau"
 SK = f"{PAKET}.skript"
 KF = f"{PAKET}.konfig"
+BN = f"{PAKET}.benachrichtigung"
 
 #: Externe Pakete, die ``auswertung`` außer der Standardbibliothek importieren darf.
 #: ``olefile``: der .svd-Leser (``svd_lesen``) liegt seit P-AUSW T1.1 im Paket.
@@ -75,21 +81,21 @@ REGELN: dict[str, tuple[str, ...]] = {
     COM: (D, S, COM),
     PR: (D, S, PR),
     PE: (D, PE),
-    AB: (D, S, PR, PE, AB),
-    SI: (D, S, f"{PAKET}.geraet", AB, PR, PE, SI, SP),
+    AB: (D, S, PR, PE, AB, BN),
+    SI: (D, S, f"{PAKET}.geraet", AB, PR, PE, SI, SP, BN),
     # Auswertungsoberfläche (P-AUSW): zusätzlich Auswertung, Zeichenfunktionen, Hintergrund.
     GUI: (D, SI, GUI, AW, DAR, HG),
     # Einstieg = Kompositionswurzel: setzt Simulator bzw. COM-Adapter für die Sitzung
     # zusammen (die Sitzung hat keine eigene Gerätefabrik), U4.
     # Selbsttest (U5): simulierte Zeit (ablauf.uhr.Testuhr), Domäne für die Testeinträge,
     # Ablage- und Protokollkonstanten für die Prüfung der Ergebnisse.
-    f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, KF, ZB, SP),
+    f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, KF, ZB, SP, BN),
     # Gerätezusammenbau (SK-2): seit dem Umzug aus ``__main__`` gemeinsame Kompositionswurzel von
     # Oberfläche und Skriptschnittstelle; als einziges Modul neben ``__main__`` mit Simulator/COM.
-    ZB: (SI, S, SIM, COM, KF),
+    ZB: (SI, S, SIM, COM, KF, BN),
     # Skriptschnittstelle (SK-2, R-080): dünne Hülle über die Sitzung; kein gui, kein direkter
     # Gerätezugriff (Simulator/COM nur über ``zusammenbau``), Sperre über ``sperre``.
-    SK: (SI, D, AB, PR, ZB, KF, SP),
+    SK: (SI, D, AB, PR, ZB, KF, SP, BN),
     # Betriebssperre (SK-2): nur Standardbibliothek.
     SP: (SP,),
     # Konfigurationsdatei (K-U5): Werte für Steuerung (ablauf) und COM-Adapter (Lademaske
@@ -99,12 +105,14 @@ REGELN: dict[str, tuple[str, ...]] = {
     AW: (AW, VERSION),
     # Zeichenfunktionen (P-AUSW T2): Daten aus der Auswertung, kein gui, kein hintergrund.
     DAR: (DAR, AW),
+    # Benachrichtigung (R-025): nur Standardbibliothek und eigene Module; kein ablauf, kein gui.
+    BN: (BN,),
     # Hintergrundprozess (P-AUSW T1.4): importiert nichts aus dem Paket; die Aufträge
     # (``auswertung.jobs``) werden ihm als Funktionen übergeben.
     HG: (HG,),
 }
 
-PYWIN32_ERLAUBT = "geraet/com/pywin32_bindung.py"
+PYWIN32_ERLAUBT = ("geraet/com/pywin32_bindung.py", "benachrichtigung/outlook.py")
 PYWIN32_NAMEN = ("win32", "pythoncom", "pywintypes", "pythonwin")
 
 
@@ -158,9 +166,9 @@ def finde_verstoesse(wurzel: Path) -> list[str]:
         importe = _importierte_module(baum, modul, datei.name == "__init__.py")
         relativ = datei.relative_to(wurzel).as_posix()
         for name in importe:
-            if name.split(".")[0].startswith(PYWIN32_NAMEN) and relativ != PYWIN32_ERLAUBT:
+            if name.split(".")[0].startswith(PYWIN32_NAMEN) and relativ not in PYWIN32_ERLAUBT:
                 verstoesse.append(
-                    f"{relativ}: pywin32-Import '{name}' außerhalb von {PYWIN32_ERLAUBT}"
+                    f"{relativ}: pywin32-Import '{name}' außerhalb von {', '.join(PYWIN32_ERLAUBT)}"
                 )
         erlaubt = _regel(modul)
         if erlaubt is None:
@@ -694,3 +702,99 @@ def test_ausw_laufzeit_jobs_laden_kein_qt_und_kein_matplotlib() -> None:
         f"{PAKET}.auswertung.jobs", ("PySide6", "shiboken6", "matplotlib")
     )
     assert geladen == []
+
+
+# --- Benachrichtigung (R-025, Paket A6) -----------------------------------------------------
+
+
+def externe_verstoesse_benachrichtigung(wurzel: Path) -> list[str]:
+    """``benachrichtigung``: nur Standardbibliothek; pywin32 nur in ``outlook.py``."""
+    return [
+        v
+        for v in externe_verstoesse(wurzel, "benachrichtigung", ())
+        if not (
+            v.startswith("benachrichtigung/outlook.py") and ("win32com" in v or "pythoncom" in v)
+        )
+    ]
+
+
+def test_a6_benachrichtigung_im_echten_quellbaum_regelkonform() -> None:
+    assert (SRC / "benachrichtigung").is_dir()
+    assert externe_verstoesse_benachrichtigung(SRC) == []
+    assert finde_verstoesse(SRC) == []
+
+
+@pytest.mark.parametrize(
+    ("datei", "inhalt"),
+    [
+        ("benachrichtigung/x.py", "from ldv_automation.ablauf import steuerung\n"),
+        ("benachrichtigung/x.py", "from ldv_automation.gui import tokens\n"),
+        ("benachrichtigung/x.py", "from ldv_automation.sitzung import Sitzung\n"),
+        ("benachrichtigung/x.py", "from ..domaene import eintraege\n"),
+        ("benachrichtigung/x.py", "import win32com.client\n"),
+        ("benachrichtigung/kanal.py", "import pythoncom\n"),
+    ],
+)
+def test_a6_benachrichtigung_verstoesse_werden_erkannt(
+    tmp_path: Path, datei: str, inhalt: str
+) -> None:
+    dateien = {
+        "__init__.py": "",
+        "ablauf/__init__.py": "",
+        "ablauf/steuerung.py": "",
+        "domaene/__init__.py": "",
+        "domaene/eintraege.py": "",
+        "gui/__init__.py": "",
+        "gui/tokens.py": "",
+        "sitzung.py": "class Sitzung: ...\n",
+        "benachrichtigung/__init__.py": "",
+        "benachrichtigung/kanal.py": "",
+    }
+    dateien[datei] = inhalt
+    wurzel = _baum(tmp_path, dateien)
+    assert externe_verstoesse_benachrichtigung(wurzel) or finde_verstoesse(wurzel)
+
+
+@pytest.mark.parametrize(
+    "inhalt",
+    ["import win32com.client\nimport pythoncom\n", "import pythoncom\n"],
+)
+def test_a6_pywin32_ist_in_outlook_py_erlaubt(tmp_path: Path, inhalt: str) -> None:
+    wurzel = _baum(
+        tmp_path,
+        {
+            "__init__.py": "",
+            "benachrichtigung/__init__.py": "",
+            "benachrichtigung/outlook.py": "from __future__ import annotations\n" + inhalt,
+        },
+    )
+    assert externe_verstoesse_benachrichtigung(wurzel) == []
+    assert finde_verstoesse(wurzel) == []
+
+
+def test_a6_pywin32_in_anderer_datei_der_benachrichtigung_ist_verboten(tmp_path: Path) -> None:
+    wurzel = _baum(
+        tmp_path,
+        {
+            "__init__.py": "",
+            "benachrichtigung/__init__.py": "",
+            "benachrichtigung/kanal.py": "import win32com.client\n",
+        },
+    )
+    assert any(v.startswith("benachrichtigung/kanal.py") for v in finde_verstoesse(wurzel))
+    assert externe_verstoesse_benachrichtigung(wurzel)
+
+
+def test_a6_ablauf_und_sitzung_duerfen_benachrichtigung_importieren(tmp_path: Path) -> None:
+    wurzel = _baum(
+        tmp_path,
+        {
+            "__init__.py": "",
+            "benachrichtigung/__init__.py": "",
+            "benachrichtigung/modell.py": "",
+            "ablauf/__init__.py": "",
+            "ablauf/steuerung.py": "from ldv_automation.benachrichtigung.modell import Anlass\n",
+            "sitzung.py": "from ldv_automation.benachrichtigung import Anlass\n",
+        },
+    )
+    assert finde_verstoesse(wurzel) == []

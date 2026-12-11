@@ -84,6 +84,7 @@ from ldv_automation.ablauf.probe import (
 )
 from ldv_automation.ablauf.probe import probe_moeglich as _probe_moeglich
 from ldv_automation.ablauf.uhr import Uhr
+from ldv_automation.benachrichtigung.modell import Anlass
 from ldv_automation.domaene.eintraege import (
     Messung,
     MessungZustand,
@@ -616,6 +617,11 @@ class Steuerung:
     probe_haken : ProbeHaken or None
         Prüfungen der Probe-Anregung (Betriebssperre, Messpunkt und Laser). Ohne sie bleibt die
         Probe gesperrt (fail-closed, Laserregeln offen).
+    benachrichtigung : bool
+        ``True``: Die Steuerung meldet die Anlässe der Benachrichtigung (R-025) als Ereignis
+        ``benachrichtigung`` (Daten ``anlass``, ``messung``, ``durchgang``); den Versand übernimmt
+        die Sitzung. Trockenläufe melden nie. Standard ``False``: keine Ereignisse, Verhalten wie
+        bisher.
     """
 
     def __init__(
@@ -631,7 +637,11 @@ class Steuerung:
         bei_ereignis: Callable[[AblaufEreignis], None] | None = None,
         konfiguration_info: Mapping[str, object] | None = None,
         probe_haken: ProbeHaken | None = None,
+        benachrichtigung: bool = False,
     ) -> None:
+        self._benachrichtigung = benachrichtigung
+        self._abbruch_gemeldet = False  # Abbruch schon als Messungsnachricht gemeldet (R-025)
+        self._protokoll_sperre = threading.Lock()  # Worker der Benachrichtigung schreiben mit
         self._konfig_info = dict(konfiguration_info) if konfiguration_info is not None else None
         self._ws = warteschlange
         self._geraet = geraet
@@ -1317,7 +1327,8 @@ class Steuerung:
         protokoll = self._ereignisprotokoll
         if protokoll is not None:
             try:
-                protokoll.schreibe(self._uhr.jetzt(), art, {"text": text, **daten})
+                with self._protokoll_sperre:
+                    protokoll.schreibe(self._uhr.jetzt(), art, {"text": text, **daten})
             except OSError as fehler:
                 # Nicht still: als eigenes Ereignis an die Sitzung, Durchgang läuft weiter.
                 if self._bei_ereignis is not None:
@@ -1329,6 +1340,51 @@ class Steuerung:
                     )
         if self._bei_ereignis is not None:
             self._bei_ereignis(ereignis)
+
+    def schreibe_ins_ereignisprotokoll(self, art: str, text: str, **daten: object) -> bool:
+        """Hängt ein Ereignis aus einem anderen Thread an das Ereignisprotokoll des Durchgangs.
+
+        Für die Zustellergebnisse der Benachrichtigung (Worker-Threads, R-025). Es gibt kein
+        Ereignis an die Sitzung. Läuft kein Durchgang (kein offenes Protokoll), geschieht nichts.
+
+        Returns
+        -------
+        bool
+            ``True``, wenn das Ereignis geschrieben wurde; ``False`` ohne offenes Protokoll oder
+            bei einem Schreibfehler (kein Ausnahmefall: Zustellergebnisse sind Nebensache).
+        """
+        protokoll = self._ereignisprotokoll
+        if protokoll is None:
+            return False
+        try:
+            with self._protokoll_sperre:
+                protokoll.schreibe(self._uhr.jetzt(), art, {"text": text, **daten})
+        except OSError:
+            return False
+        return True
+
+    def setze_konfiguration_info(self, info: Mapping[str, object]) -> None:
+        """Ersetzt die Angaben zur Konfiguration in Protokollen (z. B. neue Empfängerwahl).
+
+        Die Referenz wird atomar ausgetauscht; laufende Protokolle der Messung verwenden den
+        Stand zum Zeitpunkt des Schreibens.
+        """
+        self._konfig_info = dict(info)
+
+    def _benachrichtige(self, anlass: Anlass, messung: str | None = None) -> None:
+        """Meldet einen Anlass der Benachrichtigung (R-025); nie bei Trockenläufen."""
+        auftrag = self._auftrag
+        if not self._benachrichtigung or auftrag is None or auftrag.trockenlauf:
+            return
+        if anlass is Anlass.MESSUNG_ABGEBROCHEN:
+            self._abbruch_gemeldet = True
+        self._melde(
+            "benachrichtigung",
+            f"Benachrichtigung vorgemerkt: {anlass.value}",
+            anlass=anlass.value,
+            messung=messung,
+            durchgang=auftrag.name,
+        )
 
     def _wechsle(self, neu: DurchgangZustand) -> None:
         alt = self._zustand
@@ -2239,6 +2295,7 @@ class Steuerung:
             self._pause_vorgemerkt = False
             self._erste_trockenmessung = True
             self._letzter_abgleich_hinweis = None
+            self._abbruch_gemeldet = False
         self._ereignisprotokoll = Ereignisprotokoll(ordner / EREIGNISPROTOKOLL)
         self._melde(
             "durchgang_start",
@@ -2325,6 +2382,11 @@ class Steuerung:
             self._fortschritt = None
             self._aktiv = None
             self._bilanz = bilanz
+        if ergebnis is DurchgangErgebnis.VOLLSTAENDIG:
+            self._benachrichtige(Anlass.DURCHGANG_FERTIG)
+        elif ergebnis is DurchgangErgebnis.ABGEBROCHEN and not self._abbruch_gemeldet:
+            self._benachrichtige(Anlass.DURCHGANG_ABGEBROCHEN)
+        # GERAET_UNKLAR wurde schon beim Verlust des Geräts gemeldet (_geraet_unklar).
         self._melde(
             "durchgang_beendet",
             f"Durchgang beendet ({ergebnis.value})",
@@ -2351,6 +2413,7 @@ class Steuerung:
             )
             with self._sperre:
                 self._pausenpunkt_id = eintrag.id
+            self._benachrichtige(Anlass.PAUSENPUNKT)
             self._wechsle(DurchgangZustand.WARTET_AUF_BESTAETIGUNG)
             return
         self._melde(
@@ -2902,6 +2965,7 @@ class Steuerung:
         Durchgang wartet in ``GERAET_UNKLAR`` auf Trennen oder Gerätetausch.
         """
         self._melde("fehler", f"Gerät unklar: {text}", art_fehler=FehlerArt.GERAET_UNKLAR.value)
+        self._benachrichtige(Anlass.GERAET_UNKLAR, aktiv.messung.name if aktiv else None)
         if aktiv is not None:
             self._protokolliere(
                 aktiv, MessungZustand.FEHLER, (FehlerArt.GERAET_UNKLAR, text, fehler), None
@@ -2952,6 +3016,14 @@ class Steuerung:
             art_fehler=art.value,
             reaktion=reaktion.value,
         )
+        self._benachrichtige(
+            {
+                FehlerReaktion.ANHALTEN_UND_FRAGEN: Anlass.MESSUNG_FEHLGESCHLAGEN,
+                FehlerReaktion.UEBERSPRINGEN: Anlass.MESSUNG_UEBERSPRUNGEN,
+                FehlerReaktion.ABBRECHEN: Anlass.MESSUNG_ABGEBROCHEN,
+            }[reaktion],
+            m.name,
+        )
         self._protokolliere(aktiv, MessungZustand.FEHLER, (art, text, fehler), entscheidung)
         self._merke_trockenlauf(m, erfolgreich=False)
         self._setze_info(m.id, fehlerart=art.value, fehlertext=text)
@@ -2998,6 +3070,12 @@ class Steuerung:
         auftrag = self._auftrag
         trocken = auftrag is not None and auftrag.trockenlauf
         self._protokolliere(aktiv, status, None, None)
+        self._benachrichtige(
+            Anlass.MESSUNG_FERTIG
+            if status is MessungZustand.FERTIG
+            else Anlass.MESSUNG_ABGEBROCHEN,
+            m.name,
+        )
         self._eintrag_zustand(m.id, status, von="laeuft")
         with self._sperre:
             self._aktiv = None

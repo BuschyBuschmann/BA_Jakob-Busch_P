@@ -69,8 +69,9 @@ from ldv_automation.sitzung import (
     Sitzung,
     SitzungsEreignis,
     Zustandsbild,
+    Zustellung,
 )
-from ldv_automation.zusammenbau import braucht_sperre, erzeuge_fabrik
+from ldv_automation.zusammenbau import baue_benachrichtiger, braucht_sperre, erzeuge_fabrik
 
 __all__ = [
     "Anlass",
@@ -97,6 +98,7 @@ __all__ = [
     "SkriptFehler",
     "SkriptSitzung",
     "SkriptTimeout",
+    "Zustellung",
     "an",
     "oeffne",
 ]
@@ -930,6 +932,14 @@ class SkriptSitzung:
                 )
             if self._besitzt_threads and not sitzung.beende_threads():
                 probleme.append("Geräte- oder Wächter-Thread endete nicht rechtzeitig.")
+            # Zuletzt und höchstens ``frist_s`` lang: Die Sperre ist schon frei, die Threads sind
+            # beendet; Nachrichten des Abbruchs sollen noch hinausgehen (R-025).
+            rest = sitzung.schliesse_benachrichtigung()
+            if rest:
+                probleme.append(
+                    f"Benachrichtigung: {rest} Nachricht(en) nicht mehr bearbeitet "
+                    "(Frist beim Beenden überschritten)."
+                )
         for text in probleme:
             print(f"Warnung (Skript beenden): {text}", file=sys.stderr)
 
@@ -1462,6 +1472,41 @@ class SkriptSitzung:
         self._treibe()
         self.sitzung.zuruecksetzen()
 
+    # --- Benachrichtigung (R-025) -------------------------------------------------------------
+
+    def benachrichtige_an(self, *namen: str) -> None:
+        """Wählt die Empfänger dieser Sitzung (nur Namen aus dem Adressbuch, nie Adressen).
+
+        Raises
+        ------
+        ValueError
+            Bei unbekanntem Namen oder wenn die Benachrichtigung aus ist (``email_kanal``).
+        """
+        self.sitzung.waehle_empfaenger(*namen)
+
+    def benachrichtige_standard(self) -> None:
+        """Wählt wieder die Standardempfänger des Adressbuchs (Anfangswert jeder Sitzung)."""
+        self.sitzung.waehle_standard_empfaenger()
+
+    def benachrichtige_aus(self) -> None:
+        """Schaltet die Benachrichtigung dieser Sitzung aus (keine Empfänger)."""
+        self.sitzung.waehle_keine_empfaenger()
+
+    def sende_testnachricht(self) -> tuple[Zustellung, ...]:
+        """Sendet eine Testnachricht an die gewählten Empfänger und wartet auf die Ergebnisse.
+
+        Returns
+        -------
+        tuple of Zustellung
+            Ergebnis je Empfänger und Kanal. ``UEBERGEBEN`` heißt nur: an Outlook übergeben, nicht
+            zugestellt; die Eingangskontrolle beim Empfänger bleibt nötig.
+        """
+        return self.sitzung.sende_testnachricht()
+
+    def zustellungen(self) -> tuple[Zustellung, ...]:
+        """Die letzten Zustellergebnisse dieser Sitzung (nur lesen)."""
+        return self.sitzung.zustellungen()
+
     # --- Durchgänge ---------------------------------------------------------------------------
 
     def _stelle_betriebsart(self, ziel: Betriebsart) -> None:
@@ -1668,6 +1713,8 @@ def oeffne(
         ungeeignetem Messdaten-Ordner.
     ldv_automation.konfig.KonfigFehler
         Bei ungültiger Konfigurationsdatei.
+    ldv_automation.benachrichtigung.AdressbuchFehler
+        (``ValueError``) Bei fehlendem oder ungültigem Adressbuch (``email_kanal`` nicht ``aus``).
     """
     if simulator is None:
         simulator = not psv
@@ -1716,6 +1763,7 @@ def oeffne(
             skript=meta["pfad"] if isinstance(meta["pfad"], str) else None,
         ),
         sperre_pflicht=lambda art: braucht_sperre(psv, art),  # nur die echte PSV
+        benachrichtiger=baue_benachrichtiger(konf, zeit),
     )
     halter.append(sitzung)
     probleme = sitzung.zustandsbild().messdaten_wurzel_probleme

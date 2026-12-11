@@ -63,6 +63,7 @@ from ldv_automation.ablauf.steuerung import (
     Steuerung,
 )
 from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
+from ldv_automation.benachrichtigung import Anlass, Benachrichtiger, Zustellung
 from ldv_automation.domaene.eintraege import Eintrag, Messung, MessungZustand, Pausenpunkt
 from ldv_automation.domaene.parameter import ParameterWert, ist_stufe
 from ldv_automation.domaene.warteschlange import Warteschlange
@@ -105,6 +106,7 @@ __all__ = [
     "StartVorschau",
     "Voraussetzung",
     "Zustandsbild",
+    "Zustellung",
 ]
 """Öffentliche Namen; die Oberfläche importiert nur diese (Importregel ``gui -> sitzung``)."""
 
@@ -413,6 +415,12 @@ class Sitzung:
         Messpunkt (1-basiert) und liefert ``None`` (erfüllt) oder den Ablehnungsgrund. **Die
         Laserregeln sind offen:** Ohne diese Prüfung (Standard, auch im Produktivbetrieb) bleibt
         jede Probe-Anregung gesperrt (fail-closed).
+    benachrichtiger : Benachrichtiger or None
+        Benachrichtigung des Nutzers (R-025, Paket A6). Gesetzt: Die Sitzung leitet die Anlässe
+        der Steuerung an ihn weiter, meldet die Zustellergebnisse als Ereignis
+        ``benachrichtigung_zustellung`` und ergänzt die Konfigurationsangaben der Protokolle um
+        Kanäle, Empfängernamen und SHA-256 des Adressbuchs (nie Adressen). ``None`` (Standard):
+        keine Benachrichtigung, Verhalten wie bisher. Der Versand blockiert die Messung nie.
 
     Raises
     ------
@@ -438,6 +446,7 @@ class Sitzung:
         betriebssperre: Betriebssperre | None = None,
         sperre_pflicht: Callable[[Betriebsart], bool] = lambda _art: True,
         probe_laserpruefung: Callable[[int], str | None] | None = None,
+        benachrichtiger: Benachrichtiger | None = None,
     ) -> None:
         if betriebsart is Betriebsart.MESSEN:
             raise ValueError("Sitzung: MESSEN nur über setze_betriebsart nach Freischaltung")
@@ -445,7 +454,11 @@ class Sitzung:
         self._uhr: Uhr = uhr or Echtzeituhr()
         self._build = build_info or ermittle_build_info()
         self._ordner_pruefung = ordner_pruefung
-        self._konfig_info = dict(konfiguration_info) if konfiguration_info is not None else None
+        self._konfig_basis = dict(konfiguration_info) if konfiguration_info is not None else None
+        self._benachrichtiger = benachrichtiger
+        self._konfig_info = self._konfig_mit_benachrichtigung()
+        if benachrichtiger is not None:
+            benachrichtiger.setze_rueckruf(self._bei_zustellung)
         self._wurzel = messdaten_wurzel
         self._wurzel_probleme: tuple[str, ...] = (
             ordner_pruefung(messdaten_wurzel) if messdaten_wurzel is not None else ()
@@ -474,11 +487,12 @@ class Sitzung:
             fehlerstrategie=fehlerstrategie,
             konfiguration=konfiguration,
             bei_ereignis=self._bei_ablauf,
-            konfiguration_info=konfiguration_info,
+            konfiguration_info=self._konfig_info,
             probe_haken=ProbeHaken(
                 sperre_gehalten=self._probe_sperre_gehalten,
                 punkt_laser_pruefung=probe_laserpruefung,
             ),
+            benachrichtigung=benachrichtiger is not None,
         )
         self._tausche(betriebsart)
 
@@ -757,6 +771,8 @@ class Sitzung:
             )
 
     def _bei_ablauf(self, ereignis: AblaufEreignis) -> None:
+        if ereignis.art == "benachrichtigung":
+            self._leite_benachrichtigung_weiter(ereignis)
         self._pflege_sperre(ereignis.art)
         if ereignis.art in ("abgleich_warnung", "durchgang_start"):
             with self._sperre:  # Warnung gilt für den laufenden Durchgang (R-003b, A7)
@@ -764,6 +780,137 @@ class Sitzung:
                     ereignis.text if ereignis.art == "abgleich_warnung" else None
                 )
         self._neues_ereignis(ereignis.art, ereignis.text, ereignis.daten)
+
+    # --- Benachrichtigung (R-025, Paket A6) ----------------------------------------------
+
+    def _konfig_mit_benachrichtigung(self) -> dict[str, object] | None:
+        """Konfigurationsangaben der Protokolle, ergänzt um Kanäle und Empfängernamen."""
+        if self._benachrichtiger is None:
+            return self._konfig_basis
+        return {
+            **(self._konfig_basis or {}),
+            "benachrichtigung": self._benachrichtiger.protokoll_info(),
+        }
+
+    def _leite_benachrichtigung_weiter(self, ereignis: AblaufEreignis) -> None:
+        """Gibt einen Anlass der Steuerung an den Benachrichtiger (nie blockierend, nie Fehler).
+
+        Läuft im Geräte-Thread; ``melde`` stellt nur in eine Warteschlange ein.
+        """
+        benachrichtiger = self._benachrichtiger
+        if benachrichtiger is None:
+            return
+        messung = ereignis.daten.get("messung")
+        durchgang = ereignis.daten.get("durchgang")
+        # Die Benachrichtigung darf den Geräte-Thread nie stören (auch nicht durch Fehler hier).
+        with contextlib.suppress(Exception):
+            benachrichtiger.melde(
+                Anlass(str(ereignis.daten.get("anlass"))),
+                messung if isinstance(messung, str) else None,
+                durchgang if isinstance(durchgang, str) else "",
+            )
+
+    def _bei_zustellung(self, zustellung: Zustellung) -> None:
+        """Rückruf des Benachrichtigers (Worker-Thread): Ereignis und Ereignisprotokoll."""
+        self._neues_ereignis(
+            "benachrichtigung_zustellung", zustellung.text(), zustellung.als_dict()
+        )
+        self.steuerung.schreibe_ins_ereignisprotokoll(
+            "benachrichtigung_zustellung", zustellung.text(), **zustellung.als_dict()
+        )
+
+    def _benachrichtiger_pflicht(self) -> Benachrichtiger:
+        if self._benachrichtiger is None:
+            raise ValueError("Benachrichtigung ist aus (Konfiguration: email_kanal)")
+        return self._benachrichtiger
+
+    @property
+    def benachrichtigung_aktiv(self) -> bool:
+        """``True``, wenn die Sitzung einen Benachrichtiger hat (``email_kanal`` nicht ``aus``)."""
+        return self._benachrichtiger is not None
+
+    @property
+    def empfaenger_namen(self) -> tuple[str, ...]:
+        """Namen der gewählten Empfänger (leer ohne Benachrichtiger oder ohne Wahl)."""
+        return () if self._benachrichtiger is None else self._benachrichtiger.empfaenger_namen
+
+    def _empfaenger_gewaehlt(self) -> None:
+        benachrichtiger = self._benachrichtiger_pflicht()
+        with self._sperre:
+            self._konfig_info = self._konfig_mit_benachrichtigung()
+            info = self._konfig_info
+        if info is not None:
+            self.steuerung.setze_konfiguration_info(info)
+        namen = benachrichtiger.empfaenger_namen
+        self._neues_ereignis(
+            "benachrichtigung_empfaenger",
+            "Benachrichtigung an: " + (", ".join(namen) if namen else "niemanden"),
+            {"empfaenger": list(namen)},
+        )
+
+    def waehle_empfaenger(self, *namen: str) -> None:
+        """Wählt die Empfänger dieser Sitzung (nur Namen aus dem Adressbuch).
+
+        Raises
+        ------
+        ValueError
+            Bei unbekanntem Namen (die Wahl bleibt) oder ausgeschalteter Benachrichtigung.
+        """
+        self._benachrichtiger_pflicht().waehle(*namen)
+        self._empfaenger_gewaehlt()
+
+    def waehle_standard_empfaenger(self) -> None:
+        """Wählt wieder die Standardempfänger des Adressbuchs."""
+        self._benachrichtiger_pflicht().waehle_standard()
+        self._empfaenger_gewaehlt()
+
+    def waehle_keine_empfaenger(self) -> None:
+        """Schaltet die Benachrichtigung dieser Sitzung aus (keine Empfänger)."""
+        self._benachrichtiger_pflicht().waehle_keine()
+        self._empfaenger_gewaehlt()
+
+    def sende_testnachricht(self, *, warte: bool = True) -> tuple[Zustellung, ...]:
+        """Sendet eine Testnachricht an die gewählten Empfänger.
+
+        Parameters
+        ----------
+        warte : bool
+            ``True``: höchstens ``frist_s`` plus 5 s auf die Ergebnisse warten und sie
+            zurückgeben; ``False``: nur einreihen (Ergebnisse später über :meth:`zustellungen`).
+
+        Raises
+        ------
+        ValueError
+            Bei ausgeschalteter Benachrichtigung oder ohne gewählten Empfänger.
+        """
+        benachrichtiger = self._benachrichtiger_pflicht()
+        nummer = benachrichtiger.melde(Anlass.TEST)
+        if nummer is None:
+            raise ValueError(
+                "Testnachricht nicht gesendet: kein Empfänger gewählt oder Benachrichtigung beendet"
+            )
+        if not warte:
+            return ()
+        benachrichtiger.warte_leer(benachrichtiger.frist_s + 5.0)
+        return tuple(z for z in benachrichtiger.zustellungen() if z.nummer == nummer)
+
+    def zustellungen(self) -> tuple[Zustellung, ...]:
+        """Die letzten Zustellergebnisse (nur lesen); leer ohne Benachrichtigung."""
+        return () if self._benachrichtiger is None else self._benachrichtiger.zustellungen()
+
+    def schliesse_benachrichtigung(self, timeout_s: float | None = None) -> int:
+        """Wartet höchstens ``frist_s`` auf ausstehende Nachrichten (Sitzungsende).
+
+        Muss beim Schließen der Oberfläche aufgerufen werden (A6-2).
+
+        Returns
+        -------
+        int
+            Anzahl der nicht mehr bearbeiteten Nachrichten (0 ohne Benachrichtigung).
+        """
+        if self._benachrichtiger is None:
+            return 0
+        return self._benachrichtiger.schliesse(timeout_s)
 
     # --- Betriebssperre Skript <-> Oberfläche (SK-2) -------------------------------------
 

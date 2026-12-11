@@ -7,5 +7,6 @@
   "aufruf_warnung_s": 5,
   "stop_frist_s": 10,
   "standard_zeitlimit_s": 600,
-  "abgleich_pruefung": "warnen"
+  "abgleich_pruefung": "warnen",
+  "email_kanal": "aus"
 }
