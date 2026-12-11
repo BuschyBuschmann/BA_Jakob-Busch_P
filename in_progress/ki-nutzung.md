@@ -150,3 +150,8 @@ Nutzer hat das Ergebnis geprüft und verantwortet es.
 | 2026-12-11 | Review B3c (FREIGABE MIT AUFLAGEN; MINOR behoben) | Code-Review | reviewer (sonnet) | offen |
 | 2026-12-11 | Design-Abnahme B3c (1 MAJOR: Platzhalter des Eingabefelds; 3 MINOR; alle behoben) | Design-Abnahme | ui-designer (sonnet) | offen |
 | 2026-12-11 | Laborbuch `2026-12-11_b3c-dateiname`, Nachverfolgung R-026, `TODO.md`, Gesamtplan (B3c), dieses Register | Dokumentation | Subagent Dokumentation (haiku 5.5) | offen |
+| 2026-12-11 | `software/src/ldv_automation/benachrichtigung/adressbuch.py` (`speichere_standard`), `benachrichtigung/benachrichtiger.py`, `gui/benachrichtigung_dialog.py` (neu), `gui/anzeige.py`, `gui/hauptfenster.py`, `gui/dialoge.py`, `gui/fassade.py`, `gui/stil.py`, `gui/tokens.py`, `sitzung.py`, `__main__.py`, Tests (Commit e988006) | Umsetzung der Benachrichtigung in der Oberfläche (A6-2) | software-engineer (sonnet) | offen |
+| 2026-12-11 | Design-Brief `in_progress/planung/2026-12-11_A6-2_design-brief-benachrichtigung.md` (UI-1 bis UI-19) | Konzept der Benachrichtigungs-Oberfläche | ui-designer (sonnet) | Brief vom Nutzer freigegeben |
+| 2026-12-11 | Code-Review A6-2 (FREIGABE MIT AUFLAGEN; MINOR behoben) | Code-Review | reviewer (sonnet) | offen |
+| 2026-12-11 | Design-Abnahme A6-2 (ABGENOMMEN MIT AUFLAGEN; MINOR behoben) | Design-Abnahme | ui-designer (sonnet) | offen |
+| 2026-12-11 | Laborbuch `2026-12-11_a6-2-benachrichtigung-gui`, Nachverfolgung R-025, `TODO.md`, Gesamtplan (A6-2), dieses Register | Dokumentation | Subagent Dokumentation (haiku 5.5) | offen |
