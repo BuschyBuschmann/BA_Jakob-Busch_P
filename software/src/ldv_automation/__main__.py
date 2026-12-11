@@ -154,6 +154,15 @@ def erzeuge_sitzung(
         text = halter[0].zustandsbild().messdaten_wurzel
         return Path(text) if text else None
 
+    # Fehlendes oder ungültiges Adressbuch bricht den Start nicht ab (A6-2, UI-13): Die Oberfläche
+    # startet ohne Benachrichtigung, Chip „nicht eingerichtet“, Grund (ohne Adresse) im Dialog.
+    benachrichtigung_fehler: str | None = None
+    try:
+        benachrichtiger = baue_benachrichtiger(konfig)
+    except AdressbuchFehler as fehler:
+        benachrichtiger = None
+        benachrichtigung_fehler = str(fehler)
+        print(f"Warnung: Benachrichtigung nicht eingerichtet: {fehler}", file=sys.stderr)
     sitzung = Sitzung(
         geraete_fabrik=erzeuge_fabrik(
             psv=args.psv,
@@ -169,7 +178,8 @@ def erzeuge_sitzung(
         # Skript und Oberfläche verbinden sich nie gleichzeitig mit dem Gerät (SK-2).
         betriebssperre=sperre.Betriebssperre(sperre.standard_pfad(), sperre.ART_OBERFLAECHE),
         sperre_pflicht=lambda art: braucht_sperre(args.psv, art),  # nur die echte PSV
-        benachrichtiger=baue_benachrichtiger(konfig),
+        benachrichtiger=benachrichtiger,
+        benachrichtigung_fehler=benachrichtigung_fehler,
     )
     halter.append(sitzung)
     return sitzung
@@ -214,11 +224,7 @@ def main(argv: Sequence[str] | None = None, eingabe: Callable[[str], str] = inpu
         return 2
     if args.befehl == "selbsttest":
         return selbsttest(Path(args.ordner) if args.ordner else None, konfig=konfig)
-    try:
-        sitzung = erzeuge_sitzung(args, eingabe, konfig)
-    except AdressbuchFehler as fehler:
-        print(f"Abbruch: {fehler}", file=sys.stderr)
-        return 2
+    sitzung = erzeuge_sitzung(args, eingabe, konfig)
     return _starte_gui(sitzung)
 
 

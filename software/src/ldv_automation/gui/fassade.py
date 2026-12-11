@@ -16,11 +16,13 @@ from ldv_automation.domaene import Eintrag
 from ldv_automation.gui.einstellungen_modell import ErgebnisBild, LesungBild
 from ldv_automation.sitzung import (
     AnregungsAuftrag,
+    BenachrichtigungsBild,
     Betriebsart,
     Fehlerentscheidung,
     SitzungsEreignis,
     Voraussetzung,
     Zustandsbild,
+    Zustellung,
 )
 
 
@@ -168,3 +170,35 @@ class ProbeSteuerung(Protocol):
 
     def probe_stopp(self) -> int:
         """Probe-Anregung stoppen (jederzeit); Nummer des Befehls."""
+
+
+@runtime_checkable
+class BenachrichtigungsKern(Protocol):
+    """Von Chip, Dialog und Startdialog benutzte Befehle der Benachrichtigung (A6-2, ADR-040).
+
+    :class:`ldv_automation.sitzung.Sitzung` erfüllt das Protokoll strukturell. Fehlt es an der
+    Sitzung (z. B. Attrappe), zeigt der Chip „nicht eingerichtet“. Kein Befehl blockiert: Die
+    Wahl wirkt nur auf die Sitzung, die Testnachricht wird eingereiht (``warte=False``), nur
+    :meth:`speichere_standard_empfaenger` schreibt (Namen, nie Adressen) und nur auf Klick.
+    """
+
+    def benachrichtigung_bild(self) -> BenachrichtigungsBild:
+        """Aktuelles Bild der Benachrichtigung (nur Namen)."""
+
+    def waehle_empfaenger(self, *namen: str) -> None:
+        """Wählt die Empfänger dieser Sitzung (``ValueError`` bei unbekanntem Namen)."""
+
+    def waehle_standard_empfaenger(self) -> None:
+        """Wählt die Standardempfänger."""
+
+    def waehle_keine_empfaenger(self) -> None:
+        """Wählt niemanden."""
+
+    def sende_testnachricht(self, *, warte: bool = True) -> tuple[Zustellung, ...]:
+        """Reiht eine Testnachricht ein (``ValueError`` ohne Empfänger)."""
+
+    def speichere_standard_empfaenger(self) -> None:
+        """Speichert die gewählten Namen als Standard (``ValueError`` bei Fehler)."""
+
+    def schliesse_benachrichtigung(self, timeout_s: float | None = None) -> int:
+        """Wartet höchstens ``frist_s`` auf offene Nachrichten; Zahl der nicht übergebenen."""

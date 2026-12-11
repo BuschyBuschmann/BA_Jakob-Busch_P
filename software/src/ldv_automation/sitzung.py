@@ -63,7 +63,12 @@ from ldv_automation.ablauf.steuerung import (
     Steuerung,
 )
 from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
-from ldv_automation.benachrichtigung import Anlass, Benachrichtiger, Zustellung
+from ldv_automation.benachrichtigung import (
+    Anlass,
+    Benachrichtiger,
+    ZustellStatus,
+    Zustellung,
+)
 from ldv_automation.domaene.eintraege import Eintrag, Messung, MessungZustand, Pausenpunkt
 from ldv_automation.domaene.parameter import ParameterWert, ist_stufe
 from ldv_automation.domaene.warteschlange import Warteschlange
@@ -85,7 +90,9 @@ from ldv_automation.protokoll.version import BuildInfo, ermittle_build_info
 from ldv_automation.sperre import Betriebssperre, SperreBelegt, SperrStand, SperrZustand
 
 __all__ = [
+    "Anlass",
     "AnregungsAuftrag",
+    "BenachrichtigungsBild",
     "Betriebsart",
     "DurchgangErgebnis",
     "DurchgangZustand",
@@ -98,6 +105,7 @@ __all__ = [
     "GeraeteFabrik",
     "GeraeteInfo",
     "GeraeteStand",
+    "KanalBild",
     "ProbeMoeglich",
     "ProbeStatus",
     "Sitzung",
@@ -107,6 +115,7 @@ __all__ = [
     "StartVorschau",
     "Voraussetzung",
     "Zustandsbild",
+    "ZustellStatus",
     "Zustellung",
 ]
 """Öffentliche Namen; die Oberfläche importiert nur diese (Importregel ``gui -> sitzung``)."""
@@ -329,6 +338,42 @@ class Zustandsbild:
         return self.verbindung is not None
 
 
+@dataclass(frozen=True)
+class KanalBild:
+    """Ein Benachrichtigungskanal im Bild: Name, ob er hängt, letzte Zustellung (ohne Adresse)."""
+
+    name: str
+    haengt: bool
+    letzte: Zustellung | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class BenachrichtigungsBild:
+    """Unveränderliches Bild der Benachrichtigung für die Oberfläche (R-025, Paket A6-2).
+
+    Enthält nur Namen, nie Adressen. ``aktiv`` ist ``False``, wenn die Benachrichtigung
+    ausgeschaltet ist (``email_kanal`` ``aus``) oder das Adressbuch nicht nutzbar war
+    (``adressbuch_fehler`` gesetzt).
+    """
+
+    aktiv: bool
+    adressbuch_fehler: str | None = None
+    namen: tuple[str, ...] = ()
+    """Alle Namen im Adressbuch."""
+    gewaehlt: tuple[str, ...] = ()
+    """Gewählte Empfänger dieser Sitzung."""
+    standard: tuple[str, ...] = ()
+    """Gespeicherter Standard des Adressbuchs."""
+    kanaele: tuple[KanalBild, ...] = ()
+    zustellungen: tuple[Zustellung, ...] = ()
+    """Letzte Zustellungen, älteste zuerst."""
+    ausstehend: int = 0
+    """Eingereihte, noch nicht bearbeitete Nachrichten."""
+    frist_s: float = 0.0
+    speicherbar: bool = False
+    """``True``, wenn das Adressbuch aus einer Datei stammt (Standard speicherbar)."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class SitzungsEreignis:
     """Ereignis für die Oberfläche; ``bild`` ist das Zustandsbild direkt danach."""
@@ -424,6 +469,10 @@ class Sitzung:
         ``benachrichtigung_zustellung`` und ergänzt die Konfigurationsangaben der Protokolle um
         Kanäle, Empfängernamen und SHA-256 des Adressbuchs (nie Adressen). ``None`` (Standard):
         keine Benachrichtigung, Verhalten wie bisher. Der Versand blockiert die Messung nie.
+    benachrichtigung_fehler : str or None
+        Grund (ohne Adresse), warum trotz Konfiguration kein Benachrichtiger gebaut werden
+        konnte (z. B. ungültiges Adressbuch); die Oberfläche zeigt ihn im Benachrichtigungsdialog
+        (A6-2, UI-13). ``None`` (Standard): kein Fehler.
 
     Raises
     ------
@@ -450,6 +499,7 @@ class Sitzung:
         sperre_pflicht: Callable[[Betriebsart], bool] = lambda _art: True,
         probe_laserpruefung: Callable[[int], str | None] | None = None,
         benachrichtiger: Benachrichtiger | None = None,
+        benachrichtigung_fehler: str | None = None,
     ) -> None:
         if betriebsart is Betriebsart.MESSEN:
             raise ValueError("Sitzung: MESSEN nur über setze_betriebsart nach Freischaltung")
@@ -459,6 +509,7 @@ class Sitzung:
         self._ordner_pruefung = ordner_pruefung
         self._konfig_basis = dict(konfiguration_info) if konfiguration_info is not None else None
         self._benachrichtiger = benachrichtiger
+        self._benachrichtigung_fehler = benachrichtigung_fehler
         self._konfig_info = self._konfig_mit_benachrichtigung()
         if benachrichtiger is not None:
             benachrichtiger.setze_rueckruf(self._bei_zustellung)
@@ -881,6 +932,62 @@ class Sitzung:
         """Schaltet die Benachrichtigung dieser Sitzung aus (keine Empfänger)."""
         self._benachrichtiger_pflicht().waehle_keine()
         self._empfaenger_gewaehlt()
+
+    def speichere_standard_empfaenger(self) -> None:
+        """Speichert die gewählten Empfängernamen als Standard im Adressbuch (nur Namen).
+
+        Nur auf ausdrücklichen Aufruf (z. B. Knopf der Oberfläche); :meth:`waehle_empfaenger` u. a.
+        schreiben nie. Läuft im Thread des Aufrufers, nie im Geräte-Thread, und berührt eine
+        laufende Messung nicht. Bei geänderter Adressbuchdatei wird nicht geschrieben.
+
+        Raises
+        ------
+        ValueError
+            Bei ausgeschalteter Benachrichtigung oder wenn das Speichern scheitert
+            (``AdressbuchFehler``, Text ohne Adresse); die Sitzungswahl bleibt dann unverändert.
+        """
+        benachrichtiger = self._benachrichtiger_pflicht()
+        benachrichtiger.speichere_standard()
+        with self._sperre:
+            self._konfig_info = self._konfig_mit_benachrichtigung()
+            info = self._konfig_info
+        if info is not None:
+            self.steuerung.setze_konfiguration_info(info)
+        namen = benachrichtiger.standard_namen
+        self._neues_ereignis(
+            "benachrichtigung_standard",
+            "Standard gespeichert: " + (", ".join(namen) if namen else "niemand"),
+            {"standard": list(namen)},
+        )
+
+    def benachrichtigung_bild(self) -> BenachrichtigungsBild:
+        """Bild der Benachrichtigung für die Oberfläche (nur Namen; nie blockierend)."""
+        b = self._benachrichtiger
+        if b is None:
+            return BenachrichtigungsBild(
+                aktiv=False, adressbuch_fehler=self._benachrichtigung_fehler
+            )
+        haengen = set(b.haengende_kanaele)
+        zustellungen = b.zustellungen()
+        kanaele = tuple(
+            KanalBild(
+                name=name,
+                haengt=name in haengen,
+                letzte=next((z for z in reversed(zustellungen) if z.kanal == name), None),
+            )
+            for name in b.kanalnamen
+        )
+        return BenachrichtigungsBild(
+            aktiv=True,
+            namen=b.adressbuch.namen,
+            gewaehlt=b.empfaenger_namen,
+            standard=b.standard_namen,
+            kanaele=kanaele,
+            zustellungen=zustellungen,
+            ausstehend=b.ausstehend,
+            frist_s=b.frist_s,
+            speicherbar=b.adressbuch.pfad is not None and b.adressbuch.sha256 is not None,
+        )
 
     def sende_testnachricht(self, *, warte: bool = True) -> tuple[Zustellung, ...]:
         """Sendet eine Testnachricht an die gewählten Empfänger.

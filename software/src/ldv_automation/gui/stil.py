@@ -173,6 +173,13 @@ QToolButton#btn_betriebsart {{
 QToolButton#btn_betriebsart[messen="true"] {{
     background: {t.C_STATUSZEILE_TEXT}; color: {t.C_STATUSZEILE};
 }}
+QToolButton#btn_benachrichtigung {{
+    background: {t.C_STATUSZEILE}; color: {t.C_STATUSZEILE_TEXT};
+    border: 1px solid {t.C_STATUSZEILE_TEXT}; padding: 0 12px;
+}}
+QToolButton#btn_benachrichtigung:focus {{
+    border: 3px solid {t.C_STATUSZEILE_TEXT}; padding: 0 10px;
+}}
 QFrame#werkzeugleiste {{ background: {t.C_LEISTE}; border-bottom: 1px solid {t.C_LINIE}; }}
 QFrame#hinweisband[stil="neutral"] {{ background: {t.C_LEISTE}; }}
 QFrame#hinweisband[stil="warn"] {{ background: {t.C_WARN_BG}; }}

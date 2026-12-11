@@ -14,6 +14,7 @@ Oberfläche leitet sie nicht selbst ab. Zieldateinamen außerhalb des Startdialo
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import PurePath, PureWindowsPath
@@ -24,6 +25,8 @@ from ldv_automation.domaene.dateiname import STANDARD_DATEINAME, pruefe_dateinam
 from ldv_automation.domaene.eintraege import wiederholung_text
 from ldv_automation.gui.tokens import symbol
 from ldv_automation.sitzung import (
+    Anlass,
+    BenachrichtigungsBild,
     Betriebsart,
     DurchgangErgebnis,
     DurchgangZustand,
@@ -35,6 +38,8 @@ from ldv_automation.sitzung import (
     StartVorschau,
     Voraussetzung,
     Zustandsbild,
+    ZustellStatus,
+    Zustellung,
 )
 
 Z = DurchgangZustand
@@ -806,7 +811,12 @@ def zuruecksetzen_frage_text(anzahl: int) -> str:
     )
 
 
-def hinweis(bild: Zustandsbild, *, beendet_quittiert: bool = False) -> Hinweis | None:
+def hinweis(
+    bild: Zustandsbild,
+    *,
+    beendet_quittiert: bool = False,
+    benachrichtigung: BenachrichtigungsLage | None = None,
+) -> Hinweis | None:
     """Der eine Hinweis für das Band nach der Rangfolge 3.5 (höchster zuerst).
 
     Parameters
@@ -815,6 +825,10 @@ def hinweis(bild: Zustandsbild, *, beendet_quittiert: bool = False) -> Hinweis |
         Aktuelles Zustandsbild.
     beendet_quittiert : bool
         ``True``, wenn der Nutzer den Fall 7 dieses Durchgangs mit „Schließen“ ausgeblendet hat.
+    benachrichtigung : BenachrichtigungsLage, optional
+        Offene Zustellfehler und Speicherfehler des Standards (A6-2); erzeugt die Fälle 11 und
+        11b, nie mit Alarm; sie stehen hinter allen übrigen Fällen außer 8 (auch hinter 6b, 10,
+        7 und 7b, damit deren Knöpfe sichtbar bleiben).
     """
     z = bild.durchgang
     nrn = nummern_bild(bild)
@@ -911,6 +925,10 @@ def hinweis(bild: Zustandsbild, *, beendet_quittiert: bool = False) -> Hinweis |
         # Fall 7b (Nachtrag 2026-10-27): über Fall 8. Auch in BEENDET nach „Schließen“,
         # damit der Knopf genau dann sichtbar ist, wenn Zurücksetzen möglich ist (UI-29).
         return Hinweis("7b", ZURUECKSETZEN_TEXT, "neutral", (ZURUECKSETZEN_KNOPF,))
+    if benachrichtigung is not None:
+        h_ben = benachrichtigung_hinweis(benachrichtigung)
+        if h_ben is not None:
+            return h_ben
     if z in RUHE_ZUSTAENDE:
         if bild.betriebsart is Betriebsart.SIMULATOR:
             return Hinweis(
@@ -1415,3 +1433,292 @@ def konfiguration_text(info: Mapping[str, object] | None) -> str:
     if isinstance(werte, Mapping):
         zeilen.extend(f"{k}: {v}" for k, v in werte.items())
     return "\n".join(zeilen)
+
+
+# --- Benachrichtigung (A6-2, ADR-040) ---------------------------------------------------------
+
+KANAL_NAMEN: Mapping[str, str] = {"outlook": "Outlook", "webex": "Webex"}
+"""Anzeigenamen der Kanäle; andere Kanäle erscheinen mit großem Anfangsbuchstaben."""
+
+ANLASS_TEXT: Mapping[str, str] = {
+    "messung_fertig": "Messung fertig",
+    "messung_fehlgeschlagen": "Messung fehlgeschlagen",
+    "messung_uebersprungen": "Messung übersprungen",
+    "messung_abgebrochen": "Messung abgebrochen",
+    "pausenpunkt": "Pausenpunkt",
+    "durchgang_fertig": "Durchgang fertig",
+    "durchgang_abgebrochen": "Durchgang abgebrochen",
+    "geraet_unklar": "Gerät unklar",
+    "test": "Test",
+}
+"""Kurzbezeichnung je Anlass für die Liste der Zustellungen (Anlass „Test“ im Brief)."""
+
+LISTE_MAX = 20
+"""Höchstzahl der Zeilen in „Letzte Zustellungen“."""
+CHIP_KOMPAKT_MAX_BREITE_PX = 1100
+"""Bis zu dieser Fensterbreite zeigt der Chip nur „✉“ und das Gesamtzustandssymbol."""
+
+BEN_TITEL = "Benachrichtigung"
+BEN_ERKLAERUNG = (
+    "Nach Messungen, Pausenpunkten und am Durchgangsende wird eine Nachricht an die gewählten "
+    "Empfänger übergeben."
+)
+BEN_EMPFAENGER_HINWEIS = (
+    "Ohne Speichern gilt die Wahl nur für diese Sitzung. Adressen werden nie angezeigt."
+)
+BEN_UEBERGEBEN_HINWEIS = (
+    "Übergeben heißt: an Outlook weitergereicht. Ob die Mail ankommt, wird nicht geprüft."
+)
+BEN_KEIN_ADRESSBUCH = (
+    "Kein gültiges Adressbuch. Lege benachrichtigung.json lokal auf dem Messrechner an "
+    "(siehe Skript-Dokumentation)."
+)
+BEN_AUS = "Benachrichtigung ist ausgeschaltet"
+BEN_KEIN_EMPFAENGER = "Kein Empfänger gewählt"
+BEN_TEST_LAEUFT = "wird übergeben …"
+BEN_SCHLIESST = "Benachrichtigungen werden übergeben …"
+
+_ADRESSE_IM_TEXT = re.compile(r"[^\s@<>\"']+@[^\s@<>\"']+")
+
+
+def ohne_adresse(text: str) -> str:
+    """Maskiert alles, was wie eine E-Mail-Adresse aussieht (zusätzliche Sicherung der Anzeige)."""
+    return _ADRESSE_IM_TEXT.sub("<adresse>", text)
+
+
+def kanal_anzeige(name: str) -> str:
+    """Anzeigename eines Kanals (``outlook`` -> ``Outlook``)."""
+    return KANAL_NAMEN.get(name, name[:1].upper() + name[1:])
+
+
+def kanaele_text(namen: Sequence[str]) -> str:
+    """Kanäle für die Anzeige, mit „/“ getrennt."""
+    return "/".join(kanal_anzeige(n) for n in namen)
+
+
+def zustell_ergebnis_text(z: Zustellung) -> str:
+    """Ergebnis einer Zustellung im Wortlaut des Briefs (nie „zugestellt“, „gesendet“).
+
+    Erfolg „an Outlook übergeben“, Fehler „nicht übergeben: <Grund>“, Zeitlimit „nicht
+    übergeben: Zeitlimit“, Warteschlange voll bzw. nicht benutzt „verworfen“.
+    """
+    if z.status is ZustellStatus.UEBERGEBEN:
+        return f"an {kanal_anzeige(z.kanal)} übergeben"
+    if z.status is ZustellStatus.ZEITLIMIT:
+        return "nicht übergeben: Zeitlimit"
+    if z.status is ZustellStatus.VERWORFEN:
+        return "verworfen"
+    grund = ohne_adresse(z.detail).strip() or "Fehler"
+    return f"nicht übergeben: {grund}"
+
+
+def zustell_zeile(z: Zustellung) -> tuple[str, str, str, str, str]:
+    """Spalten der Liste: Zeit, Kanal, Empfänger, Anlass, Ergebnis."""
+    return (
+        f"{z.zeitpunkt:%H:%M:%S}",
+        kanal_anzeige(z.kanal),
+        z.empfaenger,
+        ANLASS_TEXT.get(z.anlass.value, z.anlass.value),
+        zustell_ergebnis_text(z),
+    )
+
+
+def letzte_zustellungen(zustellungen: Sequence[Zustellung]) -> tuple[Zustellung, ...]:
+    """Höchstens :data:`LISTE_MAX` Zustellungen, neueste zuerst."""
+    return tuple(reversed(zustellungen[-LISTE_MAX:]))
+
+
+def ist_misserfolg(z: Zustellung) -> bool:
+    """Gibt ``True`` zurück, wenn die Nachricht nicht an den Kanal übergeben wurde."""
+    return z.status is not ZustellStatus.UEBERGEBEN
+
+
+def standard_abweicht(b: BenachrichtigungsBild) -> bool:
+    """Gibt ``True`` zurück, wenn die Wahl vom Standard abweicht (Reihenfolge unerheblich)."""
+    return set(b.gewaehlt) != set(b.standard)
+
+
+def namen_text(namen: Sequence[str]) -> str:
+    """Namen für die Anzeige (``A, B``)."""
+    return ", ".join(namen)
+
+
+def kanal_zeile(kanal_name: str, haengt: bool, letzte: Zustellung | None) -> str:
+    """Eine Zeile je Kanal: Symbol, Wort und letzte Übergabe."""
+    name = kanal_anzeige(kanal_name)
+    if haengt:
+        return (
+            f"{symbol('sanduhr')} {name}: hängt (antwortet nicht), "
+            "weitere Nachrichten werden verworfen"
+        )
+    if letzte is None:
+        return f"{symbol('fertig')} {name}: bereit, noch keine Übergabe"
+    wann = f"{letzte.zeitpunkt:%H:%M}"
+    if ist_misserfolg(letzte):
+        return (
+            f"{symbol('warnung')} {name}: letzte Übergabe fehlgeschlagen "
+            f"({zustell_ergebnis_text(letzte)}, {wann})"
+        )
+    return (
+        f"{symbol('fertig')} {name}: bereit, letzte Übergabe {wann} "
+        f"({zustell_ergebnis_text(letzte)})"
+    )
+
+
+@dataclass(frozen=True)
+class ChipAnzeige:
+    """Anzeige des Chips ``btn_benachrichtigung`` (Symbol + Wort; Volltext für Tooltip)."""
+
+    zustand: str
+    """``bereit``, ``fehler``, ``haengt``, ``keine_empfaenger``, ``aus``, ``nicht_eingerichtet``."""
+    text: str
+    kompakt: str
+    voll: str
+
+
+def chip_anzeige(b: BenachrichtigungsBild | None) -> ChipAnzeige:
+    """Zustand des Chips aus dem Benachrichtigungsbild (``None``: Sitzung ohne Benachrichtigung)."""
+    brief = symbol("brief")
+    if b is None or (not b.aktiv and b.adressbuch_fehler is not None):
+        grund = f" ({ohne_adresse(b.adressbuch_fehler)})" if b and b.adressbuch_fehler else ""
+        return ChipAnzeige(
+            "nicht_eingerichtet",
+            f"{brief} nicht eingerichtet",
+            f"{brief} –",
+            f"Benachrichtigung nicht eingerichtet{grund}",
+        )
+    if not b.aktiv:
+        return ChipAnzeige(
+            "aus",
+            f"{brief} aus",
+            f"{brief} –",
+            "Benachrichtigung ist ausgeschaltet (Konfiguration email_kanal)",
+        )
+    kanaele = kanaele_text([k.name for k in b.kanaele])
+    haengende = [k for k in b.kanaele if k.haengt]
+    if haengende:
+        namen = kanaele_text([k.name for k in haengende])
+        return ChipAnzeige(
+            "haengt",
+            f"{brief} {namen} {symbol('sanduhr')}",
+            f"{brief} {symbol('sanduhr')}",
+            f"Benachrichtigung: Kanal {namen} hängt, weitere Nachrichten werden verworfen, "
+            "bis er zurückkehrt",
+        )
+    if not b.gewaehlt:
+        return ChipAnzeige(
+            "keine_empfaenger",
+            f"{brief} keine Benachrichtigung",
+            f"{brief} {symbol('wartend')}",
+            "Benachrichtigung: keine Empfänger gewählt, es wird niemand benachrichtigt",
+        )
+    fehler = [k for k in b.kanaele if k.letzte is not None and ist_misserfolg(k.letzte)]
+    if fehler:
+        namen = kanaele_text([k.name for k in fehler])
+        return ChipAnzeige(
+            "fehler",
+            f"{brief} {namen} {symbol('warnung')}",
+            f"{brief} {symbol('warnung')}",
+            f"Benachrichtigung: letzte Übergabe an {namen} fehlgeschlagen; Empfänger: "
+            f"{namen_text(b.gewaehlt)}",
+        )
+    return ChipAnzeige(
+        "bereit",
+        f"{brief} {kanaele} {symbol('fertig')}",
+        f"{brief} {symbol('fertig')}",
+        f"Benachrichtigung bereit: {kanaele}; Empfänger: {namen_text(b.gewaehlt)}",
+    )
+
+
+def start_benachrichtigung_text(b: BenachrichtigungsBild | None) -> str:
+    """Zeile im Startdialog („A, B (Outlook)“, „keine Empfänger gewählt“, „aus“)."""
+    if b is None or not b.aktiv:
+        return (
+            "Benachrichtigung: aus"
+            if b is None or b.adressbuch_fehler is None
+            else ("Benachrichtigung: nicht eingerichtet")
+        )
+    if not b.gewaehlt:
+        return "Benachrichtigung: keine Empfänger gewählt"
+    return (
+        f"Benachrichtigung: {namen_text(b.gewaehlt)} ({kanaele_text([k.name for k in b.kanaele])})"
+    )
+
+
+@dataclass(frozen=True)
+class BenachrichtigungsLage:
+    """Offene Meldungen der Benachrichtigung für das Hinweisband.
+
+    ``zustellfehler``: noch nicht mit „Verstanden“ quittierte, nicht übergebene Nachrichten
+    (ohne Testnachrichten); ``standard_fehler``: Grund, warum „Als Standard speichern“ scheiterte.
+    """
+
+    zustellfehler: tuple[Zustellung, ...] = ()
+    standard_fehler: str | None = None
+
+
+def zustell_schluessel(z: Zustellung) -> tuple[int, str, str]:
+    """Identität einer Zustellung (Nachrichtennummer, Kanal, Empfänger) für die Quittierung."""
+    return (z.nummer, z.kanal, z.empfaenger)
+
+
+def offene_zustellfehler(
+    b: BenachrichtigungsBild | None, quittiert: frozenset[tuple[int, str, str]]
+) -> tuple[Zustellung, ...]:
+    """Nicht übergebene, noch nicht quittierte Zustellungen (Testnachrichten ausgenommen)."""
+    if b is None:
+        return ()
+    return tuple(
+        z
+        for z in b.zustellungen
+        if ist_misserfolg(z)
+        and z.anlass is not Anlass.TEST
+        and zustell_schluessel(z) not in quittiert
+    )
+
+
+def benachrichtigung_hinweis(lage: BenachrichtigungsLage) -> Hinweis | None:
+    """Hinweis für Zustellfehler (Fall 11) bzw. nicht gespeicherten Standard (11b)."""
+    fehler = lage.zustellfehler
+    knoepfe = (BandKnopf("details", "Details"), BandKnopf("verstanden", "Verstanden"))
+    if fehler:
+        if len(fehler) == 1:
+            z = fehler[0]
+            text = (
+                f"{symbol('warnung')} Benachrichtigung an {kanal_anzeige(z.kanal)} nicht übergeben "
+                f"({z.empfaenger}, {z.zeitpunkt:%H:%M}). Die Messung läuft weiter."
+            )
+        else:
+            text = (
+                f"{symbol('warnung')} {len(fehler)} Benachrichtigungen nicht übergeben. "
+                "Die Messung läuft weiter."
+            )
+        return Hinweis("11", text, "warn", knoepfe)
+    if lage.standard_fehler:
+        return Hinweis(
+            "11b",
+            f"{symbol('warnung')} Standard nicht gespeichert: "
+            f"{ohne_adresse(lage.standard_fehler)}. "
+            "Die Wahl gilt weiter für diese Sitzung.",
+            "warn",
+            (BandKnopf("verstanden", "Verstanden"),),
+        )
+    return None
+
+
+def testnachricht_ergebnis_text(ergebnisse: Sequence[Zustellung]) -> str:
+    """Ergebniszeile der Testnachricht aus den Zustellungen dieser Testnachricht."""
+    if not ergebnisse:
+        return f"{symbol('warnung')} Testnachricht: kein Ergebnis"
+    gut = [z for z in ergebnisse if not ist_misserfolg(z)]
+    schlecht = [z for z in ergebnisse if ist_misserfolg(z)]
+    teile: list[str] = []
+    if gut:
+        kanaele = kanaele_text(list(dict.fromkeys(z.kanal for z in gut)))
+        teile.append(
+            f"{symbol('fertig')} Testnachricht an {kanaele} übergeben: "
+            f"{namen_text([z.empfaenger for z in gut])}"
+        )
+    for z in schlecht:
+        teile.append(f"{symbol('warnung')} {z.empfaenger}: {zustell_ergebnis_text(z)}")
+    return ". ".join(teile) + "."

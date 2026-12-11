@@ -24,11 +24,16 @@ nennen den JSON-Pfad, nie eine Adresse.
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
 import hashlib
 import json
+import os
 import re
+import shutil
+import tempfile
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ldv_automation.benachrichtigung.modell import Empfaenger
@@ -58,11 +63,15 @@ class Adressbuch:
         Namen, die eine Sitzung zu Beginn benachrichtigt (alle im Adressbuch enthalten).
     sha256 : str or None
         SHA-256 des Dateiinhalts (``None`` bei einem im Speicher gebauten Adressbuch).
+    pfad : Path or None
+        Datei, aus der das Adressbuch geladen wurde (``None`` bei einem im Speicher gebauten);
+        nur für :func:`speichere_standard`, kein Bestandteil von Protokollen.
     """
 
     eintraege: Mapping[str, Empfaenger]
     standard: tuple[str, ...]
     sha256: str | None = None
+    pfad: Path | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         fehlend = [n for n in self.standard if n not in self.eintraege]
@@ -162,6 +171,152 @@ def lade_adressbuch(pfad: Path) -> Adressbuch:
         ort = f" (Zeile {fehler.lineno})" if isinstance(fehler, json.JSONDecodeError) else ""
         raise AdressbuchFehler(f"Adressbuch kein gültiges JSON: {pfad}{ort}") from None
     try:
-        return pruefe_adressbuch(daten, hashlib.sha256(roh).hexdigest())
+        buch = pruefe_adressbuch(daten, hashlib.sha256(roh).hexdigest())
     except AdressbuchFehler as fehler:
         raise AdressbuchFehler(f"Adressbuch {pfad}: {fehler}") from None
+    return dataclasses.replace(buch, pfad=pfad)
+
+
+def _wertbereich_standard(text: str) -> tuple[int | None, int | None, int]:
+    """Findet den Wert von ``standard`` im obersten JSON-Objekt, ohne den Rest anzufassen.
+
+    Returns
+    -------
+    tuple
+        ``(anfang, ende, letztes_ende)``: Zeichenbereich des (letzten) Werts von ``standard``
+        (``None``, wenn der Schlüssel fehlt) und Ende des letzten Wertes im Objekt.
+    """
+    dekoder = json.JSONDecoder()
+    i = text.index("{") + 1
+    anfang: int | None = None
+    ende: int | None = None
+    letztes = i
+    while True:
+        while text[i] in " \t\r\n,":
+            i += 1
+        if text[i] == "}":
+            break
+        schluessel, i = dekoder.raw_decode(text, i)
+        while text[i] in " \t\r\n:":
+            i += 1
+        wert_anfang = i
+        _wert, i = dekoder.raw_decode(text, i)
+        letztes = i
+        if schluessel == "standard":
+            anfang, ende = wert_anfang, i
+    return anfang, ende, letztes
+
+
+def _os_grund(fehler: OSError) -> str:
+    """Standardtext zur Fehlernummer (nie der Rohtext, der fremde Inhalte tragen kann)."""
+    return os.strerror(fehler.errno) if fehler.errno else type(fehler).__name__
+
+
+def _ohne_standard(daten: object) -> object:
+    return {k: v for k, v in daten.items() if k != "standard"} if isinstance(daten, dict) else daten
+
+
+def speichere_standard(pfad: Path, namen: Iterable[str], *, erwartet_sha256: str) -> str:
+    """Schreibt die Standardempfänger (nur Namen) in die Adressbuchdatei.
+
+    Nur der Wert des Schlüssels ``standard`` ändert sich; der übrige Dateitext (Adressen,
+    ``art``, ``schema_version``, Einrückung, Zeilenenden) bleibt Byte für Byte erhalten. Ist die
+    Wahl bereits der gespeicherte Standard, wird nichts geschrieben. Geschrieben wird atomar
+    (temporäre Datei im selben Ordner, ``fsync``, ``os.replace``); bei jedem Fehler bleibt das
+    Original unverändert. Die Datei wird nur geschrieben, wenn ihr SHA-256 dem Stand beim Laden
+    entspricht (zwischen letzter Prüfung und Ersetzen bleibt ein kleines Zeitfenster, das nur
+    ein gleichzeitiger fremder Schreibzugriff trifft).
+
+    Parameters
+    ----------
+    pfad : Path
+        Adressbuchdatei.
+    namen : iterable of str
+        Neue Standardempfänger (Namen aus dem Adressbuch, Reihenfolge erhalten, ohne Doppelte).
+    erwartet_sha256 : str
+        SHA-256 der Datei beim Laden.
+
+    Returns
+    -------
+    str
+        SHA-256 der Datei nach dem Speichern.
+
+    Raises
+    ------
+    AdressbuchFehler
+        Wenn die Datei fehlt, nicht lesbar oder nicht schreibbar ist, sich seit dem Laden
+        geändert hat (dann wird nicht geschrieben), ungültig ist oder ein Name nicht im
+        Adressbuch steht. Die Texte enthalten nie eine Adresse.
+    """
+    wahl = tuple(dict.fromkeys(namen))
+    try:
+        roh = pfad.read_bytes()
+    except OSError as fehler:
+        raise AdressbuchFehler(f"Adressbuch nicht lesbar: {pfad}: {_os_grund(fehler)}") from None
+    stand = hashlib.sha256(roh).hexdigest()
+    if stand != erwartet_sha256:
+        raise AdressbuchFehler(
+            "Adressbuch wurde seit dem Laden geändert und nicht überschrieben; "
+            "Standard nicht gespeichert (Oberfläche neu starten)"
+        )
+    try:
+        text = roh.decode("utf-8")
+        daten = json.loads(text)
+        buch = pruefe_adressbuch(daten, stand)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise AdressbuchFehler(f"Adressbuch kein gültiges JSON: {pfad}") from None
+    except AdressbuchFehler as fehler:
+        raise AdressbuchFehler(f"Adressbuch {pfad}: {fehler}") from None
+    unbekannt = [n for n in wahl if n not in buch.eintraege]
+    if unbekannt:
+        raise AdressbuchFehler(f"Standard nicht gespeichert: unbekannter Name {unbekannt}")
+    if wahl == buch.standard:
+        return stand
+    liste = json.dumps(list(wahl), ensure_ascii=False)
+    anfang, ende, letztes = _wertbereich_standard(text)
+    if anfang is None or ende is None:
+        neu = f'{text[:letztes]},\n  "standard": {liste}{text[letztes:]}'
+    else:
+        neu = text[:anfang] + liste + text[ende:]
+    try:
+        neue_daten = json.loads(neu)
+        geprueft = pruefe_adressbuch(neue_daten)
+    except (json.JSONDecodeError, AdressbuchFehler):
+        raise AdressbuchFehler("Standard nicht gespeichert: Ergebnis wäre ungültig") from None
+    if _ohne_standard(neue_daten) != _ohne_standard(daten) or geprueft.standard != wahl:
+        raise AdressbuchFehler("Standard nicht gespeichert: Ergebnis wäre unerwartet verändert")
+    neue_bytes = neu.encode("utf-8")
+    _schreibe_atomar(pfad, neue_bytes, erwartet_sha256=stand)
+    return hashlib.sha256(neue_bytes).hexdigest()
+
+
+def _schreibe_atomar(pfad: Path, inhalt: bytes, *, erwartet_sha256: str) -> None:
+    """Schreibt ``inhalt`` über eine temporäre Datei im selben Ordner und ersetzt ``pfad``.
+
+    Ein symbolischer Link wird vorab aufgelöst: Der Link bleibt erhalten, sein Ziel wird ersetzt.
+    Besitzer und ACLs der Datei bleiben nicht erhalten (nur die Dateirechte werden kopiert).
+    """
+    pfad = pfad.resolve()
+    temp: str | None = None
+    try:
+        deskriptor, temp = tempfile.mkstemp(dir=pfad.parent, prefix=f".{pfad.name}.", suffix=".tmp")
+        with os.fdopen(deskriptor, "wb") as datei:
+            datei.write(inhalt)
+            datei.flush()
+            os.fsync(datei.fileno())
+        with contextlib.suppress(OSError):
+            shutil.copymode(pfad, temp)
+        if hashlib.sha256(pfad.read_bytes()).hexdigest() != erwartet_sha256:
+            raise AdressbuchFehler(
+                "Adressbuch wurde während des Speicherns geändert und nicht überschrieben"
+            )
+        os.replace(temp, pfad)
+        temp = None
+    except OSError as fehler:
+        raise AdressbuchFehler(
+            f"Standard nicht gespeichert: Datei nicht schreibbar: {pfad}: {_os_grund(fehler)}"
+        ) from None
+    finally:
+        if temp is not None:
+            with contextlib.suppress(OSError):
+                os.unlink(temp)

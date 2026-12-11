@@ -23,9 +23,11 @@ from PySide6.QtGui import (
     QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
+    QKeyEvent,
     QKeySequence,
     QPainter,
     QPaintEvent,
+    QResizeEvent,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -53,8 +55,10 @@ from ldv_automation.domaene import KATALOG, Messung, Parameterkatalog, Pausenpun
 from ldv_automation.gui import tokens as t
 from ldv_automation.gui.anregungsleiste import TEXT_ALARM, TEXT_FRAGE_SCHLIESSEN
 from ldv_automation.gui.anzeige import (
+    BEN_SCHLIESST,
     BETRIEBSART_TOOLTIP,
     BETRIEBSART_WORT,
+    CHIP_KOMPAKT_MAX_BREITE_PX,
     FEHLERSTRATEGIE_TOOLTIP,
     FEHLERSTRATEGIE_VERMERK,
     FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN,
@@ -62,9 +66,11 @@ from ldv_automation.gui.anzeige import (
     UEBERSPRINGEN_KASTEN,
     UEBERSPRINGEN_TOOLTIP,
     WARTEND,
+    BenachrichtigungsLage,
     Knopf,
     abbruch_laeuft_messung,
     bedienbarkeit,
+    chip_anzeige,
     definitionen,
     durchgang_text,
     echt_gemessen,
@@ -76,17 +82,21 @@ from ldv_automation.gui.anzeige import (
     hinweis,
     index_von,
     ist_gesperrt,
+    offene_zustellfehler,
     protokolltext,
     schliessen_entscheidung,
+    start_benachrichtigung_text,
     start_dialog,
     verbindung_text,
     voraussetzung_zeilen,
     zeilen,
     zuruecksetzen_frage_text,
+    zustell_schluessel,
 )
 from ldv_automation.gui.anzeige import nummern_bild as nr_anzeige
 from ldv_automation.gui.anzeige_aktionen import AKTIONS_TASTEN, svd_aus_pfaden, tooltip_mit_taste
 from ldv_automation.gui.anzeige_auswerten import reiterkopf_messen
+from ldv_automation.gui.benachrichtigung_dialog import BenachrichtigungDialog
 from ldv_automation.gui.dialoge import (
     DurchgangStartenDialog,
     EinstellungenDialog,
@@ -98,12 +108,13 @@ from ldv_automation.gui.dialoge import (
 )
 from ldv_automation.gui.editor import HINWEIS_OFFLINE, HINWEIS_STUFEN_NICHT_LESBAR, Editor
 from ldv_automation.gui.einstellungen_reiter import EinstellungenSeite
-from ldv_automation.gui.fassade import EinstellungenKern, SitzungsFassade
+from ldv_automation.gui.fassade import BenachrichtigungsKern, EinstellungenKern, SitzungsFassade
 from ldv_automation.gui.hinweisband import Hinweisband
 from ldv_automation.gui.stil import schrift, setze_eigenschaft
 from ldv_automation.gui.tabelle import Warteschlangentabelle
 from ldv_automation.hintergrund import Ausfuehrer, ProzessAusfuehrer
 from ldv_automation.sitzung import (
+    BenachrichtigungsBild,
     Betriebsart,
     DurchgangZustand,
     EinstellungsFehler,
@@ -172,6 +183,18 @@ class KurzLabel(QLabel):
         return QSize(breite, super().sizeHint().height())
 
 
+class ChipKnopf(QToolButton):
+    """Chip der Statuszeile: Enter und Leertaste lösen aus (A6-2, UI-1)."""
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802  # Qt-Name
+        """Enter und Return klicken wie die Leertaste."""
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.click()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
 class Hauptfenster(QMainWindow):
     """Hauptfenster mit den Zonen A bis G des Design-Briefs.
 
@@ -221,6 +244,17 @@ class Hauptfenster(QMainWindow):
         self._dateiname: str | None = None
         self._ausfuehrer = ausfuehrer
         self._auswerten: AuswertenReiter | None = None
+        # Benachrichtigung (A6-2): nur wenn die Sitzung sie anbietet (Attrappen ohne: „nicht
+        # eingerichtet“); Quittierungen und der Speicherfehler sind reiner Anzeigezustand.
+        self._ben_kern: BenachrichtigungsKern | None = (
+            sitzung if isinstance(sitzung, BenachrichtigungsKern) else None
+        )
+        self._ben_bild: BenachrichtigungsBild | None = None
+        self._ben_quittiert: frozenset[tuple[int, str, str]] = frozenset()
+        self._ben_standard_fehler: str | None = None
+        self._ben_dialoge: list[BenachrichtigungDialog] = []
+        self._ben_geschlossen = False
+        self._start_dialog: DurchgangStartenDialog | None = None
 
         self.setMinimumSize(t.FENSTER_MIN_BREITE_PX, t.FENSTER_MIN_HOEHE_PX)
         self.resize(1366, 768)
@@ -385,6 +419,12 @@ class Hauptfenster(QMainWindow):
         a.addWidget(self.btn_verbinden)
         a.addWidget(self.btn_geraet)
         a.addWidget(self.btn_einstellungen)
+        self.btn_benachrichtigung = ChipKnopf()
+        self.btn_benachrichtigung.setObjectName("btn_benachrichtigung")
+        self.btn_benachrichtigung.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        self.btn_benachrichtigung.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        a.addSpacing(8)
+        a.addWidget(self.btn_benachrichtigung)
         haupt.addWidget(self.statuszeile)
 
         # Zone B: Werkzeugleiste
@@ -535,6 +575,7 @@ class Hauptfenster(QMainWindow):
             self.btn_verbinden,
             self.btn_geraet,
             self.btn_einstellungen,
+            self.btn_benachrichtigung,
             self.reiter.tabBar(),
             *self._werkzeugknoepfe,
         ]
@@ -554,6 +595,7 @@ class Hauptfenster(QMainWindow):
         self.btn_verbinden.clicked.connect(self._verbinden_knopf)
         self.btn_geraet.clicked.connect(self._geraet)
         self.btn_einstellungen.clicked.connect(self._einstellungen)
+        self.btn_benachrichtigung.clicked.connect(self._chip_geklickt)
         self.hinweisband.knopf_geklickt.connect(self._band_knopf)
         self.tabelle.auswahl_geaendert.connect(self._auswahl)
         self.tabelle.editor_fokus.connect(self._editor_fokus)
@@ -782,6 +824,7 @@ class Hauptfenster(QMainWindow):
         gesperrt = self._befehl_gesperrt(bild)
 
         # Zone A
+        self._aktualisiere_benachrichtigung()
         wort = BETRIEBSART_WORT[bild.betriebsart]
         self.setWindowTitle(fenstertitel(bild))
         self.btn_betriebsart.setText(wort)
@@ -848,7 +891,12 @@ class Hauptfenster(QMainWindow):
 
         # Zone C
         schluessel = bild.durchgangsordner or ""
-        h = hinweis(bild, beendet_quittiert=self._beendet_quittiert == schluessel)
+        lage = BenachrichtigungsLage(
+            offene_zustellfehler(self._ben_bild, self._ben_quittiert), self._ben_standard_fehler
+        )
+        h = hinweis(
+            bild, beendet_quittiert=self._beendet_quittiert == schluessel, benachrichtigung=lage
+        )
         self.reiter.setTabText(REITER_MESSEN, reiterkopf_messen(h.fall if h else None, z))
         if self.hinweisband.zeige(h):
             self._tab_reihenfolge()
@@ -857,7 +905,13 @@ class Hauptfenster(QMainWindow):
         for knopf_def in h.knoepfe if h is not None else ():
             b = self.hinweisband.knopf(knopf_def.schluessel)
             if b is not None:
-                ablauf = knopf_def.schluessel not in ("ordner", "schliessen", "trennen")
+                ablauf = knopf_def.schluessel not in (
+                    "ordner",
+                    "schliessen",
+                    "trennen",
+                    "details",
+                    "verstanden",
+                )
                 b.setEnabled(not (gesperrt and ablauf))
 
         # Zone D und E
@@ -1229,8 +1283,21 @@ class Hauptfenster(QMainWindow):
         art = start_dialog(bild)
         bestaetigt = False
         if art == "messen":
-            dialog = DurchgangStartenDialog(bild.start_vorschau, bild.geraete_stand, self)
-            if not self._angenommen(dialog):
+            dialog = DurchgangStartenDialog(
+                bild.start_vorschau,
+                bild.geraete_stand,
+                self,
+                benachrichtigung_text=start_benachrichtigung_text(self._ben_bild),
+            )
+            dialog.benachrichtigung_aendern.connect(
+                lambda: self._ben_oeffnen(dialog, dialog.btn_benachrichtigung)
+            )
+            self._start_dialog = dialog
+            try:
+                angenommen = self._angenommen(dialog)
+            finally:
+                self._start_dialog = None
+            if not angenommen:
                 return
             bestaetigt = True
         elif art == "trockenlauf":
@@ -1295,6 +1362,10 @@ class Hauptfenster(QMainWindow):
             self.aktualisiere()
         elif schluessel == "zuruecksetzen":
             self._zuruecksetzen()
+        elif schluessel == "details":
+            self._ben_oeffnen()
+        elif schluessel == "verstanden":
+            self._ben_verstanden()
 
     def _zuruecksetzen(self) -> None:
         """Zurücksetzen der Warteschlange (Nachtrag 2026-10-27, UI-29/UI-30)."""
@@ -1380,6 +1451,110 @@ class Hauptfenster(QMainWindow):
             )
         )
         self.aktualisiere()
+
+    # --- Benachrichtigung (A6-2) -----------------------------------------------------------
+
+    def _aktualisiere_benachrichtigung(self) -> None:
+        """Holt das Benachrichtigungsbild und führt Chip, Dialoge und Startdialog nach."""
+        kern = self._ben_kern
+        self._ben_bild = kern.benachrichtigung_bild() if kern is not None else None
+        self._zeige_chip()
+        for dialog in list(self._ben_dialoge):
+            try:
+                sichtbar = dialog.isVisible()
+            except RuntimeError:  # mit dem Elternfenster (Startdialog) zerstört
+                self._ben_dialoge.remove(dialog)
+                continue
+            if sichtbar:
+                dialog.zeige(self._ben_bild)
+        if self._start_dialog is not None:
+            self._start_dialog.setze_benachrichtigung_text(
+                start_benachrichtigung_text(self._ben_bild)
+            )
+
+    def _zeige_chip(self) -> None:
+        if self._ben_geschlossen:
+            return
+        chip = chip_anzeige(self._ben_bild)
+        kompakt = self.width() <= CHIP_KOMPAKT_MAX_BREITE_PX
+        self.btn_benachrichtigung.setText(chip.kompakt if kompakt else chip.text)
+        self.btn_benachrichtigung.setToolTip(chip.voll)
+        self.btn_benachrichtigung.setAccessibleName(chip.voll)
+        setze_eigenschaft(self.btn_benachrichtigung, "zustand", chip.zustand)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802  # Qt-Name
+        """Passt den Chip an die Fensterbreite an (unter 1100 px nur Symbole)."""
+        super().resizeEvent(event)
+        if hasattr(self, "btn_benachrichtigung"):
+            self._zeige_chip()
+
+    def _chip_geklickt(self) -> None:
+        self._ben_oeffnen()
+
+    def _ben_oeffnen(
+        self, parent: QWidget | None = None, rueckfokus: QWidget | None = None
+    ) -> BenachrichtigungDialog | None:
+        """Öffnet den nicht modalen Dialog „Benachrichtigung“ (oder holt ihn nach vorn)."""
+        kern = self._ben_kern
+        if kern is None:
+            self._meldung(
+                QMessageBox.Icon.Information,
+                "Benachrichtigung",
+                "Die Benachrichtigung ist in dieser Sitzung nicht eingerichtet.",
+            )
+            return None
+        eltern = parent if parent is not None else self
+        ziel = rueckfokus if rueckfokus is not None else self.btn_benachrichtigung
+        dialog: BenachrichtigungDialog | None = None
+        for vorhanden in list(self._ben_dialoge):
+            try:
+                if vorhanden.parent() is eltern:
+                    dialog = vorhanden
+            except RuntimeError:
+                self._ben_dialoge.remove(vorhanden)
+        if dialog is None:
+            dialog = BenachrichtigungDialog(kern, self._ben_bild, eltern, rueckfokus=ziel)
+            dialog.geaendert.connect(self.aktualisiere)
+            dialog.standard_nicht_gespeichert.connect(self._ben_standard_nicht_gespeichert)
+            dialog.standard_gespeichert.connect(self._ben_standard_gespeichert)
+            self._ben_dialoge.append(dialog)
+        else:
+            dialog.setze_rueckfokus(ziel)
+            dialog.zeige(self._ben_bild)
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+        return dialog
+
+    def _ben_standard_nicht_gespeichert(self, grund: str) -> None:
+        self._ben_standard_fehler = grund
+        self.aktualisiere()
+
+    def _ben_standard_gespeichert(self) -> None:
+        self._ben_standard_fehler = None
+        self.aktualisiere()
+
+    def _ben_verstanden(self) -> None:
+        """„Verstanden“: blendet die aktuellen Zustellfehler und den Speicherfehler aus."""
+        offen = offene_zustellfehler(self._ben_bild, self._ben_quittiert)
+        self._ben_quittiert = self._ben_quittiert | {zustell_schluessel(z) for z in offen}
+        self._ben_standard_fehler = None
+        self.aktualisiere()
+
+    def _schliesse_benachrichtigung(self) -> None:
+        """Übergibt beim Schließen offene Nachrichten, höchstens ``frist_s`` lang (genau einmal)."""
+        kern = self._ben_kern
+        if kern is None or self._ben_geschlossen:
+            return
+        self._ben_geschlossen = True
+        self.btn_benachrichtigung.setText(BEN_SCHLIESST)
+        self.btn_benachrichtigung.repaint()
+        offen = kern.schliesse_benachrichtigung()
+        if offen > 0:
+            wort = "Benachrichtigung" if offen == 1 else "Benachrichtigungen"
+            self._meldung(
+                QMessageBox.Icon.Warning, "Benachrichtigung", f"{offen} {wort} nicht übergeben"
+            )
 
     # --- Schließen (3.13) ------------------------------------------------------------------
 
@@ -1484,9 +1659,10 @@ class Hauptfenster(QMainWindow):
             elif geklickt is not verwerfen:
                 event.ignore()
                 return
+        self._timer.stop()  # kein Abholen mehr, während die Benachrichtigung abgeschlossen wird
+        self._schliesse_benachrichtigung()
         if self._auswerten is not None:
             self._auswerten.beende()
         if self._ausfuehrer is not None:
             self._ausfuehrer.beende()
-        self._timer.stop()
         event.accept()

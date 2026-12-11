@@ -216,6 +216,8 @@ SYMBOLE_UNICODE: Mapping[str, str] = MappingProxyType(
         "warnung": "⚠",
         "geaendert": "●",
         "schloss": "🔒",
+        "brief": "✉",
+        "sanduhr": "⏳",
     }
 )
 SYMBOLE_ASCII: Mapping[str, str] = MappingProxyType(
@@ -229,6 +231,8 @@ SYMBOLE_ASCII: Mapping[str, str] = MappingProxyType(
         "warnung": "[!]",
         "geaendert": "[*]",
         "schloss": "[S]",
+        "brief": "[@]",
+        "sanduhr": "[...]",
     }
 )
 

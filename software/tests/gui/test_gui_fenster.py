@@ -995,7 +995,8 @@ def test_ui_17_geraet_unklar(baue: Any, qtbot: QtBot) -> None:
         for b in w.findChildren(QAbstractButton)
         if b.isVisible() and b.isEnabled() and b.objectName().startswith("btn_")
     )
-    assert aktiv == ["btn_band_trennen", "btn_speichern", "btn_verbinden"]
+    # A6-2: Der Chip „Benachrichtigung“ bleibt bedienbar (er steuert kein Gerät).
+    assert aktiv == ["btn_band_trennen", "btn_benachrichtigung", "btn_speichern", "btn_verbinden"]
     assert "Gerätezustand unklar" in w.btn_geraet.toolTip()
     assert w.btn_verbinden.text() == "Trennen"
     QTest.mouseClick(w.hinweisband.knopf("trennen"), Qt.MouseButton.LeftButton)

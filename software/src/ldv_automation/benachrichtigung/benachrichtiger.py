@@ -20,6 +20,7 @@ erreicht, ist nicht bekannt.
 
 from __future__ import annotations
 
+import dataclasses
 import queue
 import threading
 import time
@@ -29,7 +30,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
-from ldv_automation.benachrichtigung.adressbuch import Adressbuch
+from ldv_automation.benachrichtigung.adressbuch import (
+    Adressbuch,
+    AdressbuchFehler,
+    speichere_standard,
+)
 from ldv_automation.benachrichtigung.kanal import Kanal
 from ldv_automation.benachrichtigung.modell import (
     Anlass,
@@ -139,6 +144,7 @@ class Benachrichtiger:
         self._rueckruf = rueckruf
         self._stand = {k.name: _KanalStand(k, queue.Queue(queue_groesse)) for k in kanaele}
         self._sperre = threading.Lock()
+        self._speicher_sperre = threading.Lock()  # höchstens ein Speichern des Standards
         self._offen_bedingung = threading.Condition(threading.Lock())
         self._offen = 0
         self._nummer = 0
@@ -185,6 +191,12 @@ class Benachrichtiger:
             return self._interne_fehler
 
     @property
+    def ausstehend(self) -> int:
+        """Anzahl der eingereihten, noch nicht bearbeiteten Nachrichten (je Kanal gezählt)."""
+        with self._offen_bedingung:
+            return max(self._offen, 0)
+
+    @property
     def haengende_kanaele(self) -> tuple[str, ...]:
         """Kanäle, deren letzter Aufruf nach der Frist noch nicht zurückgekehrt ist."""
         return tuple(
@@ -218,6 +230,36 @@ class Benachrichtiger:
         """Schaltet die Benachrichtigung dieser Sitzung aus (keine Empfänger)."""
         with self._sperre:
             self._gewaehlt = ()
+
+    @property
+    def standard_namen(self) -> tuple[str, ...]:
+        """Namen des (gespeicherten) Standards des Adressbuchs."""
+        return self._adressbuch.standard
+
+    def speichere_standard(self) -> None:
+        """Speichert die aktuell gewählten Empfängernamen als Standard in der Adressbuchdatei.
+
+        Nur auf ausdrücklichen Aufruf (nie von :meth:`waehle` o. Ä.); nur Namen, nie Adressen.
+        Bei geänderter Datei (SHA-256) wird nicht geschrieben, siehe
+        :func:`~.adressbuch.speichere_standard`. Läuft im Thread des Aufrufers, nie im
+        Geräte-Thread, und berührt Warteschlangen und Worker nicht. Bei Erfolg gelten der neue
+        Standard und der neue SHA-256 auch im Speicher.
+
+        Raises
+        ------
+        AdressbuchFehler
+            Wenn das Adressbuch nicht aus einer Datei stammt oder das Speichern scheitert
+            (Text ohne Adresse); die Sitzungswahl bleibt in jedem Fall unverändert.
+        """
+        with self._speicher_sperre:
+            buch = self._adressbuch
+            if buch.pfad is None or buch.sha256 is None:
+                raise AdressbuchFehler(
+                    "Standard nicht gespeichert: Adressbuch stammt nicht aus einer Datei"
+                )
+            namen = self.empfaenger_namen
+            neue_sha = speichere_standard(buch.pfad, namen, erwartet_sha256=buch.sha256)
+            self._adressbuch = dataclasses.replace(buch, standard=namen, sha256=neue_sha)
 
     def protokoll_info(self) -> dict[str, object]:
         """Angaben für das Messprotokoll: Kanäle, Empfängernamen, SHA-256 (nie Adressen)."""
@@ -439,7 +481,8 @@ class Benachrichtiger:
         """Nimmt keine Nachrichten mehr an und wartet höchstens ``timeout_s`` auf die ausstehenden.
 
         Nach Ablauf werden die übrigen Nachrichten verworfen (``VERWORFEN``) und laufende
-        Übergaben nicht mehr abgewartet. Mehrfaches Aufrufen ist unschädlich.
+        Übergaben nicht mehr abgewartet. Die Gesamtwartezeit kann ``timeout_s`` um bis zu etwa
+        0,2 s überschreiten (Wartetakt der Worker). Mehrfaches Aufrufen ist unschädlich.
 
         Parameters
         ----------

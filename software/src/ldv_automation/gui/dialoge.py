@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractButton,
     QDialog,
@@ -196,13 +196,25 @@ class DurchgangStartenDialog(QDialog):
     in dieser Sitzung geladen und danach gelesen wurde; sonst steht „unbekannt“. Die rote
     Warnzeile erscheint, wenn ein Generator aktiv oder sein Zustand unbekannt ist.
     Abweichung vom Brief: zusätzliche Tabellenspalte „Generator“ je Messung.
+
+    Die Zeile „Benachrichtigung: …“ mit „ändern …“ (A6-2) ist keine Angabe des Schnappschusses und
+    blockiert den Start nie; „ändern …“ meldet nur das Signal ``benachrichtigung_aendern``.
+
+    Signale
+    -------
+    benachrichtigung_aendern()
+        „ändern …“ wurde gedrückt; das Hauptfenster öffnet den Dialog „Benachrichtigung“.
     """
+
+    benachrichtigung_aendern = Signal()
 
     def __init__(
         self,
         vorschau: Sequence[StartVorschau],
         geraet: GeraeteStand | None = None,
         parent: QWidget | None = None,
+        *,
+        benachrichtigung_text: str = "",
     ) -> None:
         super().__init__(parent)
         self.setObjectName("dialog_durchgang_starten")
@@ -256,6 +268,18 @@ class DurchgangStartenDialog(QDialog):
         warnung.setVisible(bool(warnung.text()))
         self.warnung = warnung
         layout.addWidget(warnung)
+        ben_zeile = QHBoxLayout()
+        self.lbl_benachrichtigung = QLabel(benachrichtigung_text)
+        self.lbl_benachrichtigung.setObjectName("start_benachrichtigung")
+        self.lbl_benachrichtigung.setWordWrap(True)
+        self.btn_benachrichtigung = QPushButton("ändern …")
+        self.btn_benachrichtigung.setObjectName("btn_start_benachrichtigung")
+        self.btn_benachrichtigung.setAutoDefault(False)
+        self.btn_benachrichtigung.setAccessibleName("Benachrichtigung ändern")
+        self.btn_benachrichtigung.clicked.connect(self.benachrichtigung_aendern.emit)
+        ben_zeile.addWidget(self.lbl_benachrichtigung, 1)
+        ben_zeile.addWidget(self.btn_benachrichtigung)
+        layout.addLayout(ben_zeile)
         eingabe_label = QLabel(f"Zur Bestätigung {BESTAETIGUNGSWORT} eintippen")
         self.eingabe = QLineEdit()
         self.eingabe.setObjectName("eingabe_messen")
@@ -277,6 +301,11 @@ class DurchgangStartenDialog(QDialog):
         layout.addWidget(knoepfe)
         self.eingabe.textChanged.connect(self._pruefe)
         self.btn_abbrechen.setFocus()
+
+    def setze_benachrichtigung_text(self, text: str) -> None:
+        """Aktualisiert die Zeile „Benachrichtigung: …“ (folgt der Wahl sofort)."""
+        if self.lbl_benachrichtigung.text() != text:
+            self.lbl_benachrichtigung.setText(text)
 
     def _pruefe(self, text: str) -> None:
         self.btn_starten.setEnabled(text == BESTAETIGUNGSWORT)

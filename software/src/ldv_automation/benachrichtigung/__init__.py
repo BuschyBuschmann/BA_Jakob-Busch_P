@@ -10,6 +10,7 @@ from ldv_automation.benachrichtigung.adressbuch import (
     AdressbuchFehler,
     lade_adressbuch,
     pruefe_adressbuch,
+    speichere_standard,
 )
 from ldv_automation.benachrichtigung.benachrichtiger import (
     FRIST_STANDARD_S,
@@ -47,4 +48,5 @@ __all__ = [
     "Zustellung",
     "lade_adressbuch",
     "pruefe_adressbuch",
+    "speichere_standard",
 ]

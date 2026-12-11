@@ -296,6 +296,15 @@ Messrechners (Outlook). Webex ist zurückgestellt (W2 offen); ein zweiter Kanal 
 Bereich 1 bis 300 s, **unbelegte Annahme**). `"outlook"` hängt weder von `psv` noch von der Betriebsart ab;
 Outlook wird nie ohne `email_kanal: "outlook"` angesprochen. `"attrappe"` sendet nichts (nur Tests).
 
+**Fehlendes oder ungültiges Adressbuch:** Die Oberfläche startet trotzdem (Warnung auf stderr, Chip
+„nicht eingerichtet“, Dialog „Kein gültiges Adressbuch …“) und misst ohne Benachrichtigung. Ein **Skript**
+mit `oeffne(...)` bricht dagegen laut mit `AdressbuchFehler` ab (nie stillschweigend ohne Benachrichtigung).
+
+**Standard speichern (Oberfläche):** „Als Standard speichern“ ersetzt nur den Wert von `standard` (atomar,
+Symlinks werden aufgelöst und bleiben erhalten; Besitzer und ACLs bleiben nicht erhalten). Hat sich die Datei
+seit dem Laden geändert (SHA-256), wird nicht geschrieben. Beim Schließen wartet `schliesse` höchstens
+`benachrichtigung_frist_s` plus etwa 0,2 s.
+
 **Adressen** stehen **nur** in der Adressbuchdatei `benachrichtigung.json` auf dem Messrechner, nie im
 Repository, nie in der Konfiguration und nie im Protokoll. Aufbau und Platzhalter:
 `software/konfig/beispiel_benachrichtigung.json` (Adressen `...@example.invalid`). Jede Zeile

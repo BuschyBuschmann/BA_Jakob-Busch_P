@@ -463,11 +463,25 @@ def test_baue_benachrichtiger_ohne_oder_mit_kaputtem_adressbuch_scheitert_laut(
         baue_benachrichtiger(dataclasses.replace(fehlt, benachrichtigung_datei=None))
 
 
-def test_gui_start_mit_kaputtem_adressbuch_bricht_mit_code_2_ab(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_gui_start_mit_kaputtem_adressbuch_startet_ohne_benachrichtigung(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # A6-2 (UI-13, bewusst geändert): Früher brach der Start mit Code 2 ab. Jetzt startet die
+    # Oberfläche ohne Benachrichtigung; der adressfreie Grund steht im Benachrichtigungsbild.
     konfig = _datei(
         tmp_path, email_kanal="attrappe", benachrichtigung_datei=str(tmp_path / "fehlt.json")
     )
-    assert einstieg.main(["gui", "--konfig", str(konfig)]) == 2
-    assert "Abbruch: Adressbuch nicht lesbar" in capsys.readouterr().err
+    erhalten: list[Any] = []
+
+    def merke(sitzung: Any) -> int:
+        erhalten.append(sitzung)
+        return 0
+
+    monkeypatch.setattr(einstieg, "_starte_gui", merke)
+    assert einstieg.main(["gui", "--konfig", str(konfig)]) == 0
+    assert "Warnung: Benachrichtigung nicht eingerichtet: Adressbuch nicht lesbar" in (
+        capsys.readouterr().err
+    )
+    bild = erhalten[0].benachrichtigung_bild()
+    assert not bild.aktiv and "Adressbuch nicht lesbar" in (bild.adressbuch_fehler or "")
+    assert not erhalten[0].benachrichtigung_aktiv
