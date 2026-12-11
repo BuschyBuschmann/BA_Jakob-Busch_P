@@ -6,8 +6,12 @@ Format (``schema_version`` 1, UTF-8, Endung ``.warteschlange.json``)::
      "paket_version": "...", "git_hash": "..." | null,
      "eintraege": [
         {"art": "messung", "id": "<uuid>", "name": "...", "einstellungsdatei": "..." | null,
-         "parameter": {"<schluessel>": <wert>}, "zeitlimit_s": <zahl> | null, "notiz": "..."},
+         "parameter": {"<schluessel>": <wert>}, "zeitlimit_s": <zahl> | null, "notiz": "...",
+         "dateiname": "..." | null},
         {"art": "pausenpunkt", "id": "<uuid>", "text": "..."}]}
+
+``dateiname`` (R-026, Basisname ohne Endung, ``null`` = Standardname) ist optional: Dateien
+ohne den Schlüssel laden unverändert (Standardname).
 
 Gespeichert werden nur Definitionen. Nach dem Laden sind alle Einträge ``WARTEND`` mit
 Versuchszähler 1. Die Datei ist kein Rohdatum; Überschreiben ist daher möglich, muss aber
@@ -47,7 +51,9 @@ _MESSUNG_SCHLUESSEL = {
     "parameter",
     "zeitlimit_s",
     "notiz",
+    "dateiname",
 }
+_MESSUNG_PFLICHT = _MESSUNG_SCHLUESSEL - {"dateiname"}
 _PAUSENPUNKT_SCHLUESSEL = {"art", "id", "text"}
 
 
@@ -90,6 +96,7 @@ def eintrag_zu_dict(eintrag: Eintrag) -> dict[str, object]:
             "parameter": dict(eintrag.parameter),
             "zeitlimit_s": eintrag.zeitlimit_s,
             "notiz": eintrag.notiz,
+            "dateiname": eintrag.dateiname,
         }
     return {"art": "pausenpunkt", "id": str(eintrag.id), "text": eintrag.text}
 
@@ -210,7 +217,7 @@ def _eintrag_aus_dict(wert: object, pfad: str) -> Eintrag:
         raise _LadeError(f"{pfad}: Objekt erwartet, erhalten {type(wert).__name__}")
     art = wert.get("art")
     if art == "messung":
-        d = _objekt(wert, pfad, erlaubt=_MESSUNG_SCHLUESSEL)
+        d = _objekt(wert, pfad, erlaubt=_MESSUNG_SCHLUESSEL, pflicht=_MESSUNG_PFLICHT)
         eid = _uuid(d["id"], f"{pfad}.id")
         parameter = d["parameter"]
         if not isinstance(parameter, dict):
@@ -235,6 +242,7 @@ def _eintrag_aus_dict(wert: object, pfad: str) -> Eintrag:
                 parameter=parameter,
                 zeitlimit_s=zeitlimit,
                 notiz=_pflichttext(d["notiz"], f"{pfad}.notiz"),
+                dateiname=_text(d.get("dateiname"), f"{pfad}.dateiname", oder_null=True),
             )
         except ValueError as exc:
             if isinstance(exc, _LadeError):

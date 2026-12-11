@@ -76,10 +76,11 @@ def test_fehler_anhalten_wirft_entscheidung_noetig_und_laesst_fortsetzen(tmp_pat
         bericht = d.warte()
     assert bericht.vollstaendig and dict(bericht.zusammenfassung) == {"fertig": 2}
     protokolle = bericht.lese_messprotokolle()  # ein Protokoll je Versuch (auch bei Fehler)
-    assert [(p["versuch"], p["status"]) for p in protokolle] == [
-        (1, "fehler"),
-        (2, "fertig"),
-        (1, "fertig"),  # M2
+    # in Messreihenfolge (Startzeit): M1 Versuch 1, M1 Versuch 2 (``…_v2``), M2
+    assert [(p["name"], p["versuch"], p["status"]) for p in protokolle] == [
+        ("M1", 1, "fehler"),
+        ("M1", 2, "fertig"),
+        ("M2", 1, "fertig"),
     ]
 
 

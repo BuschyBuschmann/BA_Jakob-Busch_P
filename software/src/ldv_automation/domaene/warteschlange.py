@@ -21,7 +21,9 @@ from ldv_automation.domaene.eintraege import (
 )
 
 _BEARBEITBARE_FELDER: dict[type, frozenset[str]] = {
-    Messung: frozenset({"name", "einstellungsdatei", "parameter", "zeitlimit_s", "notiz"}),
+    Messung: frozenset(
+        {"name", "einstellungsdatei", "parameter", "zeitlimit_s", "notiz", "dateiname"}
+    ),
     Pausenpunkt: frozenset({"text"}),
 }
 
@@ -136,7 +138,7 @@ class Warteschlange:
             ID des Eintrags.
         **aenderungen
             Messung: ``name``, ``einstellungsdatei``, ``parameter`` (ersetzt die gesamte
-            Zuordnung), ``zeitlimit_s``, ``notiz``. Pausenpunkt: ``text``.
+            Zuordnung), ``zeitlimit_s``, ``notiz``, ``dateiname``. Pausenpunkt: ``text``.
 
         Raises
         ------

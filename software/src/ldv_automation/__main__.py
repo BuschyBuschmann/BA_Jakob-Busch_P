@@ -42,9 +42,9 @@ from ldv_automation.geraet.simulator import SIMULATOR_KENNUNG, Simulator
 from ldv_automation.konfig import STANDARD, KonfigFehler, MessrechnerKonfig, lade_konfig
 from ldv_automation.protokoll.ablage import (
     ENDUNG_MESSDATEI,
-    ENDUNG_PROTOKOLL,
     EREIGNISPROTOKOLL,
     WARTESCHLANGENKOPIE,
+    in_messreihenfolge,
 )
 from ldv_automation.protokoll.messprotokoll import PFLICHTFELDER
 from ldv_automation.sitzung import (
@@ -274,7 +274,7 @@ def _durchgang(
         f"Ereignisprotokoll und Warteschlangenkopie in {ordner}",
         ausgabe,
     )
-    protokolle = [_lies_json(p) for p in sorted(ordner.glob("*" + ENDUNG_PROTOKOLL))]
+    protokolle = [_lies_json(p) for p in in_messreihenfolge(ordner)[0]]
     _pruefe(len(protokolle) == 2, "zwei Messprotokolle", ausgabe)
     fehlend = sorted({f for p in protokolle for f in PFLICHTFELDER if f not in p})
     _pruefe(not fehlend, f"alle Pflichtfelder der Messprotokolle vorhanden {fehlend}", ausgabe)
@@ -342,7 +342,7 @@ def _selbsttest_ablauf(
     )
     ausgabe("Durchgang 1: SIMULATOR")
     ordner, protokolle = _durchgang(sitzung, ausgabe)
-    messdateien = sorted(ordner.glob("*" + ENDUNG_MESSDATEI))
+    messdateien = in_messreihenfolge(ordner)[1]
     _pruefe(
         len(messdateien) == 2
         and all(p.read_bytes().startswith(SIMULATOR_KENNUNG) for p in messdateien),

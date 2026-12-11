@@ -22,6 +22,11 @@ def test_standardwerte() -> None:
     assert _messung().id != m.id
 
 
+def test_dateiname_standard_none_und_wird_normalisiert() -> None:
+    assert _messung().dateiname is None
+    assert _messung(dateiname="  Platte_1.SVD ").dateiname == "Platte_1"
+
+
 def test_parameter_werden_beim_anlegen_geprueft_und_normalisiert() -> None:
     m = _messung(parameter={"fft.bandbreite_hz": 5000, "mittelung.anzahl": 10})
     assert m.parameter["fft.bandbreite_hz"] == 5000.0
@@ -130,6 +135,10 @@ def test_pausenpunkt_zustaende() -> None:
         {"name": None},
         {"einstellungsdatei": 5},
         {"notiz": None},
+        {"dateiname": 5},
+        {"dateiname": ""},
+        {"dateiname": "a/b"},
+        {"dateiname": "NUL"},
         {"id": "abc"},
         {"zustand": "wartend"},
         {"versuch": True},

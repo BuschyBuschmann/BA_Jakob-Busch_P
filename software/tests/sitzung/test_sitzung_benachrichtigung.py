@@ -159,7 +159,7 @@ def test_ereignisprotokoll_und_messprotokoll_enthalten_keine_adressen(tmp_path: 
     zustellungen = [z for z in zeilen if z["art"] == "benachrichtigung_zustellung"]
     assert zustellungen and {z["status"] for z in zustellungen} == {"uebergeben"}
     assert {z["art"] for z in zeilen} >= {"benachrichtigung", "benachrichtigung_zustellung"}
-    protokoll = json.loads((ordner / "01_M1.protokoll.json").read_text("utf-8"))
+    protokoll = json.loads((ordner / "2026-11-02_Messergebnis.protokoll.json").read_text("utf-8"))
     assert protokoll["konfiguration"]["benachrichtigung"] == {
         "kanaele": ["outlook"],
         "empfaenger": ["Daniel", "Florian"],

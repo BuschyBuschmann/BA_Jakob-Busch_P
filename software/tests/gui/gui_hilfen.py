@@ -109,7 +109,7 @@ def vorschau_zu(
             nummer=n,
             name=e.name,
             einstellungsdatei=e.einstellungsdatei,
-            zielpfad=f"/tmp/messdaten/<JJJJ-MM-TT_HHMMSS>_messen/{n:02d}_{e.name}.svd",
+            zielpfad=f"/tmp/messdaten/<JJJJ-MM-TT_HHMMSS>_messen/{e.name}.svd",
             messpunkte=messpunkte,
             generator=generator,
             hinweis="Attrappe",

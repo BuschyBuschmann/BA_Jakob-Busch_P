@@ -88,15 +88,16 @@ def _trockenlauf(s: Sitzung) -> None:
 def test_b1_vorschau_vor_dem_laden_unbekannt_mit_zielpfad(tmp_path: Path) -> None:
     s, _f, wurzel = _sitzung(tmp_path)
     datei = _set(tmp_path)
-    s.einfuegen(0, Messung(name="Platte oben", einstellungsdatei=datei))
+    s.einfuegen(0, Messung(name="Platte oben", einstellungsdatei=datei, dateiname="Platte_oben"))
     s.einfuegen(1, Pausenpunkt(text="Umbau"))
     s.einfuegen(2, Messung(name="Platte unten", einstellungsdatei=datei))
+    s.einfuegen(3, Messung(name="Platte rechts", einstellungsdatei=datei))
     v = s.zustandsbild().start_vorschau
-    assert [x.nummer for x in v] == [1, 2]
-    assert v[0].zielpfad == str(
-        wurzel / f"{ZIELORDNER_PLATZHALTER}_simulator" / "01_Platte_oben.svd"
-    )
-    assert v[1].zielpfad is not None and v[1].zielpfad.endswith("02_Platte_unten.svd")
+    assert [x.nummer for x in v] == [1, 2, 3]
+    assert v[0].zielpfad == str(wurzel / f"{ZIELORDNER_PLATZHALTER}_simulator" / "Platte_oben.svd")
+    # R-026: ohne Namen Standardname mit Datum der Uhr (Testuhr), Zähler je Durchgang
+    assert v[1].zielpfad is not None and v[1].zielpfad.endswith("/2026-11-02_Messergebnis.svd")
+    assert v[2].zielpfad is not None and v[2].zielpfad.endswith("/2026-11-02_Messergebnis_2.svd")
     assert v[0].messpunkte is None and v[0].generator is None
     assert not v[0].generator_unbedenklich
     assert "noch nicht geladen" in v[0].hinweis
@@ -155,11 +156,15 @@ def test_b1_nicht_lesbarer_generator_bleibt_unbekannt(tmp_path: Path) -> None:
     assert not stand.generator.unbedenklich
 
 
-def test_b1_kein_zielpfad_ohne_bildbaren_namen_und_ohne_ordner(tmp_path: Path) -> None:
+def test_b1_kein_zielpfad_ohne_ordner_und_doppelter_dateiname_wird_gemeldet(
+    tmp_path: Path,
+) -> None:
     s, _f, _w = _sitzung(tmp_path)
-    s.einfuegen(0, Messung(name="###", einstellungsdatei=_set(tmp_path)))
-    v = s.zustandsbild().start_vorschau[0]
-    assert v.zielpfad is None and "Zielpfad unbekannt" in v.hinweis
+    datei = _set(tmp_path)
+    s.einfuegen(0, Messung(name="A", einstellungsdatei=datei, dateiname="Gleich"))
+    s.einfuegen(1, Messung(name="B", einstellungsdatei=datei, dateiname="gleich"))
+    doppelt = s.zustandsbild().start_vorschau
+    assert "mehrfach" not in doppelt[0].hinweis and "mehrfach" in doppelt[1].hinweis
     ohne = Sitzung(geraete_fabrik=Fabrik(Testuhr()), uhr=Testuhr(), build_info=GIT)
     ohne.einfuegen(0, Messung(name="M", einstellungsdatei=_set(tmp_path, "b.set")))
     v = ohne.zustandsbild().start_vorschau[0]

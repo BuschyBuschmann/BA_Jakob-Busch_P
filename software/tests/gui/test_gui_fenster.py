@@ -403,6 +403,57 @@ def test_ui_5_sofortige_pruefung(baue: Any, qtbot: QtBot, tmp_path: Path) -> Non
     assert letzter(s)[2].parameter == {"mittelung.anzahl": 20}
 
 
+def test_r026_dateiname_feld_eingabe_pruefung_und_uebernahme(
+    baue: Any, qtbot: QtBot, tmp_path: Path
+) -> None:
+    s = AttrappenSitzung(bild())
+    w, _ = baue(s)
+    taste(qtbot, w, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyClicks(w.editor.name, "M1")
+    w.editor.set_feld.setText(set_datei(tmp_path))
+    # leer: Standardname, kein Fehler
+    assert w.editor.dateiname.placeholderText() == "Dateiname (optional)"
+    assert w.editor.dateiname.toolTip().startswith("Zieldatei: JJJJ-MM-TT_Messergebnis.svd")
+    assert w.editor.btn_uebernehmen.isEnabled()
+    for falsch in ("a/b", "NUL", "x:y"):
+        w.editor.dateiname.setText(falsch)
+        assert not w.editor.btn_uebernehmen.isEnabled(), falsch
+        assert not w.editor.dateiname_fehler.isHidden()
+        assert "Dateiname" in w.editor.dateiname_fehler.text()
+    w.editor.dateiname.setText("Platte oben_1")
+    assert w.editor.dateiname_fehler.isHidden() and w.editor.btn_uebernehmen.isEnabled()
+    assert w.editor.dateiname.toolTip() == "Zieldatei: Platte oben_1.svd"
+    taste(qtbot, w.editor.dateiname, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    assert letzter(s)[2].dateiname == "Platte oben_1"
+
+
+def test_r026_dateiname_feld_zugaenglichkeit_und_breite(baue: Any, qtbot: QtBot) -> None:
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QLabel
+
+    m = eintrag(name="M", zustand="fertig", messdatei=None)
+    s = AttrappenSitzung(bild(eintraege=[m]))
+    w, _ = baue(s)
+    # Platzhalter passt bei 125 % Schrift in die Feldbreite eines 340-px-Editors
+    schrift = w.editor.dateiname.font()
+    schrift.setPointSizeF(schrift.pointSizeF() * 1.25)
+    breite = QFontMetrics(schrift).horizontalAdvance(w.editor.dateiname.placeholderText())
+    assert breite <= 340 - 40  # Rand, Rollbalken und Textrand des Felds
+    # Zeilenbeschriftung
+    texte = [lb.text() for lb in w.editor.findChildren(QLabel)]
+    assert "&Name / Datei" in texte
+    # Nicht mehr änderbare Messung: gesperrt, leer -> erklärender Tooltip
+    w.tabelle.waehle(m.id)
+    QApplication.processEvents()
+    d = w.editor.dateiname
+    assert d.toolTip().startswith("Kein Dateiname gewählt: Standardname JJJJ-MM-TT_Messergebnis")
+    # Neu: Tooltip und Beschreibung nennen die Zieldatei
+    taste(qtbot, w, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+    d.setText("Platte_1")
+    assert d.toolTip() == "Zieldatei: Platte_1.svd"
+    assert d.accessibleDescription() == d.toolTip()
+
+
 def test_ui_5_parameterzeilen_aus_dem_katalog(baue: Any) -> None:
     katalog = Parameterkatalog(KATALOG)
     katalog.registrieren(
@@ -847,7 +898,7 @@ def test_u5_b1_startdialog_zeigt_vorschau_und_warnt_nur_bei_bedarf(baue: Any, qt
         assert gesehen["warnung_sichtbar"] is sichtbar
         assert gesehen["warnung"].startswith(anfang)
         assert gesehen["zeile"][0] == "01"
-        assert gesehen["zeile"][2].endswith("01_A.svd")
+        assert gesehen["zeile"][2].endswith("A.svd")  # R-026: ohne Nummernpräfix
         if generator is None:
             assert gesehen["zeile"][3:] == ["unbekannt", "unbekannt"]
             assert gesehen["anzahl"] == "2 Messungen, Messpunkte insgesamt: unbekannt"
@@ -1518,7 +1569,7 @@ def test_k_u4_1_nr_ist_dateinummer_nach_abbruch_und_neuem_durchgang(
     s.verarbeite()
     w.aktualisiere()
     b = w.bild.eintraege[2]
-    assert b.messdatei is not None and Path(b.messdatei).name.startswith("01_B")
+    assert b.messdatei is not None and Path(b.messdatei).name.endswith("_Messergebnis.svd")
     assert zelle(w, 2, 0) == "01"
     nr = w.tabelle.item(2, 0)
     assert nr is not None and not nr.font().italic()
@@ -1556,7 +1607,7 @@ def test_k_u4_1_startdialog_nummern_und_spalten(baue: Any, qtbot: QtBot) -> None
     assert gesehen["nr"] == ["01", "02"]
     assert gesehen["breiten"][0] < 60 < gesehen["breiten"][1]
     # K-U5b: nur der Dateiname in der Zelle, voller Pfad (mit Platzhalter) im Tooltip
-    assert gesehen["zelle"] == f"01_{lang}.svd"
+    assert gesehen["zelle"] == f"{lang}.svd"
     assert "<JJJJ-MM-TT_HHMMSS>" in gesehen["tip"] and lang in gesehen["tip"]
 
 
@@ -1790,12 +1841,13 @@ def test_k_u4b_n1_vorlaeufige_nummern_im_zweiten_durchgang(
     )
     assert anzeige.durchgang_text(laeuft) == "Läuft · Messung 01 von 02"
     assert anzeige.nummern_bild(laeuft)[c_id] == anzeige.Nr(2, False)
-    # Nachweis am Ende: tatsächliche Dateinamen 01_B und 02_C
+    # Nachweis am Ende: Standardnamen (R-026): …_Messergebnis und …_Messergebnis_2
     taste(qtbot, w, Qt.Key.Key_F7)
     s.verarbeite()
     w.aktualisiere()
     namen = {e.id: Path(e.messdatei or "").name for e in w.bild.eintraege}
-    assert namen[b_id].startswith("01_B") and namen[c_id].startswith("02_C")
+    assert namen[b_id].endswith("_Messergebnis.svd")
+    assert namen[c_id].endswith("_Messergebnis_2.svd")
     assert [zelle(w, r, 0) for r in (2, 3)] == ["01", "02"]
 
 

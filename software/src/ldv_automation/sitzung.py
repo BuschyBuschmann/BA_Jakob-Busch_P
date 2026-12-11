@@ -78,6 +78,7 @@ from ldv_automation.protokoll.ablage import (
     dateibasis,
     pruefe_messdaten_ordner,
     sicherer_name,
+    standard_grundname,
 )
 from ldv_automation.protokoll.messprotokoll import QUELLE_OBERFLAECHE, QUELLE_SKRIPT
 from ldv_automation.protokoll.version import BuildInfo, ermittle_build_info
@@ -171,7 +172,7 @@ class StartVorschau:
     zielpfad : str or None
         Voraussichtlicher Pfad der Messdatei; der Zeitstempel des Durchgangsordners steht
         als :data:`ZIELORDNER_PLATZHALTER` darin. ``None``, wenn kein Messdaten-Ordner
-        gesetzt ist oder sich aus dem Namen kein Dateiname bilden lässt (siehe ``hinweis``).
+        gesetzt ist (siehe ``hinweis``).
     messpunkte : int or None
         Nach dem Laden dieser ``.set`` in dieser Sitzung gelesen; sonst ``None``.
     generator : GeneratorStand or None
@@ -213,7 +214,8 @@ class EintragBild:
     """Anzeigedaten eines Eintrags (unveränderlich).
 
     ``nummer`` ist die laufende Nummer im Durchgang (ab 1, ``None`` vor dem ersten Start).
-    ``set_fehlt`` ist nur für wartende Messungen geprüft.
+    ``set_fehlt`` ist nur für wartende Messungen geprüft. ``dateiname`` ist der gewählte
+    Dateiname ohne Endung (R-026), ``None`` bei Standardname und bei Pausenpunkten.
     """
 
     art: str
@@ -236,6 +238,7 @@ class EintragBild:
     uebersprungen: bool
     trockenlauf: bool
     set_fehlt: bool
+    dateiname: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -567,6 +570,7 @@ class Sitzung:
                         uebersprungen=bool(info and info.uebersprungen),
                         trockenlauf=bool(info and info.trockenlauf),
                         set_fehlt=set_fehlt,
+                        dateiname=e.dateiname,
                     )
                 )
             else:
@@ -658,18 +662,27 @@ class Sitzung:
         wartend = [
             e for e in alle if isinstance(e, Messung) and e.zustand is MessungZustand.WARTEND
         ]
+        datum = self._uhr.jetzt().date()
+        gewaehlt = {e.dateiname.casefold() for e in alle if isinstance(e, Messung) and e.dateiname}
+        vergeben: set[str] = set()
         for nummer, m in enumerate(wartend, start=1):
             zielpfad: str | None = None
             hinweise: list[str] = []
+            # Dieselbe Namensbildung wie die Ablaufsteuerung beim Start (R-026).
+            grundname = m.dateiname or standard_grundname(
+                datum, lambda name: name.casefold() in vergeben or name.casefold() in gewaehlt
+            )
+            if m.dateiname is not None and grundname.casefold() in vergeben:
+                hinweise.append(
+                    f"Dateiname '{grundname}' kommt im Durchgang mehrfach vor: "
+                    "die spätere Messung scheitert in der Vorprüfung (nie überschreiben)"
+                )
+            vergeben.add(grundname.casefold())
             if wurzel is None:
                 hinweise.append("Zielpfad unbekannt: kein Messdaten-Ordner gesetzt")
             else:
-                try:
-                    basis = dateibasis(nummer, m.name, m.versuch)
-                except ValueError as fehler:
-                    hinweise.append(f"Zielpfad unbekannt: {fehler}")
-                else:
-                    zielpfad = str(wurzel / ordnername / (basis + ENDUNG_MESSDATEI))
+                basis = dateibasis(grundname, m.versuch)
+                zielpfad = str(wurzel / ordnername / (basis + ENDUNG_MESSDATEI))
             kenntnis = (
                 None
                 if m.einstellungsdatei is None
@@ -1377,6 +1390,7 @@ class Sitzung:
             tuple(sorted(m.parameter.items())),
             m.zeitlimit_s,
             m.notiz,
+            m.dateiname,
         )
 
     def _erste_messung(self) -> Messung | None:
@@ -1427,6 +1441,7 @@ class Sitzung:
                         parameter=dict(e.parameter),
                         zeitlimit_s=e.zeitlimit_s,
                         notiz=e.notiz,
+                        dateiname=e.dateiname,
                         id=e.id,
                     )
                 )

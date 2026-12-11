@@ -94,13 +94,13 @@ def test_k_u5b_messpunkte_unbekannt_statt_null_und_uebernahme() -> None:
         nummer=1,
         name="M",
         einstellungsdatei="D:/v.set",
-        zielpfad="D:\\m\\<JJJJ-MM-TT_HHMMSS>_messen\\01_M.svd",
+        zielpfad="D:\\m\\<JJJJ-MM-TT_HHMMSS>_messen\\M.svd",
         messpunkte=9,
         generator=AUS,
         hinweis="gelesen in Betriebsart TROCKENLAUF vom …; übernommen",
         uebernommen=True,
     )
-    assert a.start_zeile(v)[2:] == ("01_M.svd", "9", "aus (übernommen)")
+    assert a.start_zeile(v)[2:] == ("M.svd", "9", "aus (übernommen)")
     assert "TROCKENLAUF" in a.start_tooltip(v, 4)
 
 
@@ -116,3 +116,8 @@ def test_k_u5b_generatorzeile_im_startdialog_gilt_nur_fuer_diese_datei() -> None
 def test_b3_standard_limit_hinweis() -> None:
     assert a.standard_limit_hinweis(600.0) == "(Standard: 600 s)"
     assert a.standard_limit_hinweis(42.5) == "(Standard: 42.5 s)"
+
+
+def test_r026_nummernspalte_ist_nicht_teil_des_dateinamens() -> None:
+    assert "nicht Teil des Dateinamens" in a.TOOLTIP_NR_SPALTE
+    assert a.start_zeile(_v(3))[0] == "03"

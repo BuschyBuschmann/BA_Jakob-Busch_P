@@ -33,6 +33,7 @@ def _eintraege(einstellung: Path) -> list[Eintrag]:
             },
             zeitlimit_s=120.5,
             notiz="Üben: ä ö ü",
+            dateiname="Platte oben_1",
         ),
         Pausenpunkt(id=ID2, text="Prüfling umbauen"),
         Messung(id=ID3, name="Messung 2", einstellungsdatei=str(einstellung)),
@@ -90,6 +91,31 @@ def _gueltig(einstellung: Path) -> dict[str, Any]:
     return daten
 
 
+# --- R-026: Dateiname ----------------------------------------------------------------------
+
+
+def test_dateiname_roundtrip_und_altdatei_ohne_schluessel(datei: Path, einstellung: Path) -> None:
+    _speichere(_eintraege(einstellung), datei)
+    geladen = lade_warteschlange(datei).eintraege
+    assert isinstance(geladen[0], Messung) and geladen[0].dateiname == "Platte oben_1"
+    assert isinstance(geladen[2], Messung) and geladen[2].dateiname is None
+    # Datei aus der Zeit vor R-026: kein Schlüssel "dateiname" (A5)
+    alt = _gueltig(einstellung)
+    assert "dateiname" not in alt["eintraege"][0]
+    ergebnis = lade_warteschlange(_schreibe(datei.with_name("alt.warteschlange.json"), alt))
+    assert isinstance(ergebnis.eintraege[0], Messung) and ergebnis.eintraege[0].dateiname is None
+
+
+@pytest.mark.parametrize("wert", ["a/b", "NUL", "", 5])
+def test_ungueltiger_dateiname_in_der_datei_wird_abgelehnt(
+    datei: Path, einstellung: Path, wert: object
+) -> None:
+    daten = _gueltig(einstellung)
+    daten["eintraege"][0]["dateiname"] = wert
+    with pytest.raises(ValueError, match=r"dateiname|Dateiname"):
+        lade_warteschlange(_schreibe(datei, daten))
+
+
 # --- U1-4 ----------------------------------------------------------------------------------
 
 
@@ -136,6 +162,7 @@ def test_gespeichert_wird_nur_die_definition(datei: Path, einstellung: Path) -> 
         "parameter",
         "zeitlimit_s",
         "notiz",
+        "dateiname",
     }
     assert lade_warteschlange(datei).eintraege[0].bearbeitbar
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -31,6 +32,13 @@ from ldv_automation.geraet.simulator import (
 from ldv_automation.protokoll.messprotokoll import PFLICHTFELDER, fehlende_pflichtfelder
 from ldv_automation.protokoll.version import BuildInfo
 
+STANDARD_BASEN = (
+    "2026-11-02_Messergebnis",
+    "2026-11-02_Messergebnis_2",
+    "2026-11-02_Messergebnis_3",
+)
+"""R-026: Standardnamen dreier unbenannter Messungen (Datum der Testuhr, Zähler)."""
+
 
 def _zustaende(a: Aufbau) -> list[str]:
     return [e.zustand.value for e in a.ws.eintraege()]
@@ -50,12 +58,12 @@ def test_u2_1_drei_messungen_laufen_vollstaendig_durch(tmp_path: Path) -> None:
     assert _zustaende(a) == ["fertig"] * 3
     ordner = a.ordner()
     svd = sorted(p.name for p in ordner.glob("*.svd"))
-    assert svd == ["01_M1.svd", "02_M2.svd", "03_M3.svd"]
+    assert svd == [b + ".svd" for b in STANDARD_BASEN]
     for name in svd:
         assert (ordner / name).read_bytes().startswith(SIMULATOR_KENNUNG)
     protokolle = sorted(p.name for p in ordner.glob("*.protokoll.json"))
-    assert protokolle == ["01_M1.protokoll.json", "02_M2.protokoll.json", "03_M3.protokoll.json"]
-    assert all(a.protokoll(f"0{i}_M{i}")["status"] == "fertig" for i in (1, 2, 3))
+    assert protokolle == [b + ".protokoll.json" for b in STANDARD_BASEN]
+    assert all(a.protokoll(basis)["status"] == "fertig" for basis in STANDARD_BASEN)
     assert a.sim.aufgerufene_methoden().count("starte_scan") == 3
     # Messfreigabe gesetzt und am Ende entzogen
     freigaben = [args for name, args in a.sim.aufrufe if name == "setze_messfreigabe"]
@@ -85,9 +93,9 @@ def test_u2_2_bearbeiten_und_einfuegen_waehrend_messung_1(tmp_path: Path) -> Non
     a.steuerung.bis_ruhe()
     assert a.steuerung.momentaufnahme().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
     assert _zustaende(a) == ["fertig"] * 4
-    p1 = a.protokoll("01_M1")
-    p2 = a.protokoll("02_M2")
-    p4 = a.protokoll("04_M4")
+    p1 = a.protokoll("2026-11-02_Messergebnis")
+    p2 = a.protokoll("2026-11-02_Messergebnis_2")
+    p4 = a.protokoll("2026-11-02_Messergebnis_4")
     assert p1["geaenderte_parameter"] == [
         {"schluessel": "mittelung.anzahl", "einheit": "", "soll": 5, "ist": 5}
     ]
@@ -174,9 +182,9 @@ def test_u2_4_abbrechen_waehrend_messung_1(tmp_path: Path) -> None:
     assert stand.ergebnis is DurchgangErgebnis.ABGEBROCHEN
     assert a.sim.aufgerufene_methoden().count("stoppe") == 1
     assert _zustaende(a) == ["abgebrochen", "wartend", "wartend", "wartend"]
-    assert a.protokoll("01_M1")["status"] == "abgebrochen"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "abgebrochen"
     # Die Datei mit Teilpunkten bleibt erhalten
-    assert (a.ordner() / "01_M1.svd").is_file()
+    assert (a.ordner() / "2026-11-02_Messergebnis.svd").is_file()
 
     ende = [z for z in a.ereignisprotokoll() if z["art"] == "durchgang_beendet"]
     assert len(ende) == 1
@@ -202,9 +210,9 @@ def test_u2_5_fehler_fuehrt_zu_entscheidung_wiederholen_v2(tmp_path: Path) -> No
     stand = a.steuerung.momentaufnahme()
     assert stand.durchgang is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
     assert stand.fehler_offen is not None
-    erste = a.ordner() / "01_M1.svd"
+    erste = a.ordner() / "2026-11-02_Messergebnis.svd"
     hash_vorher = hashlib.sha256(erste.read_bytes()).hexdigest()
-    p1 = a.protokoll("01_M1")
+    p1 = a.protokoll("2026-11-02_Messergebnis")
     assert p1["status"] == "fehler"
     assert "überspringen: aus" in str(p1["fehlerstrategie"])
     assert p1["fehlerentscheidung"] == "ausstehend"
@@ -213,9 +221,9 @@ def test_u2_5_fehler_fuehrt_zu_entscheidung_wiederholen_v2(tmp_path: Path) -> No
     a.steuerung.entscheide(Fehlerentscheidung.WIEDERHOLEN)
     a.steuerung.bis_ruhe()
 
-    assert (a.ordner() / "01_M1_v2.svd").is_file()
+    assert (a.ordner() / "2026-11-02_Messergebnis_v2.svd").is_file()
     assert hashlib.sha256(erste.read_bytes()).hexdigest() == hash_vorher
-    p1v2 = a.protokoll("01_M1_v2")
+    p1v2 = a.protokoll("2026-11-02_Messergebnis_v2")
     assert p1v2["versuch"] == 2
     assert p1v2["status"] == "fertig"
     assert "überspringen: aus" in str(p1v2["fehlerstrategie"])
@@ -256,7 +264,7 @@ def test_u2_5_startfehler_ebenfalls_entscheidung(tmp_path: Path) -> None:
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     fehler = p["fehler"]
     assert isinstance(fehler, dict)
     assert fehler["art"] == "geraet"
@@ -302,7 +310,7 @@ def test_u2_6_austauschbare_strategie_laeuft_ohne_halt(tmp_path: Path) -> None:
     assert a.steuerung.momentaufnahme().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
     assert "wartet_auf_entscheidung" not in a.durchgang_wechsel()
     assert _zustaende(a) == ["fehler", "fehler", "fertig"]
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     assert p["fehlerstrategie"] == "ImmerUeberspringen (Test)"
     assert p["fehlerentscheidung"] == "ueberspringen"
 
@@ -334,7 +342,7 @@ def test_u2_7_eingerasteter_wert_ist_fehler_vor_scan(tmp_path: Path) -> None:
     a.steuerung.bis_ruhe()
     assert a.ws.eintraege()[0].zustand is MessungZustand.FEHLER
     assert "starte_scan" not in a.sim.aufgerufene_methoden()
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     fehler = p["fehler"]
     assert isinstance(fehler, dict)
     assert fehler["art"] == "abweichung"
@@ -350,11 +358,13 @@ def test_u2_7_eingerasteter_wert_ist_fehler_vor_scan(tmp_path: Path) -> None:
 
 
 def test_u2_8_vorhandene_zieldatei_fehler_ohne_geraeteaufruf(tmp_path: Path) -> None:
-    a = aufbau(tmp_path, [messung(tmp_path, "M1")])
+    # R-026: Ein gewählter Name, der schon existiert, ist ein Fehler vor der Messung.
+    gewaehlt = replace(messung(tmp_path, "M1"), dateiname="Vorhanden")
+    a = aufbau(tmp_path, [gewaehlt])
     a.starte()
     a.steuerung.schritt()  # Start verarbeiten (Ordner, Freigabe)
     assert a.steuerung.zustand is DurchgangZustand.LAEUFT
-    ziel = a.ordner() / "01_M1.svd"
+    ziel = a.ordner() / "Vorhanden.svd"
     ziel.write_bytes(b"FREMDE DATEN")
     aufrufe_vorher = len(a.sim.aufrufe)
 
@@ -363,7 +373,7 @@ def test_u2_8_vorhandene_zieldatei_fehler_ohne_geraeteaufruf(tmp_path: Path) -> 
     assert a.ws.eintraege()[0].zustand is MessungZustand.FEHLER
     assert a.sim.aufrufe[aufrufe_vorher:] == ()
     assert ziel.read_bytes() == b"FREMDE DATEN"
-    p = a.protokoll("01_M1")
+    p = a.protokoll("Vorhanden")
     fehler = p["fehler"]
     assert isinstance(fehler, dict)
     assert fehler["art"] == "vorpruefung"
@@ -384,7 +394,7 @@ def test_u2_9_haenger_zeitlimit_stoppt_und_fehler(tmp_path: Path) -> None:
     assert a.sim.aufgerufene_methoden().count("stoppe") == 1
     assert a.ws.eintraege()[0].zustand is MessungZustand.FEHLER
     assert a.steuerung.zustand is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
-    fehler = a.protokoll("01_M1")["fehler"]
+    fehler = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler, dict)
     assert fehler["art"] == "zeitlimit"
     # Stop erst nach Ablauf des Zeitlimits (Testuhr), höchstens einen Takt später
@@ -406,7 +416,7 @@ def test_u2_9_stop_wirkt_nicht_geraet_unklar_ohne_schreibaufrufe(tmp_path: Path)
     assert methoden.count("stoppe") == 1
     assert not SCHREIBAUFRUFE & set(methoden[index_stop + 1 :])
     assert _zustaende(a) == ["fehler", "wartend"]
-    fehler = a.protokoll("01_M1")["fehler"]
+    fehler = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler, dict)
     assert fehler["art"] == "geraet_unklar"
 
@@ -499,7 +509,7 @@ def test_u2_10_ohne_git_hash_steht_der_grund_im_protokoll(tmp_path: Path) -> Non
     a = aufbau(tmp_path, [messung(tmp_path, "M1")], build=ohne)
     a.starte()
     a.steuerung.bis_ruhe()
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     _pruefe_schema(p)
     assert p["git_hash"] is None
     assert p["git_hash_grund"] == "git fehlt"
@@ -510,7 +520,7 @@ def test_u2_10_dirty_stand_wird_als_einschraenkung_genannt(tmp_path: Path) -> No
     a = aufbau(tmp_path, [messung(tmp_path, "M1")], build=dirty)
     a.starte()
     a.steuerung.bis_ruhe()
-    einschraenkungen = a.protokoll("01_M1")["einschraenkungen"]
+    einschraenkungen = a.protokoll("2026-11-02_Messergebnis")["einschraenkungen"]
     assert isinstance(einschraenkungen, list)
     assert any("git_dirty" in str(e) for e in einschraenkungen)
 

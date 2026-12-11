@@ -32,7 +32,7 @@ from ldv_automation.geraet.simulator import (
 )
 
 
-def _fehlerart(a: Aufbau, basis: str = "01_M1") -> str:
+def _fehlerart(a: Aufbau, basis: str = "2026-11-02_Messergebnis") -> str:
     fehler = a.protokoll(basis)["fehler"]
     assert isinstance(fehler, dict)
     return str(fehler["art"])
@@ -51,7 +51,7 @@ def test_trockenlauf_ohne_scan_status_trockenlauf(tmp_path: Path) -> None:
     assert stand.trockenlauf_ok
     assert "starte_scan" not in a.sim.aufgerufene_methoden()
     assert "setze_messfreigabe" not in a.sim.aufgerufene_methoden()
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     assert p["status"] == "trockenlauf"
     assert p["betriebsart"] == "trockenlauf"
     assert stand.laufinfo[a.ws.eintraege()[0].id].trockenlauf
@@ -98,7 +98,7 @@ def test_ladefehler_und_teil_laden(tmp_path: Path) -> None:
     assert _fehlerart(a) == "geraet"
     a.steuerung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
     a.steuerung.bis_ruhe()
-    assert _fehlerart(a, "02_M2") == "abweichung"
+    assert _fehlerart(a, "2026-11-02_Messergebnis_2") == "abweichung"
     assert "Modus" in str(a.steuerung.momentaufnahme().fehler_offen)
 
 
@@ -107,7 +107,10 @@ def test_keine_datei_nach_scan(tmp_path: Path) -> None:
     a.starte()
     a.steuerung.bis_ruhe()
     assert _fehlerart(a) == "keine_datei"
-    assert a.protokoll("01_M1")["messdatei_sha256_grund"] == "Messdatei nicht vorhanden"
+    assert (
+        a.protokoll("2026-11-02_Messergebnis")["messdatei_sha256_grund"]
+        == "Messdatei nicht vorhanden"
+    )
 
 
 def test_vorzeitiges_ende_gilt_als_fertig_mit_einschraenkung(tmp_path: Path) -> None:
@@ -116,7 +119,7 @@ def test_vorzeitiges_ende_gilt_als_fertig_mit_einschraenkung(tmp_path: Path) -> 
     )
     a.starte()
     a.steuerung.bis_ruhe()
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     assert p["status"] == "fertig"
     einschraenkungen = p["einschraenkungen"]
     assert isinstance(einschraenkungen, list)
@@ -147,8 +150,10 @@ def test_einstellungen_sichern_und_meldungen(tmp_path: Path) -> None:
     )
     a.starte()
     a.steuerung.bis_ruhe()
-    assert (a.ordner() / "01_M1.einstellungen.set").is_file()
-    assert a.protokoll("01_M1")["meldungen"] == [{"stil": 48, "text": "Achtung", "antwort": None}]
+    assert (a.ordner() / "2026-11-02_Messergebnis.einstellungen.set").is_file()
+    assert a.protokoll("2026-11-02_Messergebnis")["meldungen"] == [
+        {"stil": 48, "text": "Achtung", "antwort": None}
+    ]
 
 
 def test_fortschritt_geschaetzt_ueber_zeit(tmp_path: Path) -> None:
@@ -179,7 +184,7 @@ def test_fortschritt_aus_ereignissen(tmp_path: Path) -> None:
     assert f is not None and not f.geschaetzt and f.quelle == "ereignisse"
     assert f.anteil is not None and math.isclose(f.anteil, 2 / 9, rel_tol=1e-12)
     a.steuerung.bis_ruhe()
-    assert a.protokoll("01_M1")["fortschritt_quelle"] == "ereignisse"
+    assert a.protokoll("2026-11-02_Messergebnis")["fortschritt_quelle"] == "ereignisse"
 
 
 def test_befehle_im_falschen_zustand_werden_verworfen_und_gemeldet(tmp_path: Path) -> None:
@@ -265,7 +270,7 @@ def test_quittieren_und_zweiter_durchgang_nummeriert_neu(tmp_path: Path) -> None
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.ordner() != erster
-    assert (a.ordner() / "01_M2.svd").is_file()
+    assert (a.ordner() / "2026-11-02_Messergebnis.svd").is_file()
 
 
 def test_abbrechen_im_pausenpunkt_setzt_ihn_zurueck(tmp_path: Path) -> None:

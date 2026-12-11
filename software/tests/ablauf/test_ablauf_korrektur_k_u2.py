@@ -73,7 +73,7 @@ def test_haenger_fuehrt_zu_geraet_unklar_ohne_strategie_und_stop(
     assert a.durchgang_wechsel() == ["laeuft", "geraet_unklar"]
     assert spion.befragt == []
     assert [e.zustand.value for e in a.ws.eintraege()] == ["fehler", "wartend"]
-    fehler = _fehler(a, "01_M1")
+    fehler = _fehler(a, "2026-11-02_Messergebnis")
     assert fehler["art"] == "geraet_unklar"
     assert fehler["methode"] == methode
     methoden = a.sim.aufgerufene_methoden()
@@ -129,7 +129,7 @@ def test_haenger_beim_stop_fuehrt_zu_geraet_unklar(tmp_path: Path) -> None:
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.GERAET_UNKLAR
-    assert _fehler(a, "01_M1")["methode"] == "stoppe"
+    assert _fehler(a, "2026-11-02_Messergebnis")["methode"] == "stoppe"
     methoden = a.sim.aufgerufene_methoden()
     assert methoden[-1] == "stoppe"
     assert not SCHREIBAUFRUFE & set(methoden[methoden.index("stoppe") + 1 :])
@@ -196,36 +196,25 @@ def _set(tmp_path: Path) -> Path:
     return pfad
 
 
-# --- MAJOR-2a: nicht darstellbarer Name ----------------------------------------------
+# --- MAJOR-2a (R-026): der Messungsname bildet keinen Dateinamen mehr ----------------
 
 
 @pytest.mark.parametrize("name", ["测量", "???", "…"])
-def test_nicht_darstellbarer_name_ist_vorpruefungsfehler(tmp_path: Path, name: str) -> None:
+def test_nicht_darstellbarer_name_beeintraechtigt_den_dateinamen_nicht(
+    tmp_path: Path, name: str
+) -> None:
     m1 = Messung(name=name, einstellungsdatei=str(_set(tmp_path)))
     a = aufbau(tmp_path, [m1, messung(tmp_path, "M2")])
     a.starte()
-    a.steuerung.schritt()  # Start
-    anzahl = len(a.sim.aufrufe)
     a.steuerung.bis_ruhe()
 
-    assert a.steuerung.zustand is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
-    assert a.sim.aufrufe[anzahl:] == ()
-    assert a.ws.hole(m1.id).zustand is MessungZustand.FEHLER
-    basis = f"01_messung_{m1.id.hex[:8]}"
-    p = a.protokoll(basis)
-    assert p["name"] == name
-    assert p["status"] == "fehler"
-    fehler = p["fehler"]
-    assert isinstance(fehler, dict)
-    assert fehler["art"] == "vorpruefung"
-    assert "Dateiname" in str(fehler["text"])
-    assert not list(a.ordner().glob("*.svd"))
-    assert a.steuerung.momentaufnahme().interner_fehler is None
-
-    a.steuerung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
-    a.steuerung.bis_ruhe()
     assert a.steuerung.momentaufnahme().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
-    assert (a.ordner() / "02_M2.svd").is_file()
+    assert a.ws.hole(m1.id).zustand is MessungZustand.FERTIG
+    p = a.protokoll("2026-11-02_Messergebnis")
+    assert p["name"] == name
+    assert p["status"] == "fertig"
+    assert (a.ordner() / "2026-11-02_Messergebnis_2.svd").is_file()
+    assert a.steuerung.momentaufnahme().interner_fehler is None
 
 
 # --- MAJOR-2b: interner Fehler ist keine Sackgasse -----------------------------------
@@ -247,7 +236,7 @@ def test_interner_fehler_synchron_bleibt_bedienbar(
     assert stand.durchgang is DurchgangZustand.GERAET_UNKLAR
     assert stand.interner_fehler is not None and "Programmierfehler" in stand.interner_fehler
     assert [e.zustand.value for e in a.ws.eintraege()] == ["fehler", "wartend"]
-    assert _fehler(a, "01_M1")["art"] == "geraet_unklar"
+    assert _fehler(a, "2026-11-02_Messergebnis")["art"] == "geraet_unklar"
     freigaben = [args for name, args in a.sim.aufrufe if name == "setze_messfreigabe"]
     assert freigaben == [(True,), (False,)]
     zeilen = (a.ordner() / "durchgang.ereignisse.jsonl").read_text("utf-8").splitlines()

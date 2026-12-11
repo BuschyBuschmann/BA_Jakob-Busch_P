@@ -41,7 +41,7 @@ class Spion:
         return FehlerReaktion.ANHALTEN_UND_FRAGEN
 
 
-def _fehler(a: Aufbau, basis: str = "01_M1") -> dict[str, object]:
+def _fehler(a: Aufbau, basis: str = "2026-11-02_Messergebnis") -> dict[str, object]:
     fehler = a.protokoll(basis)["fehler"]
     assert isinstance(fehler, dict)
     return fehler
@@ -152,7 +152,7 @@ def test_starte_scan_misst_gegen_zeitlimit_nicht_gegen_aufrufgrenze(tmp_path: Pa
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.steuerung.momentaufnahme().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
-    assert a.protokoll("01_M1")["status"] == "fertig"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
 
 
 def test_starte_scan_ueber_zeitlimit_fuehrt_zu_geraet_unklar(tmp_path: Path) -> None:
@@ -245,7 +245,7 @@ def test_haenger_beim_entziehen_der_messfreigabe(tmp_path: Path) -> None:
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.GERAET_UNKLAR
-    assert a.protokoll("01_M1")["status"] == "fertig"  # Messung selbst war fertig
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"  # Messung selbst war fertig
     anzahl = len(a.sim.aufrufe)
     a.steuerung.trenne()
     a.steuerung.schritt()

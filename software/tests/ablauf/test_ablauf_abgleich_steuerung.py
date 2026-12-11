@@ -61,13 +61,13 @@ def _konf(modus: AbgleichModus, **kw: object) -> AblaufKonfiguration:
     return AblaufKonfiguration(abgleich=AbgleichRegel(modus=modus, **kw))  # type: ignore[arg-type]
 
 
-def _abgleich(a: Aufbau, basis: str = "01_M1") -> dict[str, object]:
+def _abgleich(a: Aufbau, basis: str = "2026-11-02_Messergebnis") -> dict[str, object]:
     feld = a.protokoll(basis)["abgleich"]
     assert isinstance(feld, dict)
     return feld
 
 
-def _pruefung(a: Aufbau, basis: str = "01_M1") -> dict[str, object]:
+def _pruefung(a: Aufbau, basis: str = "2026-11-02_Messergebnis") -> dict[str, object]:
     pruefung = _abgleich(a, basis)["pruefung"]
     assert isinstance(pruefung, dict)
     return pruefung
@@ -77,7 +77,7 @@ def _art(a: Aufbau, art: str) -> list[str]:
     return [e.text for e in a.ereignisse if e.art == art]
 
 
-def _fehlerart(a: Aufbau, basis: str = "01_M1") -> str:
+def _fehlerart(a: Aufbau, basis: str = "2026-11-02_Messergebnis") -> str:
     fehler = a.protokoll(basis)["fehler"]
     assert isinstance(fehler, dict)
     return str(fehler["art"])
@@ -157,7 +157,7 @@ def test_a4_modus_aus_blockiert_nie_und_aendert_den_ablauf_nicht(tmp_path: Path)
     a = aufbau(oa, [messung(oa, "M1")], sim_konfiguration=sim_schlecht)
     _lauf(a)
     assert a.steuerung.momentaufnahme().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
-    assert a.protokoll("01_M1")["status"] == "fertig"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
     assert "starte_scan" in a.sim.aufgerufene_methoden()
     assert _pruefung(a)["ergebnis"] == "nicht_geprueft"
 
@@ -198,9 +198,9 @@ def test_a5_verweigern_ungueltiger_abgleich_startet_keinen_scan(tmp_path: Path) 
     _lauf(a)
     assert "starte_scan" not in a.sim.aufgerufene_methoden()
     assert a.steuerung.zustand is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
-    assert a.protokoll("01_M1")["status"] == "fehler"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fehler"
     assert _fehlerart(a) == "abgleich"
-    fehler = a.protokoll("01_M1")["fehler"]
+    fehler = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler, dict)
     assert "Abgleich nicht bestanden" in str(fehler["text"])
     assert "nicht_bestanden" not in str(fehler["text"])
@@ -228,10 +228,10 @@ def test_a5_verweigern_grenze_ueberschritten_und_grenzfall(tmp_path: Path) -> No
             konfiguration=_konf(AbgleichModus.VERWEIGERN, qualitaet_max_m=2.0),
         )
         _lauf(a)
-        assert a.protokoll("01_M1")["status"] == erwartet
+        assert a.protokoll("2026-11-02_Messergebnis")["status"] == erwartet
         grenzen = _pruefung(a)["grenzen"]
         assert isinstance(grenzen, dict) and grenzen["qualitaet_max_m"] == 2.0  # A6
-    assert "über Grenze" in str(a.protokoll("01_M1")["fehler"])
+    assert "über Grenze" in str(a.protokoll("2026-11-02_Messergebnis")["fehler"])
 
 
 def test_a5_verweigern_nicht_pruefbar_bei_gesetzter_grenze(tmp_path: Path) -> None:
@@ -255,7 +255,7 @@ def test_verweigern_ohne_grenze_blockiert_nicht_bei_fehlendem_wert(tmp_path: Pat
         konfiguration=_konf(AbgleichModus.VERWEIGERN),
     )
     _lauf(a)
-    assert a.protokoll("01_M1")["status"] == "fertig"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
     assert _pruefung(a)["ergebnis"] == "bestanden"
 
 
@@ -275,7 +275,7 @@ def test_verweigern_2d_nur_mit_schalter(tmp_path: Path) -> None:
         konfiguration=_konf(AbgleichModus.VERWEIGERN),
     )
     _lauf(a)
-    assert a.protokoll("01_M1")["status"] == "fertig"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
     b = aufbau(
         o2,
         [messung(o2, "M1")],
@@ -294,7 +294,7 @@ def test_warnen_misst_weiter_und_meldet_warnung(tmp_path: Path) -> None:
         konfiguration=_konf(AbgleichModus.WARNEN),
     )
     _lauf(a)
-    assert a.protokoll("01_M1")["status"] == "fertig"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
     assert "starte_scan" in a.sim.aufgerufene_methoden()
     (warnung,) = _art(a, "abgleich_warnung")
     assert "Abgleich nicht bestanden" in warnung and "Messung 'M1'" in warnung
@@ -323,13 +323,13 @@ def test_trockenlauf_wertet_das_gate_aus(tmp_path: Path) -> None:
     )
     _lauf(b, trockenlauf=True, freigabe=False)
     assert b.steuerung.momentaufnahme().trockenlauf_ok
-    assert b.protokoll("01_M1")["status"] == "trockenlauf"
+    assert b.protokoll("2026-11-02_Messergebnis")["status"] == "trockenlauf"
 
 
 def test_a8_geraet_ohne_leser_modus_aus(tmp_path: Path) -> None:
     a = aufbau(tmp_path, [messung(tmp_path, "M1")], huelle=OhneLeser)  # type: ignore[arg-type]
     _lauf(a)
-    assert a.protokoll("01_M1")["status"] == "fertig"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
     feld = _abgleich(a)
     assert feld["gelesen"] is False and "kein Lesen des Abgleichs" in str(feld["grund"])
     assert feld["zeit"] is None and feld["abgleich_3d"] == []
@@ -348,7 +348,7 @@ def test_geraet_ohne_leser_je_modus(tmp_path: Path, modus: AbgleichModus, erwart
         huelle=OhneLeser,  # type: ignore[arg-type]
     )
     _lauf(a)
-    assert a.protokoll("01_M1")["status"] == erwartet
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == erwartet
     assert bool(_art(a, "abgleich_warnung")) is (modus is AbgleichModus.WARNEN)
     if erwartet == "fehler":
         assert _fehlerart(a) == "abgleich"
@@ -361,7 +361,7 @@ def test_abgleich_nicht_lesbar_geraetefehler(tmp_path: Path) -> None:
         drehbuch=[AbgleichNichtLesbar(vorgang=0, text="Infos.Alignments im Modus nicht da")],
     )
     _lauf(a)
-    assert a.protokoll("01_M1")["status"] == "fertig"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
     feld = _abgleich(a)
     assert feld["gelesen"] is False
     assert "lies_abgleich fehlgeschlagen: Infos.Alignments im Modus nicht da" in str(feld["grund"])
@@ -429,11 +429,11 @@ def test_abgleich_wechselt_zwischen_zwei_messungen(tmp_path: Path) -> None:
         konfiguration=_konf(AbgleichModus.VERWEIGERN),
     )
     _lauf(a)
-    assert a.protokoll("01_M1")["status"] == "fertig"
-    assert _pruefung(a, "01_M1")["ergebnis"] == "bestanden"
-    assert a.protokoll("02_M2")["status"] == "fehler"
-    assert _abgleich(a, "02_M2")["abgleich_3d"][0]["gueltig"] is False  # type: ignore[index]
-    assert _fehlerart(a, "02_M2") == "abgleich"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "fertig"
+    assert _pruefung(a, "2026-11-02_Messergebnis")["ergebnis"] == "bestanden"
+    assert a.protokoll("2026-11-02_Messergebnis_2")["status"] == "fehler"
+    assert _abgleich(a, "2026-11-02_Messergebnis_2")["abgleich_3d"][0]["gueltig"] is False  # type: ignore[index]
+    assert _fehlerart(a, "2026-11-02_Messergebnis_2") == "abgleich"
 
 
 def test_hinweis_nur_bei_geaendertem_befundtext(tmp_path: Path) -> None:
@@ -492,7 +492,7 @@ def test_abbruch_schreibt_das_feld(tmp_path: Path) -> None:
     a.laufe_bis(lambda: a.steuerung.braucht_takt() and a.sim.vorgang == 0)
     a.steuerung.brich_ab()
     a.steuerung.bis_ruhe()
-    assert a.protokoll("01_M1")["status"] == "abgebrochen"
+    assert a.protokoll("2026-11-02_Messergebnis")["status"] == "abgebrochen"
     assert _abgleich(a)["gelesen"] is True
 
 

@@ -241,7 +241,7 @@ def test_zustandsbild_felder_einer_messung(tmp_path: Path) -> None:
         "fertig",
         {"mittelung.anzahl": 4},
     )
-    assert e.messdatei is not None and e.messdatei.endswith("01_M1.svd")
+    assert e.messdatei is not None and e.messdatei.endswith("2026-11-02_Messergebnis.svd")
     assert e.zeit_start is not None and e.zeit_ende is not None
     assert bild.fehlerentscheidung_offen
     assert bild.fehler_eintrag_id == fehlt.id

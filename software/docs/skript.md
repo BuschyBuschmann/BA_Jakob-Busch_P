@@ -34,12 +34,27 @@ mit simulierter Zeit (Tests).
 
 | Aufruf | Wirkung |
 |---|---|
-| `messung(name, einstellungsdatei=None, *, parameter, zeitlimit_s, notiz, position)` | legt eine Messung an, gibt einen Verweis (`MessungRef`) zurück |
+| `messung(name, einstellungsdatei=None, *, parameter, zeitlimit_s, notiz, dateiname, position)` | legt eine Messung an, gibt einen Verweis (`MessungRef`) zurück |
 | `pausenpunkt(text, *, position)` | legt einen Pausenpunkt an |
 | `setze_parameter(ziel, **werte)` | ändert Parameter, führt mit vorhandenen zusammen |
 | `entferne_parameter(ziel, *schluessel)`, `setze_zeitlimit(ziel, s)` | nimmt Parameter weg, setzt das Zeitlimit |
 | `entferne(ziel)`, `verschiebe(ziel, position)`, `eintraege()` | Struktur ändern, ansehen |
 | `speichere(pfad)`, `lade(pfad)`, `zuruecksetzen()` | Datei-Übergabe, erneut ausführen |
+
+**Dateiname (R-026):** `dateiname="Platte_oben"` speichert die Messung als `Platte_oben.svd`
+(plus `Platte_oben.protokoll.json`) im Durchgangsordner, genau unter diesem Namen, ohne Nummern-
+Präfix; eine Endung `.svd` wird entfernt. Ohne Angabe gilt `JJJJ-MM-TT_Messergebnis` (Datum des
+Messstarts), bei vorhandenem Namen `…_2`, `…_3`. Ein gewählter Name, der schon existiert, endet
+in der Vorprüfung mit Fehler (nie überschreiben); eine Wiederholung nach Fehler hängt `_v2`,
+`_v3` an. Abgewiesen (`ValueError` beim Anlegen): Pfadtrenner, Sonderzeichen außer
+`_ - . + ( ) ,` und Leerzeichen, Punkt am Ende, mehr als 100 Zeichen sowie reservierte
+Windows-Namen (`CON`, `NUL`, `COM1`, `COM¹` …). Zerlegte Akzente werden nach NFC normalisiert und
+akzeptiert. Eine Prüfung der Gesamtpfadlänge (Windows `MAX_PATH`) findet nicht statt.
+
+**Reihenfolge im Bericht:** `bericht.messprotokolle`, `bericht.messdateien` und
+`lese_messprotokolle()` liefern die Einträge in Messreihenfolge (Startzeit `zeit_start` aus dem
+Protokoll; bei gleicher Zeit nach Dateiname mit Zahlen als Zahlen), nicht alphabetisch. Eine
+Wiederholung (`…_v2`) steht an der Stelle ihres Starts.
 
 `ziel` ist der Verweis, die UUID oder der **eindeutige** Name einer Messung (mehrdeutig:
 `SkriptFehler`, unbekannt: `KeyError`). Nur wartende Einträge sind änderbar. Änderbare Parameter

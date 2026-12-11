@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 
 from ldv_automation.gui import tokens as t
 from ldv_automation.gui.anzeige import (
+    TOOLTIP_NR_SPALTE,
     VoraussetzungZeile,
     diagnose_text,
     generator_warnung,
@@ -218,6 +219,9 @@ class DurchgangStartenDialog(QDialog):
         tabelle = QTableWidget(len(vorschau), len(spalten))
         tabelle.setObjectName("start_tabelle")
         tabelle.setHorizontalHeaderLabels(spalten)
+        kopf_nr = tabelle.horizontalHeaderItem(0)
+        if kopf_nr is not None:
+            kopf_nr.setToolTip(TOOLTIP_NR_SPALTE)
         tabelle.verticalHeader().setVisible(False)
         tabelle.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         kopf = tabelle.horizontalHeader()

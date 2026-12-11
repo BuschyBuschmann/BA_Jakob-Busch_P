@@ -50,8 +50,8 @@ def test_a1_ohne_haken_keine_weitere_messung_und_entscheidung_bleibt_moeglich(
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
     assert _zustaende(a) == ["fehler", "wartend"]
-    assert "aus" in str(a.protokoll("01_M1")["fehlerstrategie"])
-    assert a.protokoll("01_M1")["fehlerentscheidung"] == "ausstehend"
+    assert "aus" in str(a.protokoll("2026-11-02_Messergebnis")["fehlerstrategie"])
+    assert a.protokoll("2026-11-02_Messergebnis")["fehlerentscheidung"] == "ausstehend"
     a.steuerung.entscheide(Fehlerentscheidung.UEBERSPRINGEN)
     a.steuerung.bis_ruhe()
     assert _zustaende(a) == ["fehler", "fertig"]
@@ -85,7 +85,7 @@ def test_a2_mit_haken_wird_uebersprungen_und_naechste_startet(tmp_path: Path) ->
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.BEENDET
     assert _zustaende(a) == ["fehler", "fertig"]
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     assert p["fehlerentscheidung"] == "ueberspringen"
     assert "überspringen: an" in str(p["fehlerstrategie"])
     assert a.steuerung.momentaufnahme().laufinfo[a.ws.eintraege()[0].id].uebersprungen
@@ -96,7 +96,7 @@ def test_a2_mit_haken_wird_uebersprungen_und_naechste_startet(tmp_path: Path) ->
     start = next(e for e in a.ereignisse if e.art == "durchgang_start")
     assert start.daten["bei_fehler_ueberspringen"] is True
     # Folgemessung zeigt dieselbe Einstellung im Protokoll
-    assert "überspringen: an" in str(a.protokoll("02_M2")["fehlerstrategie"])
+    assert "überspringen: an" in str(a.protokoll("2026-11-02_Messergebnis_2")["fehlerstrategie"])
 
 
 def test_a2_zeitlimit_mit_haken_wird_uebersprungen(tmp_path: Path) -> None:
@@ -104,7 +104,7 @@ def test_a2_zeitlimit_mit_haken_wird_uebersprungen(tmp_path: Path) -> None:
     a.starte(bei_fehler_ueberspringen=True)
     a.steuerung.bis_ruhe()
     assert _zustaende(a) == ["fehler", "fertig"]
-    fehler = a.protokoll("01_M1")["fehler"]
+    fehler = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler, dict) and fehler["art"] == "zeitlimit"
 
 
@@ -182,7 +182,7 @@ def test_a3_verweigerte_freigabe_haelt_mit_haken_an(tmp_path: Path) -> None:
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
     assert _zustaende(a) == ["fehler", "wartend"]
-    fehler = a.protokoll("01_M1")["fehler"]
+    fehler = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler, dict) and fehler["art"] == "verweigert"
 
 
@@ -199,7 +199,7 @@ def test_a3_abgleich_verweigert_haelt_mit_haken_an(tmp_path: Path) -> None:
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.WARTET_AUF_ENTSCHEIDUNG
     assert _zustaende(a) == ["fehler", "wartend"]
-    fehler = a.protokoll("01_M1")["fehler"]
+    fehler = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler, dict) and fehler["art"] == "abgleich"
 
 

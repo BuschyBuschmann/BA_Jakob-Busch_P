@@ -281,4 +281,6 @@ def test_konfiguration_info_laesst_sich_ersetzen(tmp_path: Path) -> None:
     a.steuerung.setze_konfiguration_info({"benachrichtigung": {"empfaenger": ["Anna"]}})
     a.starte()
     a.steuerung.bis_ruhe()
-    assert a.protokoll("01_M1")["konfiguration"] == {"benachrichtigung": {"empfaenger": ["Anna"]}}
+    assert a.protokoll("2026-11-02_Messergebnis")["konfiguration"] == {
+        "benachrichtigung": {"empfaenger": ["Anna"]}
+    }

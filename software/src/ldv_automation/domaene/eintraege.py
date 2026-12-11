@@ -16,6 +16,7 @@ from types import MappingProxyType
 from typing import TypeAlias
 from uuid import UUID, uuid4
 
+from ldv_automation.domaene.dateiname import pruefe_dateiname
 from ldv_automation.domaene.parameter import KATALOG, ParameterWert
 
 
@@ -72,7 +73,7 @@ class Messung:
     Parameters
     ----------
     name : str
-        Anzeigename (nicht leer); dient auch zur Bildung von Dateinamen.
+        Anzeigename (nicht leer); bildet keinen Dateinamen (R-026).
     einstellungsdatei : str or None
         Pfad der in PSV vorbereiteten Einstellungsdatei (``.set``). Wird als Text
         gespeichert und hier nicht auf Existenz geprüft (Vorprüfung im Ablauf). ``None``
@@ -93,13 +94,18 @@ class Messung:
         Aktueller Zustand.
     versuch : int
         Versuchszähler, beginnt bei 1; steigt bei "Wiederholen".
+    dateiname : str or None
+        Frei gewählter Dateiname ohne Endung (R-026); ``None``: Standardname
+        ``JJJJ-MM-TT_Messergebnis``. Wird beim Anlegen geprüft
+        (:func:`ldv_automation.domaene.dateiname.pruefe_dateiname`); eine Endung ``.svd``
+        wird entfernt.
 
     Raises
     ------
     ValueError
         Bei leerem Namen oder leerem Pfad der Einstellungsdatei (``None`` ist erlaubt),
-        ungültigem Zeitlimit, ungültigem Versuchszähler oder ungültigem Parameter (Meldung
-        nennt Schlüssel und Bereich).
+        ungültigem Dateinamen, ungültigem Zeitlimit, ungültigem Versuchszähler oder
+        ungültigem Parameter (Meldung nennt Schlüssel und Bereich).
     """
 
     name: str
@@ -110,6 +116,7 @@ class Messung:
     id: UUID = field(default_factory=uuid4)
     zustand: MessungZustand = MessungZustand.WARTEND
     versuch: int = 1
+    dateiname: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -122,6 +129,11 @@ class Messung:
             )
         if not isinstance(self.notiz, str):
             raise ValueError(f"Messung '{self.name}': notiz muss Text sein")
+        if self.dateiname is not None:
+            try:
+                object.__setattr__(self, "dateiname", pruefe_dateiname(self.dateiname))
+            except ValueError as fehler:
+                raise ValueError(f"Messung '{self.name}': {fehler}") from None
         if not isinstance(self.id, UUID):
             raise ValueError(f"Messung '{self.name}': id muss eine UUID sein")
         if not isinstance(self.zustand, MessungZustand):

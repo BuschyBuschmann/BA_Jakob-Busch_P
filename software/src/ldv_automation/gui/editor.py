@@ -40,6 +40,7 @@ from ldv_automation.gui.anzeige import (
     Knopf,
     lies_parameter,
     parameter_bezeichnung,
+    pruefe_dateiname_eingabe,
     pruefe_name,
     pruefe_pflichttext,
     standard_limit_hinweis,
@@ -63,6 +64,12 @@ STANDARD_LIMIT_START_S = 600.0
 """Anzeigewert bis zum ersten Zustandsbild (danach gilt der Wert der Sitzung)."""
 
 
+TEXT_DATEINAME_GESPERRT = (
+    "Kein Dateiname gewählt: Standardname JJJJ-MM-TT_Messergebnis (bei Kollision _2, _3 …); "
+    "nicht mehr änderbar."
+)
+
+
 @dataclass(frozen=True)
 class MessungEingaben:
     """Eingaben einer Messung für ``Messung(...)`` bzw. ``Sitzung.bearbeiten``."""
@@ -72,6 +79,7 @@ class MessungEingaben:
     parameter: dict[str, ParameterWert]
     zeitlimit_s: float | None
     notiz: str
+    dateiname: str | None = None
 
 
 class _ParameterZeile:
@@ -349,10 +357,12 @@ class Editor(QFrame):
         self.name.setObjectName("editor_name")
         self.name.textChanged.connect(self._eingabe)
         self.name_fehler = self._fehlerlabel("editor_name_fehler")
-        self.zieldatei = QLabel()
-        self.zieldatei.setObjectName("editor_zieldatei")
-        self.zieldatei.setProperty("art", "gedaempft")
-        self.zieldatei.setWordWrap(True)
+        self.dateiname = QLineEdit()
+        self.dateiname.setObjectName("editor_dateiname")
+        self.dateiname.setPlaceholderText("Dateiname (optional)")
+        self.dateiname.setAccessibleName("Dateiname")
+        self.dateiname.textChanged.connect(self._eingabe)
+        self.dateiname_fehler = self._fehlerlabel("editor_dateiname_fehler")
         self.set_feld = QLineEdit()
         self.set_feld.setObjectName("editor_set")
         self.set_feld.setReadOnly(True)
@@ -424,7 +434,16 @@ class Editor(QFrame):
 
         self._zeilen_messung: list[QWidget] = []
         self._zeilen_pause: list[QWidget] = []
-        self._zeile(self._zeilen_messung, "&Name", self.name, self.name_fehler, self.zieldatei)
+        # Der Dateiname teilt sich die Zeile mit dem Namen (ohne eigene Beschriftungszeile),
+        # damit der Editor bei 1366 px Höhe ohne Scrollen bis zur Notiz reicht (K-U4-5).
+        self._zeile(
+            self._zeilen_messung,
+            "&Name / Datei",
+            self.name,
+            self.name_fehler,
+            self.dateiname,
+            self.dateiname_fehler,
+        )
         self._zeile(self._zeilen_messung, "&Einstellungsdatei (.set)", set_zeile, self.set_fehler)
         for pz in self.parameter:
             p_zeile = QWidget()
@@ -542,6 +561,8 @@ class Editor(QFrame):
     def _sperren(self, gesperrt: bool) -> None:
         self.name.setReadOnly(gesperrt)
         self.name.setEnabled(not gesperrt)
+        self.dateiname.setReadOnly(gesperrt)
+        self.dateiname.setEnabled(not gesperrt)
         self.btn_set.setEnabled(not gesperrt)
         for pz in self.parameter:
             pz.sperren(gesperrt)
@@ -552,6 +573,7 @@ class Editor(QFrame):
 
     def _leere_felder(self) -> None:
         self.name.clear()
+        self.dateiname.clear()
         self.set_feld.clear()
         for pz in self.parameter:
             pz.setze(None)
@@ -659,6 +681,7 @@ class Editor(QFrame):
             self.text.setText(e.text)
             return
         self.name.setText(e.name)
+        self.dateiname.setText(e.dateiname or "")
         self.set_feld.setText(e.einstellungsdatei or "")
         self.set_feld.setToolTip(e.einstellungsdatei or "")
         for pz in self.parameter:
@@ -760,6 +783,9 @@ class Editor(QFrame):
         f = pruefe_name(self.name.text())  # .set ist optional (R-091)
         if f:
             liste.append(f)
+        f = pruefe_dateiname_eingabe(self.dateiname.text())
+        if f:
+            liste.append(f)
         for pz in self.parameter:
             _wert, f = pz.lies()
             if f:
@@ -774,12 +800,14 @@ class Editor(QFrame):
         )
         messung = self.modus in ("neu_messung", "bearbeiten") and not pause
         name_f = pruefe_name(self.name.text()) if messung else None
+        datei_f = pruefe_dateiname_eingabe(self.dateiname.text()) if messung else None
         set_f = None  # leeres Feld heißt „ohne .set“ (R-091)
         text_f = pruefe_pflichttext("Text", self.text.text()) if pause else None
         # Pflichtfelder erst nach der ersten Eingabe rot zeigen (kein Fehler beim Öffnen).
         zeigen = self.geaendert or self.modus == "bearbeiten"
         for label, f in (
             (self.name_fehler, name_f),
+            (self.dateiname_fehler, datei_f),
             (self.set_fehler, set_f),
             (self.text_fehler, text_f),
         ):
@@ -790,8 +818,12 @@ class Editor(QFrame):
             pz.fehler.setText(f or "")
             pz.fehler.setVisible(bool(f))
         if messung or self._eintrag is not None:
-            anzeige = self.name.text() if messung else ""
-            self.zieldatei.setText(zieldatei_text(self._eintrag, anzeige))
+            anzeige = self.dateiname.text() if messung else ""
+            hinweis = zieldatei_text(self._eintrag, anzeige)
+            if not self.dateiname.isEnabled() and not anzeige.strip():
+                hinweis = TEXT_DATEINAME_GESPERRT
+            self.dateiname.setToolTip(hinweis)
+            self.dateiname.setAccessibleDescription(hinweis)
         self._knopf_aktualisieren()
 
     def setze_uebernehmen_erlaubt(self, knopf: Knopf) -> None:
@@ -832,6 +864,7 @@ class Editor(QFrame):
             parameter=parameter,
             zeitlimit_s=float(self.limit.value()) if self.limit_eigen.isChecked() else None,
             notiz=self.notiz.toPlainText(),
+            dateiname=self.dateiname.text().strip() or None,
         )
 
     def pausenpunkt_text(self) -> str:

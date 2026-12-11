@@ -120,6 +120,7 @@ from ldv_automation.protokoll.ablage import (
     dateibasis,
     lege_durchgangsordner,
     sha256_datei,
+    standard_grundname,
 )
 from ldv_automation.protokoll.messprotokoll import (
     MELDUNGEN_HINWEIS,
@@ -672,6 +673,7 @@ class Steuerung:
         self._ordner: Path | None = None
         self._ereignisprotokoll: Ereignisprotokoll | None = None
         self._nummern: dict[UUID, int] = {}
+        self._grundnamen: dict[UUID, str] = {}
         self._bilanz: tuple[UUID, ...] = ()
         self._punktdauer_s: float | None = None
         self._freigabe_gesetzt = False
@@ -2290,6 +2292,7 @@ class Steuerung:
             self._ordner = ordner
             self._ergebnis = None
             self._nummern = {}
+            self._grundnamen = {}
             self._bilanz = ()
             self._punktdauer_s = None
             self._pause_vorgemerkt = False
@@ -2426,19 +2429,32 @@ class Steuerung:
         )
         self._fuehre_messung_aus(eintrag)
 
+    def _grundname_belegt(self, ordner: Path, name: str) -> bool:
+        """Standardname schon vergeben: Datei im Ordner, im Durchgang reserviert oder gewählt."""
+        schluessel = name.casefold()
+        if schluessel in {g.casefold() for g in self._grundnamen.values()}:
+            return True
+        gewaehlt = (e.dateiname for e in self._ws.eintraege() if isinstance(e, Messung))
+        if any(g is not None and g.casefold() == schluessel for g in gewaehlt):
+            return True
+        endungen = (ENDUNG_MESSDATEI, ENDUNG_PROTOKOLL, ENDUNG_EINSTELLUNGEN)
+        return any((ordner / (name + endung)).exists() for endung in endungen)
+
     def _fuehre_messung_aus(self, m: Messung) -> None:
         auftrag = self._auftrag
         ordner = self._ordner
         assert auftrag is not None and ordner is not None
         nummer = self._nummern.setdefault(m.id, len(self._nummern) + 1)
-        namensfehler: str | None = None
-        try:
-            basis = dateibasis(nummer, m.name, m.versuch)
-        except ValueError as fehler:
-            # M1: Name ergibt keinen Dateinamen. Ersatzname nur für Protokoll und Anzeige;
-            # eine Messdatei entsteht nicht (kein Geräteaufruf).
-            namensfehler = f"Kein Dateiname bildbar: {fehler}"
-            basis = dateibasis(nummer, f"messung_{m.id.hex[:8]}", m.versuch)
+        zeit_start = self._uhr.jetzt()
+        grundname = m.dateiname or self._grundnamen.get(m.id)
+        if grundname is None:
+            # R-026: Standardname mit Datum des Starts und Zähler bei Kollision; eine
+            # Wiederholung behält ihn (``_v<k>``). Ein gewählter Name gilt genau so.
+            grundname = standard_grundname(
+                zeit_start.date(), lambda name: self._grundname_belegt(ordner, name)
+            )
+            self._grundnamen[m.id] = grundname
+        basis = dateibasis(grundname, m.versuch)
         aktiv = _Aktiv(
             messung=m,
             position=self._ws.index_von(m.id),
@@ -2446,7 +2462,7 @@ class Steuerung:
             basis=basis,
             zielpfad=ordner / (basis + ENDUNG_MESSDATEI),
             protokollpfad=ordner / (basis + ENDUNG_PROTOKOLL),
-            zeit_start=self._uhr.jetzt(),
+            zeit_start=zeit_start,
             t_start_s=self._uhr.monotonic(),
             zeitlimit_s=m.zeitlimit_s if m.zeitlimit_s is not None else self._konf.zeitlimit_s,
         )
@@ -2465,7 +2481,7 @@ class Steuerung:
             uebersprungen=False,
             trockenlauf=auftrag.trockenlauf,
         )
-        vorpruefung = namensfehler or self._vorpruefung(aktiv)
+        vorpruefung = self._vorpruefung(aktiv)
         if vorpruefung is not None:
             self._messung_fehler(aktiv, FehlerArt.VORPRUEFUNG, vorpruefung, None)
             return

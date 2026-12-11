@@ -262,7 +262,7 @@ def test_probe_steht_im_naechsten_messprotokoll_schema_4(tmp_path: Path) -> None
     a.starte(trockenlauf=False)
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.BEENDET
-    protokoll = a.protokoll("01_M1")
+    protokoll = a.protokoll("2026-11-02_Messergebnis")
     assert protokoll["schema_version"] == 4
     anregung = protokoll["anregung"]
     assert isinstance(anregung, dict) and len(anregung["proben"]) == 1
@@ -282,7 +282,7 @@ def test_messprotokoll_ohne_probe_hat_anregung_null(tmp_path: Path) -> None:
     a = aufbau(tmp_path, [messung(ordner, "M1")])
     a.starte()
     a.steuerung.bis_ruhe()
-    assert a.protokoll("01_M1")["anregung"] is None
+    assert a.protokoll("2026-11-02_Messergebnis")["anregung"] is None
 
 
 # --- Sicherheit: fail-closed ohne Amplitudengrenze (O16 offen) -------------------------------

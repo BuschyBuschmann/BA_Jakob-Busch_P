@@ -58,7 +58,7 @@ from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG, Einstellun
 from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
 from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterWert
 from ldv_automation.konfig import STANDARD, MessrechnerKonfig, lade_konfig
-from ldv_automation.protokoll.ablage import ENDUNG_MESSDATEI, ENDUNG_PROTOKOLL, sha256_datei
+from ldv_automation.protokoll.ablage import in_messreihenfolge, sha256_datei
 from ldv_automation.protokoll.messprotokoll import QUELLE_SKRIPT, lese_messprotokoll
 from ldv_automation.sitzung import (
     Betriebsart,
@@ -752,8 +752,7 @@ class Durchgang:
 
     def _bericht(self, bild: Zustandsbild, *, offen: bool = False) -> DurchgangBericht:
         ordner = Path(bild.durchgangsordner) if bild.durchgangsordner else None
-        protokolle = sorted(ordner.glob("*" + ENDUNG_PROTOKOLL)) if ordner is not None else []
-        dateien = sorted(ordner.glob("*" + ENDUNG_MESSDATEI)) if ordner is not None else []
+        protokolle, dateien = in_messreihenfolge(ordner) if ordner is not None else ([], [])
         zusammenfassung = dict(bild.zusammenfassung or {})
         ergebnis = None if offen else bild.ergebnis
         fehlerfrei = not (
@@ -1349,6 +1348,7 @@ class SkriptSitzung:
         parameter: Mapping[str, ParameterWert] | None = None,
         zeitlimit_s: float | None = None,
         notiz: str = "",
+        dateiname: str | None = None,
         position: int | None = None,
     ) -> MessungRef:
         """Legt eine Messung an (am Ende, oder an ``position``, 0-basiert).
@@ -1368,6 +1368,11 @@ class SkriptSitzung:
             Zeitlimit dieser Messung in s; ``None``: Standard-Zeitlimit.
         notiz : str
             Freitext.
+        dateiname : str, optional
+            Dateiname der Messung ohne Endung (R-026), genau so verwendet. ``None``:
+            Standardname ``JJJJ-MM-TT_Messergebnis`` (bei Kollision ``_2``, ``_3`` …). Ein
+            gewählter Name, der im Durchgangsordner schon existiert, endet in der
+            Vorprüfung mit Fehler; nie überschreiben.
         position : int, optional
             Einfügeposition.
 
@@ -1379,7 +1384,8 @@ class SkriptSitzung:
         Raises
         ------
         ValueError
-            Bei ungültigen Angaben (z. B. Parameter außerhalb des Katalogbereichs).
+            Bei ungültigen Angaben (z. B. Parameter außerhalb des Katalogbereichs, Dateiname
+            mit Pfadtrennern, Sonderzeichen oder reserviertem Windows-Namen).
         """
         eintrag = Messung(
             name=name,
@@ -1387,6 +1393,7 @@ class SkriptSitzung:
             parameter=dict(parameter or {}),
             zeitlimit_s=zeitlimit_s,
             notiz=notiz,
+            dateiname=dateiname,
         )
         self.sitzung.einfuegen(self._position(position), eintrag)
         return MessungRef(id=eintrag.id, name=eintrag.name)

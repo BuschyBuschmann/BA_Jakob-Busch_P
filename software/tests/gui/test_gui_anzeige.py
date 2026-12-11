@@ -312,10 +312,21 @@ def test_ui_5_gueltiger_name_und_pflichttext() -> None:
 
 
 def test_zieldatei_text() -> None:
-    assert a.zieldatei_text(None, "M1").startswith("Zieldatei: NN_M1.svd")
-    assert a.zieldatei_text(None, "").startswith("Zieldatei: NN_<Name>.svd")
-    e = eintrag(messdatei="D:/daten/01_M1.svd")
-    assert a.zieldatei_text(e, "M1") == "Zieldatei: D:/daten/01_M1.svd"
+    assert a.zieldatei_text(None, "").startswith("Zieldatei: JJJJ-MM-TT_Messergebnis.svd")
+    assert a.zieldatei_text(None, "  ").startswith("Zieldatei: JJJJ-MM-TT_Messergebnis.svd")
+    assert a.zieldatei_text(None, "Platte 1") == "Zieldatei: Platte 1.svd"
+    assert a.zieldatei_text(None, "x.svd") == "Zieldatei: x.svd"
+    assert a.zieldatei_text(None, "a/b") == "Zieldatei: –"
+    e = eintrag(messdatei="D:/daten/Platte.svd")
+    assert a.zieldatei_text(e, "Platte") == "Zieldatei: D:/daten/Platte.svd"
+
+
+def test_pruefe_dateiname_eingabe() -> None:
+    assert a.pruefe_dateiname_eingabe("") is None
+    assert a.pruefe_dateiname_eingabe("Platte_1") is None
+    for falsch in ("a/b", "NUL", "x:y", "a?b"):
+        meldung = a.pruefe_dateiname_eingabe(falsch)
+        assert meldung is not None and meldung.startswith("✖ Dateiname")
 
 
 # --- Statuszeile ---------------------------------------------------------------------------

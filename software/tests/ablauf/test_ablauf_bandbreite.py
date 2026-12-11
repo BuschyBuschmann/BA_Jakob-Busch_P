@@ -41,7 +41,7 @@ def _lauf(
     )
     a.starte()
     a.steuerung.bis_ruhe()
-    return a, a.protokoll("01_M1")
+    return a, a.protokoll("2026-11-02_Messergebnis")
 
 
 def test_a2_a3_stufe_6250_von_bis_gesetzt_und_protokolliert(tmp_path: Path) -> None:
@@ -133,7 +133,7 @@ def test_4000_fehler_und_stand_nicht_lesbar_behaelt_urspruenglichen_fehler(
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.ws.eintraege()[0].zustand is MessungZustand.FEHLER
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     fehler = p["fehler"]
     assert isinstance(fehler, dict)
     assert "Ungültiger Wert" in str(fehler["text"])  # nicht durch das Lesen überdeckt
@@ -160,7 +160,7 @@ def test_4000_nachlesen_ueber_der_aufrufgrenze_ist_ein_haenger(tmp_path: Path) -
     assert a.steuerung.zustand is DurchgangZustand.GERAET_UNKLAR
     assert a.steuerung._aufruf_haengt is True
     assert "starte_scan" not in a.sim.aufgerufene_methoden()
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     fehler = p["fehler"]
     assert isinstance(fehler, dict)
     assert fehler["art"] == "geraet_unklar"
@@ -206,7 +206,7 @@ def test_nachlesen_haengt_nach_nicht_bereit_und_verweigert_ist_geraet_unklar(
     a.steuerung.bis_ruhe()
     assert a.steuerung.zustand is DurchgangZustand.GERAET_UNKLAR
     assert a.steuerung._aufruf_haengt is True
-    fehler_feld = a.protokoll("01_M1")["fehler"]
+    fehler_feld = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler_feld, dict)
     assert fehler_feld["art"] == "geraet_unklar"  # nicht die Art des ursprünglichen Fehlers
     assert "hängt" in str(fehler_feld["text"])
@@ -239,7 +239,7 @@ def test_rueckprobe_ohne_ist_bleibt_none_und_wird_nicht_aus_dem_stand_ergaenzt(
     )
     a.starte()
     a.steuerung.bis_ruhe()
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     fehler = p["fehler"]
     assert isinstance(fehler, dict)
     assert fehler["art"] == "abweichung"
@@ -318,7 +318,7 @@ def test_nicht_lesbares_bis_ist_abweichung(tmp_path: Path) -> None:
     a.steuerung.bis_ruhe()
     assert a.ws.eintraege()[0].zustand is MessungZustand.FEHLER
     assert "starte_scan" not in a.sim.aufgerufene_methoden()
-    fehler = a.protokoll("01_M1")["fehler"]
+    fehler = a.protokoll("2026-11-02_Messergebnis")["fehler"]
     assert isinstance(fehler, dict)
     assert "fft.end_frequenz_hz: Soll 6250.0, Ist None" in str(fehler["text"])
 
@@ -335,7 +335,7 @@ def test_ohne_bandbreite_keine_von_bis_pruefung(
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.steuerung.momentaufnahme().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     zeilen = p["geaenderte_parameter"]
     assert isinstance(zeilen, list)
     assert not any("frequenz" in z["schluessel"] for z in zeilen)

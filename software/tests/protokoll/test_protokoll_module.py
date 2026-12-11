@@ -7,12 +7,13 @@ import json
 import math
 import subprocess
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 from ldv_automation import __version__
+from ldv_automation.domaene.dateiname import MAX_DATEINAME, pruefe_dateiname
 from ldv_automation.geraet.schnittstelle import (
     Abgleich2D,
     Abgleich3D,
@@ -21,12 +22,15 @@ from ldv_automation.geraet.schnittstelle import (
     GeraeteFehler,
 )
 from ldv_automation.protokoll.ablage import (
+    ENDUNG_MESSDATEI,
     dateibasis,
     haenge_an,
+    in_messreihenfolge,
     lege_durchgangsordner,
     schreibe_neu,
     sha256_datei,
     sicherer_name,
+    standard_grundname,
 )
 from ldv_automation.protokoll.messprotokoll import (
     PFLICHTFELDER,
@@ -81,11 +85,116 @@ def test_durchgangsordner_wird_nie_wiederverwendet(tmp_path: Path) -> None:
 
 
 def test_dateibasis() -> None:
-    assert dateibasis(3, "Platte", 1) == "03_Platte"
-    assert dateibasis(3, "Platte", 2) == "03_Platte_v2"
-    assert dateibasis(123, "P", 1) == "123_P"
+    assert dateibasis("Platte", 1) == "Platte"
+    assert dateibasis("Platte", 2) == "Platte_v2"
     with pytest.raises(ValueError):
-        dateibasis(0, "P", 1)
+        dateibasis("P", 0)
+    with pytest.raises(ValueError):
+        dateibasis("", 1)
+
+
+def test_pruefe_dateiname_nimmt_den_namen_genau_so() -> None:
+    assert pruefe_dateiname("Platte oben_2 (v1)") == "Platte oben_2 (v1)"
+    assert pruefe_dateiname("  Äpfel-1.5  ") == "Äpfel-1.5"
+    assert pruefe_dateiname("Messung.SVD") == "Messung"
+    assert ENDUNG_MESSDATEI == ".svd"  # dieselbe Endung wie die Regeln der Domäne
+    assert pruefe_dateiname("A" * MAX_DATEINAME) == "A" * MAX_DATEINAME
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "   ",
+        ".svd",
+        "a/b",
+        "a\\b",
+        "C:x",
+        "../x",
+        "a*b",
+        'a"b',
+        "a<b",
+        "a|b",
+        "a?b",
+        "a\nb",
+        "ende.",
+        "A" * (MAX_DATEINAME + 1),
+        "CON",
+        "nul",
+        "Com1",
+        "LPT9.txt",
+        "aux.svd",
+        "COM¹",
+        "lpt²",
+        "LPT³.txt",
+    ],
+)
+def test_pruefe_dateiname_weist_ab(text: str) -> None:
+    with pytest.raises(ValueError):
+        pruefe_dateiname(text)
+
+
+def test_pruefe_dateiname_nfc_normalisiert_zerlegte_akzente() -> None:
+    zerlegt = "Pru\u0308fling"  # u + kombinierendes Trema
+    assert pruefe_dateiname(zerlegt) == "Pr\u00fcfling"
+
+
+def _schreibe_protokoll(ordner: Path, grund: str, start: str | None) -> None:
+    daten: dict[str, object] = {} if start is None else {"zeit_start": {"utc": start}}
+    (ordner / f"{grund}.protokoll.json").write_text(json.dumps(daten), encoding="utf-8")
+    (ordner / f"{grund}.svd").write_bytes(b"x")
+
+
+def test_in_messreihenfolge_nach_startzeit_nicht_nach_alphabet(tmp_path: Path) -> None:
+    _schreibe_protokoll(tmp_path, "B", "2026-12-11T09:00:00+00:00")
+    _schreibe_protokoll(tmp_path, "A", "2026-12-11T09:05:00+00:00")
+    _schreibe_protokoll(tmp_path, "A_v2", "2026-12-11T09:10:00+00:00")
+    protokolle, dateien = in_messreihenfolge(tmp_path)
+    assert [p.name for p in protokolle] == [
+        "B.protokoll.json",
+        "A.protokoll.json",
+        "A_v2.protokoll.json",
+    ]
+    assert [p.name for p in dateien] == ["B.svd", "A.svd", "A_v2.svd"]
+
+
+def test_in_messreihenfolge_zaehler_ab_10_und_gleiche_startzeit(tmp_path: Path) -> None:
+    gleich = "2026-12-11T09:00:00+00:00"
+    for n in (10, 2, 1):
+        _schreibe_protokoll(tmp_path, f"T_{n}", gleich)
+    (tmp_path / "Waise.svd").write_bytes(b"x")
+    _schreibe_protokoll(tmp_path, "Kaputt", None)
+    protokolle, dateien = in_messreihenfolge(tmp_path)
+    assert [p.name for p in protokolle] == [
+        "T_1.protokoll.json",
+        "T_2.protokoll.json",
+        "T_10.protokoll.json",
+        "Kaputt.protokoll.json",
+    ]
+    assert [p.name for p in dateien] == [
+        "T_1.svd",
+        "T_2.svd",
+        "T_10.svd",
+        "Kaputt.svd",
+        "Waise.svd",
+    ]
+
+
+def test_standard_grundname_zaehlt_bei_kollision(tmp_path: Path) -> None:
+    belegt: set[str] = set()
+    tag = date(2026, 12, 11)
+    namen = []
+    for _ in range(3):
+        name = standard_grundname(tag, lambda n: n in belegt)
+        belegt.add(name)
+        namen.append(name)
+    assert namen == [
+        "2026-12-11_Messergebnis",
+        "2026-12-11_Messergebnis_2",
+        "2026-12-11_Messergebnis_3",
+    ]
+    with pytest.raises(RuntimeError):
+        standard_grundname(tag, lambda _n: True)
 
 
 def test_schreiben_ohne_ueberschreiben(tmp_path: Path) -> None:

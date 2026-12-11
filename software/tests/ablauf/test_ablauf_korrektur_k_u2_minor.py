@@ -49,7 +49,7 @@ def test_minor_5_nan_im_einstellungsstand_verhindert_protokoll_nicht(tmp_path: P
     a.starte()
     a.steuerung.bis_ruhe()
     assert a.steuerung.momentaufnahme().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
-    text = (a.ordner() / "01_M1.protokoll.json").read_text("utf-8")
+    text = (a.ordner() / "2026-11-02_Messergebnis.protokoll.json").read_text("utf-8")
     p = json.loads(text)  # gültiges JSON (kein nacktes NaN)
     assert p["status"] == "fertig"
     assert p["einstellungen_ist"]["generator_amplitude_v"] == "NaN"
@@ -97,7 +97,7 @@ def test_nitpick_fehler_waehrend_abbruch_entfaellt_entscheidung(tmp_path: Path) 
     stand = a.steuerung.momentaufnahme()
     assert stand.durchgang is DurchgangZustand.BEENDET
     assert stand.ergebnis is DurchgangErgebnis.ABGEBROCHEN
-    p = a.protokoll("01_M1")
+    p = a.protokoll("2026-11-02_Messergebnis")
     assert p["status"] == "fehler"
     assert p["fehlerentscheidung"] == "entfaellt_abbruch"
     assert spion.befragt == 0

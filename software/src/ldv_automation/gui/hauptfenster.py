@@ -1037,6 +1037,7 @@ class Hauptfenster(QMainWindow):
                         parameter=m.parameter,
                         zeitlimit_s=m.zeitlimit_s,
                         notiz=m.notiz,
+                        dateiname=m.dateiname,
                     )
                 self._sitzung.einfuegen(self._einfuegeposition_jetzt(), eintrag)
                 neu_id = eintrag.id
@@ -1053,6 +1054,7 @@ class Hauptfenster(QMainWindow):
                         parameter=m.parameter,
                         zeitlimit_s=m.zeitlimit_s,
                         notiz=m.notiz,
+                        dateiname=m.dateiname,
                     )
             else:
                 return

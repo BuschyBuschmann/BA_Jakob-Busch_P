@@ -20,6 +20,7 @@ from pathlib import PurePath, PureWindowsPath
 from uuid import UUID
 
 from ldv_automation.domaene import KATALOG, Parameterkatalog, ParameterSpec, ParameterWert
+from ldv_automation.domaene.dateiname import STANDARD_DATEINAME, pruefe_dateiname
 from ldv_automation.domaene.eintraege import wiederholung_text
 from ldv_automation.gui.tokens import symbol
 from ldv_automation.sitzung import (
@@ -1076,16 +1077,32 @@ def lies_parameter(spec: ParameterSpec, text: str) -> tuple[ParameterWert | None
         )
 
 
-def zieldatei_text(e: EintragBild | None, name: str) -> str:
-    """Zeile „Zieldatei“ im Editor.
+def pruefe_dateiname_eingabe(text: str) -> str | None:
+    """Fehlermeldung zum Dateinamen im Editor oder ``None`` (leer = Standardname, R-026)."""
+    if not text.strip():
+        return None
+    try:
+        pruefe_dateiname(text)
+    except ValueError as fehler:
+        return f"{symbol('fehler')} {fehler}."
+    return None
 
-    Den Dateinamen vor dem Start bildet erst die Ablaufsteuerung (Nummer im Durchgang,
-    Umschreibung des Namens); die Oberfläche bildet ihn nicht nach (Rückfrage U4).
+
+def zieldatei_text(e: EintragBild | None, dateiname: str) -> str:
+    """Zeile „Zieldatei“ im Editor (R-026).
+
+    Ohne Eingabe gilt der Standardname mit dem Datum des Messstarts (bei Kollision mit Zähler
+    ``_2``, ``_3`` …); der Ordner und ein etwaiges ``_v<k>`` kommen vom Durchgang.
     """
     if e is not None and e.messdatei:
         return f"Zieldatei: {e.messdatei}"
-    anzeige = name.strip() or "<Name>"
-    return f"Zieldatei: NN_{anzeige}.svd (NN und Schreibweise vergibt der Durchgang)"
+    eingabe = dateiname.strip()
+    if not eingabe:
+        return f"Zieldatei: JJJJ-MM-TT_{STANDARD_DATEINAME}.svd (Datum des Messstarts)"
+    try:
+        return f"Zieldatei: {pruefe_dateiname(eingabe)}.svd"
+    except ValueError:
+        return "Zieldatei: –"
 
 
 # --- Abbrechen, Schließen, Start-Dialog ----------------------------------------------------
@@ -1316,8 +1333,13 @@ def start_anzahl_text(vorschau: Sequence[StartVorschau]) -> str:
     return text + (f"; bei {offen} Messungen unbekannt)" if offen else ")")
 
 
+TOOLTIP_NR_SPALTE = (
+    "Laufende Nummer im Durchgang (Startreihenfolge); sie ist nicht Teil des Dateinamens (R-026)."
+)
+
+
 def start_zeile(v: StartVorschau) -> tuple[str, str, str, str, str]:
-    """Tabellenzeile Nr · Einstellungsdatei · Zieldatei · Messpunkte · Generator.
+    """Tabellenzeile Nr im Durchgang · Einstellungsdatei · Zieldatei · Messpunkte · Generator.
 
     Die Zieldatei erscheint nur als Dateiname; den vollen Pfad zeigt der Tooltip
     (:func:`start_tooltip`). Übernommene Werte sind gekennzeichnet (K-U5b).

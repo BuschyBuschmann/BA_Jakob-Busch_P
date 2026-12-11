@@ -1,23 +1,24 @@
 """Ordner- und Dateinamen eines Durchgangs, Schutz gegen Überschreiben, SHA-256.
 
-Ablage (Plan P2, 4.2; ADR-011, vorläufig bis O5)::
+Ablage (Plan P2, 4.2; ADR-011; R-026, O5)::
 
     <messdaten_wurzel>/<JJJJ-MM-TT_HHMMSS>_<durchgangsname>/
         durchgang.ereignisse.jsonl
         durchgang.warteschlange.json
-        <nn>_<messungsname>[_v<k>].svd
-        <nn>_<messungsname>[_v<k>].protokoll.json
-        <nn>_<messungsname>[_v<k>].einstellungen.set   (optional)
+        <grundname>[_v<k>].svd
+        <grundname>[_v<k>].protokoll.json
+        <grundname>[_v<k>].einstellungen.set   (optional)
 
-``nn`` ist die laufende Nummer der Messung im Durchgang (ab 01, in der Reihenfolge des
-ersten Starts; eine Wiederholung behält ihre Nummer). ``_v<k>`` erscheint ab dem zweiten
-Versuch. Eigene Dateien entstehen mit Modus ``"x"``; das Ereignisprotokoll wird nur
-ergänzt.
+``grundname`` ist der vom Nutzer gewählte Dateiname der Messung (genau so, ohne Präfix),
+sonst ``JJJJ-MM-TT_Messergebnis`` und bei Kollision ``…_2``, ``…_3`` (R-026). Eine
+Wiederholung behält ihren Grundnamen; ``_v<k>`` erscheint ab dem zweiten Versuch.
+Eigene Dateien entstehen mit Modus ``"x"``; das Ereignisprotokoll wird nur ergänzt.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import ntpath
 import os
 import posixpath
@@ -25,8 +26,10 @@ import re
 import tempfile
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, date, datetime
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
+
+from ldv_automation.domaene.dateiname import STANDARD_DATEINAME
 
 EREIGNISPROTOKOLL = "durchgang.ereignisse.jsonl"
 WARTESCHLANGENKOPIE = "durchgang.warteschlange.json"
@@ -36,6 +39,7 @@ ENDUNG_EINSTELLUNGEN = ".einstellungen.set"
 
 _MAX_NAMENSLAENGE = 60
 _MAX_ORDNERVERSUCHE = 1000
+_MAX_ZAEHLER = 1000
 
 
 def sicherer_name(name: str) -> str:
@@ -90,18 +94,84 @@ def lege_durchgangsordner(wurzel: Path, name: str, zeitpunkt: datetime) -> Path:
     raise RuntimeError(f"Kein freier Durchgangsordner für {basis!r}")
 
 
-def dateibasis(nummer: int, name: str, versuch: int) -> str:
-    """Gemeinsamer Dateiname ohne Endung, z. B. ``03_Platte_oben_v2``.
+def dateibasis(grundname: str, versuch: int) -> str:
+    """Gemeinsamer Dateiname ohne Endung: ``grundname``, ab dem zweiten Versuch ``…_v<k>``.
 
     Raises
     ------
     ValueError
-        Bei ``nummer < 1`` oder ``versuch < 1``.
+        Bei ``versuch < 1`` oder leerem ``grundname``.
     """
-    if nummer < 1 or versuch < 1:
-        raise ValueError("nummer und versuch müssen ≥ 1 sein")
-    zusatz = f"_v{versuch}" if versuch > 1 else ""
-    return f"{nummer:02d}_{sicherer_name(name)}{zusatz}"
+    if versuch < 1 or not grundname:
+        raise ValueError("versuch muss ≥ 1 und grundname nicht leer sein")
+    return f"{grundname}_v{versuch}" if versuch > 1 else grundname
+
+
+def standard_grundname(datum: date, ist_belegt: Callable[[str], bool]) -> str:
+    """Erster freie Standardname ``JJJJ-MM-TT_Messergebnis``, ``…_2``, ``…_3`` (R-026).
+
+    Parameters
+    ----------
+    datum : datetime.date
+        Datum des Messstarts (Uhr der Steuerung).
+    ist_belegt : callable
+        Prüft, ob ein Grundname schon vergeben ist (Datei vorhanden oder im Durchgang
+        reserviert).
+
+    Raises
+    ------
+    RuntimeError
+        Wenn nach 1000 Versuchen kein freier Name gefunden wurde.
+    """
+    basis = f"{datum:%Y-%m-%d}_{STANDARD_DATEINAME}"
+    for zaehler in range(1, _MAX_ZAEHLER + 1):
+        kandidat = basis if zaehler == 1 else f"{basis}_{zaehler}"
+        if not ist_belegt(kandidat):
+            return kandidat
+    raise RuntimeError(f"Kein freier Standardname für {basis!r}")
+
+
+def _natuerlich(name: str) -> list[object]:
+    """Sortierschlüssel mit Zahlen als Zahlen (``_2`` vor ``_10``)."""
+    return [int(t) if t.isdigit() else t.casefold() for t in re.split(r"(\d+)", name)]
+
+
+def _startzeit_utc(protokoll: Path) -> datetime | None:
+    try:
+        daten = json.loads(protokoll.read_text(encoding="utf-8"))
+        text = daten["zeit_start"]["utc"]
+        zeit = datetime.fromisoformat(text)
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return zeit if zeit.tzinfo is not None else None
+
+
+def in_messreihenfolge(ordner: Path) -> tuple[list[Path], list[Path]]:
+    """Messprotokolle und Messdateien eines Durchgangsordners in Messreihenfolge (R-026).
+
+    Sortiert wird nach ``zeit_start`` (UTC) aus dem Protokoll; bei gleicher oder fehlender
+    Startzeit nach Dateiname mit Zahlen als Zahlen (``…_2`` vor ``…_10``). Die Messdatei
+    folgt ihrem Protokoll (gleicher Grundname); Messdateien ohne Protokoll stehen am Ende.
+
+    Returns
+    -------
+    tuple of list
+        ``(protokolle, messdateien)``.
+    """
+    ende = datetime.max.replace(tzinfo=UTC)
+    protokolle = sorted(
+        ordner.glob("*" + ENDUNG_PROTOKOLL),
+        key=lambda p: (_startzeit_utc(p) or ende, _natuerlich(p.name)),
+    )
+    dateien = [
+        p.with_name(p.name.removesuffix(ENDUNG_PROTOKOLL) + ENDUNG_MESSDATEI) for p in protokolle
+    ]
+    dateien = [p for p in dateien if p.exists()]
+    rest = sorted(
+        (p for p in ordner.glob("*" + ENDUNG_MESSDATEI) if p not in dateien),
+        key=lambda p: _natuerlich(p.name),
+    )
+    return protokolle, dateien + rest
 
 
 def schreibe_neu(pfad: Path, text: str) -> None:
