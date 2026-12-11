@@ -3,10 +3,12 @@
 Zentrale Übersicht über offene Aufgaben der Bachelorarbeit. Wird nach jedem Arbeitsschritt
 und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
-**Stand:** 2026-12-10
+**Stand:** 2026-12-11
 **Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin 03.12. durchgeführt (Wheel 0.3.0, Build 01a0ef9; Laborbuch `2026-12-03_messrechner-skript-bandbreite`), Gespräch mit Florian (`2026-12-03_betreuergespraech-florian`), Entscheidungen (`2026-12-03_entscheidungen-anforderungen`). Daten vom 03.12. sichert Jakob am Montag 07.12.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
+
+**Nächste Schritte (Stand 2026-12-11):** B3c (R-026 Dateiname), A6-2 (Oberfläche Benachrichtigung, Flush beim Schließen), A5 (R-081, nach O16), B1 (R-075/R-076 GUI), B0 (Lastenheft-Auftrag), C8 und M7 am Messrechner.
 
 Legende: ☐ offen · ◐ in Arbeit · ☑ erledigt · ⏳ wartet auf andere
 
@@ -97,7 +99,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Fragen an Daniel aus dem Termin: 3D-Abgleich Index 0 mit Qualität ≈ 1e-10 m; Index 2 mit 1,527 mm bei Soll 1,5 mm und sinnvolle Grenzwerte; „Inv.“ bei Ref1 (M8); O13 Sicherheitskonzept | Jakob | nächster Betreuertermin | in der Nachbesprechung nicht besprochen |
 | ☐ | Nächster Termin am Messrechner: echte Messungen T4–T6, R/A/B, D1–D3, W3–W10, Remotedesktop, X1, B5, AV | Jakob | Termin offen | erst nach Bandbreiten-Paket |
 
-## 3b Stand 2026-12-10 (nach A4, Commit 37ad53c; A7, Commit ce203a5; A3, Commit 2f53f4c; M10 Commit c06fbfc; M9 Commit 07073de; M8 Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; R-075/R-076 Commit afea7f2; Einträge vom 2026-12-03 unverändert übernommen)
+## 3b Stand 2026-12-11 (nach A6-1, Commit f4cff98; A4, Commit 37ad53c; A7, Commit ce203a5; A3, Commit 2f53f4c; M10 Commit c06fbfc; M9 Commit 07073de; M8 Commit 6e39cc9; M4b Commit b552b99; M5/M6 Commit 7ef574d; R-075/R-076 Commit afea7f2; Einträge vom 2026-12-03 unverändert übernommen)
 
 | | Aufgabe | Wer | Hinweis |
 |---|---|---|---|
@@ -115,8 +117,9 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☑ | Integrationspaket A3 (Fassade, Sperren, Protokoll, M5/M6/M9/M10 zusammen): 48 Integrationstests ohne GUI, 14 mit GUI (laut Umsetzungsbericht); Fix F1 (Geräte-Stand nach .set-Laden und Zurücklesen neu lesen, fail-closed; Review MAJOR behoben, Re-Review FREIGABE); Hinweis zur geladenen .set im Messprotokoll (ADR-036 Nachtrag); Standardlauf 4239 grün, Coverage 95,45 %; GUI und Integration offscreen 770 grün; am Gerät nichts bestätigt | software-engineer, reviewer | Laborbuch 2026-12-10_A3-integration; Gesamtplan A3 |
 | ☐ | Offene A3-Befunde: `setze_probe_messpunkt` akzeptiert in GERAET_UNKLAR noch Eingaben (harmlos); Amplitudenquelle der Leiste vereinheitlichen (Vorschlag nicht umgesetzt, Risiko Lesbarkeit von `Generator.Amplitude` am Gerät unbestätigt); `__main__.py` übergibt Laser-Prüfhaken und Amplitudengrenze nicht (Probe im Programm gesperrt) | software-engineer, Jakob | Laborbuch 2026-12-10_A3-integration |
 | ☑ | A4 R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“ umgesetzt (37ad53c; Strategie `UeberspringenBeiFehler`; Umfang nach O1 durch Jakob festgelegt; Review FREIGABE MIT AUFLAGEN, MINOR behoben; Skript-Politik UEBERSPRINGEN wirft bei verbleibenden Wartezuständen `EntscheidungNoetig`); nur Simulator, am Gerät nichts bestätigt. **Offen:** Jakob klärt, ob ein GERAET-Fehler in der Setup-Phase einen halb geladenen PSV-Zustand hinterlässt | software-engineer, reviewer, Jakob | Laborbuch 2026-12-10_A4-fehler-ueberspringen; Gesamtplan A4 |
-| ◐ | A6 R-025 Benachrichtigung (E-Mail über Outlook am Messrechner, Webex nur wenn möglich, W2 offen), R-026 Dateiname. **Nächste Schritte:** A6-1 läuft; danach B3c (R-026 Dateiname) und A6-2 | software-engineer, reviewer | Gesamtplan A6; Versand am Gerät nur mit Jakob |
-| ☐ | B3c R-026 Dateiname (Paket laut Gesamtplan) | software-engineer | Gesamtplan A6 |
+| ◐ | A6 R-025 Benachrichtigung (E-Mail über Outlook am Messrechner, Webex nur wenn möglich, W2 offen), R-026 Dateiname. **A6-1 erledigt** (f4cff98: Logik, Skript, Outlook-Kanal, Attrappe; ADR-040; Review FREIGABE MIT AUFLAGEN; 4583 Standardtests, 777 GUI und Integration offscreen; am Gerät nichts bestätigt). **Offen:** A6-2 (Oberfläche, Flush beim Schließen) und C8 (Gerätetest BN1 bis BN11), W2 (Webex) | software-engineer, reviewer | Laborbuch 2026-12-11_A6-1-benachrichtigung; Gesamtplan A6; Versand am Gerät nur mit Jakob |
+| ☐ | B3c R-026 Dateiname: Nutzerentscheidung ohne Präfix `NN_`; Standardname `JJJJ-MM-TT_Messergebnis`, bei Kollision Zähler `_2`, `_3`; existiert der gewählte Name, Fehler vor der Messung | software-engineer | Gesamtplan A6 |
+| ☐ | C8 Outlook-Versand vom Messrechner testen (`pruefanleitung_benachrichtigung.md`, BN1 bis BN11; kein PSV-Zugriff) | Jakob | nächster Messrechner-Termin; Versand nur mit Jakob |
 | ◐ | A7 Kleine Befunde 3a: umgesetzt und reviewt (ce203a5, Review FREIGABE MIT AUFLAGEN; ADR-039). **Offen:** Animation (ui-designer, software-engineer) und Plausibilitätsprüfung 6,3 s (siehe Abschnitt 3a) | software-engineer, ui-designer | Gesamtplan A7; Laborbuch 2026-12-10_A7-kleine-befunde |
 | ☐ | B1 R-075/R-076 GUI-Anbindung (Widget bzw. Hintergrundjob, Entscheidung Ansicht 6 oder Dialog, dann Design-Brief) | software-engineer, ui-designer, Jakob | Gesamtplan B1 |
 | ☐ | A5 R-081 Skript-Messung ohne Person: nur nach Klärung O16 (Amplitudengrenzen) und Entscheidung des Nutzers | software-engineer, reviewer | Gesamtplan A5 |
@@ -129,7 +132,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☑ | R-075 Kennwerttabelle und R-076 MAC-Kreuzmatrix nach FG-05 umgesetzt (Commit afea7f2; Fachabnahme und Review ohne BLOCKER/MAJOR) | software-engineer, strukturdynamik-experte | Laborbuch 2026-12-10_R075-R076-kennwerte-mac |
 | ☐ | **R-075/R-076 GUI-Folgepaket:** Widget bzw. Hintergrundjob in der Oberfläche; Entscheidung Ansicht 6 oder Dialog, dann Design-Brief. Dazu: FG-03-Nachtrag (N5), Kopf von FG-05 aktualisieren, Volltexte für hermitesche MAC-Form und 1/N (Allemang/Brown 1982, Allemang 2003, ECSS-E-ST-32-11C) nach `Input/literatur/` | software-engineer, ui-designer, Jakob | Leseliste `in_progress/literatur/leseliste.md` |
 | ☐ | Auswertung: R-058 (bis 3 Messungen), danach R-070 lokales Koordinatensystem | software-engineer, strukturdynamik-experte (Fachgrundlage) | parallel zur Messsoftware |
-| ☐ | R-025 E-Mail an Daniel und Florian (Webex wenn möglich), R-026 Dateinamen | software-engineer | nach Messsoftware |
+| ◐ | R-025 E-Mail an Daniel und Florian (Webex wenn möglich), R-026 Dateinamen | software-engineer | Umsetzung in der A6-Zeile oben (A6-1 erledigt); Rest A6-2, C8, W2, B3c |
 | ☐ | R-074 Jupyter-Bericht | – | zuletzt |
 | ☐ | Beschaffen: Göge 2005, Ewins 2000 (wichtig), Pappa 1993 (RWTH-Bibliothek, nach `Input/literatur/`) | Jakob | `in_progress/literatur/2026-12-03_AW-R3_volltexte.md` |
 | ☐ | Exposé-Entwurf (`expose_v2.*`) durchsehen, Gliederung wählen, Praxisbeispiele liefern, Messrechner-Daten sichern und hochladen (Mo 07.12.) | Jakob | |
