@@ -3,12 +3,12 @@
 Zentrale Übersicht über offene Aufgaben der Bachelorarbeit. Wird nach jedem Arbeitsschritt
 und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
-**Stand:** 2026-12-11
+**Stand:** 2026-12-16
 **Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin 03.12. durchgeführt (Wheel 0.3.0, Build 01a0ef9; Laborbuch `2026-12-03_messrechner-skript-bandbreite`), Gespräch mit Florian (`2026-12-03_betreuergespraech-florian`), Entscheidungen (`2026-12-03_entscheidungen-anforderungen`). Daten vom 03.12. sichert Jakob am Montag 07.12.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
 
-**Nächste Schritte (Stand 2026-12-11):** A5 (R-081, nach O16), B1 (R-075/R-076 GUI), B0 (Lastenheft-Auftrag), C8 und M7 am Messrechner.
+**Nächste Schritte (Stand 2026-12-16):** A5 (R-081, nach O16), B0 (Lastenheft-Auftrag), C8 und M7 am Messrechner; B1 Sichtprüfung am Messrechner.
 
 Legende: ☐ offen · ◐ in Arbeit · ☑ erledigt · ⏳ wartet auf andere
 
@@ -123,7 +123,9 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | R-026 Dateiname, Sichtprüfung: Feld „Name / Datei“ und Startdialog am Bildschirm bei 125 % Systemschrift; NTFS-Verhalten und MAX_PATH nicht geprüft | Jakob | Laborbuch 2026-12-11_b3c-dateiname, Offene Punkte |
 | ☐ | C8 Outlook-Versand vom Messrechner testen (`pruefanleitung_benachrichtigung.md`, BN1 bis BN11; kein PSV-Zugriff) | Jakob | nächster Messrechner-Termin; Versand nur mit Jakob |
 | ◐ | A7 Kleine Befunde 3a: umgesetzt und reviewt (ce203a5, Review FREIGABE MIT AUFLAGEN; ADR-039). **Offen:** Animation (ui-designer, software-engineer) und Plausibilitätsprüfung 6,3 s (siehe Abschnitt 3a) | software-engineer, ui-designer | Gesamtplan A7; Laborbuch 2026-12-10_A7-kleine-befunde |
-| ☐ | B1 R-075/R-076 GUI-Anbindung (Widget bzw. Hintergrundjob, Entscheidung Ansicht 6 oder Dialog, dann Design-Brief) | software-engineer, ui-designer, Jakob | Gesamtplan B1 |
+| ☑ | B1 R-075/R-076 GUI: Ansicht 6 „Vergleich“ mit Hintergrundjob umgesetzt (8fddd61; Design-Brief B1; Review FREIGABE MIT AUFLAGEN; Design-Abnahme ABGENOMMEN MIT AUFLAGEN; MINOR behoben; Gesamtlauf nach den letzten Korrekturen offen; am Gerät nichts bestätigt) | software-engineer, ui-designer, reviewer | Laborbuch 2026-12-16_b1-ansicht6-vergleich; ADR-041 |
+| ☐ | B1 Sichtprüfung Ansicht 6 bei 125 % Systemschrift am Messrechner (Rendering, feste Spalte „Nr“, Mausklick im Overlay, Animation beim Wechsel 4 zu 6) | Jakob | Laborbuch 2026-12-16_b1-ansicht6-vergleich |
+| ☐ | B1 Test der Ansicht 6 mit zwei echten Messungen (echter ProzessAusfuehrer-Pfad mit zwei verschiedenen `.svd`) | Jakob, software-engineer | Laborbuch 2026-12-16_b1-ansicht6-vergleich |
 | ☐ | A5 R-081 Skript-Messung ohne Person: nur nach Klärung O16 (Amplitudengrenzen) und Entscheidung des Nutzers | software-engineer, reviewer | Gesamtplan A5 |
 | ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer), M11 gemäß PL-090 | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
 | ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 bis M10 umgesetzt und reviewt (Commits 6e39cc9, 07073de, c06fbfc; nur Simulator; Logik, Skript und Anregungsleiste in der Oberfläche); Start bleibt gesperrt bis O16 und Laserregeln geklärt; M11 (Messrechner) offen; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, 2026-12-10_R092-M9-probe-anregung, 2026-12-10_R092-M10-probe-button |
@@ -132,7 +134,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | R-019 Fehlerverhalten: Kästchen „bei Fehler überspringen“, Benachrichtigung | software-engineer | |
 | ☐ | R-081 Skript-Messung ohne Person: Umsetzung nach SK-3 und den Entscheidungen vom 03.12. | software-engineer (Review opus) | Amplitude O16 offen |
 | ☑ | R-075 Kennwerttabelle und R-076 MAC-Kreuzmatrix nach FG-05 umgesetzt (Commit afea7f2; Fachabnahme und Review ohne BLOCKER/MAJOR) | software-engineer, strukturdynamik-experte | Laborbuch 2026-12-10_R075-R076-kennwerte-mac |
-| ☐ | **R-075/R-076 GUI-Folgepaket:** Widget bzw. Hintergrundjob in der Oberfläche; Entscheidung Ansicht 6 oder Dialog, dann Design-Brief. Dazu: FG-03-Nachtrag (N5), Kopf von FG-05 aktualisieren, Volltexte für hermitesche MAC-Form und 1/N (Allemang/Brown 1982, Allemang 2003, ECSS-E-ST-32-11C) nach `Input/literatur/` | software-engineer, ui-designer, Jakob | Leseliste `in_progress/literatur/leseliste.md` |
+| ◐ | **R-075/R-076 Restpunkte** (GUI-Teil erledigt, B1, 8fddd61): Dazu: FG-03-Nachtrag (N5), Kopf von FG-05 aktualisieren, Volltexte für hermitesche MAC-Form und 1/N (Allemang/Brown 1982, Allemang 2003, ECSS-E-ST-32-11C) nach `Input/literatur/` | software-engineer, ui-designer, Jakob | Leseliste `in_progress/literatur/leseliste.md` |
 | ☐ | Auswertung: R-058 (bis 3 Messungen), danach R-070 lokales Koordinatensystem | software-engineer, strukturdynamik-experte (Fachgrundlage) | parallel zur Messsoftware |
 | ◐ | R-025 E-Mail an Daniel und Florian (Webex wenn möglich), R-026 Dateinamen (B3c erledigt) | software-engineer | Umsetzung in der A6-Zeile oben (A6-1 erledigt); Rest A6-2, C8, W2 |
 | ☐ | R-074 Jupyter-Bericht | – | zuletzt |

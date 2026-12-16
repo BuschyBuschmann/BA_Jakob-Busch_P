@@ -155,3 +155,8 @@ Nutzer hat das Ergebnis geprüft und verantwortet es.
 | 2026-12-11 | Code-Review A6-2 (FREIGABE MIT AUFLAGEN; MINOR behoben) | Code-Review | reviewer (sonnet) | offen |
 | 2026-12-11 | Design-Abnahme A6-2 (ABGENOMMEN MIT AUFLAGEN; MINOR behoben) | Design-Abnahme | ui-designer (sonnet) | offen |
 | 2026-12-11 | Laborbuch `2026-12-11_a6-2-benachrichtigung-gui`, Nachverfolgung R-025, `TODO.md`, Gesamtplan (A6-2), dieses Register | Dokumentation | Subagent Dokumentation (haiku 5.5) | offen |
+| 2026-12-11 | `in_progress/planung/2026-12-11_B1_design-brief-ansicht6-vergleich.md` (UI-1 bis UI-19), Grunddesign Ansicht 6 | Konzept und Design-Brief Ansicht 6 „Vergleich“ | ui-designer (sonnet) | vom Nutzer freigegeben |
+| 2026-12-16 | `software/src/ldv_automation/auswertung/jobs.py` (`vergleich_job`), `gui/anzeige_vergleich.py` (neu), `gui/vergleich_seite.py` (neu), `gui/auswerten_reiter.py`, `gui/daten_vergleich.py`, `gui/stil.py`, `gui/tokens.py` u. a., Tests `tests/auswertung/test_aw_vergleich_job.py`, `tests/gui/test_gui_vergleich.py`, `tests/gui/test_gui_anzeige_vergleich.py` (Commit 8fddd61, Paket B1 zu R-075/R-076) | Umsetzung Ansicht 6 „Vergleich“ mit Hintergrundjob | software-engineer (sonnet) | offen |
+| 2026-12-16 | Review B1 (FREIGABE MIT AUFLAGEN; MINOR behoben) | Code-Review | reviewer (sonnet) | offen |
+| 2026-12-16 | Design-Abnahme B1 (ABGENOMMEN MIT AUFLAGEN; MINOR behoben) | Design-Abnahme | ui-designer (sonnet) | offen |
+| 2026-12-16 | Laborbuch `2026-12-16_b1-ansicht6-vergleich`, ADR-041, Nachverfolgung R-075/R-076, `TODO.md`, Gesamtplan (B1), dieses Register | Dokumentation | Subagent Dokumentation (haiku 5.5) | offen |
