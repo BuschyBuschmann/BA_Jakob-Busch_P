@@ -1,6 +1,6 @@
 # Design-Brief B2: Lokales Koordinatensystem im Reiter „Auswerten“ (R-070)
 
-Stand: 2026-12-16 · Status: BRIEF ZUR FREIGABE · Erstellt vom `ui-designer`.
+Stand: 2026-12-16 · Status: FREIGEGEBEN vom Nutzer am 2026-12-16 (umgesetzt, Commit c7adfd0) · Erstellt vom `ui-designer`.
 Basis: FG-06, Plan `2026-12-16_B2_plan-lokales-ks.md`, Designsystem aus B1 und A6-2. Grunddesign vom Nutzer freigegeben.
 Nutzerentscheidungen: ein KS am gewählten Punkt (L1); „Normale umkehren“; Sicherheitsgrad „plausibel“ mit Hinweis „M12 Annahme“ überall sichtbar; Beschriftung x', y', z' mit Tooltip; nicht transformierbare Größen (AP, Kohärenz, H2) zeigen „–“ mit Tooltip; Animation dreht auch Orte; Kennwerttabelle zeigt lokale Amplituden; τ fest; Stufe-2-Export unverändert (nur Bildstempel nennt das KS); Punktwahl = Punkt der Punktliste (Option A); Ansicht 4 wird mit angebunden.
 
