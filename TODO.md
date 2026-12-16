@@ -8,7 +8,7 @@ und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
 
-**Nächste Schritte (Stand 2026-12-16):** B3d R-056/R-057 Rechenkern erledigt (f97e147); Leser und GUI offen, A5 (R-081, nach O16), B0 (Lastenheft-Auftrag), C8 und M7 am Messrechner; B1, B2 und B3a Sichtprüfung am Messrechner (B2: M12-Hardwaretest, Sichtprüfung Ansicht 1, 2, 4 und 6 mit lokalem KS bei 125 %).
+**Nächste Schritte (Stand 2026-12-16):** B3d R-056/R-057 Rechenkern erledigt (f97e147); Leser und GUI offen, A5 (R-081, nach O16), C8 und M7 am Messrechner; B1, B2 und B3a Sichtprüfung am Messrechner (B2: M12-Hardwaretest, Sichtprüfung Ansicht 1, 2, 4 und 6 mit lokalem KS bei 125 %).
 
 Legende: ☐ offen · ◐ in Arbeit · ☑ erledigt · ⏳ wartet auf andere
 
