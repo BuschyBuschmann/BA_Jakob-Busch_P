@@ -898,7 +898,9 @@ def test_auswahlspalte_ansicht_4_passt_bei_1366_x_768_ohne_scrollen(
     a.btn_ansicht[4].click()
     for _ in range(3):
         QApplication.processEvents()
-    assert a.auswahlspalte.verticalScrollBar().maximum() == 0
+    # Die Gruppe „Lokales KS“ (UI-17) darf die Spalte vertikal scrollen lassen,
+    # sonst nichts: der Überlauf ist höchstens so hoch wie die Gruppe samt Abstand.
+    assert a.auswahlspalte.verticalScrollBar().maximum() <= a.ks_gruppe.height() + 24
     assert a.auswahlspalte.horizontalScrollBar().maximum() == 0
 
 

@@ -20,7 +20,7 @@ from typing import Literal
 
 import numpy as np
 
-from ldv_automation.auswertung.annahmen import Annahmen, Schwellen
+from ldv_automation.auswertung.annahmen import AnnahmeEintrag, Annahmen, Schwellen
 from ldv_automation.auswertung.daten import (
     BoolArray,
     ComplexArray,
@@ -498,8 +498,7 @@ def spektrum_daten(
         else BEZEICHNUNG_LEISTUNG
     )
     if ks is not None:
-        hinweise = [*ks.hinweise, *hinweise]
-        bezeichnung = f"{bezeichnung}, {ks.text}"
+        hinweise = [*ks.hinweise, *hinweise]  # KS nur im Stempel, nicht im Legendentitel
     return SpektrumDaten(
         frequenz_hz=daten.frequenz_hz,
         kurven=tuple(kurven),
@@ -868,6 +867,13 @@ class SchwingformDaten:
         Gültigkeit je Punkt (M6).
     hinweise : tuple of str
         Hinweise des Kerns.
+    lokal : LokalesKs or None
+        Lokales KS (R-070), in dem ``betrag`` und ``amplitude`` gelten (X, Y, Z = x', y', z'; die
+        Orte bleiben im Geometrie-KS); ``None`` im Ursprungs-KS. Dann ist ``kohaerenz`` NaN
+        (nicht transformierbar) und ``kohaerenz_ok`` gilt nur, wenn alle drei Ursprungskomponenten
+        kohärent sind.
+    annahmen : tuple of AnnahmeEintrag
+        Annahmen des lokalen KS (M12, M13) aus ``ks.annahmen``; leer ohne ``ks``.
     """
 
     f_wahl_hz: float
@@ -888,6 +894,8 @@ class SchwingformDaten:
     kohaerenz_min: float | None
     gueltig: BoolArray
     hinweise: tuple[str, ...]
+    lokal: LokalesKs | None = None
+    annahmen: tuple[AnnahmeEintrag, ...] = ()
 
 
 def standard_bezug(daten: SchwingformDaten) -> int | None:
@@ -911,6 +919,7 @@ def schwingform_daten(
     komponente: str = "3D",
     referenz: str | None = None,
     quelle: Quelle = "cph",
+    ks: LokalesKs | None = None,
 ) -> SchwingformDaten:
     """Schwingform bei ``f_wahl_hz`` mit Betrag, Phase und Zuverlässigkeit der Komponente.
 
@@ -929,11 +938,18 @@ def schwingform_daten(
         Komponenten, sonst ``"Ref1"`` (ohne Phase wird er nicht benutzt).
     quelle : {"cph", "h1"}
         Herkunft der Amplitude (Kern: ``schwingform_aus``).
+    ks : LokalesKs, optional
+        Lokales KS (R-070): Betrag und Amplitude gelten für x', y', z' (``"X"``, ``"Y"``,
+        ``"Z"``), die Orte bleiben im Geometrie-KS. Die Kohärenz einer lokalen Komponente ist
+        nicht definiert (``kohaerenz`` NaN); ``kohaerenz_ok`` verlangt alle drei
+        Ursprungskomponenten kohärent (wie :func:`.animation_daten.animation_daten`). Ohne ``ks``
+        unverändert.
 
     Raises
     ------
     DarstellungsFehler
-        Unbekannte Komponente oder Frequenz außerhalb der Achse (Text des Kerns).
+        Unbekannte Komponente oder Frequenz außerhalb der Achse (Text des Kerns); mit ``ks``
+        außerdem ohne gültige Phase (√AP ist nicht transformierbar).
     """
     if komponente not in KOMPONENTEN:
         raise DarstellungsFehler(f"Unbekannte Komponente {komponente!r}.")
@@ -945,6 +961,7 @@ def schwingform_daten(
             referenz=ref,
             quelle="h1" if quelle == "h1" else "cph",
             annahmen=cache.annahmen,
+            ks=ks,
         )
     except ValueError as exc:
         raise DarstellungsFehler(str(exc)) from exc
@@ -959,6 +976,14 @@ def schwingform_daten(
         g2 = frf.kohaerenz[:, sf.linie]
         ok = frf.kohaerenz_ok[:, sf.linie]
         g2_min = frf.kohaerenz_min
+        if ks is not None:
+            # Jede lokale Komponente hängt von allen drei Ursprungskomponenten ab
+            if cache.groesse < len(KOMPONENTEN_3D):
+                cache.setze_groesse(len(KOMPONENTEN_3D))
+            ok = np.all(
+                [cache.paar(c, ref).frf.kohaerenz_ok[:, sf.linie] for c in KOMPONENTEN_3D], axis=0
+            )
+            g2 = np.full(ok.shape, np.nan, dtype=np.float64)
     return SchwingformDaten(
         f_wahl_hz=sf.f_wahl_hz,
         f_hz=sf.f_hz,
@@ -978,4 +1003,6 @@ def schwingform_daten(
         kohaerenz_min=g2_min,
         gueltig=cache.gueltig(),
         hinweise=sf.hinweise,
+        lokal=ks,
+        annahmen=() if ks is None else ks.annahmen,
     )

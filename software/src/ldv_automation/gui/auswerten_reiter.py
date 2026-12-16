@@ -78,6 +78,7 @@ from ldv_automation.auswertung.jobs import (
     vergleich_job,
 )
 from ldv_automation.auswertung.laden import Geladen
+from ldv_automation.auswertung.lokal_ks import LokalesKs, ks_schluessel
 from ldv_automation.darstellung import Ansicht, Zeichnung
 from ldv_automation.darstellung.achsen import AchsenFehler, Bereich, feld_text
 from ldv_automation.darstellung.animation3d import (
@@ -104,7 +105,7 @@ from ldv_automation.darstellung.auswahl import (
 )
 from ldv_automation.darstellung.bild import baue_stempel
 from ldv_automation.darstellung.diagramm import TEILBILDER_MAX, DiagrammOptionen, teilbilder
-from ldv_automation.darstellung.formate import frequenz_text
+from ldv_automation.darstellung.formate import frequenz_text, lokale_komponente
 from ldv_automation.darstellung.frf import FrfOptionen
 from ldv_automation.darstellung.schwingform import SchwingformOptionen
 from ldv_automation.darstellung.serien_daten import (
@@ -150,7 +151,7 @@ from ldv_automation.gui.animation_steuerung import (
 )
 from ldv_automation.gui.animation_tabelle import WerteTabelleDialog
 from ldv_automation.gui.animationsflaeche import AnimationsFlaeche
-from ldv_automation.gui.anzeige import Knopf
+from ldv_automation.gui.anzeige import BandKnopf, Hinweis, Knopf
 from ldv_automation.gui.anzeige_aktionen import (
     AKTIONS_TASTEN,
     DATEIFILTER_BILD,
@@ -211,6 +212,7 @@ from ldv_automation.gui.anzeige_auswerten import (
     zellen_sichtbar,
 )
 from ldv_automation.gui.auswahl_auswerten import (
+    TEXT_MINDESTENS_H,
     AnimationsLeiste,
     AuswahlFrf,
     AuswahlSchwingform,
@@ -236,6 +238,25 @@ from ldv_automation.gui.daten_auswerten import (
 )
 from ldv_automation.gui.dialoge import frage
 from ldv_automation.gui.einstellungen_auswerten import AuswertenEinstellungen
+from ldv_automation.gui.ks_gruppe import KsBand, KsGruppe
+from ldv_automation.gui.ks_zustand import (
+    TEXT_H1_ERZWUNGEN,
+    TEXT_NICHT_DEFINIERT,
+    TEXT_ORTE_URSPRUNG,
+    TEXT_VERGLEICH_PAUSIERT,
+    KsHinweis,
+    KsZustand,
+    hat_ks_phase,
+    hinweisliste,
+    komponente_text,
+    komponenten_tooltip,
+    ks_label_text,
+    ks_sichtbar,
+    ks_wirkt,
+    sperr_grund,
+    status_text,
+    stempel_zeile,
+)
 from ldv_automation.gui.messungen import MESSUNGEN_MAX, Messung, Messungen, MessungsZustand
 from ldv_automation.gui.messungsleiste import Messungsleiste
 from ldv_automation.gui.plotflaeche import PlotFlaeche
@@ -507,6 +528,15 @@ class AuswertenReiter(QWidget):
         self._serien = SerienListe()
         self._serien_aufgeloest: dict[tuple[object, ...], DiagrammSerie] = {}
         self._auswahl = _Auswahl()
+        # Lokales KS (R-070, B2): Zustand und die eine gemeinsame AnnahmenStufe2-Instanz
+        self._ks = KsZustand()
+        self._annahmen2 = AnnahmenStufe2()
+        self._ks_daten_hinweise: tuple[str, ...] = ()
+        self._ks_band_liste: tuple[KsHinweis, ...] = ()
+        self._ks_grund: str | None = None  # Sperrgrund des KS (``None`` = bedienbar)
+        self._ap_vor_ks = (
+            False  # √AP war vor „Lokales KS verwenden“ gewählt (wird wiederhergestellt)
+        )
         self._job_id = 0
         self._ersetze_ziel: int | None = None
         self._aktiviere_danach: int | None = None
@@ -757,6 +787,11 @@ class AuswertenReiter(QWidget):
         self.kanalpaar_gruppe.setVisible(False)
         v.addWidget(self.kanalpaar_gruppe)
 
+        # Lokales KS (R-070): zwischen Kanalpaarwahl und Punktliste, sichtbar in Ansicht 1, 2, 4
+        self.ks_gruppe = KsGruppe()
+        self.ks_gruppe.geaendert.connect(self._ks_geaendert)
+        v.addWidget(self.ks_gruppe)
+
         self.punkt_gruppe = QWidget()
         self.punkt_gruppe.setObjectName("punkt_gruppe")
         pv = QVBoxLayout(self.punkt_gruppe)
@@ -908,6 +943,12 @@ class AuswertenReiter(QWidget):
         self.band_fehler.setVisible(False)
         self.btn_fehler_schliessen.clicked.connect(self.schliesse_fehlerband)
         v.addWidget(self.band_fehler)
+
+        # Hinweisband des lokalen KS (genau ein Band; ranghöchster Hinweis, Rest in „Details“)
+        self.band_ks = KsBand()
+        self.band_ks.knopf_geklickt.connect(self._ks_band_knopf)
+        self.band_ks.setVisible(False)
+        v.addWidget(self.band_ks)
 
         self.laden_leiste = QFrame()
         self.laden_leiste.setObjectName("laden_leiste")
@@ -1131,6 +1172,7 @@ class AuswertenReiter(QWidget):
         kette += [self.btn_ansicht[nr] for nr in sorted(self.btn_ansicht)]
         kette += self.vergleich.tab_kette()  # Ansicht 6: Messungen … Reiter, Tabelle
         kette.append(self.combo_kanalpaar)
+        kette += self.ks_gruppe.tab_kette()  # Kanalpaar → Lokales KS → Normale umkehren → Punkt
         kette.append(self.liste_punkte)
         kette += list(self.chk.values())
         kette += [self.rb_groesse_cph, self.rb_groesse_ap]
@@ -1704,6 +1746,7 @@ class AuswertenReiter(QWidget):
         try:
             return self._rueckfall(
                 (
+                    ("Lokales KS", self._ks_zuruecksetzen),
                     ("Punktliste", self.liste_punkte.clear),
                     ("Darstellung", lambda: self._leere_plot(zoom_vergessen=True)),
                     ("Animation", self._an_zuruecksetzen),
@@ -1824,6 +1867,7 @@ class AuswertenReiter(QWidget):
         eintraege = punkt_eintraege(daten.punkte.label, daten.punkte.koordinaten_m)
         zellen = parameter_zellen(messung.geladen.einstellungen)
         self._a4_wunsch_hz = None
+        self._ks_zuruecksetzen()  # andere Datei: KS aus, Umkehr aus (UI-18)
         self._an_zuruecksetzen()  # Standbild nach Öffnen und Messungswechsel (UI-22)
         if neue_datei:
             self.plot.neue_datei()  # Bereiche zurück, Skalen bleiben (UI-6, R-073)
@@ -2271,6 +2315,10 @@ class AuswertenReiter(QWidget):
         )
         return bild_endung(pfad, filter_text) if pfad else None
 
+    def _zeige_info(self, titel: str, text: str) -> None:  # pragma: no cover - modal
+        """Hinweisfenster (Tests ersetzen diese Methode)."""
+        QMessageBox.information(self, titel, text)
+
     def _zeige_warnung(self, titel: str, text: str) -> None:  # pragma: no cover - modal
         """Meldungsfenster mit dem Text des Rechenkerns (Tests ersetzen diese Methode)."""
         QMessageBox.warning(self, titel, text)
@@ -2403,6 +2451,7 @@ class AuswertenReiter(QWidget):
             git_hash=git_hash_text(git_hash, geaendert),
             unbestaetigt=bild_unbestaetigt(ansicht.value, daten, optionen, self._annahmen()),
             warn_symbol=t.symbol("warnung"),
+            zusatz=self._ks_stempel_zusatz(daten),
         )
         try:
             self.plot.speichere(Path(gewaehlt), stempel)
@@ -2518,6 +2567,7 @@ class AuswertenReiter(QWidget):
         self.lbl_kanalpaar_hinweis.setText(TEXT_KANALPAAR_ANSICHT_4 if nr == 4 else "")
         self.lbl_kanalpaar_hinweis.setVisible(nr == 4)
         self.punkt_gruppe.setVisible(nr in (1, 2))
+        self.ks_gruppe.setVisible(ks_sichtbar(nr))  # Zustand bleibt in 3 und 5 erhalten (UI-1)
         self.tabellen.setVisible(nr == 3)
         self._plot_seite.refresh()  # Plot hat vor dem Zeichnen seine endgültige Größe (pt-Maße)
         self._zeige_darstellungsseite()
@@ -2649,6 +2699,208 @@ class AuswertenReiter(QWidget):
         self._aktiviere_ansicht(nr)
         self._zeichne()
 
+    # --- Lokales KS (R-070, Design-Brief B2) -----------------------------------------------------
+    # Der Zustand liegt Qt-frei in :mod:`.ks_zustand`, das Widget in :mod:`.ks_gruppe`. Das KS
+    # gehört zum Punkt der Punktliste; es wirkt in den Ansichten 1, 2, 4 (und 6, Kennwerttabelle),
+    # nie in 3 und 5. Ein Fehler des KS sperrt die Darstellung (Platzhalter), es gibt keinen
+    # stillen Rückfall auf das Ursprungs-KS.
+
+    def _ks_fuer_ansicht(self, ansicht: int) -> LokalesKs | None:
+        """Das wirksame KS für ``ansicht`` (``None`` = Ursprungs-KS, in 3 und 5 immer)."""
+        if not (self._ks.an and ks_wirkt(ansicht)) or self._ks.blockiert:
+            return None
+        return self._ks.ks
+
+    def _ks_im_bild(self) -> bool:
+        """Die gezeigte Ansicht (1, 2, 4) steht im lokalen KS oder ist wegen seines Fehlers leer."""
+        return ks_sichtbar(self._ansicht) and (self._ks.ks is not None or self._ks.blockiert)
+
+    def _ks_zuruecksetzen(self) -> None:
+        """KS aus, Umkehr aus (andere Datei, UI-18); Beschriftungen und Band zurück."""
+        self._ks.zuruecksetzen()
+        self._ks_daten_hinweise = ()
+        self._ks_band_liste = ()
+        self._ks_grund = None
+        self.ks_gruppe.setze(an=False, umkehren=False, grund=None, status="")
+        self.band_ks.zeige_alle(None, "")
+        self.band_ks.setVisible(False)
+        self._ks_beschriftungen(lokal=False, label="")
+
+    def _ks_geaendert(self) -> None:
+        """Der Nutzer schaltet „Lokales KS verwenden“ oder „Normale umkehren“."""
+        if self._in_aufbau or self._geladen is None:
+            return
+        self._ks.an = self.ks_gruppe.an()
+        self._ks.umkehren = self.ks_gruppe.umkehren()
+        self._a4_letzt = None  # kein Rückgriff auf ein Bild des anderen KS
+        self._ks_aktualisieren()
+        ks = self._ks.ks
+        if self._ks.an and ks is not None and ks.punkt is not None and self._ansicht == 4:
+            # Ansicht 4: Der Bezugspunkt der Phase wird auf den KS-Punkt gesetzt (Brief B2)
+            combo = self.auswahl_sf.combo_bezug
+            index = combo.findData(ks.punkt)
+            if index >= 0 and index != combo.currentIndex():
+                combo.blockSignals(True)
+                combo.setCurrentIndex(index)
+                combo.blockSignals(False)
+        self._zeichne()
+
+    def _ks_aktualisieren(self) -> None:
+        """Bildet das KS am Punkt der Punktliste und bringt Gruppe und Beschriftungen auf Stand."""
+        geladen = self._geladen
+        if geladen is None:
+            self._ks_grund = None
+            self.ks_gruppe.setze(an=False, umkehren=False, grund=None, status="")
+            return
+        daten = geladen.messdaten
+        punkt = self._auswahl.punkt
+        grund = sperr_grund(
+            hat_elemente=bool(geladen.elemente),
+            phase_ok=hat_ks_phase(daten),
+            punkt=punkt,
+            ks_an=self._ks.an,
+        )
+        self._ks_grund = grund
+        self._ks.aktualisiere(
+            quelle=geladen,
+            koordinaten_m=daten.punkte.koordinaten_m,
+            elemente=geladen.elemente,
+            punkt=punkt,
+            labels=daten.punkte.label.tolist(),
+            annahmen2=self._annahmen_stufe2(),
+            grund=grund,
+        )
+        lokal = self._ks.an and grund is None
+        # Gesperrt (z. B. Mittel): der gemerkte Zustand bleibt sichtbar (nicht angehakt wirkende
+        # Umkehr ohne angehaktes KS wäre ein Zustand, den der Nutzer nicht sieht)
+        self.ks_gruppe.setze(
+            an=self._ks.an,
+            umkehren=self._ks.umkehren,
+            grund=grund,
+            status=status_text(self._ks, grund),
+        )
+        ks = self._ks.ks
+        label = ks_label_text(ks) if ks is not None else self._ks.fehler_label
+        self._ks_beschriftungen(lokal=lokal, label=label)
+
+    def _ks_beschriftungen(self, *, lokal: bool, label: str) -> None:
+        """x', y', z' statt X, Y, Z (Kästchen, Ansicht-4-Knöpfe, Kanalpaare); „–“ für AP, H2.
+
+        Nicht transformierbare Größen (√AP, H2, Kohärenz) sind im lokalen KS gesperrt und zeigen
+        „–“ mit dem Tooltip :data:`~ldv_automation.gui.ks_zustand.TEXT_NICHT_DEFINIERT` (UI-8).
+        """
+        tipp = komponenten_tooltip(label) if lokal else ""
+        for c in ("X", "Y", "Z"):
+            name = komponente_text(c, lokal=lokal)
+            kasten = self.chk[c]
+            kasten.setText(name)
+            kasten.setToolTip(f"{tipp}\n{TEXT_MINDESTENS_EINE}" if lokal else TEXT_MINDESTENS_EINE)
+            kasten.setAccessibleName(f"Komponente {name}")
+            knopf = self.auswahl_sf.rb_komp[c]
+            knopf.setText(name)
+            knopf.setToolTip(tipp)
+            knopf.setAccessibleName(f"Komponente {name}")
+        for i, (antwort, referenz) in enumerate(self._paare):
+            if i >= self.combo_kanalpaar.count():
+                break
+            text = kanalpaar_text(lokale_komponente(antwort) if lokal else antwort, referenz)
+            if self.combo_kanalpaar.itemText(i) != text:
+                self.combo_kanalpaar.setItemText(i, text)
+            self.combo_kanalpaar.setItemData(i, tipp, Qt.ItemDataRole.ToolTipRole)
+        ap = self.rb_groesse_ap
+        ap.setEnabled(not lokal)
+        ap.setText("√AP, Leistungsmittel: –" if lokal else "√AP, Leistungsmittel")
+        ap.setToolTip(TEXT_NICHT_DEFINIERT if lokal else "")
+        if lokal and ap.isChecked():  # √AP ist im lokalen KS nicht darstellbar: |CPH|
+            self._ap_vor_ks = True  # die Wahl vor „KS an“ merken
+            self._groesse_setzen(self.rb_groesse_cph, "kohaerent")
+        elif not lokal and self._ap_vor_ks:  # KS aus: √AP wiederherstellen
+            self._ap_vor_ks = False
+            if self.rb_groesse_cph.isChecked():  # sonst hat der Nutzer inzwischen anders gewählt
+                self._groesse_setzen(ap, "leistung")
+        h2 = self.auswahl_frf.chk_h2
+        h2.setEnabled(not lokal)
+        h2.setText("H2: –" if lokal else "H2")
+        h2.setToolTip(TEXT_NICHT_DEFINIERT if lokal else TEXT_MINDESTENS_H)
+
+    def _groesse_setzen(self, knopf: QRadioButton, groesse: str) -> None:
+        """Wählt eine Größe (|CPH| oder √AP) ohne Neuzeichnen und führt die Auswahl nach."""
+        vorher, self._in_aufbau = self._in_aufbau, True
+        try:
+            knopf.setChecked(True)
+        finally:
+            self._in_aufbau = vorher
+        self._auswahl = replace(self._auswahl, groesse=groesse)  # type: ignore[arg-type]
+
+    def _ks_vergleich_hinweis(self) -> str:
+        """Grund, warum Ansicht 6 trotz eingeschaltetem KS keine KS-Spalten zeigt (sonst leer)."""
+        if not self._ks.an or self._ks_fuer_ansicht(6) is not None:
+            return ""
+        if self._ks.blockiert:
+            liste = hinweisliste(self._ks)
+            grund = liste[0].text if liste else ""
+        else:
+            grund = self._ks_grund or ""
+        return TEXT_VERGLEICH_PAUSIERT.format(grund=grund)
+
+    def _ks_band_aktualisieren(self) -> None:
+        """Hinweisband: ranghöchster Hinweis als Text, weitere unter „Details“ und im Tooltip."""
+        liste: tuple[KsHinweis, ...] = ()
+        if self._geladen is not None and ks_sichtbar(self._ansicht):
+            liste = hinweisliste(self._ks, self._ks_daten_hinweise)
+        self._ks_band_liste = liste
+        if not liste:
+            self.band_ks.zeige_alle(None, "")
+            self.band_ks.setVisible(False)
+            self.band_ks.updateGeometry()
+            return
+        haupt = liste[0]
+        symbol = t.symbol("fehler" if haupt.stil == "fehler" else "warnung")
+        weitere = len(liste) - 1
+        text = f"{symbol} {haupt.text}" + (f" (+ {weitere} weitere)" if weitere else "")
+        knoepfe = (BandKnopf("details", "Details"),) if weitere else ()
+        alle = "\n".join(
+            f"{t.symbol('fehler' if h.stil == 'fehler' else 'warnung')} {h.text}" for h in liste
+        )
+        self.band_ks.zeige_alle(
+            Hinweis(fall="ks", text=text, stil=haupt.stil, knoepfe=knoepfe), alle
+        )
+        self.band_ks.setVisible(True)
+        self.band_ks.updateGeometry()
+
+    def _ks_band_knopf(self, schluessel: str) -> None:
+        """Knopf „Details“ des KS-Bandes: alle Hinweise in Rangfolge."""
+        if schluessel == "details" and self._ks_band_liste:
+            self._zeige_info(
+                "Hinweise zum lokalen KS", "\n\n".join(h.text for h in self._ks_band_liste)
+            )
+
+    def _ks_blockiert_anzeige(self, text: str | None = None) -> None:
+        """Platzhalter statt Bild bei KS-Fehler (kein Rückfall auf das Ursprungs-KS)."""
+        if text is None:
+            liste = hinweisliste(self._ks)
+            text = liste[0].text if liste else ""
+        self._setze_meldung(f"{t.symbol('fehler')} {text}")
+        self._leere_plot()
+        self.lbl_plotkopf.setText("")
+        self.animation.leere()
+        self._an_gezeichnet = False
+        self._an_daten = None
+        self._an_schluessel = None
+        self._zeige_darstellungsseite(False)
+        self.auswahl_frf.setze_hinweise("")
+        self.auswahl_sf.setze_hinweise("")
+        self.lbl_hinweise.setText("")
+        self.lbl_hinweise.setVisible(False)
+        self._a4_letzt = None
+        self._ansichtstext = text
+
+    @staticmethod
+    def _ks_stempel_zusatz(daten: object) -> tuple[str, ...]:
+        """Stempelzeile „Lokales KS am Punkt …“, wenn das Bild im lokalen KS steht (UI-14)."""
+        lokal = getattr(daten, "lokal", None)
+        return (stempel_zeile(lokal),) if isinstance(lokal, LokalesKs) else ()
+
     # --- Ansicht 6: Vergleich (R-075, R-076, Brief B1) -----------------------------------------
     # Der Job rechnet im Hintergrundprozess neu (``vergleich_job``); der Reiter liest das Ergebnis
     # nur im Abfrage-Slot (GUI-Thread). Ein Ergebnis bleibt bei geänderter Eingabe sichtbar
@@ -2680,6 +2932,7 @@ class AuswertenReiter(QWidget):
         v.setze_messungen(bereit)
         paar = self._paar()
         v.setze_kanalpaar(paar)
+        self._ks_aktualisieren()
         gewaehlt, faktor, warn_n = self._vergleich_eingabe()
         faktor_fehler = av.faktor_aus_text(v.faktor_text())[1]
         warn_fehler = av.warn_n_aus_text(v.warn_n_text())[1]
@@ -2692,6 +2945,7 @@ class AuswertenReiter(QWidget):
             faktor=faktor,
             warn_n=warn_n,
             paare=av.paarliste(len(gewaehlt), v.auch_bc()),
+            ks=ks_schluessel(self._ks_fuer_ansicht(6)),
         )
         ansicht = av.baue_ansicht(
             zustand=self._vergleich_zustand,
@@ -2706,6 +2960,7 @@ class AuswertenReiter(QWidget):
             veraltet=veraltet,
         )
         v.zeige_ansicht(ansicht)
+        v.setze_ks_hinweis(self._ks_vergleich_hinweis())
         ergebnis = (
             self._vergleich_ergebnis
             if self._vergleich_zustand is av.VergleichZustand.FERTIG
@@ -2718,6 +2973,7 @@ class AuswertenReiter(QWidget):
         """„Berechnen“: Eingabe prüfen, Auftrag im Hintergrundprozess starten."""
         if self._vergleich_auftrag is not None:
             return
+        self._ks_aktualisieren()
         gewaehlt, faktor, warn_n = self._vergleich_eingabe()
         paar = self._paar()
         if len(gewaehlt) < 2 or paar is None or faktor is None or warn_n is None:
@@ -2732,6 +2988,7 @@ class AuswertenReiter(QWidget):
                 faktor,
                 warn_n,
                 av.paarliste(len(gewaehlt), self.vergleich.auch_bc()),
+                self._ks_fuer_ansicht(6),  # lokales KS (R-070): gleiches R für alle Messungen
             )
         )
 
@@ -2860,6 +3117,7 @@ class AuswertenReiter(QWidget):
         alle anderen Ausnahmen im Fehlerband (nichts wird verschluckt); die Darstellung ist dann
         leer.
         """
+        self._ks_aktualisieren()
         if self._ansicht == 6:  # Ansicht 6 hat keine Plotfläche (eigene Seite)
             self._vergleich_aktualisieren()
             return
@@ -2872,15 +3130,23 @@ class AuswertenReiter(QWidget):
             4: self._zeichne_ansicht_4,
             5: self._zeichne_ansicht_5,
         }[self._ansicht]
+        self._ks_daten_hinweise = ()
         try:
             self._ansichtstext = None
-            zeichner()
+            if self._ks.blockiert and ks_sichtbar(self._ansicht):
+                self._ks_blockiert_anzeige()  # kein stiller Rückfall auf das Ursprungs-KS (UI-9)
+            else:
+                zeichner()
             self._zeige_cursor()
         except (DarstellungsFehler, AchsenFehler) as fehler:
             self._setze_meldung(f"{t.symbol('fehler')} {fehler}")
-            self._fremden_inhalt_ersetzen(str(fehler))
+            if self._ks_im_bild():
+                self._ks_blockiert_anzeige(str(fehler))  # nie ein altes Bild unter KS-Beschriftung
+            else:
+                self._fremden_inhalt_ersetzen(str(fehler))
         except Exception as fehler:  # unerwartet: sichtbar melden, Darstellung leeren
             self._zeichenfehler(str(fehler))
+        self._ks_band_aktualisieren()
         self._zeige_ae_seite()
 
     def _zeichne_plot(
@@ -2932,12 +3198,14 @@ class AuswertenReiter(QWidget):
         assert self._geladen is not None and self._cache is not None
         daten = self._geladen.messdaten
         a = self._auswahl
+        ks = self._ks_fuer_ansicht(1)
         spektrum = spektrum_daten(
             daten,
             self._cache,
             punkt=a.punkt,
             komponenten=a.komponenten,
             groesse=a.groesse,
+            ks=ks,
         )
         name = dateiname_von(daten.herkunft.pfad) if daten.herkunft is not None else ""
         f_min, f_max = float(daten.frequenz_hz[0]), float(daten.frequenz_hz[-1])
@@ -2955,8 +3223,8 @@ class AuswertenReiter(QWidget):
             plotkopf_text(
                 name,
                 spektrum.auswahl_text,
-                [k.schluessel for k in spektrum.kurven],
-                spektrum.bezeichnung,
+                [komponente_text(k.schluessel, lokal=ks is not None) for k in spektrum.kurven],
+                spektrum.bezeichnung + (f", {ks.text}" if ks is not None else ""),
             )
         )
         self.lbl_hinweise.setText("\n".join(spektrum.hinweise))
@@ -2986,31 +3254,38 @@ class AuswertenReiter(QWidget):
             self.auswahl_frf.setze_hinweise("")
             return
         sel = self.auswahl_frf
-        daten = frf_daten(self._cache, *paar, punkt=self._auswahl.punkt)
+        ks = self._ks_fuer_ansicht(2)
+        daten = frf_daten(self._cache, *paar, punkt=self._auswahl.punkt, ks=ks)
+        self._ks_daten_hinweise = daten.hinweise
+        # Im lokalen KS gibt es nur H1 (H2 und γ² sind nicht transformierbar, „–“ in AD)
         opt = FrfOptionen(
-            h1=sel.chk_h1.isChecked(),
-            h2=sel.chk_h2.isChecked(),
+            h1=sel.chk_h1.isChecked() or ks is not None,
+            h2=sel.chk_h2.isChecked() and ks is None,
             phase=sel.chk_phase.isChecked(),
             skala=self.plot.achsen_zustand.skala(2, "betrag"),
             kennzeichen_phase=kennzeichen_text("phase", self._annahmen()),
         )
         kurven = [n for n, an in (("H1", opt.h1), ("H2", opt.h2)) if an]
+        kanal = kanalpaar_text(lokale_komponente(paar[0]) if ks is not None else paar[0], paar[1])
         zeichnung = self._zeichne_plot(
             2,
             Ansicht.FRF,
             daten,
             opt,
-            self._beschreibung(2, daten.auswahl_text, [kanalpaar_text(*paar), *kurven]),
+            self._beschreibung(2, daten.auswahl_text, [kanal, *kurven]),
         )
         self.lbl_plotkopf.setText(
             plotkopf_text(
                 self._dateiname(),
                 daten.auswahl_text,
-                [kanalpaar_text(*paar), *kurven],
-                "H1/H2 und Kohärenz",
+                [kanal, *kurven],
+                "H1 und Kohärenz im lokalen KS" if ks is not None else "H1/H2 und Kohärenz",
             )
         )
-        sel.setze_hinweise("\n".join(zeichnung.hinweise))
+        hinweise = list(zeichnung.hinweise)
+        if ks is not None and not sel.chk_h1.isChecked():
+            hinweise.append(TEXT_H1_ERZWUNGEN)  # H1 erzwungen, obwohl das Kästchen aus ist
+        sel.setze_hinweise("\n".join(hinweise))
 
     def _ansicht_3_tabellen(self, paar: tuple[str, str] | None) -> tuple[object, ...]:
         """Füllt Spitzen- und Bändertabelle (nur wenn sich Datei oder Kanalpaar geändert haben)."""
@@ -3203,13 +3478,16 @@ class AuswertenReiter(QWidget):
             self._zeichne_animation(sel, daten)
             return
         self._zeige_darstellungsseite()
+        ks = self._ks_fuer_ansicht(4)
         sd = schwingform_daten(
             daten,
             self._cache,
             sel.frequenz_hz(),
             komponente=sel.komponente(),
             referenz=self._phase_referenz(),
+            ks=ks,
         )
+        komp_text = komponente_text(sd.komponente, lokal=ks is not None)
         darstellung = sel.darstellung()
         spitze = spitze_der_linie(self._spitzen_der_paar(), sd.linie)  # type: ignore[arg-type]
         bezug_auto = standard_bezug(sd)
@@ -3229,13 +3507,13 @@ class AuswertenReiter(QWidget):
             spitzen_kennzeichen=spitze.kennzeichen if spitze is not None else (),
         )
         beschreibung = self._beschreibung(
-            4, f"Linie {frequenz_text(sd.f_hz, 3)}", [sd.komponente, darstellung]
+            4, f"Linie {frequenz_text(sd.f_hz, 3)}", [komp_text, darstellung]
         )
         zeichnung = self._zeichne_plot(4, Ansicht.SCHWINGFORM, sd, opt, beschreibung)
         kopf = plotkopf_text(
             self._dateiname(),
             f"Linie {frequenz_text(sd.f_hz, 3)}",
-            [sd.komponente],
+            [komp_text],
             {
                 "betrag": "Betrag",
                 "phase_ref": f"Phase gegen {sd.referenz or 'Referenz'}",
@@ -3247,7 +3525,9 @@ class AuswertenReiter(QWidget):
         if opt.kennzeichen_phase is not None:  # Phase gegen Referenz solange M8 offen ist (UI-10)
             kopf += f" · {t.symbol('warnung')} Phase unbestätigt"
         self.lbl_plotkopf.setText(kopf)
-        hinweise = "\n".join(zeichnung.hinweise)
+        hinweise = "\n".join(
+            [*([TEXT_ORTE_URSPRUNG] if ks is not None else []), *zeichnung.hinweise]
+        )
         sel.setze_hinweise(hinweise)
         self._a4_letzt = (sd, opt, beschreibung, kopf, hinweise)
 
@@ -3308,8 +3588,11 @@ class AuswertenReiter(QWidget):
         ah.setze_tempo(a.uhr.tempo_hz)
 
     def _annahmen_stufe2(self) -> AnnahmenStufe2:
-        """Annahmen der Stufe 2 (M12 …); bis zur Bestätigung die Voreinstellungen."""
-        return AnnahmenStufe2()
+        """Annahmen der Stufe 2 (M12 …); bis zur Bestätigung die Voreinstellungen.
+
+        Genau **eine** Instanz je Reiter: sie geht an ``ks_am_punkt`` und an alle Darstellungen.
+        """
+        return self._annahmen2
 
     def _an_zuruecksetzen(self) -> None:
         """Setzt die Animation zurück (neue Datei, andere Messung, Fehler): Standbild, leer."""
@@ -3388,6 +3671,7 @@ class AuswertenReiter(QWidget):
         bezug = sel.bezug() if bezug_modus == "relativ" else None
         groesse = sel.groesse_animation()
         referenz = self._phase_referenz()
+        ks = self._ks_fuer_ansicht(4)
         schluessel = (
             self._cache,
             sel.frequenz_hz(),
@@ -3396,6 +3680,7 @@ class AuswertenReiter(QWidget):
             bezug_modus,
             bezug,
             referenz,
+            ks,
         )
         if self._an_daten is None or self._an_schluessel != schluessel:
             try:
@@ -3409,6 +3694,7 @@ class AuswertenReiter(QWidget):
                     bezug=bezug,
                     referenz=referenz,
                     annahmen2=self._annahmen_stufe2(),
+                    ks=ks,
                 )
             except DarstellungsFehler as fehler:
                 self._an_fehler(str(fehler))

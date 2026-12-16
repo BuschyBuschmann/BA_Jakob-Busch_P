@@ -49,6 +49,7 @@ from .formate import (
     achsentitel,
     dezimalkomma_formatter,
     frequenz_text,
+    lokale_komponente,
     tick_text,
     zahl_kurz_text,
     zahl_signifikant_text,
@@ -413,13 +414,18 @@ def _winkel_text(theta_rad: float, stil: Plotstil) -> str:
     return zahl_text(grad + 0.0, 1, dezimalkomma=stil.dezimalkomma) + "°"
 
 
+def _komponentenname(daten: AnimationsDaten, komponente: str) -> str:
+    """Name der Komponente ``"X"``, ``"Y"``, ``"Z"`` (oder ``"3D"``): im lokalen KS x', y', z'."""
+    return komponente if daten.lokal is None else lokale_komponente(komponente)
+
+
 def _bezug_komponente_text(daten: AnimationsDaten) -> str | None:
     """Bezugskomponente (X, Y, Z): bei 3D die Pivot-Komponente, sonst die gewählte."""
     if daten.komponente != "3D":
-        return daten.komponente
+        return _komponentenname(daten, daten.komponente)
     if daten.bezug_komponente is None:
         return None
-    return _BUCHSTABEN[daten.bezug_komponente]
+    return _komponentenname(daten, _BUCHSTABEN[daten.bezug_komponente])
 
 
 def _bezug_text(daten: AnimationsDaten) -> str:
@@ -433,7 +439,7 @@ def _bezug_text(daten: AnimationsDaten) -> str:
     if daten.bezug_modus == "relativ" and daten.bezug_index is not None:
         text = f"Bezug: relativ zu Punkt {int(daten.label[daten.bezug_index])}"
         if daten.komponente == "3D" and daten.bezug_komponente is not None:
-            text += f", Komponente {_BUCHSTABEN[daten.bezug_komponente]}"
+            text += f", Komponente {_komponentenname(daten, _BUCHSTABEN[daten.bezug_komponente])}"
         return f"{text} (Referenz {referenz})"
     return f"Bezug: absolut zu {referenz}"
 
@@ -526,7 +532,7 @@ def pflichttexte(
     return (
         text_a,
         text_b,
-        f"f = {f_text} · {groesse} {daten.komponente} ({quelle})",
+        f"f = {f_text} · {groesse} {_komponentenname(daten, daten.komponente)} ({quelle})",
         f"θ = {_winkel_text(theta_rad, stil)} · {_bezug_text(daten)}\n{nullpunkt_satz(daten)}",
     )
 
@@ -577,7 +583,7 @@ def _skala_anpassen(
     cb.update_normal(punkte)
     if opt.farbe == "auslenkung":
         groesse = "Auslenkung" if daten.groesse == "auslenkung" else "Schnelle"
-        titel = achsentitel(f"{groesse} {_BUCHSTABEN[komp]}", einheit)
+        titel = achsentitel(f"{groesse} {_komponentenname(daten, _BUCHSTABEN[komp])}", einheit)
     else:
         if z.hilfsobjekte["kompakt"]:
             lang = "Betrag"
@@ -609,7 +615,7 @@ def _z_laenge_pt(ax: Any) -> float:
     return min(laengen)
 
 
-def _z_achse(ax: Any, sichtbar: bool, stil: Plotstil) -> None:
+def _z_achse(ax: Any, sichtbar: bool, stil: Plotstil, name: str = "z") -> None:
     """Beschriftung der z-Achse ein- oder ausblenden und die Tick-Zahl begrenzen.
 
     In der Aufsicht (Elevation nahe ±90°) fällt die z-Achse in einen Punkt; ihre Ticks lägen
@@ -632,7 +638,7 @@ def _z_achse(ax: Any, sichtbar: bool, stil: Plotstil) -> None:
     if sichtbar:
         ax.zaxis.set_major_locator(ticks)
         ax.zaxis.set_major_formatter(dezimalkomma_formatter(dezimalkomma=stil.dezimalkomma))
-        ax.set_zlabel(achsentitel("z", "m"), fontsize=stil.schrift_pt)
+        ax.set_zlabel(achsentitel(name, "m"), fontsize=stil.schrift_pt)
     else:
         ax.zaxis.set_major_formatter(NullFormatter())
         ax.set_zlabel("")
@@ -950,7 +956,12 @@ def _dynamisch(
     else:
         zoom_noetig = False  # nichts gemessen: die Label-Dichte bleibt, bis gemessen wird
     if vorher is None or opt.blick != vorher.blick or grenzen is not None:
-        _z_achse(ax, abs(opt.blick.elev_grad) < _ELEV_AUFSICHT_GRAD, stil)
+        _z_achse(
+            ax,
+            abs(opt.blick.elev_grad) < _ELEV_AUFSICHT_GRAD,
+            stil,
+            z.hilfsobjekte.get("z_name", "z"),
+        )
     z.hilfsobjekte["pflichttext"].set_text(spaltentext)
     z.hilfsobjekte["pflichtangaben"] = texte
     z.hinweise = (hinweis,) if hinweis else ()
@@ -1160,7 +1171,7 @@ def _passe_zoom_an(
 
     def passt(zoom: float) -> bool:
         ax.set_box_aspect(aspekt, zoom=zoom)
-        _z_achse(ax, abs(ax.elev) < _ELEV_AUFSICHT_GRAD, stil)
+        _z_achse(ax, abs(ax.elev) < _ELEV_AUFSICHT_GRAD, stil, z.hilfsobjekte.get("z_name", "z"))
         _zeichne_ohne_punkte(z)
         box = ax.get_tightbbox(renderer)
         return bool(
@@ -1313,12 +1324,14 @@ def _zeichne_animation(
     for achse in (ax.xaxis, ax.yaxis, ax.zaxis):
         achse.set_major_formatter(dezimalkomma_formatter(dezimalkomma=stil.dezimalkomma))
         achse.label.set_color(stil.achse)
-    ax.set_xlabel(achsentitel("x", "m"), fontsize=stil.schrift_pt)
-    ax.set_ylabel(achsentitel("y", "m"), fontsize=stil.schrift_pt)
-    ax.set_zlabel(achsentitel("z", "m"), fontsize=stil.schrift_pt)
+    achs_namen = ("x", "y", "z") if daten.lokal is None else ("x'", "y'", "z'")
+    ax.set_xlabel(achsentitel(achs_namen[0], "m"), fontsize=stil.schrift_pt)
+    ax.set_ylabel(achsentitel(achs_namen[1], "m"), fontsize=stil.schrift_pt)
+    ax.set_zlabel(achsentitel(achs_namen[2], "m"), fontsize=stil.schrift_pt)
     ax.tick_params(colors=stil.achse, labelsize=stil.schrift_pt)
 
     z = Zeichnung(figure=fig, achsen=(ax,))
+    z.hilfsobjekte["z_name"] = achs_namen[2]
     z.hilfsobjekte["stil"] = stil
     z.hilfsobjekte["stil_eingabe"] = stil_eingabe
     z.hilfsobjekte["zeichen_rc"] = stil_eingabe.text_rc()  # für Stempel und Speichern
@@ -1422,7 +1435,7 @@ def _zeichne_animation(
     ax.set_box_aspect(
         z.hilfsobjekte["box_aspekt"], zoom=opt.blick.zoom * z.hilfsobjekte["grund_zoom"]
     )
-    _z_achse(ax, abs(opt.blick.elev_grad) < _ELEV_AUFSICHT_GRAD, stil)
+    _z_achse(ax, abs(opt.blick.elev_grad) < _ELEV_AUFSICHT_GRAD, stil, achs_namen[2])
     z.hilfsobjekte["legende_zeichen"] = _legende_zeichen(spalte_pt, stil)
     _punktlabels_anwenden(z, daten, stil)
     z.hilfsobjekte["label_schluessel"] = (

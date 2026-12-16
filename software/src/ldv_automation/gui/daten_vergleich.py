@@ -25,9 +25,11 @@ from ldv_automation.gui.daten_auswerten import KENNZEICHEN_TEXT, TabellenZeile
 
 __all__ = [
     "MAC_HINWEIS_PUNKTE",
+    "TEXT_KOPF_AMPLITUDE_LOKAL",
     "TEXT_MAC_NICHT_BERECHENBAR",
     "TEXT_MODE_NICHT_GEFUNDEN",
     "VERGLEICH_KENNZEICHEN_TEXT",
+    "kennwert_kopf_tooltips",
     "kennwert_spalten",
     "kennwert_zeilen",
     "mac_kennzeichen_text",
@@ -58,6 +60,10 @@ _JE_MESSUNG = (
     "n",
     "Kennzeichen",
 )
+_JE_MESSUNG_KS = ("Amplitude lokal", "n lokal")
+"""Zusatzspalten je Messung mit lokalem KS (R-070, K3): Amplitude je x', y', z' und Punktzahl."""
+TEXT_KOPF_AMPLITUDE_LOKAL = "Amplitude in x' / y' / z'; die Spalte sortiert nach z'"
+"""Tooltip des Kopfes „Amplitude lokal“: die Sortierung läuft nach z'."""
 
 
 def mac_kennzeichen_text(kennzeichen: Sequence[str]) -> str:
@@ -65,9 +71,23 @@ def mac_kennzeichen_text(kennzeichen: Sequence[str]) -> str:
     return ", ".join(VERGLEICH_KENNZEICHEN_TEXT.get(k, k) for k in kennzeichen)
 
 
-def kennwert_spalten(namen: Sequence[str]) -> tuple[str, ...]:
-    """Spaltenköpfe: ``Nr`` und je Messung die Gruppe „Name: Kennwert“."""
-    return ("Nr", *(f"{n}: {s}" for n in namen for s in _JE_MESSUNG))
+def kennwert_spalten(namen: Sequence[str], *, mit_ks: bool = False) -> tuple[str, ...]:
+    """Spaltenköpfe: ``Nr`` und je Messung die Gruppe „Name: Kennwert“.
+
+    Mit ``mit_ks`` (Ergebnis mit lokalem KS) folgen je Messung „Amplitude lokal“ und „n lokal“.
+    """
+    gruppe = (*_JE_MESSUNG, *(_JE_MESSUNG_KS if mit_ks else ()))
+    return ("Nr", *(f"{n}: {s}" for n in namen for s in gruppe))
+
+
+def kennwert_kopf_tooltips(namen: Sequence[str], *, mit_ks: bool = False) -> tuple[str, ...]:
+    """Tooltips der Spaltenköpfe, gleiche Reihenfolge wie :func:`kennwert_spalten`.
+
+    Nur „Amplitude lokal“ hat einen: die Spalte sortiert nach z', nicht nach x' oder y'.
+    """
+    gruppe = (*_JE_MESSUNG, *(_JE_MESSUNG_KS if mit_ks else ()))
+    tipp = {"Amplitude lokal": TEXT_KOPF_AMPLITUDE_LOKAL}
+    return ("", *(tipp.get(s, "") for _n in namen for s in gruppe))
 
 
 def _hz(wert: float) -> str:
@@ -75,7 +95,35 @@ def _hz(wert: float) -> str:
     return zahl_text(wert, 3) if math.isfinite(wert) else NICHT_LESBAR
 
 
-def _fz(z: KennwertZelle | None) -> tuple[tuple[str, ...], tuple[float | str, ...]]:
+def _lokal_zellen(
+    z: KennwertZelle | None,
+) -> tuple[tuple[str, ...], tuple[float | str, ...]]:
+    """Zellen „Amplitude lokal“ (x' / y' / z') und „n lokal“; ohne Wert „–“."""
+    if z is None or z.amplitude_lokal is None:
+        return (NICHT_LESBAR, NICHT_LESBAR), (float("nan"), float("nan"))
+    x, y, zz = z.amplitude_lokal
+    text = " / ".join(
+        f"{n} {zahl_kurz_text(w, 4) if math.isfinite(w) else NICHT_LESBAR}"
+        for n, w in (("x'", x), ("y'", y), ("z'", zz))
+    )
+    n_lokal = z.n_punkte_lokal
+    return (
+        (f"{text} {z.einheit}", str(n_lokal) if n_lokal is not None else NICHT_LESBAR),
+        (zz, float(n_lokal) if n_lokal is not None else float("nan")),
+    )
+
+
+def _fz(
+    z: KennwertZelle | None, *, mit_ks: bool = False
+) -> tuple[tuple[str, ...], tuple[float | str, ...]]:
+    zellen, sort = _fz_ohne_ks(z)
+    if not mit_ks:
+        return zellen, sort
+    lokal_zellen, lokal_sort = _lokal_zellen(z)
+    return (*zellen, *lokal_zellen), (*sort, *lokal_sort)
+
+
+def _fz_ohne_ks(z: KennwertZelle | None) -> tuple[tuple[str, ...], tuple[float | str, ...]]:
     if z is None:
         return (NICHT_LESBAR,) * len(_JE_MESSUNG), (
             float("nan"),
@@ -102,19 +150,20 @@ def _fz(z: KennwertZelle | None) -> tuple[tuple[str, ...], tuple[float | str, ..
     return zellen, sort
 
 
-def kennwert_zeilen(tabelle: Kennwerttabelle) -> tuple[TabellenZeile, ...]:
-    """Zeilen der Kennwerttabelle (Schlüssel = Zeilennummer)."""
+def kennwert_zeilen(tabelle: Kennwerttabelle, *, mit_ks: bool = False) -> tuple[TabellenZeile, ...]:
+    """Zeilen der Kennwerttabelle (Schlüssel = Zeilennummer); ``mit_ks`` ergänzt lokale Spalten."""
+    breite = len(_JE_MESSUNG) + (len(_JE_MESSUNG_KS) if mit_ks else 0)
     aus: list[TabellenZeile] = []
     for z in tabelle.zeilen:
         zellen: list[str] = [str(z.nummer)]
         sort: list[float | str] = [float(z.nummer)]
         for c in z.zellen:
-            a, b = _fz(c)
+            a, b = _fz(c, mit_ks=mit_ks)
             zellen.extend(a)
             sort.extend(b)
         tips: list[str] = [""]
         for c in z.zellen:
-            tips.extend([TEXT_MODE_NICHT_GEFUNDEN if c is None else ""] * len(_JE_MESSUNG))
+            tips.extend([TEXT_MODE_NICHT_GEFUNDEN if c is None else ""] * breite)
         aus.append(
             TabellenZeile(
                 zellen=tuple(zellen),

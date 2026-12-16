@@ -53,6 +53,7 @@ from ldv_automation.gui.anzeige_vergleich import (
 from ldv_automation.gui.daten_auswerten import TabellenZeile
 from ldv_automation.gui.daten_vergleich import (
     MAC_HINWEIS_PUNKTE,
+    kennwert_kopf_tooltips,
     kennwert_spalten,
     kennwert_zeilen,
     mac_kennzeichen_text,
@@ -381,6 +382,13 @@ class VergleichSeite(QWidget):
         f.addWidget(self.lbl_fortschritt, 1)
         v.addWidget(fortschritt)
 
+        self.lbl_ks_hinweis = QLabel()
+        self.lbl_ks_hinweis.setObjectName("lbl_vergleich_ks")
+        self.lbl_ks_hinweis.setAccessibleName("Hinweis zum lokalen KS im Vergleich")
+        self.lbl_ks_hinweis.setWordWrap(True)
+        self.lbl_ks_hinweis.setVisible(False)
+        v.addWidget(self.lbl_ks_hinweis)
+
         self.lbl_veraltet = QLabel(f"{t.symbol('geaendert')} {TEXT_VERALTET}")
         self.lbl_veraltet.setObjectName("lbl_vergleich_veraltet")
         self.lbl_veraltet.setProperty("art", "gedaempft")
@@ -550,6 +558,12 @@ class VergleichSeite(QWidget):
         self.band.zeige(ansicht.hinweis)
         self.lbl_veraltet.setVisible(ansicht.veraltet)
 
+    def setze_ks_hinweis(self, text: str) -> None:
+        """Zeigt, warum die KS-Spalten fehlen, obwohl das lokale KS an ist (leer = kein Hinweis)."""
+        self.lbl_ks_hinweis.setText(f"{t.symbol('warnung')} {text}" if text else "")
+        self.lbl_ks_hinweis.setToolTip(text)
+        self.lbl_ks_hinweis.setVisible(bool(text))
+
     def setze_df_hz(self, text: str) -> None:
         """Zeigt „= {x} Hz“ neben dem Faktor (leer ohne gültiges Ergebnis)."""
         self.lbl_df_hz.setText(text)
@@ -576,8 +590,14 @@ class VergleichSeite(QWidget):
         self._ergebnis = ergebnis
         self._ergebnis_gezeigt = ergebnis
         tabelle = ergebnis.tabelle
-        self.tabelle_kennwerte.setze_spalten(kennwert_spalten(tabelle.namen))
-        self.tabelle_kennwerte.setze(kennwert_zeilen(tabelle), "Keine Moden gefunden.")
+        mit_ks = ergebnis.ks is not None  # Spalten „Amplitude lokal“, „n lokal“ (R-070)
+        self.tabelle_kennwerte.setze_spalten(
+            kennwert_spalten(tabelle.namen, mit_ks=mit_ks),
+            kennwert_kopf_tooltips(tabelle.namen, mit_ks=mit_ks),
+        )
+        self.tabelle_kennwerte.setze(
+            kennwert_zeilen(tabelle, mit_ks=mit_ks), "Keine Moden gefunden."
+        )
         self._paare_im_combo = ergebnis.paare
         self.combo_paar.blockSignals(True)
         self.combo_paar.clear()

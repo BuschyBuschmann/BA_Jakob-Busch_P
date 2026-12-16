@@ -20,6 +20,7 @@ __all__ = [
     "frequenz_text",
     "grad",
     "kennzeichen_unbestaetigt",
+    "lokale_komponente",
     "tick_text",
     "winkel_text",
     "zahl_kurz_text",
@@ -197,6 +198,15 @@ def frequenz_text(f_hz: float, stellen: int = 3, *, dezimalkomma: bool = True) -
     """
     text = zahl_text(round(f_hz, stellen) + 0.0, stellen, dezimalkomma=dezimalkomma)
     return f"{text} Hz"
+
+
+def lokale_komponente(name: str) -> str:
+    """Name einer Komponente im lokalen KS (R-070): ``"X"`` oder ``"Vib X"`` → ``"x'"``.
+
+    Andere Namen (z. B. ``"3D"``, ``"Ref1"``) bleiben unverändert.
+    """
+    kurz = name.removeprefix("Vib ")
+    return f"{kurz.lower()}'" if kurz in ("X", "Y", "Z") else name
 
 
 def achsentitel(groesse: str, einheit: str) -> str:

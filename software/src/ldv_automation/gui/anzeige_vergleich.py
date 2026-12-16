@@ -160,10 +160,12 @@ def ist_veraltet(
     faktor: float | None,
     warn_n: int | None,
     paare: Sequence[tuple[int, int]],
+    ks: tuple[int | None, bool] | None = None,
 ) -> bool:
     """Prüft, ob die aktuelle Eingabe vom Stempel des Ergebnisses abweicht.
 
-    Ungültige Eingaben (``None``) gelten als abweichend.
+    Ungültige Eingaben (``None``) gelten als abweichend. ``ks`` ist der Schlüssel des lokalen KS
+    (:func:`~ldv_automation.auswertung.lokal_ks.ks_schluessel`, ``None`` = ohne KS).
     """
     if ergebnis is None:
         return False
@@ -173,6 +175,7 @@ def ist_veraltet(
         or paar != ergebnis.paar
         or warn_n != ergebnis.warn_n
         or tuple(paare) != ergebnis.paare
+        or ks != ergebnis.ks
     ):
         return True
     return faktor is None or not math.isclose(

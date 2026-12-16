@@ -158,7 +158,7 @@ def test_spektrum_ks_punkt_und_mittel(md: Messdaten, ks: LokalesKs) -> None:
     s0 = spektrum_daten(md, PaarCache(md), punkt=2)
     assert np.allclose(s.kurven[3].y, s0.kurven[3].y, rtol=TOL_REL, atol=0.0)
     assert set(ks.hinweise) <= set(s.hinweise)
-    assert s.bezeichnung.endswith(ks.text)
+    assert ks.text not in s.bezeichnung  # Legendentitel kurz: KS steht im Stempel (Kleinkram 5a)
     # Mittel: Betragsmittel nach der Transformation neu gebildet (nicht R·Mittel)
     m = spektrum_daten(md, cache, punkt=None, komponenten=("X", "Y", "Z"), ks=ks)
     for c in range(3):

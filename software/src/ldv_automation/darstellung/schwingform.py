@@ -49,7 +49,14 @@ from .auswahl import (
     kanal_der_komponente,
     standard_bezug,
 )
-from .formate import achsentitel, dezimalkomma_formatter, frequenz_text, grad, zahl_text
+from .formate import (
+    achsentitel,
+    dezimalkomma_formatter,
+    frequenz_text,
+    grad,
+    lokale_komponente,
+    zahl_text,
+)
 from .stil import Plotstil
 from .zeichnung import (
     Zeichnung,
@@ -707,7 +714,12 @@ def zeichne_schwingform(
                 phase = np.angle(daten.amplitude)
                 titel = f"Phase gegen {daten.referenz} [°]"
                 ziel = daten.referenz or "der Referenz"
-                hinweis = f"φ > 0: {kanal_der_komponente(daten.komponente)} eilt {ziel} voraus"
+                kanal = (
+                    kanal_der_komponente(daten.komponente)
+                    if daten.lokal is None
+                    else lokale_komponente(daten.komponente)
+                )
+                hinweis = f"φ > 0: {kanal} eilt {ziel} voraus"
                 if opt.kennzeichen_phase is not None:
                     kopf_texte.append(opt.kennzeichen_phase)
         else:
@@ -925,7 +937,10 @@ def zeichne_schwingform(
             assert phase is not None
             z.hilfsobjekte["winkel_grad"] = grad(phase)
         else:
+            komponente = (
+                daten.komponente if daten.lokal is None else lokale_komponente(daten.komponente)
+            )
             z.hilfsobjekte["farbleiste"] = _farbleiste(
-                fig, cax, punkte, achsentitel(f"Betrag {daten.komponente}", daten.einheit), stil
+                fig, cax, punkte, achsentitel(f"Betrag {komponente}", daten.einheit), stil
             )
     return z

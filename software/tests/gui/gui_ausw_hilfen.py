@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -80,6 +81,28 @@ def synth_geladen(
         referenzen=referenzen_aus(daten),
     )
     return Geladen(messdaten=daten, einstellungen=einstellungen)
+
+
+def synth_geladen_ks(*, elemente: bool = True, **synth: Any) -> Geladen:
+    """Wie :func:`synth_geladen`, aber mit geneigter Fläche und Elementen (lokales KS, R-070).
+
+    Die vier Punkte liegen auf einer um die x-Achse geneigten Platte (z = 0,5·y, ``n`` =
+    (0, -0,447, 0,894)); zwei Dreiecke ``(0, 1, 2)`` und ``(1, 3, 2)`` (Indexbasis 0, M14).
+    Daraus folgt x' = x, y' = (0, 0,894, 0,447), z' = n.
+    """
+    g = synth_geladen(**synth)
+    koordinaten = np.array(
+        [[0.0, 0.0, 0.0], [0.3, 0.0, 0.0], [0.0, 0.1, 0.05], [0.3, 0.1, 0.05]], dtype=np.float64
+    )
+    punkte = Punkte(
+        index=g.messdaten.punkte.index, label=g.messdaten.punkte.label, koordinaten_m=koordinaten
+    )
+    daten = replace(g.messdaten, punkte=punkte)
+    return Geladen(
+        messdaten=daten,
+        einstellungen=g.einstellungen,
+        elemente=((0, 1, 2), (1, 3, 2)) if elemente else (),
+    )
 
 
 def synth_pruefung() -> PruefErgebnis:
@@ -220,5 +243,6 @@ __all__ = [
     "PruefErgebnis",
     "SteuerbarerAusfuehrer",
     "synth_geladen",
+    "synth_geladen_ks",
     "synth_pruefung",
 ]

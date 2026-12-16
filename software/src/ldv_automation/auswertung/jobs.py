@@ -47,7 +47,7 @@ from .kennwerte import (
     erstelle_kennwerttabelle,
 )
 from .laden import Geladen, LadeFehler, lade_svd
-from .lokal_ks import LokalesKs
+from .lokal_ks import LokalesKs, ks_schluessel
 from .plausibilitaet import Antriebsart, Pruefergebnis
 from .vergleich import MAC_WARN_N
 
@@ -235,6 +235,9 @@ class VergleichErgebnis:
         Schwelle für ``wenige_punkte`` (Punkte).
     paare : tuple of tuple of int
         Messungspaare ``(X, Y)`` als Positionen, wie gerechnet.
+    ks : tuple or None
+        Schlüssel des lokalen KS der Rechnung (:func:`~.lokal_ks.ks_schluessel`: Punktindex,
+        umgekehrt); ``None`` = ohne lokales KS (R-070).
     """
 
     tabelle: Kennwerttabelle
@@ -245,6 +248,7 @@ class VergleichErgebnis:
     df_tol_faktor: float
     warn_n: int
     paare: tuple[tuple[int, int], ...]
+    ks: tuple[int | None, bool] | None = None
 
 
 def _pruefe_vergleich(
@@ -360,4 +364,5 @@ def vergleich_job(
         df_tol_faktor=float(df_tol_faktor),
         warn_n=warn_n,
         paare=aufgeloest,
+        ks=ks_schluessel(ks),
     )

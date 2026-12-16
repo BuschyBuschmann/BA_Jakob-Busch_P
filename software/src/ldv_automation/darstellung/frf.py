@@ -26,7 +26,7 @@ from .achsen import (
     wende_y_an,
 )
 from .auswahl import FrfDaten
-from .formate import achsentitel, grad
+from .formate import achsentitel, grad, lokale_komponente
 from .stil import Plotstil
 from .zeichnung import (
     Skala,
@@ -39,6 +39,7 @@ from .zeichnung import (
 
 __all__ = [
     "HINWEIS_PHASE_VORZEICHEN",
+    "PLATZHALTER_KS_KOHAERENZ",
     "PLATZHALTER_PHASE_MITTEL",
     "FrfOptionen",
     "zeichne_frf",
@@ -49,6 +50,9 @@ HINWEIS_PHASE_VORZEICHEN = "positiv = {antwort} eilt {referenz} voraus"
 
 PLATZHALTER_PHASE_MITTEL = "Phase: für das Mittel nicht definiert (Betragsmittel hat keine Phase)"
 """Text im Phasen-Teilbild bei „Mittel“ (Nutzerentscheidung F-4b, RF-UI-F4b)."""
+
+PLATZHALTER_KS_KOHAERENZ = "–  (Kohärenz im lokalen KS nicht definiert)"
+"""Platzhalter im Kohärenzteil von Ansicht 2 bei lokalem KS (R-070)."""
 
 HOEHEN_MIT_PHASE = (45, 30, 25)
 HOEHEN_OHNE_PHASE = (65, 35)
@@ -187,7 +191,10 @@ def zeichne_frf(fig: Figure, daten: FrfDaten, opt: FrfOptionen, stil: Plotstil) 
                 )
                 z.linien["phase"] = linie
                 vorzeichen = HINWEIS_PHASE_VORZEICHEN.format(
-                    antwort=daten.antwort, referenz=daten.referenz
+                    antwort=daten.antwort
+                    if daten.lokal is None
+                    else lokale_komponente(daten.antwort),
+                    referenz=daten.referenz,
                 )
                 z.texte.append(
                     ax_phase.text(
@@ -214,6 +221,8 @@ def zeichne_frf(fig: Figure, daten: FrfDaten, opt: FrfOptionen, stil: Plotstil) 
             label="γ²",
         )
         z.linien["kohaerenz"] = linie
+        if daten.lokal is not None:  # γ² ist in der lokalen Komponente nicht definiert (FG-06 3.3)
+            z.texte.append(platzhalter_anbringen(ax_koh, stil, PLATZHALTER_KS_KOHAERENZ))
         if mittel:
             z.texte.append(
                 ax_koh.text(

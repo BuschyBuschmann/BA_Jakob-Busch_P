@@ -46,12 +46,17 @@ class ZeilenModell(QAbstractTableModel):
     def __init__(self, spalten: Sequence[str], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._spalten = tuple(spalten)
+        self._kopf_tipps: tuple[str, ...] = ()
         self._zeilen: tuple[TabellenZeile, ...] = ()
 
-    def setze_spalten(self, spalten: Sequence[str]) -> None:
-        """Ersetzt die Spaltenköpfe (und leert die Zeilen); für Tabellen mit wechselnden Spalten."""
+    def setze_spalten(self, spalten: Sequence[str], tooltips: Sequence[str] = ()) -> None:
+        """Ersetzt die Spaltenköpfe (und leert die Zeilen); für Tabellen mit wechselnden Spalten.
+
+        ``tooltips``: Tooltip je Spaltenkopf (gleiche Reihenfolge; leer = keiner).
+        """
         self.beginResetModel()
         self._spalten = tuple(spalten)
+        self._kopf_tipps = tuple(tooltips)
         self._zeilen = ()
         self.endResetModel()
 
@@ -79,6 +84,13 @@ class ZeilenModell(QAbstractTableModel):
         """Spaltenköpfe."""
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
             return self._spalten[section]
+        if (
+            orientation == Qt.Orientation.Horizontal
+            and role == Qt.ItemDataRole.ToolTipRole
+            and section < len(self._kopf_tipps)
+            and self._kopf_tipps[section]
+        ):
+            return self._kopf_tipps[section]
         return None
 
     def data(self, index: _Index, role: int = Qt.ItemDataRole.DisplayRole) -> object:
@@ -165,9 +177,9 @@ class TabellenBereich(QStackedWidget):
         if zeilen:
             self.tabelle.resizeColumnsToContents()
 
-    def setze_spalten(self, spalten: Sequence[str]) -> None:
-        """Ersetzt die Spaltenköpfe (Zeilen werden geleert; danach :meth:`setze`)."""
-        self.modell.setze_spalten(spalten)
+    def setze_spalten(self, spalten: Sequence[str], tooltips: Sequence[str] = ()) -> None:
+        """Ersetzt die Spaltenköpfe samt Tooltips (Zeilen werden geleert; danach :meth:`setze`)."""
+        self.modell.setze_spalten(spalten, tooltips)
 
     def zeilenzahl(self) -> int:
         """Anzahl der angezeigten Zeilen."""

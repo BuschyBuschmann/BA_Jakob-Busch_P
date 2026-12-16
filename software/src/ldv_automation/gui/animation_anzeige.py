@@ -40,7 +40,7 @@ from ldv_automation.darstellung.animation3d import (
     skaliere_einheit,
 )
 from ldv_automation.darstellung.animation_daten import TEXT_KEINE_PHASE, AnimationsDaten
-from ldv_automation.darstellung.formate import frequenz_text, zahl_text
+from ldv_automation.darstellung.formate import frequenz_text, lokale_komponente, zahl_text
 from ldv_automation.darstellung.stil import Plotstil
 from ldv_automation.gui.animation_steuerung import (
     beschreibung_animation,
@@ -48,6 +48,7 @@ from ldv_automation.gui.animation_steuerung import (
     skalierung_text,
 )
 from ldv_automation.gui.anzeige_auswerten import ABHAENGIG_VON
+from ldv_automation.gui.ks_zustand import stempel_zeile
 from ldv_automation.gui.tokens import symbol
 
 __all__ = [
@@ -327,6 +328,7 @@ def animations_kopf_text(
     komma = stil.dezimalkomma
     groesse = "Schnelle" if daten.groesse == "schnelle" else "Auslenkung"
     quelle = "H1" if daten.quelle == "h1" else "CPH"
+    komponente = daten.komponente if daten.lokal is None else lokale_komponente(daten.komponente)
     if daten.bezug_modus == "relativ" and daten.bezug_index is not None:
         bezug = f"Phase relativ zu Punkt {int(daten.label[daten.bezug_index])}"
     else:
@@ -334,7 +336,7 @@ def animations_kopf_text(
     teile = [
         dateiname,
         f"Linie {frequenz_text(daten.f_hz, 3, dezimalkomma=komma)}",
-        f"Animation {groesse} {daten.komponente} ({quelle})",
+        f"Animation {groesse} {komponente} ({quelle})",
         bezug,
     ]
     phase, koordinaten = kennzeichen_texte(daten, opt)
@@ -400,15 +402,19 @@ def animations_stempel_zusatz(
     ``opt`` trägt den Winkel und den Blick des gespeicherten Standbilds
     (:attr:`.AnimationsFlaeche.standbild_optionen`). Die Zeilen ergänzen die Kopfzeile des
     Stempels (Datei, Ansicht, Git-Hash) in :func:`~ldv_automation.darstellung.bild.baue_stempel`.
+    Mit lokalem KS folgt die Zeile „Lokales KS am Punkt …“ (:func:`.ks_zustand.stempel_zeile`).
     """
     komma = stil.dezimalkomma
     skalierung = skalierung_text(daten, effektive_ueberhoehung(daten, opt), stil)
     name = "Skalierung" if daten.groesse == "schnelle" else "Überhöhung"
-    return (
+    zeilen = (
         f"Animation · {phase_text(opt.theta_rad, stil)} · "
         f"f = {frequenz_text(daten.f_hz, 3, dezimalkomma=komma)} · {name} {skalierung}",
         _blick_text(opt.blick, stil),
     )
+    if daten.lokal is None:
+        return zeilen
+    return (*zeilen, stempel_zeile(daten.lokal))  # lokales KS (R-070): Punkt, Umkehr, M12
 
 
 def animations_unbestaetigt(daten: AnimationsDaten, opt: AnimationsOptionen) -> tuple[str, ...]:

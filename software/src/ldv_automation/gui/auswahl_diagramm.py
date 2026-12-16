@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QRadioButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -211,6 +212,11 @@ class AuswahlDiagramm(QWidget):
         self.btn_serie_entfernen.setObjectName("btn_serie_entfernen")
         self.btn_serie_aus_ansicht = QPushButton("Aus aktueller Ansicht übernehmen")
         self.btn_serie_aus_ansicht.setObjectName("btn_serie_aus_ansicht")
+        # Der Stapel nimmt die Breite der breitesten Seite; diese Taste (245 px) ließe die Spalte
+        # bei sichtbarer vertikaler Leiste (lokales KS, UI-17) seitlich abschneiden.
+        self.btn_serie_aus_ansicht.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed
+        )
         self.btn_serie_alle = QPushButton("Für alle Messungen")
         self.btn_serie_alle.setObjectName("btn_serie_alle")
         for taste in (

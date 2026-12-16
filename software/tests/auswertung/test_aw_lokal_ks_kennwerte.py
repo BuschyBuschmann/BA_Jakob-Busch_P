@@ -163,7 +163,7 @@ def test_kennwerte_ks_messung_ohne_das_paar_laesst_die_spalte_leer(
 def test_kennwerte_ks_ohne_betragsmittel_wirft_valueerror(
     md: Messdaten, ks: LokalesKs, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    echt = kennwertmodul.punktmittel_betrag
+    echt = punktmittel_betrag
 
     def ohne_mittel(*a: object, **k: object) -> object:
         return dataclasses.replace(echt(*a, **k), mittel_betrag=None)  # type: ignore[arg-type]

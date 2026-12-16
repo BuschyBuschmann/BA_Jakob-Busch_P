@@ -602,6 +602,14 @@ def test_ui_33_laufzeit_animation_laedt_weder_qt_noch_pyplot(untermodul: str) ->
     assert geladen == []
 
 
+def test_ui_19_laufzeit_ks_zustand_laedt_kein_qt_und_kein_pyplot() -> None:
+    """UI-19 (R-070): der Qt-freie KS-Zustand der GUI lädt weder Qt noch matplotlib."""
+    geladen = _geladene_verbotene(
+        f"{GUI}.ks_zustand", ("PySide6", "shiboken6", "matplotlib", "matplotlib.pyplot", "pylab")
+    )
+    assert geladen == []
+
+
 def externe_verstoesse_sperre(wurzel: Path) -> list[str]:
     """``sperre``: nur Standardbibliothek (kein Qt, kein NumPy, kein Paketmodul)."""
     return externe_verstoesse(wurzel, "sperre", ())

@@ -43,6 +43,7 @@ __all__ = [
     "drehe_orte",
     "konstruiere_ks",
     "ks_am_punkt",
+    "ks_schluessel",
 ]
 
 #: Schwelle :math:`\tau` der Ersatzachse: ist :math:`\lVert t\rVert < \tau` (Projektion von
@@ -306,6 +307,15 @@ def ks_am_punkt(
         label=label,
         ursprung_m=x[punkt],
     )
+
+
+def ks_schluessel(ks: LokalesKs | None) -> tuple[int | None, bool] | None:
+    """Vergleichbarer Schlüssel eines KS für Eingabestempel: ``(Punktindex, umgekehrt)``.
+
+    ``None`` ohne KS. Zwei KS mit demselben Schlüssel gehören, bei derselben Datei und denselben
+    Annahmen, zur selben Rechnung (Ansicht 6: „Ergebnis veraltet“).
+    """
+    return None if ks is None else (ks.punkt, ks.umgekehrt)
 
 
 def _auf_letzte_achse(v: npt.ArrayLike, achse: int) -> ComplexArray:
