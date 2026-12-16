@@ -23,9 +23,31 @@ from ldv_automation.darstellung.formate import (
 from ldv_automation.gui.anzeige_auswerten import NICHT_LESBAR
 from ldv_automation.gui.daten_auswerten import KENNZEICHEN_TEXT, TabellenZeile
 
-__all__ = ["MAC_HINWEIS_PUNKTE", "kennwert_spalten", "kennwert_zeilen", "mac_spalten", "mac_zeilen"]
+__all__ = [
+    "MAC_HINWEIS_PUNKTE",
+    "TEXT_MAC_NICHT_BERECHENBAR",
+    "TEXT_MODE_NICHT_GEFUNDEN",
+    "VERGLEICH_KENNZEICHEN_TEXT",
+    "kennwert_spalten",
+    "kennwert_zeilen",
+    "mac_kennzeichen_text",
+    "mac_spalten",
+    "mac_zeilen",
+]
 
 MAC_HINWEIS_PUNKTE = "{n} gemeinsame Punkte, N = {n_frei} Freiheitsgrade"
+TEXT_MODE_NICHT_GEFUNDEN = "Mode nicht gefunden"
+"""Tooltip der Zellen „–“ einer Messung ohne Spitze in dieser Zeile."""
+TEXT_MAC_NICHT_BERECHENBAR = "MAC nicht berechenbar"
+"""Tooltip einer NaN-Zelle der MAC-Matrix, wenn der Kern keinen Hinweis nennt."""
+VERGLEICH_KENNZEICHEN_TEXT: dict[str, str] = {
+    **KENNZEICHEN_TEXT,
+    "wenige_punkte": "wenige gemeinsame Punkte",
+    "zu_wenige_punkte": "zu wenige gemeinsame Punkte",
+    "formen_abhaengig": "Formen abhängig (weniger Freiheitsgrade als Formen)",
+}
+"""Deutsche Kennzeichentexte des Vergleichs: die der Spitzen (``KENNZEICHEN_TEXT``, unverändert)
+und die des MAC (``vergleich.WENIGE_PUNKTE`` usw.)."""
 _JE_MESSUNG = (
     "f [Hz]",
     "ζ",
@@ -36,6 +58,11 @@ _JE_MESSUNG = (
     "n",
     "Kennzeichen",
 )
+
+
+def mac_kennzeichen_text(kennzeichen: Sequence[str]) -> str:
+    """Kennzeichen eines MAC-Paars als deutscher Text (nie der rohe Schlüssel)."""
+    return ", ".join(VERGLEICH_KENNZEICHEN_TEXT.get(k, k) for k in kennzeichen)
 
 
 def kennwert_spalten(namen: Sequence[str]) -> tuple[str, ...]:
@@ -85,28 +112,40 @@ def kennwert_zeilen(tabelle: Kennwerttabelle) -> tuple[TabellenZeile, ...]:
             a, b = _fz(c)
             zellen.extend(a)
             sort.extend(b)
-        aus.append(TabellenZeile(zellen=tuple(zellen), sortwerte=tuple(sort), schluessel=z.nummer))
+        tips: list[str] = [""]
+        for c in z.zellen:
+            tips.extend([TEXT_MODE_NICHT_GEFUNDEN if c is None else ""] * len(_JE_MESSUNG))
+        aus.append(
+            TabellenZeile(
+                zellen=tuple(zellen),
+                sortwerte=tuple(sort),
+                schluessel=z.nummer,
+                tooltips=tuple(tips),
+            )
+        )
     return tuple(aus)
 
 
 def mac_spalten(paar: MacPaar, namen: Sequence[str]) -> tuple[str, ...]:
     """Spaltenköpfe der MAC-Matrix: Zeile der Messung X, Spalten = Zeilen der Messung Y."""
-    return (f"{namen[paar.index_x]} \\ {namen[paar.index_y]}", *(f"Zeile {n}" for n in paar.zeilen))
+    return (f"{namen[paar.index_x]} \\ {namen[paar.index_y]}", *(f"Mode {n}" for n in paar.zeilen))
 
 
 def mac_zeilen(paar: MacPaar) -> tuple[TabellenZeile, ...]:
-    """Zeilen der MAC-Matrix (Zahl mit 3 Nachkommastellen, NaN als „–“)."""
+    """Zeilen der MAC-Matrix (Zahl mit 3 Nachkommastellen, NaN als „–“ mit Grund im Tooltip)."""
+    grund = "; ".join(paar.hinweise) or TEXT_MAC_NICHT_BERECHENBAR
     aus: list[TabellenZeile] = []
     for i, nr in enumerate(paar.zeilen):
         werte = paar.matrix[i]
         aus.append(
             TabellenZeile(
-                zellen=(f"Zeile {nr}", *(zahl_text(float(w), 3) for w in werte)),
+                zellen=(f"Mode {nr}", *(zahl_text(float(w), 3) for w in werte)),
                 sortwerte=(
                     float(nr),
                     *(float(w) if np.isfinite(w) else float("nan") for w in werte),
                 ),
                 schluessel=nr,
+                tooltips=("", *("" if np.isfinite(w) else grund for w in werte)),
             )
         )
     return tuple(aus)

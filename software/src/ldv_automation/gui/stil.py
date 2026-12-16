@@ -90,6 +90,9 @@ QPlainTextEdit:focus, QCheckBox:focus, QTableWidget:focus, QListWidget:focus,
 QRadioButton:focus {{
     border: 2px solid {t.C_AKZENT};
 }}
+QTableView#tabelle_kennwerte:focus, QTableView#tabelle_mac:focus {{
+    border: 2px solid {t.C_AKZENT};
+}}
 QLineEdit[fehler="true"], QLineEdit[fehler="true"]:focus {{
     border: 2px dashed {t.C_FEHLER}; background: {t.C_FLAECHE};
 }}
@@ -181,12 +184,14 @@ QToolButton#btn_benachrichtigung:focus {{
     border: 3px solid {t.C_STATUSZEILE_TEXT}; padding: 0 10px;
 }}
 QFrame#werkzeugleiste {{ background: {t.C_LEISTE}; border-bottom: 1px solid {t.C_LINIE}; }}
-QFrame#hinweisband[stil="neutral"] {{ background: {t.C_LEISTE}; }}
-QFrame#hinweisband[stil="warn"] {{ background: {t.C_WARN_BG}; }}
-QFrame#hinweisband[stil="warn_rand"] {{
+QFrame#hinweisband[stil="neutral"], QFrame#vergleich_band[stil="neutral"] {{
+    background: {t.C_LEISTE};
+}}
+QFrame#hinweisband[stil="warn"], QFrame#vergleich_band[stil="warn"] {{ background: {t.C_WARN_BG}; }}
+QFrame#hinweisband[stil="warn_rand"], QFrame#vergleich_band[stil="warn_rand"] {{
     background: {t.C_WARN_BG}; border: 2px solid {t.C_WARN_RAND};
 }}
-QFrame#hinweisband[stil="fehler"] {{
+QFrame#hinweisband[stil="fehler"], QFrame#vergleich_band[stil="fehler"] {{
     background: {t.C_FEHLER_BG}; border: 2px solid {t.C_FEHLER};
 }}
 QLabel[art="fehler"] {{ color: {t.C_FEHLER}; }}

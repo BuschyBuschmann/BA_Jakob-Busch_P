@@ -18,24 +18,50 @@ Zweistufiges Laden (Nutzerentscheidung F-3):
     Zustandslos, ohne Übertragung. Das Ziel wird vorab geprüft, damit ein vorhandenes Ziel
     sofort (nicht erst nach etwa 10 s Rechenzeit) gemeldet wird.
 
+``vergleich_job``
+    R-075/R-076 (FG-05): lädt 2 bis 3 Messungen, rechnet Kennwerttabelle und MAC-Matrizen und
+    liefert :class:`VergleichErgebnis` samt Eingabestempel. Rechnet im Prozess neu (keine
+    Auswertungen über die Pipe, nur das kleine Ergebnis).
+
 Alle Fehler (:class:`~.laden.LadeFehler` und die Ausnahmen des Kerns) erreichen die Oberfläche
 als :class:`ldv_automation.hintergrund.AuftragFehler` mit dem Text der Ausnahme.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from .annahmen import AnnahmeEintrag
+from .annahmen import AnnahmeEintrag, SchwellenStufe2
 from .daten import Messdaten
 from .export import exportiere, pruefe_ziel
 from .gesamt import werte_aus
+from .kennwerte import (
+    MESSUNGEN_MAX,
+    KennwertEingang,
+    Kennwerttabelle,
+    MacPaar,
+    berechne_mac_matrizen,
+    erstelle_kennwerttabelle,
+)
 from .laden import Geladen, LadeFehler, lade_svd
 from .plausibilitaet import Antriebsart, Pruefergebnis
+from .vergleich import MAC_WARN_N
 
-__all__ = ["PruefErgebnis", "export_job", "lese_job", "pruef_job"]
+__all__ = [
+    "VERGLEICH_MESSUNGEN_MIN",
+    "PruefErgebnis",
+    "VergleichErgebnis",
+    "export_job",
+    "lese_job",
+    "pruef_job",
+    "vergleich_job",
+]
+
+VERGLEICH_MESSUNGEN_MIN = 2
+"""Kleinste Zahl Messungen eines Vergleichs (FG-05)."""
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -181,3 +207,151 @@ def export_job(
     )
     npz, js = exportiere(auswertung, ziel, ueberschreiben=ueberschreiben)
     return str(npz), str(js)
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class VergleichErgebnis:
+    r"""Ergebnis von :func:`vergleich_job` (R-075, R-076) mit Eingabestempel.
+
+    Der Stempel erlaubt der Oberfläche den Vergleich „Ergebnis veraltet“: Weichen Auswahl oder
+    Parameter von ihm ab, gehört das Ergebnis zu einer anderen Eingabe.
+
+    Attributes
+    ----------
+    tabelle : Kennwerttabelle
+        Kennwerttabelle (R-075); Quelle der Frequenzen Stufe 1 (``b1=None``).
+    mac : tuple of MacPaar
+        MAC-Matrizen je Messungspaar (R-076), alle Tabellenzeilen, Formen aus ``"cph"``.
+    namen : tuple of str
+        Kurznamen der Messungen (erste = Bezug).
+    sha256 : tuple of str
+        SHA-256 der tatsächlich gelesenen Dateien (gleiche Reihenfolge).
+    paar : tuple of str
+        Kanalpaar ``(Antwort, Referenz)``.
+    df_tol_faktor : float
+        Faktor von :math:`\Delta f_\mathrm{tol} = \text{Faktor}\cdot\Delta f`.
+    warn_n : int
+        Schwelle für ``wenige_punkte`` (Punkte).
+    paare : tuple of tuple of int
+        Messungspaare ``(X, Y)`` als Positionen, wie gerechnet.
+    """
+
+    tabelle: Kennwerttabelle
+    mac: tuple[MacPaar, ...]
+    namen: tuple[str, ...]
+    sha256: tuple[str, ...]
+    paar: tuple[str, str]
+    df_tol_faktor: float
+    warn_n: int
+    paare: tuple[tuple[int, int], ...]
+
+
+def _pruefe_vergleich(
+    pfade: Sequence[str],
+    namen: Sequence[str],
+    shas: Sequence[str | None],
+    df_tol_faktor: float,
+    warn_n: int,
+    paare: Sequence[tuple[int, int]] | None,
+) -> None:
+    """Prüft die Eingabe von :func:`vergleich_job` vor jeder Rechnung (``ValueError``)."""
+    n = len(pfade)
+    if not VERGLEICH_MESSUNGEN_MIN <= n <= MESSUNGEN_MAX:
+        raise ValueError(
+            f"{VERGLEICH_MESSUNGEN_MIN} bis {MESSUNGEN_MAX} Messungen erwartet, gegeben: {n}"
+        )
+    if len(namen) != n or len(shas) != n:
+        raise ValueError("Pfade, Namen und SHA-256 müssen gleich viele Einträge haben")
+    if isinstance(df_tol_faktor, bool) or not math.isfinite(df_tol_faktor) or df_tol_faktor < 0:
+        raise ValueError(f"Δf_tol-Faktor muss endlich und >= 0 sein: {df_tol_faktor!r}")
+    if isinstance(warn_n, bool) or not isinstance(warn_n, int) or warn_n < 2:
+        raise ValueError(f"MAC-Warnschwelle muss eine ganze Zahl >= 2 sein: {warn_n!r}")
+    for x, y in paare or ():
+        if not (0 <= x < n and 0 <= y < n and x != y):
+            raise ValueError(f"ungültiges Messungspaar ({x}, {y})")
+
+
+def vergleich_job(
+    pfade: Sequence[str],
+    namen: Sequence[str],
+    shas: Sequence[str | None],
+    paar: tuple[str, str],
+    df_tol_faktor: float = SchwellenStufe2().df_tol_faktor,
+    warn_n: int = MAC_WARN_N,
+    paare: Sequence[tuple[int, int]] | None = None,
+) -> VergleichErgebnis:
+    """Kennwerttabelle und MAC-Matrizen für 2 bis 3 Messungen (R-075, R-076, FG-05).
+
+    Je Messung wird die Datei unverändert gelesen und :func:`~.gesamt.werte_aus` gerechnet;
+    ohne B-1 (``b1=None``), ohne Passpunkte, Formen aus ``"cph"``, alle Tabellenzeilen im MAC.
+    Die Mathematik liegt unverändert in :mod:`~.kennwerte`.
+
+    Annahme: Es ist kein Antriebspunkt nötig (Kennwerte und MAC brauchen ihn nicht);
+    der Job verlangt und prüft keinen.
+
+    Parameters
+    ----------
+    pfade : sequence of str
+        Pfade der ``.svd``-Dateien; die erste ist der Bezug.
+    namen : sequence of str
+        Kurznamen (Spaltengruppen), gleiche Reihenfolge.
+    shas : sequence of str or None
+        SHA-256 aus Stufe A je Datei; weicht eine gelesene Datei ab, wird abgebrochen.
+    paar : tuple of str
+        Kanalpaar ``(Antwort, Referenz)``.
+    df_tol_faktor : float
+        Faktor der Frequenztoleranz (Vorgabe 2, endlich und ``>= 0``).
+    warn_n : int
+        Warnschwelle gemeinsamer Punkte für den MAC (ganze Zahl ``>= 2``, Vorgabe 10).
+    paare : sequence of tuple of int, optional
+        Messungspaare ``(X, Y)`` als Positionen; ohne Angabe die Pflichtpaare gegen den Bezug.
+
+    Returns
+    -------
+    VergleichErgebnis
+        Tabelle, MAC-Matrizen und Eingabestempel.
+
+    Raises
+    ------
+    ValueError
+        Bei ungültiger Eingabe (vor der Rechnung geprüft) und Fehlern des Kerns.
+    LadeFehler
+        Beim Laden oder bei veränderter Datei.
+    """
+    _pruefe_vergleich(pfade, namen, shas, df_tol_faktor, warn_n, paare)
+    eingaenge: list[KennwertEingang] = []
+    gelesen: list[str] = []
+    for pfad, name, sha in zip(pfade, namen, shas, strict=True):
+        geladen = _lade_unveraendert(pfad, sha)
+        herkunft = geladen.messdaten.herkunft
+        assert herkunft is not None  # lade_svd setzt die Herkunft immer
+        gelesen.append(herkunft.sha256)
+        eingaenge.append(
+            KennwertEingang(name=name, auswertung=werte_aus(geladen.messdaten), b1=None)
+        )
+    schwellen2 = SchwellenStufe2(df_tol_faktor=float(df_tol_faktor))
+    tabelle = erstelle_kennwerttabelle(eingaenge, paar, schwellen2=schwellen2)
+    aufgeloest = (
+        tuple((int(x), int(y)) for x, y in paare)
+        if paare is not None
+        else tuple((0, y) for y in range(1, len(eingaenge)))
+    )
+    mac = berechne_mac_matrizen(
+        eingaenge,
+        tabelle,
+        paare=aufgeloest,
+        quelle="cph",
+        passpunkte=None,
+        schwellen2=schwellen2,
+        warn_n=warn_n,
+    )
+    return VergleichErgebnis(
+        tabelle=tabelle,
+        mac=mac,
+        namen=tuple(namen),
+        sha256=tuple(gelesen),
+        paar=paar,
+        df_tol_faktor=float(df_tol_faktor),
+        warn_n=warn_n,
+        paare=aufgeloest,
+    )

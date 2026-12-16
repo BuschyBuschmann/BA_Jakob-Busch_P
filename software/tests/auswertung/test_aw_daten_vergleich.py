@@ -33,7 +33,7 @@ def test_zeilen_passen_zu_spalten() -> None:
     assert zeilen[0].zellen[0] == "1" and "," in zeilen[0].zellen[1]  # Dezimalkomma
     (m,) = berechne_mac_matrizen([a, a], t)
     mz = mac_zeilen(m)
-    assert mac_spalten(m, t.namen)[1] == "Zeile 1" and mz[0].zellen[1] == "1,000"
+    assert mac_spalten(m, t.namen)[1] == "Mode 1" and mz[0].zellen[1] == "1,000"
     assert np.isfinite(mz[1].sortwerte[2])
 
 

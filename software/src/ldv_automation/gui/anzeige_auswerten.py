@@ -130,13 +130,15 @@ ANSICHT_NAMEN: Mapping[int, str] = {
     3: "Spitzen und Bänder",
     4: "Schwingform",
     5: "Diagramm",
+    6: "Vergleich",
 }
 """Namen der Ansichten (Knopftext „1 Spektrum“, ``accessibleName`` „Ansicht 1: Spektrum“).
 
-Ansicht 5 ist das eigene Diagramm aus Serien (R-058/R-059)."""
+Ansicht 5 ist das eigene Diagramm aus Serien (R-058/R-059), Ansicht 6 der Vergleich von
+Kennwerttabelle und MAC (R-075/R-076)."""
 
-FREIGESCHALTETE_ANSICHTEN: frozenset[int] = frozenset({1, 2, 3, 4, 5})
-"""Ansichten, die bedienbar sind (alle fünf)."""
+FREIGESCHALTETE_ANSICHTEN: frozenset[int] = frozenset({1, 2, 3, 4, 5, 6})
+"""Ansichten, die bedienbar sind (alle sechs)."""
 EXPORT_FREIGESCHALTET = True
 """``Daten exportieren …`` ist bedienbar (T4)."""
 BILD_FREIGESCHALTET = True

@@ -48,6 +48,13 @@ class ZeilenModell(QAbstractTableModel):
         self._spalten = tuple(spalten)
         self._zeilen: tuple[TabellenZeile, ...] = ()
 
+    def setze_spalten(self, spalten: Sequence[str]) -> None:
+        """Ersetzt die Spaltenköpfe (und leert die Zeilen); für Tabellen mit wechselnden Spalten."""
+        self.beginResetModel()
+        self._spalten = tuple(spalten)
+        self._zeilen = ()
+        self.endResetModel()
+
     def setze_zeilen(self, zeilen: Sequence[TabellenZeile]) -> None:
         """Ersetzt alle Zeilen."""
         self.beginResetModel()
@@ -84,6 +91,8 @@ class ZeilenModell(QAbstractTableModel):
         if role == Qt.ItemDataRole.UserRole:
             return zeile.sortwerte[index.column()]
         if role == Qt.ItemDataRole.ToolTipRole:
+            if zeile.tooltips and zeile.tooltips[index.column()]:
+                return zeile.tooltips[index.column()]
             return zeile.zellen[index.column()]
         if role == Qt.ItemDataRole.TextAlignmentRole:
             zahl = isinstance(zeile.sortwerte[index.column()], float)
@@ -155,6 +164,10 @@ class TabellenBereich(QStackedWidget):
         self.setCurrentIndex(1 if zeilen else 0)
         if zeilen:
             self.tabelle.resizeColumnsToContents()
+
+    def setze_spalten(self, spalten: Sequence[str]) -> None:
+        """Ersetzt die Spaltenköpfe (Zeilen werden geleert; danach :meth:`setze`)."""
+        self.modell.setze_spalten(spalten)
 
     def zeilenzahl(self) -> int:
         """Anzahl der angezeigten Zeilen."""

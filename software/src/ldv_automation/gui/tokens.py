@@ -191,6 +191,8 @@ HOEHE_FUSSZEILE_PX = 30
 """Auswerten, Zone AF (Fußzeile)."""
 BREITE_AUSWAHLSPALTE_PX = 260
 """Auswerten, Zone AD (Auswahlspalte, fest)."""
+BREITE_VERGLEICHSSPALTE_PX = 340
+"""Auswerten, Ansicht 6 „Vergleich“ (R-075, R-076): Einstellspalte links (fest, scrollbar)."""
 PLOT_MIN_BREITE_PX = 600
 PLOT_MIN_HOEHE_PX = 320
 """Mindestgröße der Darstellung (AE) bei 1366 x 768 (Brief K-AUSW Abschnitt 1)."""

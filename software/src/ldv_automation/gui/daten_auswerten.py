@@ -80,11 +80,15 @@ class TabellenZeile:
         Sortierwerte je Spalte (Zahlen als ``float``, NaN sortiert ans Ende).
     schluessel : int
         Index des Eintrags in der Quelle (Spitze ``i`` der Spitzenliste, Band ``i``).
+    tooltips : tuple of str
+        Optionale Tooltips je Spalte (leer = der Zelltext, B1 Ansicht 6); ``""`` an einer
+        Stelle heißt ebenfalls Zelltext.
     """
 
     zellen: tuple[str, ...]
     sortwerte: tuple[float | str, ...]
     schluessel: int
+    tooltips: tuple[str, ...] = ()
 
 
 def kanalpaar_text(antwort: str, referenz: str) -> str:

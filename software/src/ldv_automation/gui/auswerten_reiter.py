@@ -28,6 +28,7 @@ from __future__ import annotations
 import functools
 import itertools
 import logging
+import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -68,7 +69,14 @@ from ldv_automation.auswertung.export import (
     pruefe_ziel,
     unvollstaendiger_export,
 )
-from ldv_automation.auswertung.jobs import PruefErgebnis, export_job, lese_job, pruef_job
+from ldv_automation.auswertung.jobs import (
+    PruefErgebnis,
+    VergleichErgebnis,
+    export_job,
+    lese_job,
+    pruef_job,
+    vergleich_job,
+)
 from ldv_automation.auswertung.laden import Geladen
 from ldv_automation.darstellung import Ansicht, Zeichnung
 from ldv_automation.darstellung.achsen import AchsenFehler, Bereich, feld_text
@@ -107,6 +115,7 @@ from ldv_automation.darstellung.serien_daten import (
 )
 from ldv_automation.darstellung.spektrum import DB_GRUND, SpektrumOptionen
 from ldv_automation.darstellung.spitzen import SpitzenOptionen
+from ldv_automation.gui import anzeige_vergleich as av
 from ldv_automation.gui import tokens as t
 from ldv_automation.gui.achsen_zustand import (
     ACHSEN_JE_ANSICHT,
@@ -253,6 +262,7 @@ from ldv_automation.gui.serien import (
 )
 from ldv_automation.gui.stil import schrift
 from ldv_automation.gui.tabellen_auswerten import ZEILENHOEHE_PX, TabellenBereich
+from ldv_automation.gui.vergleich_seite import VergleichSeite
 from ldv_automation.hintergrund import (
     Auftrag,
     AuftragAbgebrochen,
@@ -546,6 +556,15 @@ class AuswertenReiter(QWidget):
         self._an_hinweis_af = ""
         self._an_beschreibung_von: tuple[object, ...] | None = None  # Stand der Textalternative
 
+        # Ansicht 6 „Vergleich“ (R-075, R-076, B1): Auftrag, Ergebnis und Zustand der Berechnung
+        self._uhr: Callable[[], float] = time.monotonic
+        self._vergleich_auftrag: Auftrag | None = None
+        self._vergleich_args: tuple[Any, ...] | None = None
+        self._vergleich_ergebnis: VergleichErgebnis | None = None
+        self._vergleich_fehlertext: str | None = None
+        self._vergleich_zustand = av.VergleichZustand.LEER
+        self._vergleich_start = 0.0
+
         self._baue()
         self._timer = QTimer(self)
         self._timer.setObjectName("abfrage_auswerten")
@@ -572,7 +591,17 @@ class AuswertenReiter(QWidget):
         mitte_layout.setSpacing(12)
         mitte_layout.addWidget(self._baue_auswahlspalte())
         mitte_layout.addWidget(self._baue_darstellung(), 1)
-        haupt.addWidget(mitte, 1)
+        # Ansicht 6 ersetzt die Zonen AD und AE (Brief B1): Seite 0 = bisherige Mitte
+        self._mitte_stapel = QStackedWidget()
+        self._mitte_stapel.setObjectName("mitte_stapel")
+        self._mitte_stapel.addWidget(mitte)
+        self.vergleich = VergleichSeite()
+        self.vergleich.berechnen_geklickt.connect(self._vergleich_berechnen)
+        self.vergleich.abbrechen_geklickt.connect(self._vergleich_abbrechen)
+        self.vergleich.wiederholen_geklickt.connect(self._vergleich_wiederholen)
+        self.vergleich.eingabe_geaendert.connect(self._vergleich_aktualisieren)
+        self._mitte_stapel.addWidget(self.vergleich)
+        haupt.addWidget(self._mitte_stapel, 1)
         haupt.addWidget(self._baue_fusszeile())
 
     def _baue_aktionen(self) -> None:
@@ -1100,6 +1129,7 @@ class AuswertenReiter(QWidget):
         kette += self.messungsleiste.tab_kette()
         kette += [self.btn_export, self.btn_bild]
         kette += [self.btn_ansicht[nr] for nr in sorted(self.btn_ansicht)]
+        kette += self.vergleich.tab_kette()  # Ansicht 6: Messungen … Reiter, Tabelle
         kette.append(self.combo_kanalpaar)
         kette.append(self.liste_punkte)
         kette += list(self.chk.values())
@@ -1249,6 +1279,8 @@ class AuswertenReiter(QWidget):
 
     def _bild_grund(self) -> str | None:
         """Grund, warum die gezeigte Ansicht kein Bild liefert (Platzhaltertext statt Plot)."""
+        if self._ansicht == 6:
+            return av.TEXT_BILD_ANSICHT_6  # Ansicht 6 hat kein Diagramm (UI-19)
         if self._zustand is AuswertenZustand.GELADEN and self._animation_sichtbar():
             return None  # Standbild der Animation (AN8): die Animationsfläche liefert das Bild
         if self._zustand is AuswertenZustand.GELADEN and (
@@ -1319,6 +1351,7 @@ class AuswertenReiter(QWidget):
         if self.messungsleiste.chip_ids() != kette:
             self._tab_reihenfolge()  # Chips kamen hinzu oder fielen weg
         self._sync_knoepfe()
+        self._vergleich_aktualisieren()
 
     def _ersetzte_messung(self) -> int | None:
         """Kennung der Messung, die „Öffnen …“ gerade ersetzt (sie lässt sich nicht entfernen)."""
@@ -1500,6 +1533,7 @@ class AuswertenReiter(QWidget):
             and self._auftrag_b is None
             and self._auftrag_c is None
             and not self._zusatz
+            and self._vergleich_auftrag is None
         ):
             self._timer.stop()
 
@@ -1528,7 +1562,9 @@ class AuswertenReiter(QWidget):
         self._auftrag_a = None
         self._auftrag_b = None
         self._b_messung = None
-        if self._auftrag_c is None and not self._zusatz:  # Export und Zusatzladen laufen weiter
+        if (  # Export, Zusatzladen und Vergleich laufen weiter
+            self._auftrag_c is None and not self._zusatz and self._vergleich_auftrag is None
+        ):
             self._timer.stop()
 
     def export_laeuft(self) -> bool:
@@ -1542,6 +1578,9 @@ class AuswertenReiter(QWidget):
         if self._auftrag_c is not None:
             self._auftrag_c[0].abbrechen()
             self._auftrag_c = None
+        if self._vergleich_auftrag is not None:
+            self._vergleich_auftrag.abbrechen()
+            self._vergleich_auftrag = None
         self._timer.stop()
         self.animation.beende()  # kein hängender Timer der Wiedergabe beim Schließen
 
@@ -1569,6 +1608,13 @@ class AuswertenReiter(QWidget):
         if c is not None and c[0].fertig():
             self._auftrag_c = None
             self._ergebnis_c(c[0])
+        vergleich = self._vergleich_auftrag
+        if vergleich is not None:
+            if vergleich.fertig():
+                self._vergleich_auftrag = None
+                self._ergebnis_vergleich(vergleich)
+            else:
+                self._vergleich_aktualisieren()  # Sekundenzähler „Berechnung läuft … {s} s“
         for messung_id, auftrag_z in list(self._zusatz.items()):
             if auftrag_z.fertig():
                 del self._zusatz[messung_id]
@@ -1578,6 +1624,7 @@ class AuswertenReiter(QWidget):
             and self._auftrag_b is None
             and self._auftrag_c is None
             and not self._zusatz
+            and self._vergleich_auftrag is None
         ):
             self._timer.stop()
 
@@ -2450,8 +2497,14 @@ class AuswertenReiter(QWidget):
     # --- Ansicht 1 -------------------------------------------------------------------------
 
     def _aktiviere_ansicht(self, nr: int) -> None:
-        """Schaltet Auswahlseite und gemeinsame Elemente der Ansicht ``nr`` (1 bis 4) um."""
+        """Schaltet Auswahlseite und gemeinsame Elemente der Ansicht ``nr`` (1 bis 6) um."""
         self._ansicht = nr
+        self._mitte_stapel.setCurrentIndex(1 if nr == 6 else 0)
+        if nr == 6:  # eigene Seite statt AD/AE: nichts davon wird gezeichnet
+            self.achsenleiste.setze_ansicht(nr)
+            self._vergleich_aktualisieren()
+            self._sync_knoepfe()
+            return
         if nr in (1, 2, 3):
             self._letzte_ansicht_1_3 = nr  # Quelle von „Aus aktueller Ansicht übernehmen“
         self.achsenleiste.setze_ansicht(nr)  # Ansicht 4 hat keine Achsenleiste
@@ -2596,6 +2649,140 @@ class AuswertenReiter(QWidget):
         self._aktiviere_ansicht(nr)
         self._zeichne()
 
+    # --- Ansicht 6: Vergleich (R-075, R-076, Brief B1) -----------------------------------------
+    # Der Job rechnet im Hintergrundprozess neu (``vergleich_job``); der Reiter liest das Ergebnis
+    # nur im Abfrage-Slot (GUI-Thread). Ein Ergebnis bleibt bei geänderter Eingabe sichtbar
+    # („veraltet“); Abbruch und Fehler verwerfen es.
+
+    def _vergleich_eingabe(self) -> tuple[list[Messung], float | None, int | None]:
+        """Gewählte Messungen (Bezug zuerst), Faktor und Warnschwelle (``None`` = ungültig)."""
+        v = self.vergleich
+        gewaehlt = [m for i in v.gewaehlte_ids() if (m := self._messungen.finde(i)) is not None]
+        return (
+            gewaehlt,
+            av.faktor_aus_text(v.faktor_text())[0],
+            av.warn_n_aus_text(v.warn_n_text())[0],
+        )
+
+    def _vergleich_sekunden(self) -> int:
+        if self._vergleich_zustand is not av.VergleichZustand.LAEUFT:
+            return 0
+        return max(0, int(self._uhr() - self._vergleich_start))
+
+    def _vergleich_aktualisieren(self) -> None:
+        """Bringt Seite 6 auf den Stand von Auswahl, Parametern, Zustand und Ergebnis."""
+        v = self.vergleich
+        bereit = [
+            (m.id, m.kurzname)
+            for m in self._messungen.alle
+            if m.zustand is MessungsZustand.BEREIT and m.geladen is not None
+        ]
+        v.setze_messungen(bereit)
+        paar = self._paar()
+        v.setze_kanalpaar(paar)
+        gewaehlt, faktor, warn_n = self._vergleich_eingabe()
+        faktor_fehler = av.faktor_aus_text(v.faktor_text())[1]
+        warn_fehler = av.warn_n_aus_text(v.warn_n_text())[1]
+        v.setze_feldfehler(faktor_fehler, warn_fehler)
+        veraltet = av.ist_veraltet(
+            self._vergleich_ergebnis,
+            namen=[m.kurzname for m in gewaehlt],
+            shas=[m.sha256 for m in gewaehlt],
+            paar=paar,
+            faktor=faktor,
+            warn_n=warn_n,
+            paare=av.paarliste(len(gewaehlt), v.auch_bc()),
+        )
+        ansicht = av.baue_ansicht(
+            zustand=self._vergleich_zustand,
+            n_bereit=len(bereit),
+            n_gewaehlt=len(gewaehlt),
+            paar_vorhanden=paar is not None,
+            faktor_fehler=faktor_fehler,
+            warn_fehler=warn_fehler,
+            sekunden=self._vergleich_sekunden(),
+            ergebnis=self._vergleich_ergebnis,
+            fehlertext=self._vergleich_fehlertext,
+            veraltet=veraltet,
+        )
+        v.zeige_ansicht(ansicht)
+        ergebnis = (
+            self._vergleich_ergebnis
+            if self._vergleich_zustand is av.VergleichZustand.FERTIG
+            else None
+        )
+        v.zeige_ergebnis(ergebnis, ansicht.leer_text)
+        v.setze_df_hz(v.df_hz_text(ergebnis) if ergebnis is not None and not veraltet else "")
+
+    def _vergleich_berechnen(self) -> None:
+        """„Berechnen“: Eingabe prüfen, Auftrag im Hintergrundprozess starten."""
+        if self._vergleich_auftrag is not None:
+            return
+        gewaehlt, faktor, warn_n = self._vergleich_eingabe()
+        paar = self._paar()
+        if len(gewaehlt) < 2 or paar is None or faktor is None or warn_n is None:
+            self._vergleich_aktualisieren()  # ungültig: Fehlertext am Feld, kein Job
+            return
+        self._vergleich_starte(
+            (
+                tuple(m.pfad for m in gewaehlt),
+                tuple(m.kurzname for m in gewaehlt),
+                tuple(m.sha256 for m in gewaehlt),
+                paar,
+                faktor,
+                warn_n,
+                av.paarliste(len(gewaehlt), self.vergleich.auch_bc()),
+            )
+        )
+
+    def _vergleich_starte(self, args: tuple[Any, ...]) -> None:
+        """Startet den Job mit (kopierten, unveränderlichen) Argumenten; Ergebnisse verworfen."""
+        self._vergleich_args = args
+        self._vergleich_ergebnis = None
+        self._vergleich_fehlertext = None
+        try:
+            self._vergleich_auftrag = self._ausfuehrer.starte(vergleich_job, *args)
+        except Exception as fehler:  # Prozess nicht startbar
+            self._vergleich_zustand = av.VergleichZustand.FEHLER
+            self._vergleich_fehlertext = str(fehler)
+        else:
+            self._vergleich_zustand = av.VergleichZustand.LAEUFT
+            self._vergleich_start = self._uhr()
+            self._timer.start()
+        self._vergleich_aktualisieren()
+
+    def _vergleich_wiederholen(self) -> None:
+        """„Erneut versuchen“ im Fehlerband: derselbe Lauf noch einmal."""
+        if self._vergleich_args is not None and self._vergleich_auftrag is None:
+            self._vergleich_starte(self._vergleich_args)
+
+    def _vergleich_abbrechen(self) -> None:
+        """„Abbrechen“ oder Esc: Prozess beenden, Ergebnisse verwerfen."""
+        auftrag = self._vergleich_auftrag
+        if auftrag is None:
+            return
+        auftrag.abbrechen()
+        self._vergleich_auftrag = None
+        self._vergleich_ergebnis = None
+        self._vergleich_zustand = av.VergleichZustand.ABGEBROCHEN
+        self._vergleich_aktualisieren()
+
+    def _ergebnis_vergleich(self, auftrag: Auftrag) -> None:
+        """Auftrag fertig: Ergebnis, Fehler oder Abbruch übernehmen (nie ein halbes Ergebnis)."""
+        try:
+            ergebnis = auftrag.ergebnis()
+        except AuftragAbgebrochen:
+            self._vergleich_ergebnis = None
+            self._vergleich_zustand = av.VergleichZustand.ABGEBROCHEN
+        except AuftragFehler as fehler:
+            self._vergleich_ergebnis = None
+            self._vergleich_fehlertext = fehler.meldung
+            self._vergleich_zustand = av.VergleichZustand.FEHLER
+        else:
+            self._vergleich_ergebnis = ergebnis
+            self._vergleich_zustand = av.VergleichZustand.FERTIG
+        self._vergleich_aktualisieren()
+
     def _ansicht_geaendert(self) -> None:
         """Bedienelement einer Auswahlseite (Ansicht 2 oder 4) geändert."""
         if not self._in_aufbau and self._geladen is not None:
@@ -2612,6 +2799,7 @@ class AuswertenReiter(QWidget):
         self._a4_paar_schluessel = None
         if not self._in_aufbau and self._geladen is not None:
             self._zeichne()
+        self._vergleich_aktualisieren()
 
     def _annahmen(self) -> Sequence[AnnahmeEintrag]:
         """Annahmen der Auswertung: aus Stufe B, bis dahin die Voreinstellungen (``Annahmen``)."""
@@ -2672,6 +2860,9 @@ class AuswertenReiter(QWidget):
         alle anderen Ausnahmen im Fehlerband (nichts wird verschluckt); die Darstellung ist dann
         leer.
         """
+        if self._ansicht == 6:  # Ansicht 6 hat keine Plotfläche (eigene Seite)
+            self._vergleich_aktualisieren()
+            return
         if self._geladen is None or self._cache is None:
             return
         zeichner = {
