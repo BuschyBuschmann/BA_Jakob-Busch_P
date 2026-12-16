@@ -8,7 +8,7 @@ und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
 
-**Nächste Schritte (Stand 2026-12-16):** B2 R-070 lokales Koordinatensystem (nächstes Auswertungspaket), A5 (R-081, nach O16), B0 (Lastenheft-Auftrag), C8 und M7 am Messrechner; B1 und B3a Sichtprüfung am Messrechner.
+**Nächste Schritte (Stand 2026-12-16):** G1 GUI lokales Koordinatensystem (Brief freigegeben), B3d R-056/R-057 (FG-07 freigegeben, Rechenkern als nächstes Software-Paket), A5 (R-081, nach O16), B0 (Lastenheft-Auftrag), C8 und M7 am Messrechner; B1, B2 und B3a Sichtprüfung am Messrechner.
 
 Legende: ☐ offen · ◐ in Arbeit · ☑ erledigt · ⏳ wartet auf andere
 
@@ -137,7 +137,10 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | R-081 Skript-Messung ohne Person: Umsetzung nach SK-3 und den Entscheidungen vom 03.12. | software-engineer (Review opus) | Amplitude O16 offen |
 | ☑ | R-075 Kennwerttabelle und R-076 MAC-Kreuzmatrix nach FG-05 umgesetzt (Commit afea7f2; Fachabnahme und Review ohne BLOCKER/MAJOR) | software-engineer, strukturdynamik-experte | Laborbuch 2026-12-10_R075-R076-kennwerte-mac |
 | ◐ | **R-075/R-076 Restpunkte** (GUI-Teil erledigt, B1, 8fddd61): Dazu: FG-03-Nachtrag (N5), Kopf von FG-05 aktualisieren, Volltexte für hermitesche MAC-Form und 1/N (Allemang/Brown 1982, Allemang 2003, ECSS-E-ST-32-11C) nach `Input/literatur/` | software-engineer, ui-designer, Jakob | Leseliste `in_progress/literatur/leseliste.md` |
-| ☐ | Auswertung: R-058 (bis 3 Messungen), danach R-070 lokales Koordinatensystem | software-engineer, strukturdynamik-experte (Fachgrundlage) | parallel zur Messsoftware |
+| ☑ | B2 R-070 lokales Koordinatensystem, Kern K1 bis K3 (Commit 411e5fe; FG-06 vom Nutzer freigegeben; Review FREIGABE MIT AUFLAGEN; Fachabnahme gegen FG-06 erfüllt; Korrektur K-B2); Standardlauf 4835 bestanden, GUI 874 bestanden (Umsetzungsbericht); am Gerät nichts bestätigt | software-engineer, reviewer, strukturdynamik-experte | Laborbuch 2026-12-16_b2-lokales-ks-kern |
+| ◐ | G1 GUI lokales Koordinatensystem (Punkt aus der Punktliste, Ansicht 4, Statuszeile, Hinweisband) nach freigegebenem Brief | software-engineer, ui-designer | `in_progress/planung/2026-12-16_B2_design-brief-lokales-ks.md` |
+| ☐ | B2 offen: Literaturbeleg Orthonormalbasis (RA-1); ADR-Kandidaten entscheiden (Tangentialachse, E gegen P, optionaler ks-Parameter, D und τ); Sichtprüfung am Messrechner: M12 x/y-Orientierung, Normalen an Randpunkten (bis ca. 2°); keine PSV-Referenz für das lokale KS | Jakob, literatur-rechercheur | Laborbuch 2026-12-16_b2-lokales-ks-kern |
+| ◐ | B3d R-056/R-057: FG-07 vom Nutzer freigegeben (2026-12-16). Nächstes Software-Paket: Rechenkern (Spektren und H1 aus Zeitdaten, Masse aus der Massenlinie). Leser für Zeitdaten erst mit Zeitdaten-.svd und Recherche R2 | strukturdynamik-experte, software-engineer | `in_progress/fachgrundlagen/FG-07_zeitdaten-spektren-und-massenlinie.md` |
 | ◐ | R-025 E-Mail an Daniel und Florian (Webex wenn möglich), R-026 Dateinamen (B3c erledigt) | software-engineer | Umsetzung in der A6-Zeile oben (A6-1 erledigt); Rest A6-2, C8, W2 |
 | ☐ | R-074 Jupyter-Bericht | – | zuletzt |
 | ☐ | Beschaffen: Göge 2005, Ewins 2000 (wichtig), Pappa 1993 (RWTH-Bibliothek, nach `Input/literatur/`) | Jakob | `in_progress/literatur/2026-12-03_AW-R3_volltexte.md` |
@@ -145,6 +148,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ◐ | Fragen an Daniel/Florian: beantwortet am 04.12. (Anregungspegel, Vorher/Nachher O17, Lagerung; Laborbuch 2026-12-04_antworten-daniel-florian). **Offen:** Amplitudengrenzen (O16), Laserregeln, Prüflingsmasse, Polarität Ref1 („Inv.“, M8) | Jakob | |
 | ☐ | Kleine Befunde: Stufenliste mit Dezimalpunkt, Oberfläche verbindet bei PSV nicht selbst (bewusst, nur dokumentiert) | – | niedrige Priorität |
 | ☐ | Exposé, KI-Register und kapitel-map für die Entwürfe vom 02./03.12. nachziehen | Orchestrator | |
+| ◐ | Thesis 4.4 und 5.2: Rohfassungen (`in_progress/thesis/04_4_auswertung_darstellung.tex`, `05_2_validierung_psv_rohfassung.tex`, noch nicht committet) mit Re-Gutachten FREIGABE MIT AUFLAGEN; Stand der Auflagen zu prüfen. Offene Volltexte: Bendat/Piersol, Ewins/Maia, Allemang (`04_4_auswertung_darstellung_belege.md`) | wissenschaftlicher-autor, thesis-gutachter, Jakob | Prüfung durch Jakob offen |
 | ◐ | Wettlauf (AN-FLAKY) behoben (K-FLAKY, Variante A, Commit 9e40af4, Review sonnet ohne Befund). **Offen:** kurzer Messrechner-Check FL1–FL4 (`in_progress/versuche/naechster-termin_messrechner/pruefanleitung_skript_flaky.md`, keine Messung, Generator aus) | Jakob | `in_progress/analysen/2026-12-04_AN-FLAKY_test-skript-threads.md` |
 | ☐ | Messrechner-Lesecheck M0 (`pruefanleitung_einstellungen_lesen.md`): nur lesen, klärt Vibrometerweg, Filter-ProgIDs, Indexbasis; Ergebnis per `/laborbuch` festhalten | Jakob | Voraussetzung für ADR-038 und M7 |
 | ☐ | Lastenheft-Auftrag an /anforderungs-analyst: O17 beantworten, R-058 präzisieren, optionale Pegelreihe R-092, Auswertungs-Vorschläge V-C/V-E/V-G/V-I entscheiden | Jakob (Entscheidungen) | |

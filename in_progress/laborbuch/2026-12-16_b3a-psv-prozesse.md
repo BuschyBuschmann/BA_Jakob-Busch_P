@@ -16,7 +16,7 @@
    - geändert: `sitzung.py` (Warnung im Zustandsbild, Ereignis `psv_prozesse_warnung`), `gui/anzeige.py` (Warnzeile im Warnstil im Startdialog und im Trockenlauf-Dialog, Hinweisband), `skript.py` (Warnung auf stderr vor dem Start), `konfig.py` (Schlüssel `psv_prozessname`, Standard `PSV.exe`), `protokoll/messprotokoll.py` (optionales Feld `psv_prozesse`), `software/docs/skript.md` (neuer Abschnitt 12)
    - Erkennung: `tasklist /FO CSV /NH` nur lesend, ohne Shell, mit absolutem Pfad (`%SystemRoot%\System32\tasklist.exe`, Rückfall `C:\Windows`)
    - Tests neu: `software/tests/test_psv_prozesse.py`, `tests/sitzung/test_sitzung_psv_prozesse.py`, `tests/skript/test_skript_psv_prozesse.py`, `tests/gui/test_gui_psv_prozesse.py`; geändert: `tests/gui/test_gui_anzeige.py`, `tests/gui/gui_hilfen.py`, `tests/test_konfig.py`
-2. Review durch reviewer (sonnet): Ergebnis im Repo nicht protokolliert (kein Review-Dokument zu 17a1dbb gefunden). Vor der Übernahme in die Matrix vom Orchestrator nachzutragen.
+2. Review durch reviewer (sonnet) zu 17a1dbb. Der Review lief, und Korrekturen K-B3a wurden laut Auftrag umgesetzt. Ein Commit zu K-B3a ist im Repo nicht zu finden (`git log`), ebenso kein Review-Dokument. Das Ergebnis (Befunde, Abschluss) ist daher nicht protokolliert und muss nachgetragen werden. Berichtigt am 2026-12-16: Der frühere Hinweis „Review nicht protokolliert“ bleibt nur für Befunde und Ergebnis gültig, nicht für die Tatsache des Reviews.
 3. Dokumentation: Laborbuch (dieser Eintrag), KI-Register, Nachverfolgung R-002, `TODO.md`, Gesamtplan.
 
 ## Ergebnis

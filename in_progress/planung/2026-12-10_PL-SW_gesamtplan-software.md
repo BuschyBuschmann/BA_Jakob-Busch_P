@@ -20,7 +20,7 @@ nach BLOCKER/MAJOR. Voller Testlauf nur vor dem Commit.
 | R-092 Probe-Anregung | M8 committet (6e39cc9, Opus-Review mit Korrekturen, Re-Reviews FREIGABE); M9 committet (07073de, 2026-12-10); M10 committet (c06fbfc, 2026-12-10; Anregungsleiste, nur Simulator); Start bleibt gesperrt bis O16 und Laserregeln; M11 offen |
 | R-080 Skript | am Gerät bestätigt (03.12.) |
 | Auswertung Stufe 1/2, Auswerten-Oberfläche, Animation | umgesetzt, teils am Gerät bestätigt |
-| Offen laut Matrix (ohne Umsetzung) | Muss: R-019 (vorläufig), R-024, R-025, R-070, R-075, R-076, R-081. Soll: R-002, R-026. Kann: R-003c (zurückgestellt), R-056, R-057, R-072 (eingeschränkt), R-074, R-077 |
+| Offen laut Matrix (ohne Umsetzung, Stand 2026-12-16) | Muss: R-024, R-081. Kann: R-056, R-057 (FG-07 freigegeben, Rechenkern offen), R-072 (eingeschränkt), R-074, R-077. R-070 Kern umgesetzt (GUI G1 offen). Umgesetzt, am Gerät offen: R-002, R-019, R-025, R-026, R-075, R-076 (siehe Matrix) |
 
 ## 2 Pakete
 
@@ -43,11 +43,11 @@ Phase B: Auswertung (parallel zu A möglich, getrennte Schreibbereiche)
 |---|---|---|---|---|---|
 | B0 Lastenheft-Auftrag | O17, R-058 präzisiert, Auswertungs-Vorschläge V-C/V-E/V-G/V-I entschieden | `/anforderungs-analyst`, Jakob | – | Jakobs Entscheidungen | Lastenheft |
 | B1 R-075 Kennwerttabelle, R-076 MAC (Funktion erledigt, afea7f2; GUI-Anbindung erledigt 2026-12-16, 8fddd61: Ansicht 6 „Vergleich“ mit Hintergrundjob, Design-Brief B1, ADR-041; offen: FG-03-Nachtrag N5, Kopf FG-05, Volltexte; Sichtprüfung 125 % und Test mit zwei echten Messungen am Messrechner offen) | Fachgrundlage, Umsetzung, Fachabnahme (Ablauf E) | strukturdynamik-experte, software-engineer, reviewer | sonnet (opus nur bei Eskalation) | B0 | analytische Referenzfälle als Tests |
-| B2 R-070 lokales Koordinatensystem | wie B1; O11 beantwortet (N6): Normale aus der PSV-Geometrie am gewählten Messpunkt | wie B1 | sonnet | B1 | Referenzfälle |
+| B2 R-070 lokales Koordinatensystem (Kern erledigt 2026-12-16, 411e5fe: K1 bis K3, FG-06 freigegeben, Review FREIGABE MIT AUFLAGEN, Fachabnahme erfüllt, Korrektur K-B2; G1 GUI in Arbeit nach freigegebenem Brief; offen: Sichtprüfung am Gerät (M12 x/y, Normalen an Randpunkten), keine PSV-Referenz, RA-1, ADR-Kandidaten; Laborbuch 2026-12-16_b2-lokales-ks-kern) | wie B1; O11 beantwortet (N6): Normale aus der PSV-Geometrie am gewählten Messpunkt | wie B1 | sonnet | B1 | Referenzfälle laut Plan B2, Abschnitt 5 |
 | B3a R-002 PSV-Prozesse (erledigt 2026-12-16, 17a1dbb; Laborbuch 2026-12-16_b3a-psv-prozesse; Warnung nur, Start bleibt möglich; Hinweis bei 0 Prozessen als Zusatz; am Gerät nicht bestätigt: Prozessname und `tasklist` am Messrechner) | Warnung bei mehr als einem PSV-Prozess vor dem Start, PIDs im Messprotokoll (Soll) | software-engineer, reviewer | sonnet | – | Test mit Prozess-Attrappe; PSV-Verhalten am Gerät offen |
 | B3b R-024 Frequenzachse prüfen | Linienzahl und Δf der Datei gegen die Einstellung, Warnung im Protokoll (Muss); O7 geschlossen (N6, keine Abweichung beobachtet) | software-engineer | sonnet | – | Simulator, Beispieldatei |
 | B3c R-026 Dateiname (erledigt 2026-12-11, a8954db; Laborbuch 2026-12-11_b3c-dateiname; Sichtprüfung Feld bei 125 % offen, am Gerät nicht bestätigt) | frei wählbar, Standard `JJJJ-MM-TT_Messergebnis` (Endung `.svd`), bei Kollision `_2`, `_3`, nie überschreiben (Soll); kein Präfix `NN_` | software-engineer, reviewer, ui-designer | sonnet (Umsetzung, Review, Design-Abnahme), haiku (Doku) | – | Simulator |
-| B3d R-056/R-057 Kann-Auswertungen | Spektren/H1 aus Zeitdaten, Masse aus Massenlinie gegen gewogene Masse; O8 geschlossen (N6, nicht relevant); braucht Fachgrundlage | strukturdynamik-experte, software-engineer | sonnet | Prüflingsmasse (R-057) | Referenzfälle; zurückgestellt bis Muss-Punkte fertig |
+| B3d R-056/R-057 Kann-Auswertungen (Fachgrundlage FG-07 vom Nutzer freigegeben 2026-12-16: nur berichten, Massenband als Pflichtangabe, m_w als eine Zahl in kg, Flachheit und Phase nur ausgeben; Leser für Zeitdaten-.svd erst nach Klärung, ob die Datei Zeitdaten enthält, und Recherche R2) | Spektren/H1 aus Zeitdaten, Masse aus Massenlinie gegen gewogene Masse; O8 geschlossen (N6, nicht relevant); nächstes Software-Paket: Rechenkern | strukturdynamik-experte, software-engineer | sonnet | Prüflingsmasse (R-057) | Referenzfälle aus FG-07; zurückgestellt bis Muss-Punkte fertig |
 | B3e R-072/R-077/R-003c | R-072 eingeschränkt (N6), R-077 Kann, R-003c zurückgestellt (F1) | – | – | – | nicht eingeplant, nur bei freier Kapazität |
 | B4 R-074 Jupyter-Bericht (Kann) | Bericht aus Messdaten, Inhalte offen (O14) | software-engineer | sonnet | B1–B3 | Beispieldatei |
 
@@ -70,7 +70,7 @@ Phase D: Abschluss
 |---|---|
 | D1 | Gesamtregression (Standard + GUI), Coverage-Gate, offene Matrixzeilen prüfen |
 | D2 | Nachverfolgungsmatrix auf „am Gerät bestätigt“ bzw. „dokumentiert“ nachziehen |
-| D3 | Thesis-Kapitel aus Software/Laborbuch (Ablauf F): Recherche, Rohfassung, Gutachten (nach Gliederungsfreigabe) |
+| D3 | Thesis-Kapitel aus Software/Laborbuch (Ablauf F): Recherche, Rohfassung, Gutachten (nach Gliederungsfreigabe). Stand 2026-12-16: Rohfassungen 4.4 und 5.2 liegen unter `in_progress/thesis/` (nicht committet) mit Re-Gutachten FREIGABE MIT AUFLAGEN; offene Volltexte für Belege |
 | D4 | Software-Freeze, sauberer Git-Hash, Wheel, Abbildungen per Skript neu erzeugen |
 
 ## 3 Entscheidungen und Antworten von außen (Blocker für Teile des Plans)
