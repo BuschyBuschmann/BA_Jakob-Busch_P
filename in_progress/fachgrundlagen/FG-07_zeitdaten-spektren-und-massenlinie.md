@@ -43,7 +43,7 @@ Für jede Größe $G\in\{\mathrm{AP},\ |\mathrm{CP}|,\ H_1,\ \gamma^2,\dots\}$ g
 - Referenzscan **mit gleicher Einstellung** nötig (Prüfzettel D1: Mini-Scan 3×3 mit Zeitdaten; Ergebnis liegt im Repo nicht vor) [D].
 
 ### 3.5 Randfälle
-$n_d=1$: $\gamma^2\equiv1$ ohne Aussage → NaN (FG-02 3.3). $\mathrm{AP}_b=0$ oder $\mathrm{CP}=0$: NaN statt Division. Blöcke unterschiedlicher Länge, nicht endliche Werte, $K\ge N/2$: Fehler. $f_s$/$N$ passen nicht zur Dateiachse (P-06): Fehler. Nyquist-Linie und DC werden nicht ausgegeben. Überlappung ≠ 0 nicht Teil dieser Fachgrundlage (Blöcke korreliert, ε-Formeln ungültig).
+$n_d=1$: $\gamma^2\equiv1$ ohne Aussage → NaN (FG-02 3.3). $\mathrm{AP}_b=0$: $H_1$ = NaN (und $\gamma^2$ = NaN); $\mathrm{CP}=0$ bei $\mathrm{AP}_b>0$: $H_1=0$, $H_2$ = NaN (keine Division durch 0; so verhält sich der Code, getestet in `test_aw_zeitdaten_massenlinie.py`). Blöcke unterschiedlicher Länge, nicht endliche Werte, $K\ge N/2$: Fehler. $f_s$/$N$ passen nicht zur Dateiachse (P-06): Fehler. Nyquist-Linie und DC werden nicht ausgegeben. Überlappung ≠ 0 nicht Teil dieser Fachgrundlage (Blöcke korreliert, ε-Formeln ungültig).
 
 ### 3.6 Datenlage
 Die Beispieldatei enthält **keine** Zeitdaten [D, FA-B10 AN2]. Ein Leser ist erst entwerfbar, wenn eine `.svd` mit Zeitdaten vorliegt und Format (Block-/Kanalordnung, Skalierung) belegt ist. Der Rechenkern 3.1–3.3 ist davon unabhängig und mit Abschnitt 5 testbar.
@@ -296,3 +296,6 @@ for lo, hi in ((1.25, 6.25), (1.25, 5.0), (2.5, 6.25)):
     print(lo, hi, "L", sel.sum(), "m aus Mittel|Y|:", 1 / np.mean(np.abs(Y[sel]) * 2 * np.pi * fq[sel]),
           "Mittel 1/|Y|w:", mi.mean(), "min/max", mi.min(), mi.max(), "arg Y deg", np.degrees(np.angle(Y[sel])).round(0))
 ```
+
+## Änderungsnotiz
+2026-12-16 (Paket K-B3d): Abschnitt 3.5 präzisiert (AP_b = 0 und CP = 0 getrennt behandelt, entspricht dem umgesetzten Verhalten). Keine Sollwerte geändert.
