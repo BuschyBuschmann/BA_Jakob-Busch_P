@@ -333,3 +333,23 @@ Lücken (R-MAC):
 |---|---|---|---|---|
 | (kein bibkey, unbestätigt) | Duff, Burgess, Christensen, Hery, Kensler, Liani, Villemin 2017, „Building an Orthonormal Basis, Revisited“, Journal of Computer Graphics Techniques (JCGT), Vol. 6, No. 1 | **ungeprüft**: Existenz nur über Suchtreffer bestätigt (Pixar-Seite und Zitierungen in Suchtreffern), Seiten, DOI und Journal-Seite nicht abgerufen. Nicht zitierfähig, bis über eine verlässliche Stelle (JCGT-Seite, Bibliothekskatalog) bestätigt | Orthonormalbasis aus Einheitsnormaler (RA-1 der FG-06) | benötigt (A), Priorität wegen Beleg der Konstruktion |
 | (kein bibkey) | Polytec „Basic Engine Manual“ (CHM, SHA-256 87bddc36…c33a) | Textauszug vorhanden (`in_progress/analysen/polytec-chm-text/`), Version nur als „mindestens PSV 10.4“ belegt | COM-Objekte `GeometryProcessing`, `MeasurementLocation.Normal`, `IMeasurementLocations2.CalculateNormals` (RA-2) | im Repo |
+
+## Nachtrag T-4.4-R (2026-12-16, Quellenlücken Abschnitt 4.4 und FG-07)
+
+Netz: doi.org, sandv.com, pcb.com, jcgt.org, graphics.pixar.com, osti.gov, crossref nicht erreichbar (403/Namensauflösung); nur Websuche. Daher keine neuen Volltexte.
+
+| Kürzel | Status | Grund / Prio | Ablage |
+|---|---|---|---|
+| allemang2003mac | Volltext benötigt (A) | hermitesche MAC-Form, Zufallsniveau 1/N, Missbrauchsfälle; einzige direkte Quelle. Sound and Vibration 37(8); Seiten ungeklärt (14-21/14-23) | Input/literatur/ |
+| allemang1982mac | Volltext benötigt (B) | Ersteinführung MAC; IMAC I 1982, S. 110-116 (nur Sekundärzitate); über SEM-Proceedings/Bibliothek | Input/literatur/ |
+| bendat2010random | Volltext benötigt (A) | Zufallsfehlerformeln Spektralschätzer, H1/H2-Bias, Gleichungsnummern (Bibliothek; Kapitel zu statistischen Fehlern) | Input/literatur/ |
+| ewins2000modal | Volltext benötigt (A) | Kurvenanpassung, Mehr-Moden-Fit, Massenlinie; Gleichungsnummern; Ausgabe am Exemplar prüfen | Input/literatur/ |
+| maia1997theoretical | Volltext benötigt (B) | Kurvenanpassung (MDOF), Kapitelautor je Kapitel klären | Input/literatur/ |
+| brandt2011noise | Volltext benötigt (B) | Leckage, Mittelung, Gleichungsnummern | Input/literatur/ |
+| hughes1999orthonormal | Volltext benötigt (B) | RA-1 FG-06: Konstruktion; Kopie laut Autor nicht mehr auffindbar, über Bibliothek (Taylor and Francis, JGT) | Input/literatur/ |
+| duff2017orthonormal | Volltext benötigt (A) | RA-1 FG-06: frei laut Pixar-Seite (graphics.pixar.com/library/OrthonormalB/paper.pdf), Host für Agent gesperrt; Nutzer lädt PDF | Input/literatur/ |
+| frisvad2012orthonormal | optional (C) | Vorläufer von Duff et al. | Input/literatur/ |
+| pcb288d01manual | Volltext benötigt (A) | Massenkorrektur, Kopfmasse, Grenzfrequenzen (FG-07 R1); pcb.com gesperrt; PDF-URL siehe .bib, Nutzer lädt | Input/literatur/ |
+| ISO 7626-2 | ungeprüft, nicht in .bib | nur Suchhinweis aus FG-07 R4; in diesem Paket nicht verifiziert | Katalogprüfung offen |
+| Ewins/Brandt Gleichungsnummern | offen | nur am Volltext möglich | -- |
+
