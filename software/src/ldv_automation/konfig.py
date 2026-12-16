@@ -20,7 +20,8 @@ Format (UTF-8)::
       "generator_amplitude_max_v": null,
       "email_kanal": "aus",
       "benachrichtigung_frist_s": 30,
-      "benachrichtigung_datei": null
+      "benachrichtigung_datei": null,
+      "psv_prozessname": "PSV.exe"
     }
 
 ``art`` und ``schema_version`` sind Pflicht, jeder weitere Schlüssel ist optional (sonst
@@ -44,6 +45,9 @@ Annahme) und ``benachrichtigung_datei`` (absoluter Pfad der Adressbuchdatei
 ``benachrichtigung.json`` auf dem Messrechner, Pflicht bei ``email_kanal`` ungleich ``"aus"``).
 **Adressen stehen nie in dieser Datei**, nur in der Adressbuchdatei
 (:mod:`ldv_automation.benachrichtigung.adressbuch`). Das Schema bleibt 1.
+PSV-Prozesse (R-002, Paket B3a): ``psv_prozessname`` (Bildname des PSV-Prozesses, Standard
+``"PSV.exe"`` aus den Erkundungsberichten) ist der Name, nach dem vor dem Start eines Durchgangs
+gezählt wird; nur ein einfacher Dateiname (kein Pfad, keine Anführungszeichen). Das Schema bleibt 1.
 Die Lademaske wird nur über die Richtlinie des COM-Adapters
 (``richtlinie.lademaske_freigegeben``) zugelassen. Die Bereichsgrenzen sind Annahmen
 (Schutz vor Tippfehlern), keine Gerätedaten.
@@ -62,6 +66,7 @@ from ldv_automation.ablauf.abgleich import AbgleichModus, AbgleichRegel
 from ldv_automation.ablauf.steuerung import AblaufKonfiguration
 from ldv_automation.geraet.com.konstanten import SettingsMask, lademaske_text
 from ldv_automation.geraet.com.richtlinie import STANDARD_LADEMASKE, lademaske_freigegeben
+from ldv_automation.psv_prozesse import STANDARD_PROZESSNAME
 
 ART = "ldv-messrechner-konfig"
 SCHEMA_VERSION = 1
@@ -120,6 +125,9 @@ class MessrechnerKonfig:
         Frist je Zustellung in s (Standard 30 s, **unbelegte Annahme**).
     benachrichtigung_datei : str or None
         Absoluter Pfad der Adressbuchdatei auf dem Messrechner (nie Adressen in dieser Datei).
+    psv_prozessname : str
+        Bildname des PSV-Prozesses für die Zählung vor dem Start (R-002, B3a); Standard
+        ``"PSV.exe"``.
     pfad : str or None
         Absoluter Pfad der Datei; ``None`` bei Standardwerten.
     sha256 : str or None
@@ -138,6 +146,7 @@ class MessrechnerKonfig:
     email_kanal: str = "aus"
     benachrichtigung_frist_s: float = 30.0
     benachrichtigung_datei: str | None = None
+    psv_prozessname: str = STANDARD_PROZESSNAME
     pfad: str | None = None
     sha256: str | None = None
 
@@ -173,6 +182,7 @@ class MessrechnerKonfig:
                 "einstellungen_sichern": self.einstellungen_sichern,
                 "email_kanal": self.email_kanal,
                 "benachrichtigung_frist_s": self.benachrichtigung_frist_s,
+                "psv_prozessname": self.psv_prozessname,
             },
         }
 
@@ -199,6 +209,7 @@ _ERLAUBT = frozenset(
         "einstellungen_sichern",
         "email_kanal",
         "benachrichtigung_datei",
+        "psv_prozessname",
         *BEREICHE,
         *ABGLEICH_SCHLUESSEL,
     }
@@ -295,6 +306,19 @@ def _benachrichtigung(daten: Mapping[str, object]) -> tuple[str, str | None]:
     return kanal, datei
 
 
+def _psv_prozessname(daten: Mapping[str, object]) -> str:
+    """Prüft ``psv_prozessname``: nicht leerer, einfacher Dateiname (kein Pfad)."""
+    name = daten.get("psv_prozessname", STANDARD_PROZESSNAME)
+    if not isinstance(name, str) or not name.strip() or name != name.strip():
+        raise KonfigFehler(f"$.psv_prozessname: nicht leerer Text erwartet, erhalten {name!r}")
+    if len(name) > 128 or any(z in name for z in '\\/:*?"<>|,') or not name.isprintable():
+        raise KonfigFehler(
+            f"$.psv_prozessname: nur ein Dateiname (kein Pfad, keine Sonderzeichen), "
+            f"erhalten {name!r}"
+        )
+    return name
+
+
 def pruefe_konfig(daten: object) -> MessrechnerKonfig:
     """Prüft den Inhalt einer Konfigurationsdatei streng (ohne Herkunft).
 
@@ -342,6 +366,7 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
             daten, "benachrichtigung_frist_s", STANDARD.benachrichtigung_frist_s
         ),
         benachrichtigung_datei=benachrichtigung_datei,
+        psv_prozessname=_psv_prozessname(daten),
     )
 
 
@@ -378,6 +403,7 @@ def lade_konfig(pfad: Path) -> MessrechnerKonfig:
         email_kanal=konfig.email_kanal,
         benachrichtigung_frist_s=konfig.benachrichtigung_frist_s,
         benachrichtigung_datei=konfig.benachrichtigung_datei,
+        psv_prozessname=konfig.psv_prozessname,
         pfad=str(pfad.resolve()),
         sha256=hashlib.sha256(roh).hexdigest(),
     )

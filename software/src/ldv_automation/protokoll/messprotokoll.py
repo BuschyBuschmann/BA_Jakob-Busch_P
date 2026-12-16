@@ -101,6 +101,14 @@ Die Proben stammen aus derselben Verbindung wie die Messung; eine Probe steht er
 nächsten Messung. ``schema_version`` 4 fasst außerdem ``einstellungen`` und
 ``einstellungsdatei.quelle`` (ADR-036) zusammen; Protokolle der Versionen 2 und 3 bleiben lesbar.
 
+Optionales Feld ``psv_prozesse`` (R-002, Paket B3a; ``schema_version`` bleibt 4, weil nur ein
+Feld hinzukommt, das fehlen darf): steht, wenn der Start die laufenden PSV-Prozesse geprüft hat
+(echte PSV, Betriebsarten über COM). Inhalt: ``prozessname`` (konfigurierter Bildname),
+``pids`` (Liste der Prozess-IDs, nur Zahlen), ``lesbar`` (``false``: Prozessliste nicht lesbar,
+``pids`` dann leer und **nicht** „keine Prozesse“) und ``grund`` (``null`` oder Kurztext). Bei
+mehr als einem Prozess warnt die Software vor dem Start; der Start bleibt möglich. Ältere
+Protokolle und Protokolle ohne die Prüfung (Simulator) haben das Feld nicht und bleiben lesbar.
+
 Zeitstempel sind Objekte ``{"lokal": "<ISO 8601 mit Zone>", "utc": "<ISO 8601, UTC>"}``.
 
 Ereignisprotokoll: JSON Lines, eine Zeile je Ereignis, nur anhängend.
@@ -199,8 +207,8 @@ PFLICHTFELDER: tuple[str, ...] = (
 )
 """Felder, die jedes Messprotokoll enthält (Plan P2, 4.3)."""
 
-OPTIONALE_FELDER: tuple[str, ...] = ("einstellungen",)
-"""Felder, die ein Messprotokoll enthalten darf (R-090); sie stehen nach den Pflichtfeldern."""
+OPTIONALE_FELDER: tuple[str, ...] = ("einstellungen", "psv_prozesse")
+"""Felder, die ein Messprotokoll enthalten darf (R-090, R-002), nach den Pflichtfeldern."""
 
 MELDUNGEN_HINWEIS = (
     "Ohne Ereignisbetrieb werden Meldungen nicht empfangen; sie stehen in der Messdatei "

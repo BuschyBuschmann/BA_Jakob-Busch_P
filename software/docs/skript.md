@@ -349,3 +349,51 @@ Ereignisprotokoll.
 die Anregung und deren Sicherheitswege nie verzögern. Beim Beenden der Sitzung (`with`-Ende) wartet das
 Skript höchstens `benachrichtigung_frist_s` auf ausstehende Nachrichten. Das „neue Outlook“ hat keine
 COM-Schnittstelle; am Messrechner muss das klassische Outlook laufen. **Am Gerät unbestätigt** (Gerätetest C8).
+
+## 12. Warnung bei mehreren PSV-Prozessen (R-002, Paket B3a)
+
+Vor dem Start eines Durchgangs zählt die Software die laufenden Prozesse mit dem Bildnamen der PSV. Laufen
+**mehr als einer**, warnt sie; die Prozess-IDs (PIDs) stehen im Messprotokoll. Es ist **nur eine Warnung**:
+Der Start bleibt immer möglich. Die Zählung gilt nur für die echte PSV (`psv=True` bzw. `--psv`, Betriebsarten
+über COM); im Simulator wird nichts geprüft und das Protokollfeld fehlt.
+
+**Konfiguration (Schema bleibt 1):** `psv_prozessname` – Bildname des PSV-Prozesses, Standard `"PSV.exe"`
+(so steht er in den Erkundungsberichten des Messrechners). Erlaubt ist nur ein einfacher Dateiname (kein
+Pfad, keine Anführungszeichen). Weicht der Name am Messrechner ab, wird er in der Konfigurationsdatei
+eingetragen; bei falschem Namen zählt die Software 0 Prozesse (siehe „Hinweis bei 0 Prozessen“). Der Wert steht auch unter `konfiguration.werte` jedes Messprotokolls.
+
+**Erkennung:** Das Windows-Bordmittel `tasklist /FO CSV /NH` wird nur lesend, ohne Shell und mit absolutem Pfad
+(`%SystemRoot%\System32\tasklist.exe`, Rückfall `C:\Windows`) aufgerufen (keine neue Abhängigkeit,
+kein Zugriff auf die PSV). Die Abfrage ist synchron (Vorprüfung und Start je höchstens 5 s). Ist die Liste nicht lesbar (kein Windows, `tasklist` fehlt,
+Zeitgrenze 5 s überschritten, Ausgabe nicht auswertbar), erscheint der Hinweis „PSV-Prozessliste nicht lesbar
+(Grund)“ statt einer Behauptung „0 Prozesse“; nichts stürzt ab, nichts wird blockiert.
+
+**Wo die Warnung erscheint:**
+
+- Oberfläche: im Dialog „Durchgang starten: echte Messung“ (Zeile im Warnstil unter der Generatorwarnung) und im
+  Trockenlauf-Dialog (Zusatztext); nach dem Start im Hinweisband (zusammen mit einer Abgleichwarnung) und im
+  Ereignisprotokoll als „Warnung: …“.
+- Skript: Zeile `Warnung (PSV-Prozesse): …` auf stderr **vor** dem Start (bei `starte_messung()`/
+  `starte_trockenlauf()` bzw. `messen()`/`trockenlauf()`); das Skript läuft weiter. `Sitzung.zustandsbild().psv_prozess_warnung` und das
+  Ereignis `psv_prozesse_warnung` tragen denselben Text.
+
+Beispieltext: „Es laufen 2 PSV-Prozesse (PIDs 8932, 9992). Bei mehreren Prozessen ist nicht gesichert,
+welcher die Messung ausführt. Der Start bleibt möglich.“
+
+**Hinweis bei 0 Prozessen (Zusatz auf Wunsch des Nutzers, im Lastenheft R-002 nicht definiert):** Findet die
+Software bei lesbarer Liste keinen Prozess mit dem konfigurierten Namen, erscheint ein milder Hinweis über
+dieselben Kanäle: „Kein Prozess „PSV.exe“ gefunden. Prozessname in der Konfiguration (psv_prozessname)
+prüfen. Der Start bleibt möglich.“ Er ist kein Fehler und blockiert nie; im Simulator erscheint er nicht.
+Das Protokollfeld bleibt `lesbar: true`, `pids: []`.
+
+**Messprotokoll:** optionales Feld `psv_prozesse` (`schema_version` bleibt 4; ältere Protokolle bleiben lesbar):
+`{"prozessname": "PSV.exe", "pids": [8932, 9992], "lesbar": true, "grund": null}`. Es steht bei jedem Start
+mit Prüfung, auch bei einem Prozess oder keinem (`pids` leer). Bei `lesbar: false` sind die `pids` leer und
+**nicht** „keine Prozesse“. Es enthalten sind nur der konfigurierte Name und Zahlen, keine Pfade oder
+Benutzernamen.
+
+**Am Messrechner prüfen (nicht bestätigt, bis der Nutzer es am Gerät bestätigt hat):** (1) Ein PSV-Prozess
+läuft: im Startdialog keine Prozesswarnung, im Protokoll genau eine PID. (2) Zweiten PSV-Prozess starten:
+Warnung mit beiden PIDs vor dem Start, beide PIDs im Protokoll, Start weiterhin möglich. (3) Die PIDs mit dem
+Task-Manager (Details, Spalte PID) vergleichen. (4) Stimmt der Bildname nicht (z. B. nicht `PSV.exe`),
+`psv_prozessname` anpassen.

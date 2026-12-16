@@ -195,6 +195,7 @@ QFrame#hinweisband[stil="fehler"], QFrame#vergleich_band[stil="fehler"] {{
     background: {t.C_FEHLER_BG}; border: 2px solid {t.C_FEHLER};
 }}
 QLabel[art="fehler"] {{ color: {t.C_FEHLER}; }}
+QLabel[art="warn"] {{ color: {t.C_WARN_RAND}; background: {t.C_WARN_BG}; padding: 2px 6px; }}
 QLabel[art="gedaempft"] {{ color: {t.C_TEXT_GEDAEMPFT}; }}
 QProgressBar {{ border: 1px solid {t.C_LINIE}; background: {t.C_FLAECHE}; }}
 QProgressBar::chunk {{ background: {t.C_AKZENT}; }}

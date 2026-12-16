@@ -3,7 +3,7 @@
 title: 'Skriptanbindung am Messrechner: Funktionen und Wirkung in der PSV'
 ---
 
-**Stand:** 10. Dezember 2026. Gegenüber der Fassung vom 3. Dezember 2026 sind die Abschnitte „Stand je Funktion“, „PSV-Einstellungen setzen und lesen“, „Probe-Anregung“ und „Geplant“ neu. In den übrigen Abschnitten sind einzelne Stellen angepasst. Die neuen Funktionen zu Einstellungen und Anregung sind nur gegen den Simulator oder eine Attrappe der PSV-Schnittstelle getestet. Am Gerät ist davon noch nichts bestätigt.
+**Stand:** 10. Dezember 2026. Neu gegenüber der Fassung vom 3. Dezember 2026 sind die Abschnitte „Stand je Funktion“, „PSV-Einstellungen setzen und lesen“, „Probe-Anregung“ und „Geplant“. In den übrigen Abschnitten sind einzelne Stellen angepasst. Die neuen Funktionen zu Einstellungen und Anregung wurden nur gegen den Simulator oder eine Attrappe der PSV-Schnittstelle getestet; am Gerät ist davon noch nichts bestätigt.
 
 # Wozu und Grenzen
 
@@ -53,7 +53,7 @@ Quelle der PSV-Angaben: `skript.py`, `sitzung.py`, `ablauf/steuerung.py` und `ge
 
 ## Warteschlange (nur im Programm)
 
-Hier geht es nur um die Warteschlange im Skript. In PSV passiert **nichts**, auch keine Prüfung gegen die Bandbreitenstufen. Die Stufenprüfung folgt erst beim Start.
+Dieser Abschnitt betrifft nur die Warteschlange im Skript. In PSV passiert **nichts**, auch keine Prüfung gegen die Bandbreitenstufen; die folgt erst beim Start.
 
 | Python-Aufruf | Was es tut |
 |---|---|

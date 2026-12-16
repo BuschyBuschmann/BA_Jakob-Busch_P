@@ -7,7 +7,7 @@ title: 'Auswertungen für die neue Software, Belege und PSV-Funktionen'
 
 **Stand:** 10. Dezember 2026 (Abschnitt 5 und drei Punkte in Abschnitt 4 neu; Abschnitte 1 bis 3 unverändert, Stand 2. Dezember 2026)
 
-Dieses Dokument fasst zusammen, welche Auswertungen die neue Auswertungssoftware aufnehmen kann, wer sie einsetzt und was die Polytec-PSV-Software heute bietet. Abschnitt 5 zeigt für die Auswertungen der Software, was umgesetzt, geplant oder zurückgestellt ist.
+Das Dokument nennt, welche Auswertungen die neue Auswertungssoftware aufnehmen kann, wer sie einsetzt und was die Polytec-PSV-Software heute bietet. Abschnitt 5 zeigt für die Auswertungen der Software, was umgesetzt, geplant oder zurückgestellt ist.
 
 ## Legende
 
@@ -157,7 +157,7 @@ Die Aussage zu MDOF beruht darauf, dass die gelesenen Stellen keine Funktion nen
 
 ## 5 Stand der Umsetzung in der Software
 
-Die Tabelle nennt für die Auswertungen der Software den Stand je Funktion. **umgesetzt** heißt: im Code vorhanden und gegen Beispieldatei, Referenzfälle oder ohne Bildschirm getestet, am Gerät nicht oder nur teilweise geprüft. **geplant** heißt: im Gesamtplan Software vorgesehen, nicht umgesetzt. Quellen: Gesamtplan Software, Nachverfolgungsmatrix und To-do-Liste (Stand 10. Dezember 2026), Fachgrundlage FG-05. Der Gesamtplan enthält keine Kalenderdaten.
+Die Tabelle gibt für die Auswertungen der Software den Stand je Funktion an. **umgesetzt** heißt: im Code vorhanden und gegen Beispieldatei, Referenzfälle oder ohne Bildschirm getestet, am Gerät nicht oder nur teilweise geprüft. **geplant** heißt: im Gesamtplan Software vorgesehen, nicht umgesetzt. Quellen: Gesamtplan Software, Nachverfolgungsmatrix und To-do-Liste (Stand 10. Dezember 2026), Fachgrundlage FG-05. Der Gesamtplan enthält keine Kalenderdaten.
 
 | Auswertung | Anforderung | Stand | Anmerkung |
 |---|---|---|---|

@@ -125,8 +125,10 @@ def abbrechen_dialog(
     return box, ja
 
 
-def trockenlauf_dialog(parent: QWidget | None) -> tuple[QMessageBox, QAbstractButton]:
-    """Hinweisdialog vor einem Trockenlauf (Brief 3.9)."""
+def trockenlauf_dialog(
+    parent: QWidget | None, *, prozess_warnung: str | None = None
+) -> tuple[QMessageBox, QAbstractButton]:
+    """Hinweisdialog vor einem Trockenlauf (Brief 3.9); optional mit Prozesswarnung (R-002)."""
     box, ja = frage(
         parent,
         "Trockenlauf starten",
@@ -136,6 +138,8 @@ def trockenlauf_dialog(parent: QWidget | None) -> tuple[QMessageBox, QAbstractBu
         symbol=QMessageBox.Icon.Information,
     )
     box.setObjectName("dialog_trockenlauf")
+    if prozess_warnung:
+        box.setInformativeText(f"{t.symbol('warnung')} {prozess_warnung}")
     return box, ja
 
 
@@ -191,6 +195,9 @@ class MessenFreischaltenDialog(QDialog):
 class DurchgangStartenDialog(QDialog):
     """Dialog 3.9 „Durchgang starten: echte Messung“ (Schnappschuss zum Startzeitpunkt).
 
+    ``prozess_warnung`` (R-002, B3a) ist der Warntext der Prozessprüfung (mehrere PSV-Prozesse,
+    Prozessliste nicht lesbar); ohne Anlass ``None``. Die Zeile blockiert den Start nie.
+
     Alle Angaben kommen aus dem Zustandsbild der Sitzung (``start_vorschau`` je wartender
     Messung, ``geraete_stand``). Messpunkte und Generator sind nur bekannt, wenn die ``.set``
     in dieser Sitzung geladen und danach gelesen wurde; sonst steht „unbekannt“. Die rote
@@ -215,6 +222,7 @@ class DurchgangStartenDialog(QDialog):
         parent: QWidget | None = None,
         *,
         benachrichtigung_text: str = "",
+        prozess_warnung: str | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("dialog_durchgang_starten")
@@ -268,6 +276,15 @@ class DurchgangStartenDialog(QDialog):
         warnung.setVisible(bool(warnung.text()))
         self.warnung = warnung
         layout.addWidget(warnung)
+        # R-002 (B3a): Warnung bei mehreren PSV-Prozessen bzw. nicht lesbarer Prozessliste; sie
+        # blockiert den Start nie.
+        prozess = QLabel(f"{t.symbol('warnung')} {prozess_warnung}" if prozess_warnung else "")
+        prozess.setObjectName("start_prozesswarnung")
+        prozess.setProperty("art", "warn")
+        prozess.setWordWrap(True)
+        prozess.setVisible(bool(prozess_warnung))
+        self.prozess_warnung = prozess
+        layout.addWidget(prozess)
         ben_zeile = QHBoxLayout()
         self.lbl_benachrichtigung = QLabel(benachrichtigung_text)
         self.lbl_benachrichtigung.setObjectName("start_benachrichtigung")

@@ -797,3 +797,21 @@ def test_k_u4_geraet_in_geraet_unklar_deaktiviert() -> None:
 def test_k_u4_zuruecksetzen_ereignis_nicht_doppelt_im_protokoll() -> None:
     ev = SitzungsEreignis(revision=1, art="warteschlange_zurueckgesetzt", text="x")
     assert a.protokolltext(ev) is None
+
+
+def test_psv_prozess_warnung_steht_im_hinweisband_und_im_protokoll() -> None:
+    """R-002 (B3a): Warnung bei mehreren PSV-Prozessen im Band (Fall 10), neben dem Abgleich."""
+    text = "Es laufen 2 PSV-Prozesse (PIDs 8932, 9992). Der Start bleibt möglich."
+    h = a.hinweis(bild(durchgang=Z.LAEUFT, psv_prozess_warnung=text))
+    assert h is not None and h.fall == "10" and h.stil == "warn" and text in h.text
+    assert a.hinweis(bild(durchgang=Z.LAEUFT)) is None
+    beide = a.hinweis(
+        bild(durchgang=Z.LAEUFT, abgleich_warnung="Abgleich", psv_prozess_warnung=text)
+    )
+    assert beide is not None and "Abgleich" in beide.text and text in beide.text
+    ende = a.hinweis(bild(durchgang=Z.BEENDET, psv_prozess_warnung=text))
+    assert ende is not None and ende.fall == "7" and text in ende.text
+    ereignis = SitzungsEreignis(
+        revision=1, art="psv_prozesse_warnung", text=text, daten={}, bild=bild()
+    )
+    assert a.protokolltext(ereignis) == f"Warnung: {text}"

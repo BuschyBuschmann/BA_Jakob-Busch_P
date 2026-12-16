@@ -83,6 +83,7 @@ def test_nur_kopf_ergibt_standardwerte_und_werte_werden_uebernommen(tmp_path: Pa
         "einstellungen_sichern": True,
         "email_kanal": "aus",
         "benachrichtigung_frist_s": 30.0,
+        "psv_prozessname": "PSV.exe",
     }
 
 

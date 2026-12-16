@@ -30,6 +30,7 @@ from ldv_automation.geraet.com.adapter import ComBetriebsart
 from ldv_automation.geraet.schnittstelle import Messgeraet
 from ldv_automation.geraet.simulator import Simulator
 from ldv_automation.konfig import STANDARD, MessrechnerKonfig
+from ldv_automation.psv_prozesse import ProzessLeser, lies_prozessliste
 from ldv_automation.sitzung import Betriebsart, GeraeteFabrik
 
 SIMULATOR_BETRIEBSART: Mapping[Betriebsart, str] = {
@@ -66,6 +67,18 @@ def braucht_sperre(psv: bool, art: Betriebsart) -> bool:
         MESSEN); der Simulator (auch die Betriebsart SIMULATOR bei ``psv``) braucht keine Sperre.
     """
     return psv and COM_BETRIEBSART[art] is not None
+
+
+def erzeuge_prozess_leser(psv: bool) -> ProzessLeser | None:
+    """Prozessleser für die Zählung der PSV-Prozesse vor dem Start (R-002, B3a).
+
+    Returns
+    -------
+    ProzessLeser or None
+        Bei ``psv`` der echte Leser (nur lesend, Windows-Bordmittel ``tasklist``), sonst
+        ``None`` (Simulator: keine Prüfung).
+    """
+    return lies_prozessliste if psv else None
 
 
 def erzeuge_fabrik(

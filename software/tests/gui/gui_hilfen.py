@@ -24,6 +24,7 @@ from ldv_automation.sitzung import (
     Betriebsart,
     EintragBild,
     GeneratorStand,
+    ProzessStand,
     Sitzung,
     SitzungsEreignis,
     StartVorschau,
@@ -218,6 +219,7 @@ class AttrappenSitzung:
         self.ladewarnungen: tuple[str, ...] = ()
         self.letzter_start: tuple[Betriebsart | None, str | None] | None = None
         self.letzter_haken: bool | None = None
+        self.prozesse: ProzessStand | None = None
 
     # Hilfen für Tests
     def setze(self, **felder: Any) -> Zustandsbild:
@@ -313,6 +315,9 @@ class AttrappenSitzung:
 
     def trenne(self) -> None:
         self._befehl("trenne")
+
+    def pruefe_psv_prozesse(self) -> ProzessStand | None:
+        return self.prozesse
 
     def starte(
         self,

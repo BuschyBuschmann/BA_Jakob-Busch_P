@@ -789,6 +789,16 @@ ZURUECKSETZEN_TEXT = (
 )
 
 
+def _warnungen(bild: Zustandsbild) -> tuple[str, ...]:
+    """Warnungen des Durchgangs für das Hinweisband: Abgleich (R-003b), PSV-Prozesse (R-002)."""
+    return tuple(w for w in (bild.abgleich_warnung, bild.psv_prozess_warnung) if w)
+
+
+def _warnungen_text(bild: Zustandsbild) -> str:
+    """Warnungen mit führendem Leerzeichen und Warnzeichen je Warnung; leer ohne Warnung."""
+    return "".join(f" {symbol('warnung')} {w}" for w in _warnungen(bild))
+
+
 def echt_gemessen(bild: Zustandsbild) -> int:
     """Anzahl der Messungen, die echt ``fertig`` (nicht Trockenlauf) oder ``abgebrochen`` sind.
 
@@ -902,14 +912,13 @@ def hinweis(
             naechste = "Keine wartende Messung mehr."
         return Hinweis(
             "6b",
-            f"{symbol('pause')} Durchgang pausiert. {naechste}"
-            + (f" {symbol('warnung')} {bild.abgleich_warnung}" if bild.abgleich_warnung else ""),
+            f"{symbol('pause')} Durchgang pausiert. {naechste}" + _warnungen_text(bild),
             "neutral",
             (BandKnopf("fortsetzen", "Fortsetzen (F6)"),),
         )
-    if bild.abgleich_warnung and z not in RUHE_ZUSTAENDE:
-        # Fall 10 (A7, R-003b): Abgleich-Warnung im Band, solange der Durchgang läuft.
-        return Hinweis("10", f"{symbol('warnung')} {bild.abgleich_warnung}", "warn")
+    if _warnungen(bild) and z not in RUHE_ZUSTAENDE:
+        # Fall 10 (A7, R-003b; B3a, R-002): Warnungen im Band, solange der Durchgang läuft.
+        return Hinweis("10", _warnungen_text(bild).strip(), "warn")
     if z is Z.BEENDET and not beendet_quittiert:
         knoepfe: list[BandKnopf] = []
         if bild.zuruecksetzen_moeglich:
@@ -918,8 +927,7 @@ def hinweis(
             knoepfe.append(BandKnopf("ordner", "Ordner öffnen"))
         knoepfe.append(BandKnopf("schliessen", "Schließen"))
         text7 = zusammenfassung_text(bild)
-        if bild.abgleich_warnung:
-            text7 += f" {symbol('warnung')} {bild.abgleich_warnung}"
+        text7 += _warnungen_text(bild)
         return Hinweis("7", text7, "neutral", tuple(knoepfe))
     if z in RUHE_ZUSTAENDE and bild.zuruecksetzen_moeglich:
         # Fall 7b (Nachtrag 2026-10-27): über Fall 8. Auch in BEENDET nach „Schließen“,
@@ -1244,6 +1252,7 @@ _WARN_ARTEN = frozenset(
         "uebersprungen_nach_fehler",
         "abgleich_warnung",
         "abgleich_hinweis",
+        "psv_prozesse_warnung",
     }
 )
 _EIGENE_ZEILE = frozenset(

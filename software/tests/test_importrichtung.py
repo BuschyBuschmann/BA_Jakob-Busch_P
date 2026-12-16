@@ -58,6 +58,7 @@ ZB = f"{PAKET}.zusammenbau"
 SK = f"{PAKET}.skript"
 KF = f"{PAKET}.konfig"
 BN = f"{PAKET}.benachrichtigung"
+PP = f"{PAKET}.psv_prozesse"
 
 #: Externe Pakete, die ``auswertung`` außer der Standardbibliothek importieren darf.
 #: ``olefile``: der .svd-Leser (``svd_lesen``) liegt seit P-AUSW T1.1 im Paket.
@@ -82,7 +83,7 @@ REGELN: dict[str, tuple[str, ...]] = {
     PR: (D, S, PR),
     PE: (D, PE),
     AB: (D, S, PR, PE, AB, BN),
-    SI: (D, S, f"{PAKET}.geraet", AB, PR, PE, SI, SP, BN),
+    SI: (D, S, f"{PAKET}.geraet", AB, PR, PE, SI, SP, BN, PP),
     # Auswertungsoberfläche (P-AUSW): zusätzlich Auswertung, Zeichenfunktionen, Hintergrund.
     GUI: (D, SI, GUI, AW, DAR, HG),
     # Einstieg = Kompositionswurzel: setzt Simulator bzw. COM-Adapter für die Sitzung
@@ -92,7 +93,7 @@ REGELN: dict[str, tuple[str, ...]] = {
     f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, KF, ZB, SP, BN),
     # Gerätezusammenbau (SK-2): seit dem Umzug aus ``__main__`` gemeinsame Kompositionswurzel von
     # Oberfläche und Skriptschnittstelle; als einziges Modul neben ``__main__`` mit Simulator/COM.
-    ZB: (SI, S, SIM, COM, KF, BN),
+    ZB: (SI, S, SIM, COM, KF, BN, PP),
     # Skriptschnittstelle (SK-2, R-080): dünne Hülle über die Sitzung; kein gui, kein direkter
     # Gerätezugriff (Simulator/COM nur über ``zusammenbau``), Sperre über ``sperre``.
     SK: (SI, D, AB, PR, ZB, KF, SP, BN),
@@ -100,11 +101,13 @@ REGELN: dict[str, tuple[str, ...]] = {
     SP: (SP,),
     # Konfigurationsdatei (K-U5): Werte für Steuerung (ablauf) und COM-Adapter (Lademaske
     # nur über die Richtlinie in geraet.com).
-    KF: (AB, COM, S, D, KF),
+    KF: (AB, COM, S, D, KF, PP),
     # Auswertung (W5-1): nur eigene Module und der Git-Hash für den Export.
     AW: (AW, VERSION),
     # Zeichenfunktionen (P-AUSW T2): Daten aus der Auswertung, kein gui, kein hintergrund.
     DAR: (DAR, AW),
+    # PSV-Prozesserkennung (R-002, B3a): nur Standardbibliothek, importiert nichts aus dem Paket.
+    PP: (PP,),
     # Benachrichtigung (R-025): nur Standardbibliothek und eigene Module; kein ablauf, kein gui.
     BN: (BN,),
     # Hintergrundprozess (P-AUSW T1.4): importiert nichts aus dem Paket; die Aufträge

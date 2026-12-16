@@ -339,6 +339,10 @@ class DurchgangsAuftrag:
         Haken „bei Fehler überspringen“ (R-019): ``False`` (Standard) hält nach einem Fehler an
         und fragt; ``True`` überspringt gewöhnliche Messfehler. Gerätehänger,
         ``GERAET_UNKLAR`` und die Arten in ``IMMER_ANHALTEN`` halten immer an.
+    psv_prozesse : mapping or None
+        Ergebnis der Prüfung laufender PSV-Prozesse beim Start (R-002, Paket B3a; Aufbau siehe
+        Messprotokoll, Feld ``psv_prozesse``); ``None``: nicht geprüft, das Feld fehlt dann im
+        Protokoll.
 
     Notes
     -----
@@ -357,6 +361,7 @@ class DurchgangsAuftrag:
     quelle: str = QUELLE_OBERFLAECHE
     skript: Mapping[str, object] | None = None
     bei_fehler_ueberspringen: bool = False
+    psv_prozesse: Mapping[str, object] | None = None
 
     def __post_init__(self) -> None:
         if self.quelle not in (QUELLE_OBERFLAECHE, QUELLE_SKRIPT):
@@ -3192,6 +3197,8 @@ class Steuerung:
             daten["einstellungen"] = {"angewendet": gesetzt, "hinweis": hinweis}
         elif gesetzt is not None:  # optionales Feld, Schema bleibt 3 (alte Protokolle ohne es)
             daten["einstellungen"] = {"angewendet": gesetzt, "hinweis": EINSTELLUNGEN_HINWEIS}
+        if auftrag is not None and auftrag.psv_prozesse is not None:  # optional, Schema bleibt 4
+            daten["psv_prozesse"] = dict(auftrag.psv_prozesse)
         try:
             schreibe_messprotokoll(aktiv.protokollpfad, daten)
         except (OSError, ValueError) as exc:

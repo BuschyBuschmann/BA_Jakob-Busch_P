@@ -87,6 +87,12 @@ from ldv_automation.protokoll.ablage import (
 )
 from ldv_automation.protokoll.messprotokoll import QUELLE_OBERFLAECHE, QUELLE_SKRIPT
 from ldv_automation.protokoll.version import BuildInfo, ermittle_build_info
+from ldv_automation.psv_prozesse import (
+    STANDARD_PROZESSNAME,
+    ProzessLeser,
+    ProzessStand,
+    pruefe_psv_prozesse,
+)
 from ldv_automation.sperre import Betriebssperre, SperreBelegt, SperrStand, SperrZustand
 
 __all__ = [
@@ -108,6 +114,7 @@ __all__ = [
     "KanalBild",
     "ProbeMoeglich",
     "ProbeStatus",
+    "ProzessStand",
     "Sitzung",
     "SitzungsEreignis",
     "SperrBild",
@@ -331,6 +338,10 @@ class Zustandsbild:
     """Abgeschlossene Probe-Befehle (Gegenstück zu den Rückgaben von start/stopp)."""
     abgleich_warnung: str | None = None
     """Letzte Abgleich-Warnung (R-003b, Modus „warnen“) des laufenden Durchgangs; sonst ``None``."""
+    psv_prozess_warnung: str | None = None
+    """Warnung der Prozessprüfung beim letzten Start (R-002, B3a: mehrere PSV-Prozesse bzw.
+    Prozessliste nicht lesbar); ``None`` ohne Anlass oder ohne Prüfung. Gilt bis zum nächsten
+    Start."""
 
     @property
     def verbunden(self) -> bool:
@@ -500,6 +511,8 @@ class Sitzung:
         probe_laserpruefung: Callable[[int], str | None] | None = None,
         benachrichtiger: Benachrichtiger | None = None,
         benachrichtigung_fehler: str | None = None,
+        psv_prozess_leser: ProzessLeser | None = None,
+        psv_prozessname: str = STANDARD_PROZESSNAME,
     ) -> None:
         if betriebsart is Betriebsart.MESSEN:
             raise ValueError("Sitzung: MESSEN nur über setze_betriebsart nach Freischaltung")
@@ -520,6 +533,9 @@ class Sitzung:
         self._warnung_s = aufruf_warnung_s
         self._sperre = threading.RLock()
         self._abgleich_warnung: str | None = None
+        self._prozess_leser = psv_prozess_leser
+        self._prozessname = psv_prozessname
+        self._prozess_warnung: str | None = None
         self._revision = 0
         self._ereignisse: queue.Queue[SitzungsEreignis] = queue.Queue()
         self._waechter_gemeldet = False
@@ -695,6 +711,7 @@ class Sitzung:
             konfiguration=self._konfig_info,
             sperre=self._sperr_bild(),
             abgleich_warnung=self._abgleich_warnung,
+            psv_prozess_warnung=self._prozess_warnung,
             probe=stand.probe,
             probe_aktiv=stand.probe_aktiv,
             probe_messpunkt=stand.probe_messpunkt,
@@ -1056,6 +1073,20 @@ class Sitzung:
                 self._bs_probe_s = jetzt
             stand = probe
         return SperrBild(zustand=stand.zustand.value, gesperrt=stand.gesperrt, text=stand.text())
+
+    def pruefe_psv_prozesse(self) -> ProzessStand | None:
+        """Zählt die laufenden PSV-Prozesse (R-002, B3a); nur lesend, wirft nie, blockiert nie.
+
+        Geprüft wird nur, wenn ein Prozessleser gesetzt ist und die aktuelle Betriebsart die echte
+        PSV nutzt (wie die Betriebssperre); sonst ``None``. Ist die Liste nicht lesbar, steht das
+        im Ergebnis (``lesbar=False``), nicht „0 Prozesse“. Der Aufruf läuft im aufrufenden Thread
+        (am Messrechner ein ``tasklist``-Aufruf, höchstens 5 s) und
+        hält keine Sitzungssperre.
+        """
+        leser = self._prozess_leser
+        if leser is None or not self._sperre_pflicht(self.betriebsart):
+            return None
+        return pruefe_psv_prozesse(leser, self._prozessname)
 
     def _sperre_noetig(self) -> bool:
         """Prüft, ob das aktuelle Gerät die echte PSV ist und die Sperre braucht."""
@@ -1946,6 +1977,14 @@ class Sitzung:
         ):
             raise ValueError("Start nicht möglich: keine wartende Messung")
         startangaben = tuple(_startangabe(v) for v in self.zustandsbild().start_vorschau)
+        prozesse = self.pruefe_psv_prozesse()  # R-002: nur Warnung, der Start bleibt möglich
+        warnung = prozesse.warntext() if prozesse is not None else None
+        with self._sperre:
+            self._prozess_warnung = warnung
+        if prozesse is not None and warnung is not None:
+            self._neues_ereignis(
+                "psv_prozesse_warnung", warnung, {"psv_prozesse": prozesse.protokoll()}
+            )
         if stand.durchgang is DurchgangZustand.BEENDET:
             self.steuerung.quittiere()
         self.steuerung.starte(
@@ -1960,6 +1999,7 @@ class Sitzung:
                 quelle=quelle,
                 skript=dict(skript) if skript is not None else None,
                 bei_fehler_ueberspringen=bei_fehler_ueberspringen,
+                psv_prozesse=prozesse.protokoll() if prozesse is not None else None,
             )
         )
 

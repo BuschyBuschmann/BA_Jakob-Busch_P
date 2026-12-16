@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 
 from ldv_automation.protokoll.messprotokoll import (
-    OPTIONALE_FELDER,
     PFLICHTFELDER,
     SCHEMA_VERSION,
     lese_messprotokoll,
@@ -28,7 +27,7 @@ def test_optionales_feld_steht_nach_den_pflichtfeldern_und_ist_lesbar(tmp_path: 
     pfad = tmp_path / "p.protokoll.json"
     schreibe_messprotokoll(pfad, daten)
     gelesen = lese_messprotokoll(pfad)
-    assert tuple(gelesen) == (*PFLICHTFELDER, *OPTIONALE_FELDER)
+    assert tuple(gelesen) == (*PFLICHTFELDER, "einstellungen")  # psv_prozesse nur bei Prüfung
     assert SCHEMA_VERSION == 4
     assert gelesen["einstellungen"]["angewendet"]["felder"][0]["soll"] == "NaN"  # type: ignore[index]
 

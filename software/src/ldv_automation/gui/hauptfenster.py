@@ -1282,12 +1282,16 @@ class Hauptfenster(QMainWindow):
         bild = self._bild
         art = start_dialog(bild)
         bestaetigt = False
+        # R-002 (B3a): vor dem Start laufende PSV-Prozesse zählen; nur Warnung, nie Sperre.
+        prozesse = self._sitzung.pruefe_psv_prozesse() if art != "keiner" else None
+        prozess_warnung = prozesse.warntext() if prozesse is not None else None
         if art == "messen":
             dialog = DurchgangStartenDialog(
                 bild.start_vorschau,
                 bild.geraete_stand,
                 self,
                 benachrichtigung_text=start_benachrichtigung_text(self._ben_bild),
+                prozess_warnung=prozess_warnung,
             )
             dialog.benachrichtigung_aendern.connect(
                 lambda: self._ben_oeffnen(dialog, dialog.btn_benachrichtigung)
@@ -1301,7 +1305,7 @@ class Hauptfenster(QMainWindow):
                 return
             bestaetigt = True
         elif art == "trockenlauf":
-            box, ja = trockenlauf_dialog(self)
+            box, ja = trockenlauf_dialog(self, prozess_warnung=prozess_warnung)
             self._fuehre_aus(box)
             if box.clickedButton() is not ja:
                 return

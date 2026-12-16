@@ -326,3 +326,10 @@ Lücken (R-MAC):
 - Zufallsniveau E[MAC]=1/N für komplexe Vektoren: keine Quelle gefunden. Die Herleitung in FG-05 (RF-M9) bleibt eigene Herleitung [A].
 - Missbrauchsfälle: nur über Allemang 2003 (Titel und Sekundärnennungen) belegt; Inhalt nicht gelesen.
 - Netzfreigaben fehlen für doi.org und www.sandv.com. Ohne Freigabe sind DOI-Auflösung und Originalprüfung nicht möglich.
+
+## Nachtrag REC-FG06 (Fachgrundlage FG-06, lokales Koordinatensystem)
+
+| Kürzel | Quelle | Status | Relevanz / Grund | Volltext |
+|---|---|---|---|---|
+| (kein bibkey, unbestätigt) | Duff, Burgess, Christensen, Hery, Kensler, Liani, Villemin 2017, „Building an Orthonormal Basis, Revisited“, Journal of Computer Graphics Techniques (JCGT), Vol. 6, No. 1 | **ungeprüft**: Existenz nur über Suchtreffer bestätigt (Pixar-Seite und Zitierungen in Suchtreffern), Seiten, DOI und Journal-Seite nicht abgerufen. Nicht zitierfähig, bis über eine verlässliche Stelle (JCGT-Seite, Bibliothekskatalog) bestätigt | Orthonormalbasis aus Einheitsnormaler (RA-1 der FG-06) | benötigt (A), Priorität wegen Beleg der Konstruktion |
+| (kein bibkey) | Polytec „Basic Engine Manual“ (CHM, SHA-256 87bddc36…c33a) | Textauszug vorhanden (`in_progress/analysen/polytec-chm-text/`), Version nur als „mindestens PSV 10.4“ belegt | COM-Objekte `GeometryProcessing`, `MeasurementLocation.Normal`, `IMeasurementLocations2.CalculateNormals` (RA-2) | im Repo |

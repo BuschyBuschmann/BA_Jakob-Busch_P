@@ -71,7 +71,12 @@ from ldv_automation.sitzung import (
     Zustandsbild,
     Zustellung,
 )
-from ldv_automation.zusammenbau import baue_benachrichtiger, braucht_sperre, erzeuge_fabrik
+from ldv_automation.zusammenbau import (
+    baue_benachrichtiger,
+    braucht_sperre,
+    erzeuge_fabrik,
+    erzeuge_prozess_leser,
+)
 
 __all__ = [
     "Anlass",
@@ -1545,6 +1550,10 @@ class SkriptSitzung:
         self._stelle_betriebsart(ziel)
         bild = sitzung.zustandsbild()
         durchgangsname = name if name is not None else bild.durchgangsname
+        prozesse = sitzung.pruefe_psv_prozesse()
+        prozess_warnung = prozesse.warntext() if prozesse is not None else None
+        if prozess_warnung:  # R-002: nur Warnung vor dem Start; das Skript läuft weiter
+            print(f"Warnung (PSV-Prozesse): {prozess_warnung}", file=sys.stderr)
         sitzung.starte(
             durchgangsname,
             quelle=QUELLE_SKRIPT,
@@ -1771,6 +1780,8 @@ def oeffne(
         ),
         sperre_pflicht=lambda art: braucht_sperre(psv, art),  # nur die echte PSV
         benachrichtiger=baue_benachrichtiger(konf, zeit),
+        psv_prozess_leser=erzeuge_prozess_leser(psv),
+        psv_prozessname=konf.psv_prozessname,
     )
     halter.append(sitzung)
     probleme = sitzung.zustandsbild().messdaten_wurzel_probleme

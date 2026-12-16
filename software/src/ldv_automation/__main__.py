@@ -57,7 +57,11 @@ from ldv_automation.sitzung import (
 # Erneut bereitgestellt (explizit, ``as``-Form): der Zusammenbau liegt seit SK-2 in ``zusammenbau``.
 from ldv_automation.zusammenbau import COM_BETRIEBSART as COM_BETRIEBSART
 from ldv_automation.zusammenbau import SIMULATOR_BETRIEBSART as SIMULATOR_BETRIEBSART
-from ldv_automation.zusammenbau import baue_benachrichtiger, braucht_sperre
+from ldv_automation.zusammenbau import (
+    baue_benachrichtiger,
+    braucht_sperre,
+    erzeuge_prozess_leser,
+)
 from ldv_automation.zusammenbau import erzeuge_fabrik as erzeuge_fabrik
 
 START_BESTAETIGUNG = "JA"
@@ -180,6 +184,8 @@ def erzeuge_sitzung(
         sperre_pflicht=lambda art: braucht_sperre(args.psv, art),  # nur die echte PSV
         benachrichtiger=benachrichtiger,
         benachrichtigung_fehler=benachrichtigung_fehler,
+        psv_prozess_leser=erzeuge_prozess_leser(args.psv),
+        psv_prozessname=konfig.psv_prozessname,
     )
     halter.append(sitzung)
     return sitzung

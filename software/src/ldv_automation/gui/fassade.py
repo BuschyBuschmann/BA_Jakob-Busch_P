@@ -19,6 +19,7 @@ from ldv_automation.sitzung import (
     BenachrichtigungsBild,
     Betriebsart,
     Fehlerentscheidung,
+    ProzessStand,
     SitzungsEreignis,
     Voraussetzung,
     Zustandsbild,
@@ -67,6 +68,9 @@ class SitzungsFassade(Protocol):
 
     def trenne(self) -> None:
         """Verbindung trennen."""
+
+    def pruefe_psv_prozesse(self) -> ProzessStand | None:
+        """Laufende PSV-Prozesse zählen (R-002); ``None``: keine Prüfung (nur Warnung)."""
 
     def starte(
         self,
