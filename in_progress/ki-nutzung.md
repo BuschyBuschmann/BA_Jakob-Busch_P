@@ -183,3 +183,8 @@ Nutzer hat das Ergebnis geprüft und verantwortet es.
 | 2026-12-16 | Design-Abnahme B2 G1 (ABGENOMMEN MIT AUFLAGEN; Auflagen durch K-G1 bzw. Nutzerbestätigung) | Design-Abnahme | ui-designer (sonnet) | offen |
 | 2026-12-16 | Review B2 G1 (FREIGABE MIT AUFLAGEN; nur MINOR, durch K-G1 bzw. Nutzerentscheidung behandelt) | Code-Review | reviewer (sonnet) | offen |
 | 2026-12-16 | Laborbuch `2026-12-16_b2-g1-gui-lokales-ks`, Nachverfolgung R-070, `TODO.md`, Gesamtplan (B2, G1), Design-Brief-Kopf, dieses Register | Dokumentation | Subagent Dokumentation (haiku 5.5) | offen |
+| 2026-12-16 | `software/src/ldv_automation/auswertung/zeitdaten_spektren.py`, `massenlinie.py`, Test `software/tests/auswertung/test_aw_zeitdaten_massenlinie.py` (Commit f97e147, Paket B3d) | Umsetzung Rechenkern R-056/R-057 (Spektralschätzer, Massenlinie) | software-engineer (sonnet) | offen |
+| 2026-12-16 | Review B3d (FREIGABE MIT AUFLAGEN; vier MINOR und Kleinkram, durch K-B3d umgesetzt) | Code-Review | reviewer (sonnet) | offen |
+| 2026-12-16 | Fachabnahme B3d gegen FG-07 (keine BLOCKER/MAJOR) | Fachabnahme | strukturdynamik-experte (sonnet) | offen |
+| 2026-12-16 | Korrekturpaket K-B3d (γ²-Prüfung, relative Phasenspanne, Benennung, RM2/RM3 über `schaetze_masse`, Fensterstring, Hinweise; FG-07 Abschnitt 3.5 präzisiert) | Korrektur | software-engineer (sonnet) | offen |
+| 2026-12-16 | Laborbuch `2026-12-16_b3d-rechenkern-zeitdaten-massenlinie`, Nachverfolgung R-056/R-057, `TODO.md`, Gesamtplan (B3d), `kapitel-map.md`, dieses Register | Dokumentation | Subagent Dokumentation (haiku 5.5) | offen |
