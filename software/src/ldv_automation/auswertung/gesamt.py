@@ -24,6 +24,7 @@ from .annahmen import AnnahmeEintrag, Annahmen, Schwellen
 from .baender import Bandwert, band_amplitude, band_ap, band_frf
 from .daten import Messdaten, Paardaten, bereite_paar, einheit_quadrat
 from .frf import FrfErgebnis, berechne_frf
+from .lokal_ks import LokalesKs, drehe_nach_lokal
 from .mittel import Punktmittel, punktmittel_arithmetisch, punktmittel_betrag
 from .plausibilitaet import (
     Antriebsart,
@@ -316,14 +317,33 @@ def schwingform_aus(
     quelle: Quelle = "cph",
     komponenten: tuple[str, str, str] = KOMPONENTEN_3D,
     annahmen: Annahmen | None = None,
+    ks: LokalesKs | None = None,
 ) -> Schwingform:
-    """Betriebsschwingform der Komponenten X, Y, Z bei ``f_wahl_hz`` (FG-02 3.6).
+    r"""Betriebsschwingform der Komponenten X, Y, Z bei ``f_wahl_hz`` (FG-02 3.6).
 
     Mit gültiger Phase und vorhandenen Kreuzspektren aller Komponenten zur ``referenz``:
     komplexe Amplitude aus CPH (``quelle="cph"``) oder H1 (``quelle="h1"``), beide mit
     :math:`s_a s_b` und Konjugation. Sonst nur √AP mit ``phase_gueltig = False``.
+
+    Mit ``ks`` (R-070, FG-06) werden die komplexen Komponenten je Linie vor der Auswertung nach
+    :math:`\hat v' = R\,D\,\hat v` ins lokale KS gedreht; ``betrag``, ``amplitude`` und die
+    Bahnellipse gelten dann für x', y', z' (Beträge der Ellipse sind invariant). Ohne ``ks``
+    (Voreinstellung) ändert sich nichts. Die Hinweise und Annahmen (M12, M13) des KS kommen zu
+    denen der Schwingform.
+
+    Raises
+    ------
+    ValueError
+        Fehlende Komponenten; mit ``ks`` zusätzlich ``komponenten != KOMPONENTEN_3D`` (Reihenfolge
+        X, Y, Z zwingend), ohne gültige Phase oder ohne Kreuzspektren
+        aller Komponenten (nur √AP ist nicht transformierbar, FG-06 6).
     """
     annahmen = annahmen if annahmen is not None else Annahmen()
+    if ks is not None and komponenten != KOMPONENTEN_3D:
+        raise ValueError(
+            f"lokales KS braucht die Komponenten in der Reihenfolge {KOMPONENTEN_3D} (X, Y, Z), "
+            f"erhalten: {komponenten}"
+        )
     fehlend = [c for c in komponenten if c not in daten.ap]
     if fehlend:
         raise ValueError(f"Schwingform: Komponenten {fehlend} fehlen in den Messdaten")
@@ -337,16 +357,29 @@ def schwingform_aus(
         else:
             felder = [p.cph for p in paare]
             einheit = paare[0].einheit_antwort
-        return betriebsschwingform(
+        amplitude_3d = staple_3d(*felder)
+        if ks is not None:
+            amplitude_3d = drehe_nach_lokal(amplitude_3d, ks, achse=1)
+        sf = betriebsschwingform(
             f,
             f_wahl_hz,
-            amplitude_3d=staple_3d(*felder),
+            amplitude_3d=amplitude_3d,
             phase_gueltig=True,
             quelle=quelle,
             referenz=referenz,
             einheit=einheit,
             delta_f_hz=daten.delta_f_hz,
             annahmen=annahmen,
+        )
+        if ks is None:
+            return sf
+        return replace(
+            sf, hinweise=(*sf.hinweise, *ks.hinweise), annahmen=(*sf.annahmen, *ks.annahmen)
+        )
+    if ks is not None:
+        raise ValueError(
+            "lokales KS braucht eine gültige Phase und Kreuzspektren aller Komponenten: "
+            "√AP ist nicht transformierbar"
         )
     leistung = staple_3d(*(spektrum_leistung(daten.ap[c]) for c in komponenten))
     return betriebsschwingform(

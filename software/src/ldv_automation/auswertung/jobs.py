@@ -47,6 +47,7 @@ from .kennwerte import (
     erstelle_kennwerttabelle,
 )
 from .laden import Geladen, LadeFehler, lade_svd
+from .lokal_ks import LokalesKs
 from .plausibilitaet import Antriebsart, Pruefergebnis
 from .vergleich import MAC_WARN_N
 
@@ -279,6 +280,7 @@ def vergleich_job(
     df_tol_faktor: float = SchwellenStufe2().df_tol_faktor,
     warn_n: int = MAC_WARN_N,
     paare: Sequence[tuple[int, int]] | None = None,
+    ks: LokalesKs | None = None,
 ) -> VergleichErgebnis:
     """Kennwerttabelle und MAC-Matrizen für 2 bis 3 Messungen (R-075, R-076, FG-05).
 
@@ -305,6 +307,10 @@ def vergleich_job(
         Warnschwelle gemeinsamer Punkte für den MAC (ganze Zahl ``>= 2``, Vorgabe 10).
     paare : sequence of tuple of int, optional
         Messungspaare ``(X, Y)`` als Positionen; ohne Angabe die Pflichtpaare gegen den Bezug.
+    ks : LokalesKs, optional
+        Lokales KS (R-070, K3): die Kennwerttabelle bekommt Amplituden je lokaler Komponente.
+        **Dasselbe** :math:`R` gilt für alle Messungen; MAC, Frequenzen und ζ bleiben im
+        Ursprungs-KS (MAC ist bei gemeinsamem :math:`R` invariant, FG-06 3.4).
 
     Returns
     -------
@@ -330,7 +336,7 @@ def vergleich_job(
             KennwertEingang(name=name, auswertung=werte_aus(geladen.messdaten), b1=None)
         )
     schwellen2 = SchwellenStufe2(df_tol_faktor=float(df_tol_faktor))
-    tabelle = erstelle_kennwerttabelle(eingaenge, paar, schwellen2=schwellen2)
+    tabelle = erstelle_kennwerttabelle(eingaenge, paar, schwellen2=schwellen2, ks=ks)
     aufgeloest = (
         tuple((int(x), int(y)) for x, y in paare)
         if paare is not None

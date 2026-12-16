@@ -25,7 +25,7 @@ from pathlib import Path
 
 from .daten import Messdaten
 from .export import sha256_datei
-from .svd_adapter import aus_svd_messung
+from .svd_adapter import aus_svd_messung, elemente_aus_svd_messung
 from .svd_lesen import FENSTER_IN_DATEI_LESBAR, Mittelung, SvdMessung, lese_svd
 
 __all__ = [
@@ -88,10 +88,15 @@ class Geladen:
         Eingangsdaten der Auswertung (mit Herkunft: Pfad, SHA-256, Dateizeit).
     einstellungen : Dateieinstellungen
         Einstellungen der Datei für die Parameterzeile.
+    elemente : tuple of tuple of int
+        Elemente der Geometrie (Dreiecke/Vierecke, Punktindizes nach M14) für das lokale
+        Koordinatensystem (R-070); leer, wenn die Datei keine Elemente liefert. Gehört nicht zu
+        :class:`~.daten.Messdaten` (Hash und Export bleiben unberührt).
     """
 
     messdaten: Messdaten
     einstellungen: Dateieinstellungen
+    elemente: tuple[tuple[int, ...], ...] = ()
 
 
 def referenzen_aus(daten: Messdaten) -> tuple[tuple[str, str], ...]:
@@ -169,4 +174,8 @@ def lade_svd(pfad: str | Path, *, leser: Callable[[Path], SvdMessung] = lese_svd
         grund = str(exc)
         # Der Leser nennt den Pfad teils selbst („Kein OLE-Verbunddokument: <Pfad>“).
         raise LadeFehler(grund if str(datei) in grund else f"{datei}: {grund}") from exc
-    return Geladen(messdaten=daten, einstellungen=einstellungen_aus(messung, daten))
+    return Geladen(
+        messdaten=daten,
+        einstellungen=einstellungen_aus(messung, daten),
+        elemente=elemente_aus_svd_messung(messung),
+    )

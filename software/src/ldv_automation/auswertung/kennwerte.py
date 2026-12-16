@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -23,7 +23,10 @@ from .annahmen import AnnahmenStufe2, SchwellenStufe2
 from .daten import ComplexArray, FloatArray
 from .export import METHODE_SPITZEN
 from .gesamt import KOMPONENTEN_3D, Auswertung
+from .lokal_ks import LokalesKs, drehe_nach_lokal
+from .mittel import punktmittel_betrag
 from .modenfit import ModenfitErgebnis, Zusammenfassung
+from .spektren import staple_3d
 from .stufe2 import METHODE_B1
 from .vergleich import (
     HINWEIS_MAC_1D,
@@ -56,6 +59,15 @@ HINWEIS_ORT = (
     "Koordinatensysteme oder Labels prüfen (nur Hinweis, kein Ausschluss)"
 )
 HINWEIS_MODE_FEHLT = "Mode fehlt in Messung {name}: Zeile bzw. Spalte NaN"
+HINWEIS_LOKAL_AMPLITUDEN = (
+    "Amplituden je Komponente x', y', z' ({text}): Betragsmittel von |(R·D·H1)_c| an der "
+    "Spitzenlinie; Frequenz, ζ und MAC bleiben im Ursprungs-KS (MAC ist bei gemeinsamem R "
+    "invariant)"
+)
+HINWEIS_LOKAL_KANAL_FEHLT = (
+    "Lokales KS: Messung {name} hat nicht alle Kanalpaare Vib X, Vib Y, Vib Z mit {referenz}: "
+    "lokale Amplituden NaN"
+)
 HINWEIS_MAC_PAAR_ACHSEN = "MAC je Messung an der eigenen Spitzenlinie (Frequenzachsen verschieden)"
 
 __all__ = [
@@ -192,6 +204,16 @@ class KennwertZelle:
         Punktzahl der Mittelung an der Spitzenlinie.
     kennzeichen : tuple of str
         Warnkennzeichen der Spitze (und des Fits).
+    amplitude_lokal : tuple of float or None
+        Nur mit lokalem KS (R-070): Betragsmittel von :math:`|(R\,D\,H_1)_c|` je lokaler
+        Komponente x', y', z' an der Spitzenlinie, gleiche Einheit und Mittelung (gültige
+        Punkte) wie ``amplitude``; NaN, wenn nicht alle drei Komponenten mit der Referenz
+        vorliegen; ``None`` ohne lokales KS.
+    n_punkte_lokal : int or None
+        Nur mit lokalem KS: Punktzahl der lokalen Mittelung (Minimum über x', y', z'); kann kleiner
+        als ``n_punkte`` sein, da ein NaN in einer Komponente alle drei lokalen Komponenten
+        des Punktes ungültig macht (FG-06 6); 0, wenn nicht alle Komponenten vorliegen;
+        ``None`` ohne lokales KS.
     """
 
     spitze: int
@@ -205,6 +227,8 @@ class KennwertZelle:
     einheit: str
     n_punkte: int
     kennzeichen: tuple[str, ...]
+    amplitude_lokal: tuple[float, float, float] | None = None
+    n_punkte_lokal: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -247,6 +271,8 @@ class Kennwerttabelle:
         Frequenzart der Zeilenbildung (``"B-1"`` oder ``"Stufe 1"``).
     hinweise : tuple of str
         Hinweise der Tabelle.
+    lokal : LokalesKs or None
+        Lokales KS der Amplituden je Komponente (R-070); ``None`` ohne.
     """
 
     paar: tuple[str, str]
@@ -255,6 +281,7 @@ class Kennwerttabelle:
     df_tol_hz: float
     f_art: str
     hinweise: tuple[str, ...]
+    lokal: LokalesKs | None = None
 
 
 def _b1_zelle(
@@ -340,12 +367,38 @@ def _spitzenfrequenzen(
     return aus
 
 
+def _amplitude_lokal(
+    e: KennwertEingang, referenz: str, linie: int, ks: LokalesKs
+) -> tuple[tuple[float, float, float], int]:
+    r"""Betragsmittel von :math:`|(R\,D\,H_1)_c|` an ``linie``, c = x', y', z', und deren Punktzahl.
+
+    Ohne Paare: (NaN, NaN, NaN) und Punktzahl 0. Die Punktzahl ist das Minimum über x', y', z'.
+    """
+    paare = [e.auswertung.paare.get((kanal, referenz)) for kanal in KOMPONENTEN_3D]
+    if any(p is None for p in paare):
+        return (math.nan, math.nan, math.nan), 0
+    treffer = [p for p in paare if p is not None]
+    h1 = staple_3d(*(p.frf.h1[:, linie : linie + 1] for p in treffer))
+    lokal = drehe_nach_lokal(h1, ks, achse=1)
+    gueltig = treffer[0].paar.gueltig
+    werte: list[float] = []
+    anzahl: list[int] = []
+    for c in range(3):
+        pm = punktmittel_betrag(lokal[:, c, :], gueltig)
+        if pm.mittel_betrag is None:
+            raise ValueError(f"lokale Amplitude: kein Betragsmittel für Komponente {c} bestimmt")
+        werte.append(float(pm.mittel_betrag[0]))
+        anzahl.append(int(pm.n_mittel[0]))
+    return (werte[0], werte[1], werte[2]), min(anzahl)
+
+
 def erstelle_kennwerttabelle(
     eingaenge: Sequence[KennwertEingang],
     paar: tuple[str, str],
     *,
     schwellen2: SchwellenStufe2 | None = None,
     df_tol_hz: float | None = None,
+    ks: LokalesKs | None = None,
 ) -> Kennwerttabelle:
     r"""Kennwerttabelle für ein Kanalpaar (R-075, FG-05 3.6, 3.7).
 
@@ -359,6 +412,9 @@ def erstelle_kennwerttabelle(
         ``df_tol_faktor`` (Voreinstellung 2).
     df_tol_hz : float, optional
         Toleranz in Hz; Voreinstellung :math:`\text{Faktor}\cdot\max_X \Delta f_X` (N1).
+    ks : LokalesKs, optional
+        Lokales KS (R-070, K3): jede Zelle erhält zusätzlich ``amplitude_lokal``. Frequenz, ζ,
+        Zeilenbildung und Spitzensuche bleiben unverändert (KS-unabhängig, FG-06 3.4).
 
     Notes
     -----
@@ -410,9 +466,27 @@ def erstelle_kennwerttabelle(
             if len(n_set) > 1
             else ()
         )
+        if ks is not None:
+            for x, z in enumerate(zellen):
+                if z is None:
+                    continue
+                e = eingaenge[x]
+                linie = e.auswertung.paare[paar].spitzen.spitzen[z.spitze].k
+                lokal, n_lokal = _amplitude_lokal(e, paar[1], linie, ks)
+                if not all(math.isfinite(w) for w in lokal) and any(
+                    (kanal, paar[1]) not in e.auswertung.paare for kanal in KOMPONENTEN_3D
+                ):
+                    hinweise.append(HINWEIS_LOKAL_KANAL_FEHLT.format(name=e.name, referenz=paar[1]))
+                zellen[x] = replace(z, amplitude_lokal=lokal, n_punkte_lokal=n_lokal)
         zeilen.append(
             KennwertZeile(nummer=nr, repraesentant_hz=rep, zellen=tuple(zellen), hinweise=zh)
         )
+    if ks is not None:
+        hinweise = [
+            *ks.hinweise,
+            HINWEIS_LOKAL_AMPLITUDEN.format(text=ks.text),
+            *hinweise,
+        ]
     return Kennwerttabelle(
         paar=paar,
         namen=tuple(e.name for e in eingaenge),
@@ -420,6 +494,7 @@ def erstelle_kennwerttabelle(
         df_tol_hz=mz.df_tol_hz,
         f_art=QUELLE_B1 if mit_b1 else QUELLE_STUFE1,
         hinweise=tuple(dict.fromkeys(hinweise)),
+        lokal=ks,
     )
 
 

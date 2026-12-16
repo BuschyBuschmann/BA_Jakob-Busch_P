@@ -48,6 +48,7 @@ from ldv_automation.auswertung.daten import (
     Messdaten,
 )
 from ldv_automation.auswertung.gesamt import KOMPONENTEN_3D, schwingform_aus
+from ldv_automation.auswertung.lokal_ks import LokalesKs, drehe_orte
 from ldv_automation.auswertung.schwingform import Quelle, waehle_bezugspunkt
 
 from .auswahl import (
@@ -188,6 +189,11 @@ class AnimationsDaten:
         Hinweise des Kerns.
     annahmen : tuple of AnnahmeEintrag
         Geltende Annahmen.
+    lokal : LokalesKs or None
+        Lokales KS (R-070), in dem ``koordinaten_m`` (:math:`r' = R(r - r_{p_0})`),
+        ``amplitude_v`` und ``amplitude_anim`` stehen; ``None`` im Ursprungs-KS. Die Spalten
+        X, Y, Z sind dann x', y', z'; die Kohärenz ist je lokaler Komponente nicht definiert
+        (``kohaerenz`` NaN, ``kohaerenz_ok`` = alle drei Ursprungskomponenten kohärent).
     """
 
     f_wahl_hz: float
@@ -223,6 +229,7 @@ class AnimationsDaten:
     phase_gueltig: bool
     hinweise: tuple[str, ...]
     annahmen: tuple[AnnahmeEintrag, ...]
+    lokal: LokalesKs | None = None
 
     @property
     def anzahl_punkte(self) -> int:
@@ -501,6 +508,7 @@ def animation_daten(
     quelle: Quelle = "cph",
     alpha: float = ALPHA_VORGABE,
     annahmen2: AnnahmenStufe2 | None = None,
+    ks: LokalesKs | None = None,
 ) -> AnimationsDaten:
     r"""Daten der Animation bei ``f_wahl_hz``.
 
@@ -541,6 +549,13 @@ def animation_daten(
         in :attr:`AnimationsDaten.annahmen`, damit das Kennzeichen M12 genau bei bestätigtem
         Status entfällt (analog M8; Nutzerentscheidung 2026-11-18). Ohne Angabe bleibt es
         Pflicht.
+    ks : LokalesKs, optional
+        Lokales KS (R-070, FG-06): Amplituden :math:`\hat v' = R\,D\,\hat v` und Orte
+        :math:`r' = R\,(r - r_{p_0})` (Nutzerentscheidung 2026-12-16: auch die Orte drehen).
+        Jede lokale Komponente hängt von allen drei Ursprungskomponenten ab: ein Punkt bewegt
+        sich nur, wenn alle drei kohärent sind; die Kohärenz je lokaler Komponente ist
+        nicht definiert (``kohaerenz`` NaN). Der Eintrag M12 stammt aus ``ks`` (D ist
+        angewendet). Ohne ``ks`` (Voreinstellung) unverändert.
 
     Raises
     ------
@@ -562,6 +577,7 @@ def animation_daten(
             referenz=ref,
             quelle="h1" if quelle == "h1" else "cph",
             annahmen=cache.annahmen,
+            ks=ks,
         )
     except ValueError as exc:
         raise DarstellungsFehler(str(exc)) from exc
@@ -572,16 +588,20 @@ def animation_daten(
     anzahl = int(v.shape[0])
     index = None if komponente == "3D" else _BUCHSTABEN.index(komponente)
     aktiv = np.ones(3, dtype=bool) if index is None else np.arange(3) == index
-    if index is None and cache.groesse < len(KOMPONENTEN_3D):
+    if (index is None or ks is not None) and cache.groesse < len(KOMPONENTEN_3D):
         cache.setze_groesse(len(KOMPONENTEN_3D))
     g2 = np.full((anzahl, 3), np.nan, dtype=np.float64)
     ok = np.ones((anzahl, 3), dtype=bool)
     g2_min: float | None = None
-    for c in np.flatnonzero(aktiv):
+    # Mit lokalem KS hängt jede Komponente von allen drei Ursprungskomponenten ab
+    for c in np.flatnonzero(np.ones(3, dtype=bool) if ks is not None else aktiv):
         frf = cache.paar(KOMPONENTEN_3D[int(c)], ref).frf
-        g2[:, c] = frf.kohaerenz[:, sf.linie]
+        if ks is None:
+            g2[:, c] = frf.kohaerenz[:, sf.linie]
         ok[:, c] = frf.kohaerenz_ok[:, sf.linie]
         g2_min = frf.kohaerenz_min
+    if ks is not None:
+        ok = np.repeat(np.all(ok, axis=1)[:, None], 3, axis=1)
     gueltig = cache.gueltig()
 
     # --- Maske und Status (FG-04 3.6, A-1) --------------------------------------------------
@@ -601,7 +621,7 @@ def animation_daten(
     # Gültig, kohärent, endlich, aber v = 0: bewegt sich nicht, kein Kennzeichen
     null = bewegt & np.all(sel == 0.0, axis=1)
     status[null] = NULL
-    unvollstaendig = (status == UNSICHER) & (index is None)
+    unvollstaendig = (status == UNSICHER) & (index is None or ks is not None)
     if not np.any(bewegt):
         raise DarstellungsFehler(TEXT_KEINE_PUNKTE)
 
@@ -654,20 +674,24 @@ def animation_daten(
     d_ref = bezugsgroesse(anim if index is None else anim[:, index], bewegt)
     if d_ref is None:
         raise DarstellungsFehler(TEXT_KEINE_PUNKTE)
+    # Abstände sind drehinvariant; das Original vermeidet Rundungsunterschiede der Duplikatregel
     nachbar = naechste_abstaende_3d(daten.punkte.koordinaten_m)
     nachbarn = nachbar.abstaende_m
     d_nn = float(np.median(nachbarn)) if nachbarn.size else None
     d_nn_min = float(np.min(nachbarn)) if nachbarn.size else None
     s_auto = ueberhoehung_auto(d_nn, d_ref, alpha)
 
+    orte_m = (
+        daten.punkte.koordinaten_m if ks is None else drehe_orte(daten.punkte.koordinaten_m, ks)
+    )
     return AnimationsDaten(
         f_wahl_hz=sf.f_wahl_hz,
         f_hz=sf.f_hz,
         linie=sf.linie,
         omega_rad_s=2.0 * math.pi * sf.f_hz,
-        koordinaten_m=daten.punkte.koordinaten_m,
+        koordinaten_m=orte_m,
         label=daten.punkte.label,
-        ebene=waehle_ebene(daten.punkte.koordinaten_m),
+        ebene=waehle_ebene(orte_m),
         komponente=komponente,
         amplitude_v=v,
         amplitude_anim=anim,
@@ -693,5 +717,6 @@ def animation_daten(
         kohaerenz_min=g2_min,
         phase_gueltig=True,
         hinweise=sf.hinweise,
-        annahmen=sf.annahmen + _m12_eintrag(annahmen2),
+        annahmen=sf.annahmen + (() if ks is not None else _m12_eintrag(annahmen2)),
+        lokal=ks,
     )

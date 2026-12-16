@@ -35,6 +35,7 @@ from ldv_automation.auswertung.gesamt import (
     schwingform_aus,
     werte_paar_aus,
 )
+from ldv_automation.auswertung.lokal_ks import LokalesKs, drehe_nach_lokal
 from ldv_automation.auswertung.mittel import (
     HINWEIS_MITTEL_3D,
     HINWEIS_MITTEL_3D_LEISTUNG,
@@ -90,6 +91,20 @@ BEZEICHNUNG_LEISTUNG = "Leistungsmittel √AP, mit Rauschen, ohne Phase"
 """Beschriftung der Größe ``√AP`` (Nutzerentscheidung F-2)."""
 
 GRUND_KEINE_REFERENZ = "Die Datei enthält keinen Referenzkanal für diese Komponenten."
+
+TEXT_KS_LEISTUNG = (
+    "Im lokalen KS nicht darstellbar: √AP (Leistungsmittel) ist in der Komponente nicht linear "
+    "und nicht transformierbar; |CPH| mit Referenz wählen."
+)
+"""Meldung bei ``ks`` und Größe ``leistung`` (R-070, FG-06 3.3, fail-closed)."""
+
+TEXT_KS_PAAR = (
+    "Lokales KS: nur die Kanäle Vib X, Vib Y, Vib Z sind transformierbar (Antwort {antwort!r})."
+)
+HINWEIS_KS_H2_KOHAERENZ = (
+    "Im lokalen KS nicht transformierbar und deshalb ohne Wert: H2 und Kohärenz γ² "
+    "(nur |H1| und Phase sind in der Komponente linear)"
+)
 
 _ACHSE_VON_EBENE: dict[str, tuple[int, int]] = {"xy": (0, 1), "xz": (0, 2), "yz": (1, 2)}
 _GLEICHSTAND_RTOL = 1e-9
@@ -275,6 +290,10 @@ class SpektrumDaten:
         Beim Mittel Kurzform für die Legende im Bild, z. B. „Betragsmittel |CPH| über 135
         Punkte“ bzw. „Leistungsmittel √AP über 135 Punkte“ (KONVENTIONEN: Mittelformel und
         Punktzahl im Bild); leer bei einem einzelnen Punkt.
+    lokal : LokalesKs or None
+        Lokales KS, in dem die Kurven gelten (R-070); ``None`` im Ursprungs-KS. Die
+        Schlüssel der Kurven bleiben ``"X"``, ``"Y"``, ``"Z"`` (= x', y', z'), die Beschriftung
+        nennt x', y', z'.
     """
 
     frequenz_hz: FloatArray
@@ -287,6 +306,7 @@ class SpektrumDaten:
     referenz: str | None
     hinweise: tuple[str, ...]
     mittelformel: str = ""
+    lokal: LokalesKs | None = None
 
 
 HINWEIS_PUNKTMENGE_3D = "3D-Mittel: je Linie nur Punkte mit endlichen Werten in X, Y und Z"
@@ -343,6 +363,25 @@ def verfuegbare_groessen(
     return {"kohaerent": None, "leistung": None}
 
 
+def _drei_paare(
+    cache: PaarCache, referenz: str
+) -> tuple[PaarAuswertung, PaarAuswertung, PaarAuswertung]:
+    """Die Paare Vib X, Vib Y, Vib Z mit ``referenz`` (Cache auf mindestens drei Paare)."""
+    if cache.groesse < len(KOMPONENTEN_3D):
+        cache.setze_groesse(len(KOMPONENTEN_3D))
+    x, y, z = (cache.paar(kanal, referenz) for kanal in KOMPONENTEN_3D)
+    return x, y, z
+
+
+def _lokale_felder(
+    cache: PaarCache, referenz: str, ks: LokalesKs, einzel: Sequence[str]
+) -> dict[str, ComplexArray]:
+    """CPH der lokalen Komponenten x', y', z' (``"X"``, ``"Y"``, ``"Z"``) als ``(P, K)``."""
+    paare = _drei_paare(cache, referenz)
+    lokal = drehe_nach_lokal(staple_3d(*(p.paar.cph for p in paare)), ks, achse=1)
+    return {c: lokal[:, ("X", "Y", "Z").index(c), :] for c in einzel}
+
+
 def spektrum_daten(
     daten: Messdaten,
     cache: PaarCache,
@@ -351,8 +390,9 @@ def spektrum_daten(
     komponenten: Sequence[str] = KOMPONENTEN,
     groesse: Groesse = "kohaerent",
     referenz: str | None = None,
+    ks: LokalesKs | None = None,
 ) -> SpektrumDaten:
-    """Kurven von Ansicht 1 für einen Punkt oder das Mittel.
+    r"""Kurven von Ansicht 1 für einen Punkt oder das Mittel.
 
     Parameters
     ----------
@@ -369,23 +409,35 @@ def spektrum_daten(
     referenz : str, optional
         Referenzkanal für ``|CPH|``; Voreinstellung: erste Referenz der Datei, zu der alle
         gewählten Komponenten ein Kreuzspektrum haben.
+    ks : LokalesKs, optional
+        Lokales KS (R-070): die komplexe CPH aller drei Komponenten wird je Linie mit
+        :math:`R\,D` transformiert, **danach** werden Betrag, 3D-Betrag und Punktmittel
+        (Betragsmittel) gebildet. Die Kurven X, Y, Z sind dann x', y', z'. Ohne ``ks`` unverändert.
 
     Raises
     ------
     DarstellungsFehler
-        Leere oder unbekannte Komponentenwahl, ``|CPH|`` ohne Referenz, Punkt außerhalb.
+        Leere oder unbekannte Komponentenwahl, ``|CPH|`` ohne Referenz, Punkt außerhalb; mit
+        ``ks`` außerdem die Größe ``leistung`` (√AP nicht transformierbar).
     """
     komponenten = _komponenten_pruefen(komponenten)
     _punkt_text(daten, punkt)  # prüft den Bereich
     einzel = [c for c in ("X", "Y", "Z") if c in komponenten or "3D" in komponenten]
     ref: str | None = None
+    if ks is not None and groesse != "kohaerent":
+        raise DarstellungsFehler(TEXT_KS_LEISTUNG)
     if groesse == "kohaerent":
         grund = verfuegbare_groessen(daten, komponenten, referenz)["kohaerent"]
         if grund is not None:
             raise DarstellungsFehler(grund)
         ref = referenz if referenz is not None else _standard_referenz(daten, komponenten)
         assert ref is not None
-        felder: dict[str, ComplexArray] = {c: cache.paar(f"Vib {c}", ref).paar.cph for c in einzel}
+        if ks is None:
+            felder: dict[str, ComplexArray] = {
+                c: cache.paar(f"Vib {c}", ref).paar.cph for c in einzel
+            }
+        else:
+            felder = _lokale_felder(cache, ref, ks, einzel)
         werte: dict[str, FloatArray | ComplexArray] = dict(felder)
         if "3D" in komponenten:
             werte["3D"] = betrag_3d(staple_3d(*(felder[c] for c in ("X", "Y", "Z"))))
@@ -417,7 +469,7 @@ def spektrum_daten(
             n_je_linie.append(mittel.n_mittel)
         else:
             y = np.abs(feld[punkt]).astype(np.float64)
-        name = "3D" if c == "3D" else f"Vib {c}"
+        name = "3D" if c == "3D" else (f"Vib {c}" if ks is None else f"{c.lower()}'")
         if c == "3D" and punkt is None:
             name = f"3D ({KENNZEICHEN_3D_MITTEL_UNGEPRUEFT})"
         kurven.append(SpektrumKurve(schluessel=c, beschriftung=name, y=y))
@@ -445,6 +497,9 @@ def spektrum_daten(
         if groesse == "kohaerent"
         else BEZEICHNUNG_LEISTUNG
     )
+    if ks is not None:
+        hinweise = [*ks.hinweise, *hinweise]
+        bezeichnung = f"{bezeichnung}, {ks.text}"
     return SpektrumDaten(
         frequenz_hz=daten.frequenz_hz,
         kurven=tuple(kurven),
@@ -456,6 +511,7 @@ def spektrum_daten(
         referenz=ref,
         hinweise=tuple(hinweise),
         mittelformel=mittelformel,
+        lokal=ks,
     )
 
 
@@ -491,6 +547,12 @@ class FrfDaten:
     punktzahl_text : str
         Text für die Beschriftung: eine Zahl, bei je Linie verschiedener Zahl „min … max“
         (wie Ansicht 1); leer ohne Mittel.
+    lokal : LokalesKs or None
+        Lokales KS (R-070), in dem ``betrag_h1`` und ``phase_rad`` der Komponente ``antwort``
+        (X, Y, Z = x', y', z') gelten; ``None`` im Ursprungs-KS. Dann sind ``betrag_h2`` und
+        ``kohaerenz`` NaN (nicht transformierbar, siehe ``hinweise``).
+    hinweise : tuple of str
+        Hinweise (im lokalen KS: KS, M12 und die nicht transformierbaren Größen).
     """
 
     frequenz_hz: FloatArray
@@ -507,16 +569,82 @@ class FrfDaten:
     kohaerenz_min: float
     punktzahl: int | None = None
     punktzahl_text: str = ""
+    lokal: LokalesKs | None = None
+    hinweise: tuple[str, ...] = ()
 
 
-def frf_daten(cache: PaarCache, antwort: str, referenz: str, *, punkt: int | None) -> FrfDaten:
+def _frf_lokal(
+    cache: PaarCache, antwort: str, referenz: str, punkt: int | None, ks: LokalesKs
+) -> FrfDaten:
+    r"""Ansicht 2 im lokalen KS: :math:`H_1` der Komponente ``antwort`` als :math:`(R\,D\,H_1)_c`.
+
+    Das Betragsmittel wird nach der Transformation neu gebildet (gültige Punkte, M6). H2 und
+    Kohärenz sind in der lokalen Komponente nicht transformierbar und bleiben NaN.
+    """
+    if antwort not in KOMPONENTEN_3D:
+        raise DarstellungsFehler(TEXT_KS_PAAR.format(antwort=antwort))
+    pa = cache.paar(antwort, referenz)  # Kreuzspektrum prüfen, Fehlertext des Caches
+    text = _punkt_text(cache.daten, punkt)
+    paare = _drei_paare(cache, referenz)
+    lokal = drehe_nach_lokal(staple_3d(*(p.frf.h1 for p in paare)), ks, achse=1)
+    h1 = lokal[:, KOMPONENTEN_3D.index(antwort), :]
+    k = pa.paar.frequenz_hz.shape[0]
+    if punkt is None:
+        mittel = punktmittel_betrag(h1, pa.paar.gueltig)
+        betrag = mittel.mittel_betrag
+        assert betrag is not None
+        phase = None
+        n_min, n_max = int(mittel.n_mittel.min()), int(mittel.n_mittel.max())
+        punktzahl: int | None = n_max
+        punktzahl_text = _punktzahl_text(n_min, n_max)
+    else:
+        betrag = np.abs(h1[punkt]).astype(np.float64)
+        phase = np.angle(h1[punkt]).astype(np.float64)
+        punktzahl = None
+        punktzahl_text = ""
+    leer = np.full(k, np.nan, dtype=np.float64)
+    return FrfDaten(
+        frequenz_hz=pa.paar.frequenz_hz,
+        antwort=antwort,
+        referenz=referenz,
+        einheit=pa.frf.einheit,
+        bezeichnung_h1=pa.frf.bezeichnung_h1,
+        betrag_h1=betrag,
+        betrag_h2=leer,
+        kohaerenz=leer.copy(),
+        phase_rad=phase,
+        ist_mittel=punkt is None,
+        auswahl_text=text,
+        kohaerenz_min=pa.frf.kohaerenz_min,
+        punktzahl=punktzahl,
+        punktzahl_text=punktzahl_text,
+        lokal=ks,
+        hinweise=(*ks.hinweise, HINWEIS_KS_H2_KOHAERENZ),
+    )
+
+
+def frf_daten(
+    cache: PaarCache,
+    antwort: str,
+    referenz: str,
+    *,
+    punkt: int | None,
+    ks: LokalesKs | None = None,
+) -> FrfDaten:
     """Kurven von Ansicht 2 für einen Punkt oder das Mittel.
+
+    Mit ``ks`` (R-070) gelten ``betrag_h1`` und ``phase_rad`` für die lokale Komponente
+    ``antwort`` (``Vib X`` = x', ``Vib Y`` = y', ``Vib Z`` = z'); ``betrag_h2`` und ``kohaerenz``
+    sind dann NaN (nicht transformierbar).
 
     Raises
     ------
     DarstellungsFehler
-        Kein Kreuzspektrum für das Paar oder Punkt außerhalb.
+        Kein Kreuzspektrum für das Paar oder Punkt außerhalb; mit ``ks`` außerdem eine Antwort
+        außer Vib X, Vib Y, Vib Z.
     """
+    if ks is not None:
+        return _frf_lokal(cache, antwort, referenz, punkt, ks)
     pa = cache.paar(antwort, referenz)
     text = _punkt_text(cache.daten, punkt)
     frf = pa.frf
