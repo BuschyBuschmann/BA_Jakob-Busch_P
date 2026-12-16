@@ -45,6 +45,7 @@ from uuid import UUID
 from ldv_automation import sperre as _sperre
 from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, FeldErgebnis
+from ldv_automation.ablauf.fehlerstrategie import IMMER_ANHALTEN
 from ldv_automation.ablauf.probe import (
     PHASE_AUSGABE,
     PHASE_FEHLER,
@@ -176,12 +177,15 @@ class Anlass:
         Name der Messung bzw. Text des Pausenpunkts.
     text : str
         Fehlertext bzw. Pausenpunkttext.
+    fehlerart : str or None
+        Bei ``art == "fehler"`` die Fehlerart (``FehlerArt.value``), sonst ``None``.
     """
 
     art: str
     eintrag_id: UUID | None
     name: str
     text: str
+    fehlerart: str | None = None
 
 
 class EntscheidungNoetig(SkriptFehler):
@@ -466,6 +470,7 @@ def _anlass_fehler(bild: Zustandsbild) -> Anlass:
         eintrag_id=bild.fehler_eintrag_id,
         name=e.name if e is not None else "",
         text=text,
+        fehlerart=e.fehlerart if e is not None else None,
     )
 
 
@@ -736,7 +741,11 @@ class Durchgang:
             raise EntscheidungNoetig(anlass, self)
         if politik is FehlerPolitik.WIEDERHOLEN and anlass.eintrag_id is not None:
             bisher = self._wiederholt.get(anlass.eintrag_id, 0)
-            if bisher < self.politik.max_wiederholungen:
+            if anlass.fehlerart is None or anlass.fehlerart in {a.value for a in IMMER_ANHALTEN}:
+                # Sicherheit (A5-1): Diese Fehlerarten halten immer an; eine Skript-Wiederholung
+                # darf daran nicht vorbeilaufen. Unbekannte Art: fail-closed. Abbruch statt Stehen.
+                sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
+            elif bisher < self.politik.max_wiederholungen:
                 self._wiederholt[anlass.eintrag_id] = bisher + 1
                 sitzung.entscheide(Fehlerentscheidung.WIEDERHOLEN)
             else:  # Obergrenze erreicht: abbrechen, nie endlos wiederholen
@@ -839,6 +848,7 @@ class SkriptSitzung:
         self._vorgezogen: list[SitzungsEreignis] = []  # gezählt, noch nicht an ``warte`` geliefert
         self._geschlossen = False
         self._zustandswechsel = 0  # gezählte ``durchgang_zustand``-Ereignisse (Diagnose)
+        sitzung.aktiviere_skriptbetrieb()  # ab jetzt braucht MESSEN die Skript-Freigabe (R-081)
 
     @property
     def parameter(self) -> Parameterkatalog:

@@ -109,6 +109,17 @@ Feld hinzukommt, das fehlen darf): steht, wenn der Start die laufenden PSV-Proze
 mehr als einem Prozess warnt die Software vor dem Start; der Start bleibt möglich. Ältere
 Protokolle und Protokolle ohne die Prüfung (Simulator) haben das Feld nicht und bleiben lesbar.
 
+Optionales Feld ``skript_freigabe`` (R-081, Paket A5-1, ADR-042; ``schema_version`` bleibt 4, weil
+nur ein Feld hinzukommt, das fehlen darf): steht nur bei einer echten Messung (``MESSEN``) aus dem
+Skript, die auf der Freigabe des Skripts beruht. Inhalt: ``aufbau_geprueft`` (immer ``true``),
+``bemerkung`` (Freitext des Skripts oder ``null``), ``messreihe_sha256`` (Kennung der Messreihe
+beim Erteilen), ``erste_messung_id``, ``erteilt`` (Zeitpunkt), ``git_hash``, ``git_dirty``,
+``trockenlauf_durchgang_id`` (Durchgang des Trockenlaufs der ersten Messung),
+``wiederholungen_max_je_messung`` und ``durchgang_start`` (Zeitstempel). Dieselben Angaben stehen
+im Ereignis ``durchgang_start``. Es steht keine Person und kein Geheimnis darin; der Freitext
+stammt vom Skript. Ältere Protokolle und alle anderen Durchgänge haben das Feld nicht und bleiben
+lesbar.
+
 Zeitstempel sind Objekte ``{"lokal": "<ISO 8601 mit Zone>", "utc": "<ISO 8601, UTC>"}``.
 
 Ereignisprotokoll: JSON Lines, eine Zeile je Ereignis, nur anhängend.
@@ -207,8 +218,8 @@ PFLICHTFELDER: tuple[str, ...] = (
 )
 """Felder, die jedes Messprotokoll enthält (Plan P2, 4.3)."""
 
-OPTIONALE_FELDER: tuple[str, ...] = ("einstellungen", "psv_prozesse")
-"""Felder, die ein Messprotokoll enthalten darf (R-090, R-002), nach den Pflichtfeldern."""
+OPTIONALE_FELDER: tuple[str, ...] = ("einstellungen", "psv_prozesse", "skript_freigabe")
+"""Felder, die ein Messprotokoll enthalten darf (R-090, R-002, R-081), nach den Pflichtfeldern."""
 
 MELDUNGEN_HINWEIS = (
     "Ohne Ereignisbetrieb werden Meldungen nicht empfangen; sie stehen in der Messdatei "

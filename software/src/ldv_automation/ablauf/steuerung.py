@@ -26,6 +26,7 @@ Ereignisprotokoll, im Messprotokoll steht ``fehlerentscheidung = "ausstehend"``.
 from __future__ import annotations
 
 import math
+import os
 import queue
 import threading
 import traceback
@@ -64,6 +65,16 @@ from ldv_automation.ablauf.fehlerstrategie import (
     Fehlerstrategie,
     PausierenUndNachfragen,
     UeberspringenBeiFehler,
+)
+from ldv_automation.ablauf.freigabe import (
+    MAX_WIEDERHOLUNGEN_SKRIPT,
+    FreigabeLage,
+    FreigabeNachweis,
+    fehlende_bedingungen,
+    messung_definition,
+    protokollfeld,
+    pruefe_freigabe,
+    wiederholung_erlaubt,
 )
 from ldv_automation.ablauf.geraetestand import (
     UNBEKANNTER_GENERATOR,
@@ -343,6 +354,13 @@ class DurchgangsAuftrag:
         Ergebnis der Prüfung laufender PSV-Prozesse beim Start (R-002, Paket B3a; Aufbau siehe
         Messprotokoll, Feld ``psv_prozesse``); ``None``: nicht geprüft, das Feld fehlt dann im
         Protokoll.
+    skript_freigabe : FreigabeNachweis or None
+        Freigabe für eine echte Messung aus dem Skript (R-081, ADR-042); nur mit
+        ``quelle == "skript"``. Ein Durchgang in ``MESSEN`` mit ``quelle == "skript"`` startet nur
+        mit gültiger Freigabe (zweite Prüfung im Geräte-Thread). Mit Freigabe prüft die Steuerung
+        vor jedem Scan, dass kein Generator ausgibt (fail-closed), und begrenzt Wiederholungen
+        auf :data:`~ldv_automation.ablauf.freigabe.MAX_WIEDERHOLUNGEN_SKRIPT` je Messung und
+        auf überspringbare Fehlerarten.
 
     Notes
     -----
@@ -362,10 +380,13 @@ class DurchgangsAuftrag:
     skript: Mapping[str, object] | None = None
     bei_fehler_ueberspringen: bool = False
     psv_prozesse: Mapping[str, object] | None = None
+    skript_freigabe: FreigabeNachweis | None = None
 
     def __post_init__(self) -> None:
         if self.quelle not in (QUELLE_OBERFLAECHE, QUELLE_SKRIPT):
             raise ValueError(f"DurchgangsAuftrag: unbekannte Quelle {self.quelle!r}")
+        if self.skript_freigabe is not None and self.quelle != QUELLE_SKRIPT:
+            raise ValueError("DurchgangsAuftrag: eine Skript-Freigabe gehört zur Quelle 'skript'")
         if (self.quelle == QUELLE_SKRIPT) != (self.skript is not None):
             raise ValueError("DurchgangsAuftrag: Skriptangaben gehören genau zur Quelle 'skript'")
 
@@ -466,6 +487,8 @@ class AblaufStand:
     """Ausgrau-Bedingungen der Probe (:func:`~ldv_automation.ablauf.probe.probe_moeglich`)."""
     probe_befehle_fertig: int = 0
     """Anzahl der abgeschlossenen Probe-Befehle (Start/Stopp), Gegenstück zu den Rückgaben."""
+    trockenlauf_durchgang_id: UUID | None = None
+    """Durchgang des gemerkten Trockenlaufs der ersten Messung (für das Protokoll R-081)."""
     psv_dialog_offen: bool | None = None
     """Stand des letzten Zugriffs, **nicht live**: ``True``, wenn er an gesperrten Einstellungen
     scheiterte, ``False``, wenn ein Schreib-, Lade- oder Speicherzugriff gelang (erfolgreiches
@@ -683,6 +706,8 @@ class Steuerung:
         self._punktdauer_s: float | None = None
         self._freigabe_gesetzt = False
         self._trockenlauf_messung: Messung | None = None
+        self._trockenlauf_durchgang_id: UUID | None = None
+        self._skript_freigabe_feld: dict[str, object] | None = None
         self._erste_trockenmessung = True
         self._letzter_abgleich_hinweis: str | None = None
         self._interner_fehler: str | None = None
@@ -743,6 +768,7 @@ class Steuerung:
         """Entzieht die Trockenlauf-Freischaltung (z. B. nach Laden einer Warteschlange)."""
         with self._sperre:
             self._trockenlauf_messung = None
+            self._trockenlauf_durchgang_id = None
 
     @property
     def standard_zeitlimit_s(self) -> float:
@@ -846,6 +872,7 @@ class Steuerung:
                 probe_moeglich=self.probe_moeglich(),
                 probe_befehle_fertig=self._probe_fertig,
                 psv_dialog_offen=self._psv_dialog_offen,
+                trockenlauf_durchgang_id=self._trockenlauf_durchgang_id,
             )
 
     # --- Befehle (aus jedem Thread) ----------------------------------------------------
@@ -2232,9 +2259,40 @@ class Steuerung:
             self._fehler_offen = None
             self._fehler_eintrag_id = None
 
+    def _skript_entscheidung_erlaubt(
+        self, entscheidung: Fehlerentscheidung, eintrag_id: UUID
+    ) -> bool:
+        """Zulässigkeit einer Fehlerentscheidung im Durchgang mit Skript-Freigabe (R-081).
+
+        Wiederholen nur bei überspringbaren Fehlerarten und höchstens
+        :data:`MAX_WIEDERHOLUNGEN_SKRIPT` Mal je Messung; Überspringen nie nach den Arten in
+        ``IMMER_ANHALTEN``. Alles andere beendet den Durchgang (keine Person am Gerät).
+        """
+        info = self._laufinfo.get(eintrag_id)
+        art = info.fehlerart if info is not None else None
+        versuch = info.versuch if info is not None else MAX_WIEDERHOLUNGEN_SKRIPT + 1
+        if entscheidung is Fehlerentscheidung.WIEDERHOLEN:
+            return wiederholung_erlaubt(art, versuch)
+        return art is not None and art not in {a.value for a in IMMER_ANHALTEN}
+
     def _fehlerentscheidung(self, entscheidung: Fehlerentscheidung) -> None:
         eintrag_id = self._fehler_eintrag_id
         if entscheidung is Fehlerentscheidung.ABBRECHEN or eintrag_id is None:
+            self._abbrechen()
+            return
+        auftrag = self._auftrag
+        if (
+            auftrag is not None
+            and auftrag.skript_freigabe is not None
+            and not self._skript_entscheidung_erlaubt(entscheidung, eintrag_id)
+        ):
+            self._melde(
+                "fehlerentscheidung_abgelehnt",
+                f"Entscheidung '{entscheidung.value}' nicht zulässig im Durchgang mit "
+                "Skript-Freigabe (Fehlerart oder Wiederholungsgrenze): Durchgang wird abgebrochen",
+                eintrag_id=str(eintrag_id),
+                entscheidung=entscheidung.value,
+            )
             self._abbrechen()
             return
         self._melde_entscheidung(entscheidung)
@@ -2279,6 +2337,18 @@ class Steuerung:
         if self._betriebsart == "messen" and not auftrag.messen_bestaetigt:
             self._verwerfen("start", "MESSEN ohne ausdrückliche Bestätigung des Durchgangs")
             return
+        if auftrag.skript_freigabe is not None and self._betriebsart != "messen":
+            self._verwerfen("start", "Skript-Freigabe gilt nur in der Betriebsart messen")
+            return
+        if self._betriebsart == "messen" and auftrag.quelle == QUELLE_SKRIPT:
+            # Zweite Prüfung der Freischaltbedingungen (R-081, ADR-042): jetzt, im Geräte-Thread,
+            # gegen alles, was sich seit der Prüfung in der Sitzung geändert haben kann.
+            fehlend = fehlende_bedingungen(pruefe_freigabe(self._freigabe_lage(auftrag)))
+            if fehlend:
+                self._verwerfen(
+                    "start", "Messen aus dem Skript nicht freigegeben: " + "; ".join(fehlend)
+                )
+                return
         try:
             ordner = lege_durchgangsordner(
                 auftrag.messdaten_wurzel, auftrag.name, self._uhr.jetzt()
@@ -2304,6 +2374,8 @@ class Steuerung:
             self._erste_trockenmessung = True
             self._letzter_abgleich_hinweis = None
             self._abbruch_gemeldet = False
+            self._skript_freigabe_feld = self._baue_freigabefeld(auftrag)
+            freigabefeld = self._skript_freigabe_feld
         self._ereignisprotokoll = Ereignisprotokoll(ordner / EREIGNISPROTOKOLL)
         self._melde(
             "durchgang_start",
@@ -2321,6 +2393,7 @@ class Steuerung:
             bei_fehler_ueberspringen=auftrag.bei_fehler_ueberspringen,
             konfiguration=self._konfig_info,
             startangaben=[dict(a) for a in auftrag.startangaben],
+            **({"skript_freigabe": freigabefeld} if freigabefeld is not None else {}),
         )
         try:
             speichere_warteschlange(
@@ -2390,6 +2463,7 @@ class Steuerung:
             self._fortschritt = None
             self._aktiv = None
             self._bilanz = bilanz
+            self._skript_freigabe_feld = None  # die Freigabe gilt nur für diesen Durchgang
         if ergebnis is DurchgangErgebnis.VOLLSTAENDIG:
             self._benachrichtige(Anlass.DURCHGANG_FERTIG)
         elif ergebnis is DurchgangErgebnis.ABGEBROCHEN and not self._abbruch_gemeldet:
@@ -2540,6 +2614,11 @@ class Steuerung:
                 return
             if self._pruefe_abgleich_vor_messung(aktiv):
                 return
+            if auftrag.skript_freigabe is not None and not auftrag.trockenlauf:
+                sperrgrund = self._generator_verbietet_scan()
+                if sperrgrund is not None:
+                    self._messung_fehler(aktiv, FehlerArt.VERWEIGERT, sperrgrund, None)
+                    return
             if self._konf.einstellungen_sichern:
                 ziel = str(ordner / (basis + ENDUNG_EINSTELLUNGEN))
                 self._aufruf(
@@ -2735,6 +2814,95 @@ class Steuerung:
                     stand=geraete_stand,
                     herkunft=herkunft,
                 )
+
+    def _freigabe_lage(self, auftrag: DurchgangsAuftrag) -> FreigabeLage:
+        """Zweite, unabhängige Erhebung der Freischaltbedingungen im Geräte-Thread (R-081)."""
+        nachweis = auftrag.skript_freigabe
+        with self._sperre:
+            verbindung = self._verbindung
+            verbunden = (
+                verbindung is not None and self._geraet is not None and not self._geraet_verloren
+            )
+            trockenlauf = self._trockenlauf_messung
+            ruhe = self._zustand is DurchgangZustand.BEREIT
+            probe_aktiv = self._probe.aktiv
+        erste = next((e for e in self._ws.eintraege() if isinstance(e, Messung)), None)
+        erste_def = messung_definition(erste) if erste is not None else None
+        wurzel = auftrag.messdaten_wurzel
+        wurzel_ok = wurzel.is_dir() and os.access(wurzel, os.W_OK | os.X_OK)
+        haken = self._probe_haken.sperre_gehalten
+        try:
+            sperre_ok = haken is not None and bool(haken())
+        except Exception:  # eine fehlerhafte Prüfung sperrt (fail-closed)
+            sperre_ok = False
+        return FreigabeLage(
+            freigabe_vorhanden=nachweis is not None,
+            erste_messung_unveraendert=(
+                nachweis is not None
+                and erste_def is not None
+                and erste_def == nachweis.erste_messung
+            ),
+            verbunden=verbunden,
+            gestoppt=verbindung is not None and verbindung.zustand is GeraeteZustand.GESTOPPT,
+            meldungen_unterdrueckt=verbindung is not None and verbindung.meldungen_unterdrueckt,
+            git_hash=self._build.git_hash,
+            git_dirty=self._build.git_dirty,
+            git_grund=self._build.grund,
+            wurzel_ok=wurzel_ok,
+            wurzel_text=(
+                f"Messdaten-Wurzel beschreibbar: {wurzel}"
+                if wurzel_ok
+                else f"Messdaten-Wurzel fehlt oder ist nicht beschreibbar: {wurzel}"
+            ),
+            sperre_gehalten=sperre_ok,
+            probe_aktiv=probe_aktiv,
+            ruhe=ruhe,
+            trockenlauf_ok=(
+                trockenlauf is not None
+                and erste_def is not None
+                and messung_definition(trockenlauf) == erste_def
+            ),
+        )
+
+    def _baue_freigabefeld(self, auftrag: DurchgangsAuftrag) -> dict[str, object] | None:
+        """Feld ``skript_freigabe`` für Ereignis und Messprotokolle (unter der Sperre aufrufen)."""
+        nachweis = auftrag.skript_freigabe
+        if nachweis is None:
+            return None
+        trocken = self._trockenlauf_durchgang_id
+        return protokollfeld(
+            nachweis,
+            {
+                "git_hash": self._build.git_hash,
+                "git_dirty": self._build.git_dirty,
+                "trockenlauf_durchgang_id": str(trocken) if trocken is not None else None,
+                "wiederholungen_max_je_messung": MAX_WIEDERHOLUNGEN_SKRIPT,
+                "durchgang_start": zeitstempel(self._uhr.jetzt()),
+            },
+        )
+
+    def _generator_verbietet_scan(self) -> str | None:
+        """Liest den Generatorstand frisch vor dem Scan; Text, wenn der Scan verweigert wird.
+
+        Nur ein gelesenes „aus“ erlaubt den Scan (ADR-044): Generator aktiv, ``GeneratorsOn``
+        ``True``, mehr als ein Generator oder nicht lesbar verweigern den Scan, weil ``ScanEx``
+        einen in der Einstellung aktiven Generator selbst startet ([HB] 8-3). Der Offset ist
+        nicht lesbar (O16) und geht nicht in die Entscheidung ein. ``None``: unbedenklich.
+        """
+        try:
+            stand = self._aufruf("lies_einstellungsstand", self.geraet.lies_einstellungsstand)
+        except ZeitlimitFehler:
+            raise
+        except GeraeteFehler as fehler:
+            return f"Generatorstand nicht lesbar ({fehler.text}): Scan verweigert (fail-closed)"
+        generator = generator_aus_stand(stand)
+        if generator.unbedenklich:
+            return None
+        return (
+            "Generator nicht gelesen aus: Scan verweigert (aus dem Skript nur mit Generator aus; "
+            f"aktiv={generator.aktiv}, GeneratorsOn={generator.generatoren_an}, "
+            f"Anzahl={generator.anzahl}, Amplitude={generator.amplitude_v} V)"
+        )
 
     def _vorpruefung(self, aktiv: _Aktiv) -> str | None:
         """M1 ohne Gerätewirkung; Text des ersten Problems oder ``None``."""
@@ -3085,6 +3253,7 @@ class Steuerung:
         self._erste_trockenmessung = False
         with self._sperre:
             self._trockenlauf_messung = messung if erfolgreich else None
+            self._trockenlauf_durchgang_id = self._durchgang_id if erfolgreich else None
 
     def _schliesse_messung(self, aktiv: _Aktiv, status: MessungZustand) -> None:
         m = aktiv.messung
@@ -3199,6 +3368,10 @@ class Steuerung:
             daten["einstellungen"] = {"angewendet": gesetzt, "hinweis": EINSTELLUNGEN_HINWEIS}
         if auftrag is not None and auftrag.psv_prozesse is not None:  # optional, Schema bleibt 4
             daten["psv_prozesse"] = dict(auftrag.psv_prozesse)
+        with self._sperre:
+            freigabefeld = self._skript_freigabe_feld
+        if freigabefeld is not None:  # optional, Schema bleibt 4 (R-081, ADR-042)
+            daten["skript_freigabe"] = dict(freigabefeld)
         try:
             schreibe_messprotokoll(aktiv.protokollpfad, daten)
         except (OSError, ValueError) as exc:

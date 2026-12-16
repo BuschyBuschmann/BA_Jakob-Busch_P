@@ -43,6 +43,15 @@ from uuid import UUID
 from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, EinstellungsLesung
 from ldv_automation.ablauf.fehlerstrategie import Fehlerstrategie
+from ldv_automation.ablauf.freigabe import (
+    FreigabeAbgelehnt,
+    FreigabeLage,
+    FreigabeNachweis,
+    SkriptFreigabe,
+    fehlende_bedingungen,
+    messung_definition,
+    pruefe_freigabe,
+)
 from ldv_automation.ablauf.geraetestand import (
     GeneratorStand,
     GeraeteStand,
@@ -106,6 +115,7 @@ __all__ = [
     "EintragBild",
     "Fehlerentscheidung",
     "FortschrittStand",
+    "FreigabeAbgelehnt",
     "GeneratorStand",
     "GeraeteDiagnose",
     "GeraeteFabrik",
@@ -117,6 +127,7 @@ __all__ = [
     "ProzessStand",
     "Sitzung",
     "SitzungsEreignis",
+    "SkriptFreigabe",
     "SperrBild",
     "SperreBelegt",
     "StartVorschau",
@@ -427,6 +438,14 @@ class EinstellungsFehler(ValueError):  # noqa: N818  (fachlicher Name)
         self.zeitlimit = zeitlimit
 
 
+@dataclass(frozen=True, kw_only=True)
+class _FreigabeBindung:
+    """Eine erteilte, noch nicht verbrauchte Skript-Freigabe und ihre Bindung (R-081)."""
+
+    nachweis: FreigabeNachweis
+    epoche: int
+
+
 class Sitzung:
     """Fassade über Warteschlange, Steuerung und Gerät.
 
@@ -548,6 +567,9 @@ class Sitzung:
         self._bs_halten = 0
         self._bs_probe: SperrStand | None = None
         self._bs_probe_s = 0.0
+        self._skriptbetrieb = False  # Einbahnschalter: gesetzt von der Skript-Hülle (R-081)
+        self._freigabe_bindung: _FreigabeBindung | None = None
+        self._ws_epoche = 0  # zählt Laden und Zurücksetzen der Warteschlange (Freigabe erlischt)
         self.steuerung = Steuerung(
             warteschlange=warteschlange or Warteschlange(),
             geraet=None,
@@ -1283,27 +1305,27 @@ class Sitzung:
     def einfuegen(self, position: int, eintrag: Eintrag) -> None:
         """Fügt einen wartenden Eintrag ein (``IndexError``/``ValueError`` mit Grund)."""
         self.warteschlange.einfuegen(position, eintrag)
-        self._pruefe_trockenlauf_bindung()
+        self._pruefe_bindungen()
         self._neues_ereignis("warteschlange", "Eintrag eingefügt", {"eintrag_id": str(eintrag.id)})
 
     def bearbeiten(self, eintrag_id: UUID, **aenderungen: object) -> Eintrag:
         """Ändert einen wartenden Eintrag (``KeyError``/``ValueError`` mit Grund)."""
         neu = self.warteschlange.bearbeiten(eintrag_id, **aenderungen)
-        self._pruefe_trockenlauf_bindung()
+        self._pruefe_bindungen()
         self._neues_ereignis("warteschlange", "Eintrag geändert", {"eintrag_id": str(eintrag_id)})
         return neu
 
     def entfernen(self, eintrag_id: UUID) -> Eintrag:
         """Entfernt einen wartenden Eintrag."""
         alt = self.warteschlange.entfernen(eintrag_id)
-        self._pruefe_trockenlauf_bindung()
+        self._pruefe_bindungen()
         self._neues_ereignis("warteschlange", "Eintrag entfernt", {"eintrag_id": str(eintrag_id)})
         return alt
 
     def verschieben(self, eintrag_id: UUID, neue_position: int) -> None:
         """Verschiebt einen wartenden Eintrag."""
         self.warteschlange.verschieben(eintrag_id, neue_position)
-        self._pruefe_trockenlauf_bindung()
+        self._pruefe_bindungen()
         self._neues_ereignis("warteschlange", "Eintrag verschoben", {"eintrag_id": str(eintrag_id)})
 
     def speichere_warteschlange(self, pfad: Path, *, ueberschreiben: bool = False) -> None:
@@ -1335,6 +1357,9 @@ class Sitzung:
         ergebnis = lade_warteschlange(pfad)
         self.steuerung.setze_warteschlange(Warteschlange(ergebnis.eintraege))
         self.steuerung.verwerfe_trockenlauf()  # andere Warteschlange: Freischaltung erlischt
+        with self._sperre:
+            self._ws_epoche += 1
+        self.verwerfe_skript_freigabe("Warteschlange geladen")
         self._neues_ereignis(
             "warteschlange_geladen", f"Geladen: {pfad}", {"warnungen": list(ergebnis.warnungen)}
         )
@@ -1521,15 +1546,7 @@ class Sitzung:
 
     @staticmethod
     def _definition(m: Messung) -> tuple[object, ...]:
-        return (
-            m.id,
-            m.name,
-            m.einstellungsdatei,
-            tuple(sorted(m.parameter.items())),
-            m.zeitlimit_s,
-            m.notiz,
-            m.dateiname,
-        )
+        return messung_definition(m)
 
     def _erste_messung(self) -> Messung | None:
         return next((e for e in self.warteschlange.eintraege() if isinstance(e, Messung)), None)
@@ -1554,6 +1571,159 @@ class Sitzung:
                 "Trockenlauf-Freischaltung erloschen: erste Messung geändert",
                 {},
             )
+
+    # --- Skript-Freigabe (R-081, ADR-042) ------------------------------------------------
+
+    def aktiviere_skriptbetrieb(self) -> None:
+        """Markiert diese Sitzung als vom Skript bedient (Einbahnschalter, nicht umkehrbar).
+
+        Ab dann braucht jeder Weg nach ``MESSEN`` (``setze_betriebsart`` und ``starte``) eine
+        gültige Skript-Freigabe (:meth:`erteile_skript_freigabe`); ein Start in ``MESSEN`` ist nur
+        mit ``quelle="skript"`` möglich. Die Oberfläche ruft das nie auf; die Skript-Hülle
+        (:class:`ldv_automation.skript.SkriptSitzung`) ruft es beim Anlegen auf.
+        """
+        with self._sperre:
+            self._skriptbetrieb = True
+
+    def _freigabe_kennung(self) -> str:
+        teile: list[object] = []
+        for e in self.warteschlange.eintraege():
+            if isinstance(e, Messung):
+                teile.append(self._definition(e))
+            else:
+                teile.append(("pausenpunkt", e.id, e.text))
+        return hashlib.sha256(repr(teile).encode("utf-8")).hexdigest()
+
+    def erteile_skript_freigabe(self, freigabe: SkriptFreigabe) -> None:
+        """Bindet die Freigabe des Skripts an die aktuelle Messreihe (gilt für **einen** Durchgang).
+
+        Die Freigabe erlischt beim Start des Durchgangs (verbraucht), beim Laden und Zurücksetzen
+        der Warteschlange und bei jeder Änderung der ersten Messung. Sie ersetzt nicht die
+        Freischaltbedingungen: Sie werden bei :meth:`setze_betriebsart` und :meth:`starte`
+        geprüft (:meth:`skript_voraussetzungen`).
+
+        Raises
+        ------
+        ValueError
+            Bei einem Durchgang in Arbeit, ohne Messung in der Warteschlange oder wenn
+            ``freigabe`` keine :class:`SkriptFreigabe` ist.
+        """
+        if not isinstance(freigabe, SkriptFreigabe):
+            raise ValueError("Skript-Freigabe: erwartet wird eine SkriptFreigabe")
+        self._pruefe_ruhe("Skript-Freigabe erteilen")
+        with self._sperre:
+            erste = self._erste_messung()
+            if erste is None:
+                raise ValueError("Skript-Freigabe: keine Messung in der Warteschlange")
+            nachweis = FreigabeNachweis(
+                freigabe=freigabe,
+                erste_messung=self._definition(erste),
+                erste_messung_id=str(erste.id),
+                messreihe_sha256=self._freigabe_kennung(),
+                erteilt=self._uhr.jetzt().isoformat(),
+            )
+            self._freigabe_bindung = _FreigabeBindung(nachweis=nachweis, epoche=self._ws_epoche)
+        self._neues_ereignis(
+            "skript_freigabe_erteilt",
+            "Skript-Freigabe erteilt",
+            {
+                "erste_messung_id": nachweis.erste_messung_id,
+                "messreihe_sha256": nachweis.messreihe_sha256,
+                "bemerkung": freigabe.bemerkung,
+            },
+        )
+
+    def _gueltige_freigabe(self) -> FreigabeNachweis | None:
+        """Die erteilte Freigabe, wenn sie noch zur Messreihe passt (sonst ``None``)."""
+        with self._sperre:
+            bindung = self._freigabe_bindung
+            if bindung is None or bindung.epoche != self._ws_epoche:
+                return None
+            erste = self._erste_messung()
+            if erste is None or self._definition(erste) != bindung.nachweis.erste_messung:
+                return None
+            return bindung.nachweis
+
+    def verwerfe_skript_freigabe(self, grund: str = "verworfen") -> None:
+        """Entzieht eine erteilte Freigabe (ohne Wirkung, wenn keine vorliegt)."""
+        with self._sperre:
+            bindung = self._freigabe_bindung
+            self._freigabe_bindung = None
+        if bindung is not None:
+            self._neues_ereignis(
+                "skript_freigabe_erloschen", f"Skript-Freigabe erloschen: {grund}", {}
+            )
+
+    def _pruefe_freigabe_bindung(self, grund: str) -> None:
+        with self._sperre:
+            offen = self._freigabe_bindung is not None
+        if offen and self._gueltige_freigabe() is None:
+            self.verwerfe_skript_freigabe(grund)
+
+    def _pruefe_bindungen(self) -> None:
+        """Entzieht Trockenlauf- und Skript-Freigabe, wenn die erste Messung abweicht."""
+        self._pruefe_trockenlauf_bindung()
+        self._pruefe_freigabe_bindung("erste Messung geändert")
+
+    def _freigabe_lage(self, ziel: Betriebsart) -> FreigabeLage:
+        """Erhebt die Freischaltbedingungen des Skriptwegs für ``ziel`` (Sitzungsseite)."""
+        stand = self.steuerung.momentaufnahme()
+        verbindung = stand.verbindung
+        wurzel = self._wurzel
+        wurzel_ok = (
+            wurzel is not None
+            and not self._wurzel_probleme
+            and wurzel.is_dir()
+            and os.access(wurzel, os.W_OK | os.X_OK)
+        )
+        build = self._build
+        sperre = self._bsperre
+        sperre_ok = not self._sperre_pflicht(ziel) or (sperre is not None and sperre.haelt)
+        nachweis = self._gueltige_freigabe()
+        return FreigabeLage(
+            freigabe_vorhanden=nachweis is not None,
+            erste_messung_unveraendert=nachweis is not None,
+            verbunden=verbindung is not None and not stand.geraet_verloren,
+            gestoppt=verbindung is not None and verbindung.zustand is GeraeteZustand.GESTOPPT,
+            meldungen_unterdrueckt=verbindung is not None and verbindung.meldungen_unterdrueckt,
+            git_hash=build.git_hash,
+            git_dirty=build.git_dirty,
+            git_grund=build.grund,
+            wurzel_ok=wurzel_ok,
+            wurzel_text=(
+                f"Messdaten-Wurzel beschreibbar: {wurzel}"
+                if wurzel_ok
+                else f"Messdaten-Wurzel ungeeignet: {'; '.join(self._wurzel_probleme)}"
+                if self._wurzel_probleme
+                else f"Messdaten-Wurzel fehlt oder ist nicht beschreibbar: {wurzel}"
+            ),
+            sperre_gehalten=sperre_ok,
+            probe_aktiv=stand.probe_aktiv,
+            ruhe=stand.durchgang in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET),
+            trockenlauf_ok=self._trockenlauf_gueltig(stand),
+        )
+
+    def skript_voraussetzungen(self) -> tuple[Voraussetzung, ...]:
+        """Freischaltbedingungen für ``MESSEN`` aus dem Skript, jede einzeln mit Text (R-081)."""
+        return tuple(
+            Voraussetzung(name=b.name, erfuellt=b.erfuellt, text=b.text)
+            for b in pruefe_freigabe(self._freigabe_lage(Betriebsart.MESSEN))
+        )
+
+    def _pruefe_skript_messen(self) -> None:
+        """Wirft :class:`FreigabeAbgelehnt`, solange eine Freischaltbedingung fehlt."""
+        fehlend = fehlende_bedingungen(pruefe_freigabe(self._freigabe_lage(Betriebsart.MESSEN)))
+        if fehlend:
+            raise FreigabeAbgelehnt(fehlend)
+
+    def _verbrauche_skript_freigabe(self) -> FreigabeNachweis:
+        """Entnimmt die Freigabe für den Start (einmalig); ``FreigabeAbgelehnt``, wenn erloschen."""
+        nachweis = self._gueltige_freigabe()
+        if nachweis is None:
+            raise FreigabeAbgelehnt(("Skript-Freigabe ist erloschen oder fehlt",))
+        with self._sperre:
+            self._freigabe_bindung = None
+        return nachweis
 
     def zuruecksetzen(self) -> None:
         """Baut die Warteschlange aus denselben Definitionen wieder auf ``WARTEND`` auf.
@@ -1586,6 +1756,9 @@ class Sitzung:
             else:
                 neu.append(Pausenpunkt(text=e.text, id=e.id))
         self.steuerung.setze_warteschlange(Warteschlange(neu))
+        with self._sperre:
+            self._ws_epoche += 1
+        self.verwerfe_skript_freigabe("Warteschlange zurückgesetzt")
         self._neues_ereignis("warteschlange_zurueckgesetzt", "Warteschlange zurückgesetzt", {})
 
     def _pruefe_ruhe(self, taetigkeit: str) -> None:
@@ -1611,9 +1784,12 @@ class Sitzung:
         if self.steuerung.zustand is not DurchgangZustand.GERAET_UNKLAR:
             self._pruefe_ruhe("Betriebsart wechseln")
         if neu is Betriebsart.MESSEN:
-            fehlend = [v.text for v in self.messen_voraussetzungen() if not v.erfuellt]
-            if fehlend:
-                raise ValueError("MESSEN nicht freigeschaltet: " + "; ".join(fehlend))
+            if self._skriptbetrieb:
+                self._pruefe_skript_messen()  # Skriptweg: Freigabe plus Bedingungen (R-081)
+            else:
+                fehlend = [v.text for v in self.messen_voraussetzungen() if not v.erfuellt]
+                if fehlend:
+                    raise ValueError("MESSEN nicht freigeschaltet: " + "; ".join(fehlend))
         sperre = self._bsperre
         if sperre is not None and self._sperre_pflicht(neu) and not sperre.haelt:
             stand = (
@@ -1965,12 +2141,20 @@ class Sitzung:
             )
         if art is Betriebsart.NUR_LESEN:
             raise ValueError("In der Betriebsart NUR_LESEN ist kein Durchgang möglich")
+        skript_messen = art is Betriebsart.MESSEN and (
+            self._skriptbetrieb or quelle == QUELLE_SKRIPT
+        )
         if art is Betriebsart.MESSEN:
             if not messen_bestaetigt:
                 raise ValueError("MESSEN: Durchgang muss ausdrücklich bestätigt werden")
-            fehlend = [v.text for v in self.messen_voraussetzungen() if not v.erfuellt]
-            if fehlend:
-                raise ValueError("MESSEN nicht freigeschaltet: " + "; ".join(fehlend))
+            if skript_messen:
+                if quelle != QUELLE_SKRIPT:
+                    raise ValueError("MESSEN im Skriptbetrieb nur mit quelle='skript'")
+                self._pruefe_skript_messen()  # Freigabe und alle Bedingungen (R-081, ADR-042)
+            else:
+                fehlend = [v.text for v in self.messen_voraussetzungen() if not v.erfuellt]
+                if fehlend:
+                    raise ValueError("MESSEN nicht freigeschaltet: " + "; ".join(fehlend))
         if not any(
             isinstance(e, Messung) and e.zustand is MessungZustand.WARTEND
             for e in self.warteschlange.eintraege()
@@ -1985,6 +2169,7 @@ class Sitzung:
             self._neues_ereignis(
                 "psv_prozesse_warnung", warnung, {"psv_prozesse": prozesse.protokoll()}
             )
+        nachweis = self._verbrauche_skript_freigabe() if skript_messen else None
         if stand.durchgang is DurchgangZustand.BEENDET:
             self.steuerung.quittiere()
         self.steuerung.starte(
@@ -2000,6 +2185,7 @@ class Sitzung:
                 skript=dict(skript) if skript is not None else None,
                 bei_fehler_ueberspringen=bei_fehler_ueberspringen,
                 psv_prozesse=prozesse.protokoll() if prozesse is not None else None,
+                skript_freigabe=nachweis,
             )
         )
 
