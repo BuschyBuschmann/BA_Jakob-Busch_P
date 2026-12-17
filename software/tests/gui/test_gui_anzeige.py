@@ -653,6 +653,23 @@ def test_protokolltext_abgleich_ereignisse_sind_warnungen() -> None:
     )
 
 
+def test_protokolltext_nur_achse_warnung_hat_praefix() -> None:
+    """R-024: nur die Abweichung mit „Warnung:“; „nicht prüfbar“ und „geprüft“ ohne Präfix."""
+
+    def ev(art: str, text: str) -> SitzungsEreignis:
+        return SitzungsEreignis(revision=1, art=art, text=text)
+
+    assert a.protokolltext(ev("achse_warnung", "Messung 'M1': Achse weicht ab")) == (
+        "Warnung: Messung 'M1': Achse weicht ab"
+    )
+    assert a.protokolltext(ev("achse_hinweis", "Messung 'M1': Achse nicht prüfbar: x")) == (
+        "Messung 'M1': Achse nicht prüfbar: x"
+    )
+    assert a.protokolltext(ev("achse_geprueft", "Messung 'M1': Achse geprüft")) == (
+        "Messung 'M1': Achse geprüft"
+    )
+
+
 # --- UI-23: Kontrast -----------------------------------------------------------------------
 
 

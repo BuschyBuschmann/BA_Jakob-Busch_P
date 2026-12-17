@@ -1252,6 +1252,7 @@ _WARN_ARTEN = frozenset(
         "uebersprungen_nach_fehler",
         "abgleich_warnung",
         "abgleich_hinweis",
+        "achse_warnung",
         "psv_prozesse_warnung",
     }
 )

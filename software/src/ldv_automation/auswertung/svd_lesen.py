@@ -1189,6 +1189,49 @@ def lese_svd(pfad: str | Path) -> SvdMessung:
         return lese_container(ole, pfad)
 
 
+def lese_fft_kopf(pfad: str | Path) -> FftEinstellungen:
+    """Liest nur die FFT-Einstellungen (``Info/DAQ_Settings_Fft/Fft``) einer PSV-Messdatei.
+
+    Für den Abgleich der Frequenzachse nach dem Scan (R-024): öffnet die Datei nur lesend und
+    liest nur diesen einen Stream (Beispieldatei: Größenordnung 0,3 ms statt 0,18 s für
+    :func:`lese_svd`); Messdaten werden nicht dekodiert.
+
+    Parameters
+    ----------
+    pfad : str or pathlib.Path
+        Pfad zur ``.svd``-Datei.
+
+    Returns
+    -------
+    FftEinstellungen
+        Linien, Abtastfrequenz, Blocklänge, Bandbreite (Δf über ``delta_f_hz``).
+
+    Raises
+    ------
+    FileNotFoundError
+        Wenn die Datei fehlt.
+    SvdFormatFehler
+        Wenn die Datei kein OLE-Verbunddokument ist, die OLE-Struktur beschädigt ist, der Stream
+        fehlt oder sein Inhalt vom erschlossenen Layout abweicht (auch Startfrequenz ≠ 0, siehe
+        :func:`dekodiere_fft_einstellungen`).
+    OSError
+        Bei Lesefehlern des Dateisystems oder einer beschädigten OLE-Struktur.
+    """
+    pfad = Path(pfad)
+    if not pfad.is_file():
+        raise FileNotFoundError(pfad)
+    if not olefile.isOleFile(str(pfad)):
+        raise SvdFormatFehler(f"Kein OLE-Verbunddokument: {pfad}")
+    try:
+        with olefile.OleFileIO(str(pfad)) as ole:
+            return dekodiere_fft_einstellungen(_strom(ole, "Info/DAQ_Settings_Fft/Fft"))
+    except SvdFormatFehler:
+        raise
+    except (ValueError, IndexError, struct.error) as fehler:
+        # olefile meldet eine beschädigte Struktur nicht einheitlich als OSError.
+        raise SvdFormatFehler(f"OLE-Struktur beschädigt: {pfad} ({fehler})") from fehler
+
+
 def lese_container(ole: Any, pfad: Path) -> SvdMessung:
     """Liest die Messung aus einem geöffneten OLE-Container.
 

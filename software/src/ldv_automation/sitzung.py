@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 from uuid import UUID
 
+from ldv_automation.ablauf.achsenabgleich import DateiAchse
 from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, EinstellungsLesung
 from ldv_automation.ablauf.fehlerstrategie import Fehlerstrategie
@@ -503,6 +504,11 @@ class Sitzung:
         Grund (ohne Adresse), warum trotz Konfiguration kein Benachrichtiger gebaut werden
         konnte (z. B. ungültiges Adressbuch); die Oberfläche zeigt ihn im Benachrichtigungsdialog
         (A6-2, UI-13). ``None`` (Standard): kein Fehler.
+    achsenleser : callable or None
+        Dateileser für den Abgleich der Frequenzachse nach dem Scan (R-024), wird an die
+        Steuerung durchgereicht (:class:`~ldv_automation.ablauf.steuerung.Steuerung`). ``None``
+        (Standard): kein Abgleich. Der Einstieg setzt ihn über
+        :func:`ldv_automation.zusammenbau.erzeuge_achsenleser` ein.
 
     Raises
     ------
@@ -532,6 +538,7 @@ class Sitzung:
         benachrichtigung_fehler: str | None = None,
         psv_prozess_leser: ProzessLeser | None = None,
         psv_prozessname: str = STANDARD_PROZESSNAME,
+        achsenleser: Callable[[Path], DateiAchse] | None = None,
     ) -> None:
         if betriebsart is Betriebsart.MESSEN:
             raise ValueError("Sitzung: MESSEN nur über setze_betriebsart nach Freischaltung")
@@ -585,6 +592,7 @@ class Sitzung:
                 punkt_laser_pruefung=probe_laserpruefung,
             ),
             benachrichtigung=benachrichtiger is not None,
+            achsenleser=achsenleser,
         )
         self._tausche(betriebsart)
 

@@ -93,7 +93,10 @@ REGELN: dict[str, tuple[str, ...]] = {
     f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, KF, ZB, SP, BN),
     # Gerätezusammenbau (SK-2): seit dem Umzug aus ``__main__`` gemeinsame Kompositionswurzel von
     # Oberfläche und Skriptschnittstelle; als einziges Modul neben ``__main__`` mit Simulator/COM.
-    ZB: (SI, S, SIM, COM, KF, BN, PP),
+    # R-024 (A8-1): zusammenbau darf als Kompositionswurzel genau den .svd-Kopfleser der
+    # Auswertung und den Datentyp des Achsenabgleichs importieren, um sie in die Sitzung
+    # einzusetzen; ``ablauf`` selbst bleibt frei von ``auswertung``.
+    ZB: (SI, S, SIM, COM, KF, BN, PP, f"{AW}.svd_lesen", f"{AB}.achsenabgleich"),
     # Skriptschnittstelle (SK-2, R-080): dünne Hülle über die Sitzung; kein gui, kein direkter
     # Gerätezugriff (Simulator/COM nur über ``zusammenbau``), Sperre über ``sperre``.
     SK: (SI, D, AB, PR, ZB, KF, SP, BN),
@@ -277,6 +280,51 @@ def test_u1_6_erlaubte_importe_werden_nicht_beanstandet(
         "geraet/com/__init__.py": "",
     }
     dateien[datei] = inhalt
+    assert finde_verstoesse(_baum(tmp_path, dateien)) == []
+
+
+_BAUM_ACHSE = {
+    "__init__.py": "",
+    "ablauf/__init__.py": "",
+    "ablauf/achsenabgleich.py": "",
+    "ablauf/steuerung.py": "",
+    "auswertung/__init__.py": "",
+    "auswertung/svd_lesen.py": "",
+    "auswertung/export.py": "",
+    "sitzung.py": "",
+    "skript.py": "",
+    "zusammenbau.py": "",
+}
+
+
+@pytest.mark.parametrize(
+    ("datei", "inhalt"),
+    [
+        ("ablauf/steuerung.py", "from ldv_automation.auswertung.svd_lesen import lese_fft_kopf\n"),
+        ("ablauf/steuerung.py", "import ldv_automation.auswertung.svd_lesen\n"),
+        ("ablauf/achsenabgleich.py", "from ldv_automation.auswertung import svd_lesen\n"),
+        ("sitzung.py", "from ldv_automation.auswertung.svd_lesen import lese_fft_kopf\n"),
+        ("skript.py", "from ldv_automation.auswertung.svd_lesen import lese_fft_kopf\n"),
+        # Die Erlaubnis für zusammenbau ist eng: nur der Kopfleser, nicht die ganze Auswertung.
+        ("zusammenbau.py", "from ldv_automation.auswertung.export import sha256_datei\n"),
+        ("zusammenbau.py", "from ldv_automation.auswertung import svd_lesen\n"),
+    ],
+)
+def test_a8_auswertung_nur_ueber_den_zusammenbau_und_nur_der_kopfleser(
+    tmp_path: Path, datei: str, inhalt: str
+) -> None:
+    dateien = dict(_BAUM_ACHSE)
+    dateien[datei] = inhalt
+    verstoesse = finde_verstoesse(_baum(tmp_path, dateien))
+    assert any(v.startswith(datei) and "auswertung" in v for v in verstoesse)
+
+
+def test_a8_zusammenbau_darf_kopfleser_und_achsenabgleich_importieren(tmp_path: Path) -> None:
+    dateien = dict(_BAUM_ACHSE)
+    dateien["zusammenbau.py"] = (
+        "from ldv_automation.ablauf.achsenabgleich import DateiAchse\n"
+        "from ldv_automation.auswertung.svd_lesen import lese_fft_kopf\n"
+    )
     assert finde_verstoesse(_baum(tmp_path, dateien)) == []
 
 

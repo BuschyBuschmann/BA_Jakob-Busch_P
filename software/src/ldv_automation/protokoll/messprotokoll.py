@@ -120,6 +120,21 @@ im Ereignis ``durchgang_start``. Es steht keine Person und kein Geheimnis darin;
 stammt vom Skript. Ältere Protokolle und alle anderen Durchgänge haben das Feld nicht und bleiben
 lesbar.
 
+Optionales Feld ``achsenabgleich`` (R-024, Paket A8-1; ``schema_version`` bleibt 4, weil nur ein
+Feld hinzukommt, das fehlen darf): Abgleich der Frequenzachse der Messdatei mit der Einstellung
+nach einem erfolgreichen Scan (Status ``fertig``, kein Trockenlauf, Dateileser eingesetzt). Der
+Abgleich ist rein informativ und ändert weder Status noch Ablauf. Inhalt (Bau:
+``ablauf.achsenabgleich.AchsenErgebnis.als_dict``): ``status`` (``geprueft``, ``abweichung``,
+``nicht_pruefbar``), ``vermerk`` (``Achse geprüft``, Warntext oder Grund), ``soll``
+(``linien``, ``delta_f_hz`` = Bandbreite/Linien, ``quelle``, ``delta_f_psv_hz`` nur zur
+Information; Werte ``null``, wenn nicht lesbar), ``ist`` (``linien``, ``delta_f_hz``,
+``bandbreite_hz`` aus dem Kopf der Datei; ``null``, wenn die Datei nicht gelesen werden konnte),
+``abweichung_rel`` (|Ist - Soll|/Soll für Δf, ``null`` ohne Vergleich), ``toleranz_rel``
+(``AblaufKonfiguration.achse_rtol``; die Linienzahl wird exakt verglichen) und ``hinweis``.
+Das Feld steht nicht bei Fehler, Abbruch und Trockenlauf. Ältere Protokolle und Messungen ohne
+Dateileser haben es nicht und bleiben lesbar. Die Werte im Feld ``frequenzachse`` bleiben am
+Gerät unbestätigt (Einheiten der COM-Größen).
+
 Zeitstempel sind Objekte ``{"lokal": "<ISO 8601 mit Zone>", "utc": "<ISO 8601, UTC>"}``.
 
 Ereignisprotokoll: JSON Lines, eine Zeile je Ereignis, nur anhängend.
@@ -218,7 +233,12 @@ PFLICHTFELDER: tuple[str, ...] = (
 )
 """Felder, die jedes Messprotokoll enthält (Plan P2, 4.3)."""
 
-OPTIONALE_FELDER: tuple[str, ...] = ("einstellungen", "psv_prozesse", "skript_freigabe")
+OPTIONALE_FELDER: tuple[str, ...] = (
+    "einstellungen",
+    "psv_prozesse",
+    "skript_freigabe",
+    "achsenabgleich",
+)
 """Felder, die ein Messprotokoll enthalten darf (R-090, R-002, R-081), nach den Pflichtfeldern."""
 
 MELDUNGEN_HINWEIS = (

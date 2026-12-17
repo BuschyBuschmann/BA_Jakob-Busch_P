@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ldv_automation.ablauf.achsenabgleich import DateiAchse
 from ldv_automation.ablauf.fehlerstrategie import Fehlerstrategie
 from ldv_automation.ablauf.probe import ProbeHaken
 from ldv_automation.ablauf.steuerung import (
@@ -136,6 +137,7 @@ def aufbau(
     huelle: Callable[[Simulator], Messgeraet] | None = None,
     probe_haken: ProbeHaken | None = None,
     benachrichtigung: bool = False,
+    achsenleser: Callable[[Path], DateiAchse] | None = None,
 ) -> Aufbau:
     uhr = Testuhr()
     sim = Simulator(
@@ -159,6 +161,7 @@ def aufbau(
         bei_ereignis=ereignisse.append,
         probe_haken=probe_haken,
         benachrichtigung=benachrichtigung,
+        achsenleser=achsenleser,
     )
     ergebnis = Aufbau(steuerung=steuerung, sim=sim, uhr=uhr, wurzel=wurzel, ereignisse=ereignisse)
     if verbinden:

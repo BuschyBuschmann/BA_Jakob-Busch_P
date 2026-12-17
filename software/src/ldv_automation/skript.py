@@ -83,6 +83,7 @@ from ldv_automation.sitzung import (
 from ldv_automation.zusammenbau import (
     baue_benachrichtiger,
     braucht_sperre,
+    erzeuge_achsenleser,
     erzeuge_fabrik,
     erzeuge_prozess_leser,
 )
@@ -1913,6 +1914,7 @@ def oeffne(
         benachrichtiger=baue_benachrichtiger(konf, zeit),
         psv_prozess_leser=erzeuge_prozess_leser(psv),
         psv_prozessname=konf.psv_prozessname,
+        achsenleser=erzeuge_achsenleser(),
     )
     halter.append(sitzung)
     probleme = sitzung.zustandsbild().messdaten_wurzel_probleme

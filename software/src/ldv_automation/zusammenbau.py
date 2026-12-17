@@ -18,6 +18,8 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from ldv_automation.ablauf.achsenabgleich import DateiAchse
+from ldv_automation.auswertung.svd_lesen import lese_fft_kopf
 from ldv_automation.benachrichtigung import (
     Benachrichtiger,
     Kanal,
@@ -79,6 +81,26 @@ def erzeuge_prozess_leser(psv: bool) -> ProzessLeser | None:
         ``None`` (Simulator: keine Prüfung).
     """
     return lies_prozessliste if psv else None
+
+
+def erzeuge_achsenleser() -> Callable[[Path], DateiAchse]:
+    """Dateileser für den Abgleich der Frequenzachse nach dem Scan (R-024).
+
+    Dünner Adapter: liest nur den FFT-Kopf der ``.svd``-Datei
+    (:func:`ldv_automation.auswertung.svd_lesen.lese_fft_kopf`) und gibt Linienzahl, Δf und
+    Bandbreite zurück. ``ablauf`` importiert die Auswertung nicht (siehe ADR zur Importerlaubnis:
+    ``zusammenbau`` darf sie importieren); dieser Leser wird in die Sitzung eingesetzt. Fehler
+    (Datei fehlt, kein ``.svd``, Formatabweichung) wirft er unverändert; die Steuerung macht
+    daraus „nicht prüfbar“.
+    """
+
+    def leser(pfad: Path) -> DateiAchse:
+        kopf = lese_fft_kopf(pfad)
+        return DateiAchse(
+            linien=kopf.linien, delta_f_hz=kopf.delta_f_hz, bandbreite_hz=kopf.bandbreite_hz
+        )
+
+    return leser
 
 
 def erzeuge_fabrik(

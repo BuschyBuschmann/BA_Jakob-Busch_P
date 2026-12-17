@@ -49,6 +49,15 @@ from ldv_automation.ablauf.abgleich import (
     pruefung_nicht_ausgefuehrt_zu_dict,
     pruefung_zu_dict,
 )
+from ldv_automation.ablauf.achsenabgleich import (
+    ACHSE_RTOL_STANDARD,
+    STATUS_ABWEICHUNG,
+    STATUS_GEPRUEFT,
+    DateiAchse,
+    nicht_pruefbar,
+    pruefe_toleranz,
+    vergleiche_achse,
+)
 from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import (
     EinstellungsErgebnis,
@@ -287,6 +296,10 @@ class AblaufKonfiguration:
     generator_amplitude_max_v : float or None
         Grenze der eingestellten Generatoramplitude in V (``generator.amplitude_max_v``, PL-090
         M8/M9, ADR-035). **Kein Standardwert:** ``None`` (O16 offen) sperrt jede Anregung.
+    achse_rtol : float
+        Relative Toleranz für Δf beim Abgleich der Frequenzachse der Messdatei mit der Einstellung
+        (R-024); die Linienzahl wird immer exakt verglichen. Standard 1e-6 (Nutzerentscheidung
+        2026-12-17); endlich und >= 0, sonst ``ValueError``.
     """
 
     poll_s: float = 0.5
@@ -297,8 +310,10 @@ class AblaufKonfiguration:
     aufruf_grenze_s: float = 60.0
     abgleich: AbgleichRegel = field(default_factory=AbgleichRegel)
     generator_amplitude_max_v: float | None = None
+    achse_rtol: float = ACHSE_RTOL_STANDARD
 
     def __post_init__(self) -> None:
+        pruefe_toleranz(self.achse_rtol)
         grenze = self.generator_amplitude_max_v
         if grenze is not None and (
             isinstance(grenze, bool) or not math.isfinite(grenze) or grenze <= 0
@@ -595,6 +610,7 @@ class _Aktiv:
     einstellungsdatei_kennung: DateiKennung | None = None
     geaenderte: list[dict[str, object]] = field(default_factory=list)
     einstellungen_ist: dict[str, object] | None = None
+    achsenabgleich: dict[str, object] | None = None  # R-024, nur nach erfolgreichem Scan
     abgleich: AbgleichStand | None = None
     abgleich_grund: str | None = None
     abgleich_zeit: dict[str, str] | None = None
@@ -652,6 +668,11 @@ class Steuerung:
         ``benachrichtigung`` (Daten ``anlass``, ``messung``, ``durchgang``); den Versand übernimmt
         die Sitzung. Trockenläufe melden nie. Standard ``False``: keine Ereignisse, Verhalten wie
         bisher.
+    achsenleser : callable or None
+        Liest die Frequenzachse einer Messdatei (Pfad -> :class:`DateiAchse`) für den Abgleich
+        nach dem Scan (R-024). ``ablauf`` importiert die Auswertung nicht; den Leser setzt die
+        Kompositionswurzel ein. ``None``: kein Abgleich (Protokollfeld ``achsenabgleich`` und
+        Ereignisse fehlen, Verhalten wie bisher).
     """
 
     def __init__(
@@ -668,7 +689,9 @@ class Steuerung:
         konfiguration_info: Mapping[str, object] | None = None,
         probe_haken: ProbeHaken | None = None,
         benachrichtigung: bool = False,
+        achsenleser: Callable[[Path], DateiAchse] | None = None,
     ) -> None:
+        self._achsenleser = achsenleser
         self._benachrichtigung = benachrichtigung
         self._abbruch_gemeldet = False  # Abbruch schon als Messungsnachricht gemeldet (R-025)
         self._protokoll_sperre = threading.Lock()  # Worker der Benachrichtigung schreiben mit
@@ -3151,7 +3174,46 @@ class Steuerung:
             dauer = self._uhr.monotonic() - aktiv.t_scan_s
             if dauer > 0:
                 self._punktdauer_s = dauer / aktiv.messpunkte
+        self._pruefe_achse(aktiv)
         self._schliesse_messung(aktiv, MessungZustand.FERTIG)
+
+    def _pruefe_achse(self, aktiv: _Aktiv) -> None:
+        """R-024: Frequenzachse der fertigen Messdatei mit der Einstellung abgleichen.
+
+        Rein informativ und fail-soft: jede Ausnahme wird zu „nicht prüfbar“ mit Grund, der
+        Ablauf und der Messungsstatus bleiben unberührt. Ohne injizierten Leser geschieht nichts
+        (Feld fehlt). Aufgerufen wird nur aus :meth:`_scan_ende`: Der Trockenlauf startet keinen
+        Scan und erreicht sie nie, Fehler und Abbruch laufen über andere Pfade.
+        """
+        if self._achsenleser is None:
+            return
+        rtol = self._konf.achse_rtol
+        try:
+            soll = frequenzachse_zu_dict(aktiv.einstellungen_ist)
+            try:
+                ist = self._achsenleser(aktiv.zielpfad)
+                ergebnis = vergleiche_achse(soll, ist, rtol)
+            except Exception as fehler:  # fail-soft: der Abgleich darf nie den Ablauf stören
+                ergebnis = nicht_pruefbar(
+                    f"Messdatei nicht lesbar ({type(fehler).__name__}: {fehler})", rtol, soll
+                )
+        except Exception as fehler:  # auch ein Fehler beim Aufbau des Soll bleibt ein Vermerk
+            ergebnis = nicht_pruefbar(f"{type(fehler).__name__}: {fehler}", rtol)
+        aktiv.achsenabgleich = ergebnis.als_dict()
+        m = aktiv.messung
+        if ergebnis.status == STATUS_GEPRUEFT:
+            art = "achse_geprueft"
+        elif ergebnis.status == STATUS_ABWEICHUNG:
+            art = "achse_warnung"
+        else:
+            art = "achse_hinweis"
+        self._melde(
+            art,
+            f"Messung '{m.name}'{_wdh(m.versuch)}: {ergebnis.vermerk}",
+            eintrag_id=str(m.id),
+            status=ergebnis.status,
+            abweichung_rel=ergebnis.abweichung_rel,
+        )
 
     def _haenger(
         self, aktiv: _Aktiv, fehler: ZeitlimitFehler, *, ursprung: GeraeteFehler | None = None
@@ -3397,6 +3459,8 @@ class Steuerung:
             freigabefeld = self._skript_freigabe_feld
         if freigabefeld is not None:  # optional, Schema bleibt 4 (R-081, ADR-042)
             daten["skript_freigabe"] = dict(freigabefeld)
+        if aktiv.achsenabgleich is not None:  # optional, Schema bleibt 4 (R-024)
+            daten["achsenabgleich"] = dict(aktiv.achsenabgleich)
         try:
             schreibe_messprotokoll(aktiv.protokollpfad, daten)
         except (OSError, ValueError) as exc:

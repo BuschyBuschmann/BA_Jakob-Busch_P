@@ -60,6 +60,7 @@ from ldv_automation.zusammenbau import SIMULATOR_BETRIEBSART as SIMULATOR_BETRIE
 from ldv_automation.zusammenbau import (
     baue_benachrichtiger,
     braucht_sperre,
+    erzeuge_achsenleser,
     erzeuge_prozess_leser,
 )
 from ldv_automation.zusammenbau import erzeuge_fabrik as erzeuge_fabrik
@@ -186,6 +187,7 @@ def erzeuge_sitzung(
         benachrichtigung_fehler=benachrichtigung_fehler,
         psv_prozess_leser=erzeuge_prozess_leser(args.psv),
         psv_prozessname=konfig.psv_prozessname,
+        achsenleser=erzeuge_achsenleser(),
     )
     halter.append(sitzung)
     return sitzung

@@ -22,6 +22,7 @@ from ldv_automation.konfig import STANDARD
 from ldv_automation.protokoll.ablage import ENDUNG_MESSDATEI, EREIGNISPROTOKOLL, WARTESCHLANGENKOPIE
 from ldv_automation.sitzung import Betriebsart, Sitzung
 from ldv_automation.skript import PausenPolitik, Politik
+from ldv_automation.zusammenbau import erzeuge_achsenleser
 
 UUID_MUSTER = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 ZEIT_MUSTER = re.compile(
@@ -82,6 +83,7 @@ def _direkt(tmp_path: Path, betriebsart: Betriebsart) -> tuple[Path, Path]:
         konfiguration=STANDARD.ablauf_konfiguration(),  # wie ``__main__.erzeuge_sitzung``
         aufruf_warnung_s=STANDARD.aufruf_warnung_s,
         konfiguration_info=STANDARD.protokoll_info(),
+        achsenleser=erzeuge_achsenleser(),  # wie ``__main__.erzeuge_sitzung`` (R-024)
     )
     s.verarbeite()
     s.verbinde()
