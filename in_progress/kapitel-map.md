@@ -40,3 +40,14 @@ Gliederung: `in_progress/planung/gliederung.md` (Entwurf, vom Nutzer am 2026-11-
 | Grenzen der PSV-Auswertung (Peak-Anpassung handabhängig und an der Auflösungsgrenze ohne Warnung, keine PCA) | `ergebnisse_7b.md` M11; Recherche R-0211 (Handbuch V10.1, Peak-Fit); FG-02 Abschnitt 8 | Material teilweise (M11 an kennzeichenfreien Spitzen folgt) |
 | Polaritätsprüfung der Referenzkanäle (P-08, Treibpunkt-Kriterium) | FG-02 4 (P-08); Fachanalysen P0b, E-PSV-F; Ablaufplan nächster Termin D2 | offen (Messung D2) |
 | Versuchsaufbau (frei hängendes Blech, Impedanzkopf PCB 288D01, Mini SmartShaker, drei Scanköpfe) | Laborbuch 2026-11-02; Fotos `in_progress/versuche/2026-11-02_prototyp/fotos/` | Material vorhanden (Typschild Shaker, Datenblatt PCB offen) |
+
+## Nachtrag 2026-12-17 (Zuordnung vorgeschlagen, vom Nutzer noch nicht bestätigt)
+
+| Kapitel | Quellen im Repo | Stand |
+|---|---|---|
+| 3.5 Softwarekonzept, Skript-Freigabe und Sicherheitsschicht | ADR-042 (Freischaltmodell), ADR-043 (Fehlerstrategie unbeaufsichtigt), ADR-044 (Generator-Sperre je Messung); Laborbuch 2026-12-17_a5-skript-messen-ohne-person; `software/docs/skript.md`; Plan `in_progress/planung/2026-12-16_A5_plan-skript-messung-ohne-person.md` | Umsetzung A5-1 und A5-2 (25f8e34, eee52ca); nur Simulator, am Gerät nicht bestätigt (C7) |
+| 4.2 Ansteuerung, Skript-Messung ohne Person (R-081) | `software/docs/pruefanleitung_skript_messen.md`; Nachverfolgung R-081 | Prüfanleitung erstellt, nicht am Gerät ausgeführt |
+| 4.4 Auswertung und Darstellung, lokales Koordinatensystem (R-070) | ADR-045 (Tangentialachsen, Variante E), ADR-046 (Anbindung über `ks`-Parameter), FG-06, Laborbuch 2026-12-16_b2-lokales-ks-kern | Kern umgesetzt (411e5fe), Rohfassung 4.4 behandelt R-070; am Gerät nicht bestätigt |
+| 4.4 Auswertung und Darstellung, Zeitdaten und Massenlinie (R-056, R-057) | ADR-047 (Randfall L = 0, PSV-Vergleich nur als Zahlen), FG-07, Laborbuch 2026-12-16_b3d-rechenkern-zeitdaten-massenlinie | Rechenkern umgesetzt (f97e147); Leser und GUI offen |
+| 4.4 Auswertung und Darstellung, Mehrfachmessungen, Animation, Achsen (R-058, R-059, R-071, R-073) | Rohfassung `in_progress/thesis/04_4_auswertung_darstellung.tex` (Erweiterung TH-4.4b, 2026-12-17), `04_4_auswertung_darstellung_belege.md`; Nachverfolgung R-058, R-059, R-071, R-073 | Im Text behandelt, nicht committet; Gutachten FREIGABE nach Korrektur, N1 bis N4 offen |
+| 4.5 Benutzeroberfläche, lokales Koordinatensystem in den Ansichten (R-070) | ADR-048 (GUI lokales KS, G1), Design-Brief `in_progress/planung/2026-12-16_B2_design-brief-lokales-ks.md` | GUI umgesetzt (c7adfd0); nur offscreen geprüft, am Gerät nicht bestätigt |
