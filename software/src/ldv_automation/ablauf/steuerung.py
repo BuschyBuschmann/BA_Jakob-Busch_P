@@ -130,6 +130,7 @@ from ldv_automation.protokoll.ablage import (
     WARTESCHLANGENKOPIE,
     dateibasis,
     lege_durchgangsordner,
+    pruefe_messdaten_ordner,
     sha256_datei,
     standard_grundname,
 )
@@ -2564,6 +2565,20 @@ class Steuerung:
         if vorpruefung is not None:
             self._messung_fehler(aktiv, FehlerArt.VORPRUEFUNG, vorpruefung, None)
             return
+        if (
+            auftrag.skript_freigabe is not None
+            and not auftrag.trockenlauf
+            and m.zeitlimit_s is None
+        ):
+            # Pflicht bei Skript-Messen (R-081): wirkt auch auf nachträglich geänderte Einträge.
+            self._messung_fehler(
+                aktiv,
+                FehlerArt.VERWEIGERT,
+                "Messen aus dem Skript braucht ein ausdrückliches zeitlimit_s an der Messung "
+                "(Standard-Zeitlimit gilt hier nicht): Scan verweigert",
+                None,
+            )
+            return
         parameter_begonnen = False
         try:
             if self._aufruf("zustand", self.geraet.zustand) is not GeraeteZustand.GESTOPPT:
@@ -2829,7 +2844,15 @@ class Steuerung:
         erste = next((e for e in self._ws.eintraege() if isinstance(e, Messung)), None)
         erste_def = messung_definition(erste) if erste is not None else None
         wurzel = auftrag.messdaten_wurzel
-        wurzel_ok = wurzel.is_dir() and os.access(wurzel, os.W_OK | os.X_OK)
+        # Gleiche Regeln wie die Sitzung (``pruefe_messdaten_ordner``), nicht nur ``os.access``
+        try:
+            wurzel_probleme = pruefe_messdaten_ordner(wurzel)
+            wurzel_ok = (
+                not wurzel_probleme and wurzel.is_dir() and os.access(wurzel, os.W_OK | os.X_OK)
+            )
+        except OSError as exc:  # z. B. PermissionError bei resolve()/exists(): fail-closed
+            wurzel_probleme = (f"Prüfung nicht möglich ({type(exc).__name__}: {exc})",)
+            wurzel_ok = False
         haken = self._probe_haken.sperre_gehalten
         try:
             sperre_ok = haken is not None and bool(haken())
@@ -2852,6 +2875,8 @@ class Steuerung:
             wurzel_text=(
                 f"Messdaten-Wurzel beschreibbar: {wurzel}"
                 if wurzel_ok
+                else f"Messdaten-Wurzel ungeeignet: {'; '.join(wurzel_probleme)}"
+                if wurzel_probleme
                 else f"Messdaten-Wurzel fehlt oder ist nicht beschreibbar: {wurzel}"
             ),
             sperre_gehalten=sperre_ok,

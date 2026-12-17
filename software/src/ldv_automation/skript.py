@@ -27,8 +27,10 @@ Sperre (:mod:`ldv_automation.sperre`); solange sie gehalten wird, ist die Oberfl
 umgekehrt verbindet kein Skript mit der PSV, solange die Oberfläche verbunden ist
 (:class:`GeraetBelegt`). Gegen den Simulator gibt es keine Sperre.
 
-Messen: Gegen den Simulator ist :meth:`SkriptSitzung.starte_messung` erlaubt; gegen eine echte
-PSV wirft sie :class:`MessenGesperrt` und startet nichts (R-081/O13 offen).
+Messen: Gegen den Simulator ist :meth:`SkriptSitzung.starte_messung` erlaubt. Gegen eine echte
+PSV nur mit ``freigabe=SkriptFreigabe(aufbau_geprueft=True)`` (R-081, ADR-042): ohne sie
+:class:`MessenGesperrt`, nichts wird gestartet. Die Freigabe schützt vor Versehen, nicht vor
+Absicht; Messen gegen echte Hardware ist nicht am Gerät bestätigt.
 """
 
 from __future__ import annotations
@@ -46,6 +48,12 @@ from ldv_automation import sperre as _sperre
 from ldv_automation.ablauf.anregung import AnregungsAuftrag
 from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, FeldErgebnis
 from ldv_automation.ablauf.fehlerstrategie import IMMER_ANHALTEN
+from ldv_automation.ablauf.freigabe import (
+    MAX_WIEDERHOLUNGEN_SKRIPT,
+    FreigabeAbgelehnt,
+    SkriptFreigabe,
+    wiederholung_erlaubt,
+)
 from ldv_automation.ablauf.probe import (
     PHASE_AUSGABE,
     PHASE_FEHLER,
@@ -56,7 +64,7 @@ from ldv_automation.ablauf.probe import (
 )
 from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG, Einstellungskatalog
-from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
+from ldv_automation.domaene.eintraege import Messung, MessungZustand, Pausenpunkt
 from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterWert
 from ldv_automation.konfig import STANDARD, MessrechnerKonfig, lade_konfig
 from ldv_automation.protokoll.ablage import in_messreihenfolge, sha256_datei
@@ -80,6 +88,7 @@ from ldv_automation.zusammenbau import (
 )
 
 __all__ = [
+    "STANDARD_POLITIK_MESSEN",
     "Anlass",
     "Durchgang",
     "DurchgangBericht",
@@ -90,6 +99,7 @@ __all__ = [
     "EntscheidungNoetig",
     "FehlerPolitik",
     "FeldErgebnis",
+    "FreigabeAbgelehnt",
     "GeraetBelegt",
     "GeraetUnklar",
     "MessenGesperrt",
@@ -102,6 +112,7 @@ __all__ = [
     "ProbeMoeglich",
     "ProbeStatus",
     "SkriptFehler",
+    "SkriptFreigabe",
     "SkriptSitzung",
     "SkriptTimeout",
     "Zustellung",
@@ -148,7 +159,7 @@ class SkriptFehler(Exception):  # noqa: N818  (fachlicher Name)
 
 
 class MessenGesperrt(SkriptFehler):
-    """Echte Messung aus dem Skript nicht freigegeben (R-081/O13); nichts wurde gestartet."""
+    """Echte Messung nicht möglich (R-081): Freigabe oder Zeitlimit fehlt; nichts gestartet."""
 
 
 class GeraetBelegt(SkriptFehler):
@@ -310,16 +321,18 @@ class Politik:
     fehler : FehlerPolitik
         Verhalten bei einem Messfehler.
     max_wiederholungen : int
-        Pflicht-Obergrenze bei ``WIEDERHOLEN`` (≥ 1, je Messung); danach wird abgebrochen. Bei
-        den anderen Politiken muss sie 0 sein.
+        Pflicht-Obergrenze bei ``WIEDERHOLEN`` (1 bis
+        :data:`~ldv_automation.ablauf.freigabe.MAX_WIEDERHOLUNGEN_SKRIPT` = 2, je Messung);
+        danach wird abgebrochen. Bei den anderen Politiken muss sie 0 sein.
     pausenpunkt : PausenPolitik
         Verhalten an einem Pausenpunkt.
 
     Raises
     ------
     ValueError
-        Bei ``WIEDERHOLEN`` ohne Obergrenze ≥ 1, bei einer Obergrenze ohne ``WIEDERHOLEN`` oder
-        bei ungültigen Typen.
+        Bei ``WIEDERHOLEN`` ohne Obergrenze ≥ 1, bei einer Obergrenze über 2 (N6, R-081: nie mehr
+        als zwei Wiederholungen je Messung, schon beim Anlegen), bei einer Obergrenze ohne
+        ``WIEDERHOLEN`` oder bei ungültigen Typen.
     """
 
     fehler: FehlerPolitik = FehlerPolitik.ANHALTEN
@@ -334,6 +347,11 @@ class Politik:
         zahl = self.max_wiederholungen
         if isinstance(zahl, bool) or not isinstance(zahl, int) or zahl < 0:
             raise ValueError(f"Politik: max_wiederholungen muss eine Ganzzahl ≥ 0 sein: {zahl!r}")
+        if zahl > MAX_WIEDERHOLUNGEN_SKRIPT:
+            raise ValueError(
+                f"Politik: max_wiederholungen darf höchstens {MAX_WIEDERHOLUNGEN_SKRIPT} sein "
+                f"(N6, R-081; angegeben: {zahl})"
+            )
         if self.fehler is FehlerPolitik.WIEDERHOLEN and zahl < 1:
             raise ValueError(
                 "Politik: WIEDERHOLEN braucht eine Obergrenze max_wiederholungen ≥ 1 "
@@ -345,6 +363,13 @@ class Politik:
 
 STANDARD_POLITIK = Politik()
 """Standardpolitik: bei Fehler und Pausenpunkt anhalten (:class:`EntscheidungNoetig`)."""
+
+STANDARD_POLITIK_MESSEN = Politik(fehler=FehlerPolitik.ABBRECHEN)
+"""Standardpolitik von ``messen(freigabe=...)`` (R-081, A5-2): bei einem Fehler abbrechen.
+
+Ohne Person am Gerät bleibt der Durchgang nie mit belegtem Gerät stehen. Pausenpunkte: ``ANHALTEN``
+(das Skript wählt selbst, Entscheidung 2026-12-16). Wiederholen ist nur auf ausdrückliche Wahl
+möglich (höchstens 2, nur bei GERAET, ZEITLIMIT, KEINE_DATEI)."""
 
 
 # --- Verweise und Bericht --------------------------------------------------------------------
@@ -507,12 +532,19 @@ class Durchgang:
     """
 
     def __init__(
-        self, huelle: SkriptSitzung, name: str, politik: Politik, ordner_vorher: str | None
+        self,
+        huelle: SkriptSitzung,
+        name: str,
+        politik: Politik,
+        ordner_vorher: str | None,
+        *,
+        mit_freigabe: bool = False,
     ) -> None:
         self._huelle = huelle
         self.name = name
         self.politik = politik
         self._ordner_vorher = ordner_vorher
+        self._mit_freigabe = mit_freigabe  # Start mit Skript-Freigabe (echte Messung, R-081)
         self._verwerfungen_vorher = len(huelle._verwerfungen)
         self._wiederholt: dict[UUID, int] = {}
         # Identität des Wartezustands (siehe ``_wartezustand``) beim letzten Senden einer Antwort:
@@ -677,7 +709,16 @@ class Durchgang:
                 if z is DurchgangZustand.BEREIT and len(huelle._verwerfungen) > (
                     self._verwerfungen_vorher
                 ):
-                    raise SkriptFehler(f"Start verworfen: {huelle._verwerfungen[-1]}")
+                    raise SkriptFehler(
+                        f"Start verworfen: {huelle._verwerfungen[-1]}"
+                        + (
+                            ". Die Skript-Freigabe ist verbraucht (auch wenn der Geräte-Thread den "
+                            "Start abgelehnt hat): für einen neuen Versuch die Ursache beheben und "
+                            "messen(freigabe=...) erneut aufrufen"
+                            if self._mit_freigabe
+                            else ""
+                        )
+                    )
                 if ende_s is not None and huelle._uhr.monotonic() >= ende_s:
                     raise SkriptTimeout(
                         f"Durchgang '{self.name}': nicht beendet nach {timeout_s} s "
@@ -745,6 +786,11 @@ class Durchgang:
                 # Sicherheit (A5-1): Diese Fehlerarten halten immer an; eine Skript-Wiederholung
                 # darf daran nicht vorbeilaufen. Unbekannte Art: fail-closed. Abbruch statt Stehen.
                 sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
+            elif self._mit_freigabe and not wiederholung_erlaubt(anlass.fehlerart, bisher + 1):
+                # Messen mit Freigabe (A5-2): nur überspringbare Arten (GERAET, ZEITLIMIT,
+                # KEINE_DATEI) werden wiederholt, auch im Probelauf gegen den Simulator; die
+                # Steuerung prüft es bei echter Messung ein zweites Mal.
+                sitzung.entscheide(Fehlerentscheidung.ABBRECHEN)
             elif bisher < self.politik.max_wiederholungen:
                 self._wiederholt[anlass.eintrag_id] = bisher + 1
                 sitzung.entscheide(Fehlerentscheidung.WIEDERHOLEN)
@@ -808,7 +854,8 @@ class SkriptSitzung:
        ``sitzung`` (``s.sitzung``) ist **kein unterstützter Zugriff** für Skripte, sondern nur für
        Tests und die Hülle selbst. Wer ihn benutzt, umgeht :class:`MessenGesperrt`, die Prüfungen
        der Hülle und die Kennzeichnung ``quelle``/``skript`` im Protokoll. **Messen gegen die echte
-       PSV ist aus Skripten nicht freigegeben** (R-081/O13).
+       PSV braucht die Skript-Freigabe**; wer ``s.sitzung`` benutzt, muss sie der Sitzung selbst
+       erteilen (R-081, ADR-042).
 
     Parameters
     ----------
@@ -823,7 +870,7 @@ class SkriptSitzung:
     skript : mapping or None
         Angaben zum Skript für das Messprotokoll (:func:`ermittle_skript`).
     echtes_geraet : bool
-        ``True``, wenn das Gerät eine echte PSV sein kann (dann ist Messen gesperrt).
+        ``True``, wenn das Gerät eine echte PSV sein kann (dann braucht Messen eine Freigabe).
     """
 
     def __init__(
@@ -1550,27 +1597,74 @@ class SkriptSitzung:
         except _sperre.SperreBelegt as fehler:  # Wechsel zur echten PSV bei belegter Sperre
             raise GeraetBelegt(fehler.stand) from fehler
 
-    def _starte(self, name: str | None, politik: Politik, ziel: Betriebsart) -> Durchgang:
+    def _starte(
+        self,
+        name: str | None,
+        politik: Politik,
+        ziel: Betriebsart,
+        *,
+        freigabe: SkriptFreigabe | None = None,
+    ) -> Durchgang:
         sitzung = self.sitzung
         bild = sitzung.zustandsbild()
         if not any(e.art == "messung" and e.zustand == "wartend" for e in bild.eintraege):
             # Wie die Oberfläche: ohne wartende Messung kein Durchgang (kein „leerer Erfolg“);
             # vor dem Betriebsartwechsel, damit nichts am Gerät geschieht.
             raise ValueError("Start nicht möglich: keine wartende Messung")
-        self._stelle_betriebsart(ziel)
-        bild = sitzung.zustandsbild()
-        durchgangsname = name if name is not None else bild.durchgangsname
-        prozesse = sitzung.pruefe_psv_prozesse()
-        prozess_warnung = prozesse.warntext() if prozesse is not None else None
-        if prozess_warnung:  # R-002: nur Warnung vor dem Start; das Skript läuft weiter
-            print(f"Warnung (PSV-Prozesse): {prozess_warnung}", file=sys.stderr)
-        sitzung.starte(
-            durchgangsname,
-            quelle=QUELLE_SKRIPT,
-            skript=self._skript,
-            bei_fehler_ueberspringen=politik.fehler is FehlerPolitik.UEBERSPRINGEN,
+        if freigabe is not None:
+            self._pruefe_zeitlimits()  # Pflicht bei Skript-Messen, vor jeder Wirkung am Gerät
+        echt = ziel is Betriebsart.MESSEN
+        if echt:
+            if freigabe is None:  # nie ohne Freigabe (Schutz der einzigen Aufrufstelle)
+                raise MessenGesperrt(
+                    "Messen gegen die echte PSV braucht freigabe=SkriptFreigabe(...)"
+                )
+            sitzung.erteile_skript_freigabe(freigabe)
+        try:
+            self._stelle_betriebsart(ziel)
+            bild = sitzung.zustandsbild()
+            durchgangsname = name if name is not None else bild.durchgangsname
+            prozesse = sitzung.pruefe_psv_prozesse()
+            prozess_warnung = prozesse.warntext() if prozesse is not None else None
+            if prozess_warnung:  # R-002: nur Warnung vor dem Start; das Skript läuft weiter
+                print(f"Warnung (PSV-Prozesse): {prozess_warnung}", file=sys.stderr)
+            sitzung.starte(
+                durchgangsname,
+                messen_bestaetigt=echt,
+                quelle=QUELLE_SKRIPT,
+                skript=self._skript,
+                bei_fehler_ueberspringen=politik.fehler is FehlerPolitik.UEBERSPRINGEN,
+            )
+        except BaseException:
+            if echt:  # eine erteilte, nicht verbrauchte Freigabe bleibt nie liegen
+                sitzung.verwerfe_skript_freigabe("Start aus dem Skript nicht zustande gekommen")
+            raise
+        return Durchgang(
+            self, durchgangsname, politik, bild.durchgangsordner, mit_freigabe=freigabe is not None
         )
-        return Durchgang(self, durchgangsname, politik, bild.durchgangsordner)
+
+    def _pruefe_zeitlimits(self) -> None:
+        """Verlangt ein ausdrückliches Zeitlimit an jeder wartenden Messung (Pflicht, R-081).
+
+        Raises
+        ------
+        MessenGesperrt
+            Wenn eine wartende Messung kein ``zeitlimit_s`` hat (Standard-Zeitlimit gilt hier nicht:
+            Ohne Person am Gerät soll die Grenze im Skript stehen). Es wird nichts gestartet.
+        """
+        ohne = [
+            e.name
+            for e in self.sitzung.warteschlange.eintraege()
+            if isinstance(e, Messung)
+            and e.zustand is MessungZustand.WARTEND
+            and e.zeitlimit_s is None
+        ]
+        if ohne:
+            raise MessenGesperrt(
+                "Messen aus dem Skript braucht an jeder Messung ein ausdrückliches zeitlimit_s "
+                "(s.messung(..., zeitlimit_s=...) bzw. s.setze_zeitlimit); es fehlt bei: "
+                + ", ".join(repr(n) for n in ohne)
+            )
 
     def starte_trockenlauf(
         self, name: str | None = None, *, politik: Politik = STANDARD_POLITIK
@@ -1585,25 +1679,48 @@ class SkriptSitzung:
         """
         return self._starte(name, politik, Betriebsart.TROCKENLAUF)
 
-    def _pruefe_messen_erlaubt(self) -> None:
-        """Einzige Prüfstelle, ob aus dem Skript echt gemessen werden darf (Andockstelle R-081).
+    def _pruefe_messen_erlaubt(self, freigabe: SkriptFreigabe | None) -> None:
+        """Einzige Prüfstelle der Hülle, ob aus dem Skript echt gemessen werden darf (R-081).
 
-        Heute erlaubt nur der Simulator das Messen. Die künftige Freigabe (O13, Sicherheitskonzept
-        R-081) wird hier eingehängt, ohne die übrige Schnittstelle zu ändern.
+        Gegen die echte PSV nur mit einer :class:`SkriptFreigabe`; ohne sie wird nichts gestartet
+        und keine Betriebsart gewechselt. Die übrigen Freischaltbedingungen prüfen die Sitzung und
+        die Steuerung (ADR-042). Der Simulator braucht keine Freigabe.
         """
-        if self._echtes_geraet:
-            raise MessenGesperrt("R-081/O13: nicht freigegeben")
+        if self._echtes_geraet and freigabe is None:
+            raise MessenGesperrt(
+                "Messen gegen die echte PSV braucht freigabe=SkriptFreigabe(aufbau_geprueft=True) "
+                "(R-081, ADR-042); nichts wurde gestartet"
+            )
+        if freigabe is not None and not isinstance(freigabe, SkriptFreigabe):
+            raise ValueError("messen: freigabe muss eine SkriptFreigabe sein")
 
     def starte_messung(
-        self, name: str | None = None, *, politik: Politik = STANDARD_POLITIK
+        self,
+        name: str | None = None,
+        *,
+        politik: Politik | None = None,
+        freigabe: SkriptFreigabe | None = None,
     ) -> Durchgang:
-        """Startet eine Messung (Betriebsart SIMULATOR), ohne zu warten.
+        """Startet eine Messung, ohne zu warten (Simulator: SIMULATOR, echte PSV: MESSEN).
 
-        Gegen echte PSV gesperrt: :class:`MessenGesperrt`, es wird nichts gestartet, auch die
-        Betriebsart wird nicht gewechselt.
+        Gegen die **echte PSV** nur mit ``freigabe`` (:class:`SkriptFreigabe`, gilt für diesen einen
+        Durchgang): Ohne sie :class:`MessenGesperrt`, nichts wird gestartet, auch die Betriebsart
+        wird nicht gewechselt. Mit ihr wechselt die Hülle unter der Betriebssperre von TROCKENLAUF
+        nach MESSEN, wenn alle Freischaltbedingungen erfüllt sind (u. a. Trockenlauf der ersten
+        Messung in dieser Sitzung, saubere Software, Generator aus); sonst
+        :class:`~ldv_automation.ablauf.freigabe.FreigabeAbgelehnt` mit jeder fehlenden Bedingung.
+
+        Mit ``freigabe`` braucht jede wartende Messung ein ``zeitlimit_s`` (sonst
+        :class:`MessenGesperrt`), und ohne ``politik`` gilt :data:`STANDARD_POLITIK_MESSEN`
+        (bei Fehler abbrechen). Im Simulator gelten diese beiden Regeln ebenfalls, wenn
+        ``freigabe`` angegeben ist (Probelauf desselben Skripts); die Freigabe selbst wird dort
+        nicht benötigt und nicht verbraucht.
         """
-        self._pruefe_messen_erlaubt()
-        return self._starte(name, politik, Betriebsart.SIMULATOR)
+        self._pruefe_messen_erlaubt(freigabe)
+        if politik is None:
+            politik = STANDARD_POLITIK if freigabe is None else STANDARD_POLITIK_MESSEN
+        ziel = Betriebsart.MESSEN if self._echtes_geraet else Betriebsart.SIMULATOR
+        return self._starte(name, politik, ziel, freigabe=freigabe)
 
     def trockenlauf(
         self,
@@ -1629,15 +1746,19 @@ class SkriptSitzung:
         self,
         name: str | None = None,
         *,
-        politik: Politik = STANDARD_POLITIK,
+        politik: Politik | None = None,
+        freigabe: SkriptFreigabe | None = None,
         bei_ereignis: Callable[[SitzungsEreignis], None] | None = None,
         bei_pausenpunkt: Callable[[Anlass], None] | None = None,
         bei_fehler: Callable[[Anlass], None] | None = None,
         timeout_s: float | None = None,
         streng: bool = True,
     ) -> DurchgangBericht:
-        """Messung starten und auf das Ende warten (gegen echte PSV: :class:`MessenGesperrt`)."""
-        return self.starte_messung(name, politik=politik).warte(
+        """Messung starten und auf das Ende warten (:meth:`starte_messung`, dann ``warte``).
+
+        Gegen die echte PSV ist ``freigabe`` Pflicht (sonst :class:`MessenGesperrt`).
+        """
+        return self.starte_messung(name, politik=politik, freigabe=freigabe).warte(
             bei_ereignis=bei_ereignis,
             bei_pausenpunkt=bei_pausenpunkt,
             bei_fehler=bei_fehler,
@@ -1709,7 +1830,7 @@ def oeffne(
         ``True``: Gerät ist der Simulator. Standard: ``not psv``.
     psv : bool
         ``True``: NUR_LESEN, TROCKENLAUF und MESSEN über COM an der echten PSV (nur unter
-        Windows mit pywin32). Das Skript startet PSV nie selbst. Messen bleibt gesperrt.
+        Windows mit pywin32). Das Skript startet PSV nie selbst. Messen braucht ``freigabe=``.
     betriebsart : Betriebsart, optional
         Anfangsbetriebsart (nicht ``MESSEN``). Standard bei ``simulator=True``: ``SIMULATOR``.
         Bei ``psv=True`` **Pflicht** (z. B. ``Betriebsart.NUR_LESEN``): Ohne Angabe würde das

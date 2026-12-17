@@ -30,8 +30,15 @@ def test_politik_standard_und_gueltige_werte() -> None:
     p = Politik()
     assert p.fehler is FehlerPolitik.ANHALTEN and p.max_wiederholungen == 0
     assert p.pausenpunkt is PausenPolitik.ANHALTEN
-    w = Politik(fehler=FehlerPolitik.WIEDERHOLEN, max_wiederholungen=3)
-    assert w.max_wiederholungen == 3
+    w = Politik(fehler=FehlerPolitik.WIEDERHOLEN, max_wiederholungen=2)
+    assert w.max_wiederholungen == 2
+
+
+@pytest.mark.parametrize("zahl", [3, 10, 1000])
+def test_politik_lehnt_mehr_als_zwei_wiederholungen_beim_anlegen_ab(zahl: int) -> None:
+    """N6, R-081: höchstens 2 Wiederholungen je Messung, schon beim Anlegen (A5-2)."""
+    with pytest.raises(ValueError, match="höchstens 2"):
+        Politik(fehler=FehlerPolitik.WIEDERHOLEN, max_wiederholungen=zahl)
 
 
 @pytest.mark.parametrize(

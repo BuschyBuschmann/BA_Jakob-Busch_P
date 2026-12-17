@@ -74,8 +74,9 @@ Ungültige Werte werfen `ValueError` mit Schlüssel und Bereich. Das Speichern e
 
 `starte_trockenlauf(name=None, *, politik)` und `starte_messung(...)` starten **nicht blockierend**
 und geben einen `Durchgang` zurück; `trockenlauf(...)` und `messen(...)` starten und warten. Der
-Trockenlauf wechselt selbst in die Betriebsart TROCKENLAUF, das Messen in SIMULATOR (Trockenlauf
-und Messung nacheinander: dazwischen `s.zuruecksetzen()`). Ohne **wartende Messung** gibt es keinen
+Trockenlauf wechselt selbst in die Betriebsart TROCKENLAUF, das Messen in SIMULATOR bzw. gegen die
+echte PSV (nur mit Freigabe, Abschnitt 13) in MESSEN (Trockenlauf und Messung nacheinander:
+dazwischen `s.zuruecksetzen()`). Ohne **wartende Messung** gibt es keinen
 Durchgang: Der Start wirft `ValueError("Start nicht möglich: keine wartende Messung")`, wie in der
 Oberfläche (leere Warteschlange, nur Pausenpunkte oder bereits abgearbeitete Einträge).
 
@@ -93,7 +94,8 @@ Ausnahme ist der Haken „bei Fehler überspringen“ (R-019, O1 beantwortet in 
 
 * Fehler: `ANHALTEN` (Standard, wirft `EntscheidungNoetig`, der Durchgang bleibt stehen),
   `ABBRECHEN`, `UEBERSPRINGEN`, `WIEDERHOLEN`. Wiederholen **nur mit Obergrenze**
-  `max_wiederholungen ≥ 1` je Messung, danach Abbruch.
+  `max_wiederholungen` von 1 bis **2** je Messung, danach Abbruch (N6, R-081). Ein Wert über 2
+  wirft schon beim Anlegen der `Politik` `ValueError`, in jeder Betriebsart.
 * `fehler=FehlerPolitik.UEBERSPRINGEN` entspricht dem Kästchen „bei Fehler überspringen“ der
   Oberfläche (R-019) und wird beim Start an die Steuerung übergeben (`Sitzung.starte(...,
   bei_fehler_ueberspringen=True)`). Die Steuerung überspringt dann gewöhnliche Messfehler
@@ -105,6 +107,8 @@ Ausnahme ist der Haken „bei Fehler überspringen“ (R-019, O1 beantwortet in 
   `EntscheidungNoetig`, auch mit `UEBERSPRINGEN`. Ohne Haken steht
   `PausierenUndNachfragen (R-019, bei Fehler überspringen: aus)` im Protokoll.
   *Verhaltensänderung:* Früher übersprang `UEBERSPRINGEN` auch diese Sicherheitsfälle.
+* Standard von `messen(freigabe=...)` ist `STANDARD_POLITIK_MESSEN` (bei Fehler `ABBRECHEN`, Pausenpunkt
+  `ANHALTEN`), siehe Abschnitt 13.
 * Pausenpunkt: `ANHALTEN` (Standard) oder `BESTAETIGEN` (das Skript bestätigt selbst und übernimmt
   damit die Verantwortung der Person, z. B. für das Umsetzen des Sensors; nur bewusst einsetzen).
 * Die Rückrufe `bei_fehler(anlass)` und `bei_pausenpunkt(anlass)` gehen der Politik vor und
@@ -122,7 +126,7 @@ Ausnahme ist der Haken „bei Fehler überspringen“ (R-019, O1 beantwortet in 
 
 `EntscheidungNoetig(info, durchgang)`; `DurchgangFehlgeschlagen(bericht)` bei `streng` und nicht
 `VOLLSTAENDIG` (auch Abbruch, kein stiller Erfolg); `GeraetUnklar` (Unterklasse; PSV am Gerät
-prüfen); `SkriptTimeout` (der Durchgang läuft weiter); `MessenGesperrt`; `GeraetBelegt` (Sperre belegt: beim Betreten des `with` und beim Wechsel in eine PSV-Betriebsart).
+prüfen); `SkriptTimeout` (der Durchgang läuft weiter); `MessenGesperrt` (Messen ohne Freigabe oder ohne Zeitlimit); `FreigabeAbgelehnt` (`ValueError`, aus `ldv_automation.skript` importierbar: eine Freischaltbedingung fehlt, jede einzeln im Text); `GeraetBelegt` (Sperre belegt: beim Betreten des `with` und beim Wechsel in eine PSV-Betriebsart).
 Fehler der Sitzung und der Domäne (`ValueError`, `KeyError`, `IndexError`, `FileExistsError`) werden
 unverändert durchgereicht; es gelten alle Prüfungen von `Sitzung.starte`.
 
@@ -131,7 +135,8 @@ unverändert durchgereicht; es gelten alle Prüfungen von `Sitzung.starte`.
 Messprotokoll `schema_version` **4** und Ereignis `durchgang_start` tragen `quelle`
 (`"skript"` bzw. `"oberflaeche"`) und bei Skripten `skript = {pfad, sha256, grund}` (aus
 `__main__.__file__` bzw. `sys.argv[0]`; ist beides nicht ermittelbar, stehen `null` und der Grund
-darin). Protokolle mit `schema_version` 2 und 3 bleiben lesbar (`lese_messprotokoll`). Sonst entsprechen
+darin). Bei einer echten Messung mit Freigabe steht zusätzlich das optionale Feld `skript_freigabe`
+(Abschnitt 13; `schema_version` bleibt 4). Protokolle mit `schema_version` 2 und 3 bleiben lesbar (`lese_messprotokoll`). Sonst entsprechen
 Ablauf und Protokoll einem Durchgang aus der Oberfläche (Test: `tests/skript`).
 
 ## 7. Sperre zwischen Skript und Oberfläche (nur echte PSV)
@@ -159,15 +164,17 @@ python -m ldv_automation sperre --aufheben   # nur eine verwaiste Sperre; nie ei
 
 ## 8. Grenzen
 
-* **Messen gegen die echte PSV ist gesperrt** (`MessenGesperrt("R-081/O13: nicht freigegeben")`,
-  nichts wird gestartet); der Simulator ist erlaubt. Freigabekonzept offen (R-081, O13).
+* **Messen gegen die echte PSV nur mit Freigabe** (`messen(freigabe=SkriptFreigabe(...))`,
+  Abschnitt 13); ohne sie `MessenGesperrt`, nichts wird gestartet. Der Simulator braucht keine.
+  Aus dem Skript wird nur mit **Generator aus** gemessen; Anregung aus dem Skript, Laser und Probe
+  bleiben gesperrt (A5-3, nach den Laserregeln).
 * **`s.sitzung` ist kein unterstützter Zugriff.** Wer darauf zugreift, umgeht `MessenGesperrt`, die
-  Prüfungen der Hülle und die Kennzeichnung `quelle`/`skript` im Protokoll. Messen gegen die echte
-  PSV ist aus Skripten **nicht freigegeben**.
+  Prüfungen der Hülle und die Kennzeichnung `quelle`/`skript` im Protokoll; auch dort verlangt
+  `Sitzung` für MESSEN im Skriptbetrieb die Freigabe, aber wer den Quelltext ändert, umgeht sie.
 * PSV-Einstellungen nur über `setze_einstellungen` (Abschnitt 9), kein Skriptstart aus der Oberfläche, kein Jupyter-Bericht.
 * Am Messrechner arbeitet ein Windows-Konto (die Sperre liegt im Benutzerordner). Die Sperre schützt
   vor Versehen, nicht vor absichtlichem Umgehen. Gegen echte Hardware ist das Skript noch nicht
-  geprüft (nur Simulator).
+  geprüft (nur Simulator); das echte Messen (Abschnitt 13) ist **am Gerät nicht bestätigt**.
 
 ## 9. PSV-Einstellungen setzen (R-090)
 
@@ -397,3 +404,87 @@ läuft: im Startdialog keine Prozesswarnung, im Protokoll genau eine PID. (2) Zw
 Warnung mit beiden PIDs vor dem Start, beide PIDs im Protokoll, Start weiterhin möglich. (3) Die PIDs mit dem
 Task-Manager (Details, Spalte PID) vergleichen. (4) Stimmt der Bildname nicht (z. B. nicht `PSV.exe`),
 `psv_prozessname` anpassen.
+
+## 13. Echte Messung aus dem Skript ohne Person (R-081, Paket A5-2, ADR-042 bis ADR-044)
+
+**Am Gerät nicht bestätigt.** Alles hier ist gegen den Simulator getestet; die Windows-Zweige
+(Betriebssperre, COM, Wechsel TROCKENLAUF nach MESSEN an der echten PSV) laufen erst im Test am
+Messrechner (Prüfanleitung `pruefanleitung_skript_messen.md`, Ergebnis über `/laborbuch`).
+
+```python
+from ldv_automation.skript import oeffne, SkriptFreigabe, Politik, FehlerPolitik
+from ldv_automation.sitzung import Betriebsart
+
+with oeffne(messdaten=Path("D:/Messdaten"), psv=True, betriebsart=Betriebsart.TROCKENLAUF) as s:
+    s.messung("Platte_Mitte", "D:/psv/platte.set", zeitlimit_s=300.0)  # Zeitlimit ist Pflicht
+    s.trockenlauf()  # Trockenlauf der ersten Messung (Pflicht, in dieser Sitzung)
+    s.zuruecksetzen()  # die Messung wartet wieder; der Trockenlauf bleibt gebunden
+    bericht = s.messen(freigabe=SkriptFreigabe(aufbau_geprueft=True, bemerkung="Aufbau geprüft"))
+```
+
+**Freigabe.** `SkriptFreigabe(aufbau_geprueft=True, bemerkung=None)` ist die ausdrückliche Erklärung
+des Skripts, dass der Aufbau (Prüfling, Lagerung, Anregung, Laser) geprüft ist; die Verantwortung
+trägt, wer das Skript schreibt und startet (N6). Es gibt keinen Konfigurationsschalter und keine
+Eingabe an der Konsole. `aufbau_geprueft` hat keinen Standardwert und nur `True` ist gültig;
+`bemerkung` (höchstens 500 Zeichen) steht im Protokoll, keine Geheimnisse hineinschreiben. Die
+Freigabe gilt für **einen** Durchgang und erlischt bei Durchgangsende, beim Laden oder Zurücksetzen
+der Warteschlange und bei jeder Änderung der **ersten** Messung. Jeder Aufruf von `messen`
+braucht eine neue.
+
+**Ablauf von `messen(freigabe=...)`** (Hülle, Sitzung und Steuerung prüfen unabhängig; die Steuerung
+im Geräte-Thread ein zweites Mal, kurz vor dem Start):
+
+1. Ohne Freigabe: `MessenGesperrt`, nichts geschieht (keine Betriebsart, kein Gerätewechsel).
+2. Jede wartende Messung braucht `zeitlimit_s` (das Standard-Zeitlimit zählt hier nicht); sonst
+   `MessenGesperrt`. Die Steuerung prüft das je Messung noch einmal (auch für nachträglich geänderte
+   Einträge) und verweigert den Scan (`verweigert`, Abbruch).
+3. Betriebsart: Wechsel TROCKENLAUF nach MESSEN unter der gehaltenen Betriebssperre (erneutes
+   Verbinden), nur mit gültiger Freigabe. Eine Bedingung fehlt: `FreigabeAbgelehnt` mit jeder
+   einzeln im Text, die Freigabe wird entzogen (bleibt nie liegen).
+4. Freischaltbedingungen: Verbindung, Gerät gestoppt, `SuppressMessagesForAutomation`, Git-Hash
+   bekannt **und** `git_dirty = False` (unbekannt sperrt), Messdaten-Ordner geeignet und beschreibbar
+   (dieselben Regeln wie in der Sitzung), Betriebssperre gehalten, keine Probe, kein Durchgang,
+   Trockenlauf der unveränderten ersten Messung.
+5. Vor **jedem** Scan liest die Steuerung den Generatorstand: Nur „aus“ erlaubt den Scan (ADR-044,
+   `ScanEx` startet einen in der `.set` aktiven Generator selbst). Aktiv, `GeneratorsOn`, mehr als ein
+   Generator oder nicht lesbar: `verweigert`, Abbruch. Der Offset des Generators ist nicht lesbar
+   (O16); `generator_amplitude_max_v` hat in keiner Konfiguration einen Wert, es gibt keine
+   Anregung aus dem Skript (A5-3).
+
+**Politik (ADR-043).** Ohne `politik` gilt `STANDARD_POLITIK_MESSEN`: bei einem Fehler abbrechen,
+nie mit belegtem Gerät stehen bleiben; Pausenpunkt `ANHALTEN` (`EntscheidungNoetig`; das Skript
+wählt selbst `bestaetige()`/`brich_ab()` oder setzt `PausenPolitik.BESTAETIGEN`; verlässt das
+Skript das `with`, wird der Durchgang abgebrochen). `FehlerPolitik.WIEDERHOLEN` ist wählbar, aber
+höchstens zweimal **je Messung** und nur bei `geraet`, `zeitlimit` und `keine_datei`; die
+Sicherheitsarten (`geraet_unklar`, `geraet_nicht_bereit`, `verweigert`, `abweichung`, `abgleich`)
+werden nie wiederholt: bei `WIEDERHOLEN` und `ABBRECHEN` bricht der Durchgang ab. Bei
+`UEBERSPRINGEN` und `ANHALTEN` wartet der Durchgang dagegen auf eine Entscheidung
+(`EntscheidungNoetig`, `WARTET_AUF_ENTSCHEIDUNG`); das Gerät bleibt bis dahin belegt, also bis das
+Skript `bestaetige()`/`brich_ab()` wählt oder das `with` verlässt. Nach der Obergrenze: Abbruch, `DurchgangFehlgeschlagen`, Benachrichtigung (A6),
+dann Aufräumen wie sonst (Abbrechen, Messfreigabe entziehen, trennen; bei `geraet_unklar` bleibt die
+Sperre verwaist). Die Wiederholungszählung hängt an der Messung; wer eine Messung entfernt und neu
+anlegt, beginnt bei null (absichtliches Umgehen, Versehensschutz endet hier).
+
+**Verworfener Start.** Die Sitzung prüft sofort, die Steuerung im Geräte-Thread noch einmal. Lehnt
+der Geräte-Thread den Start ab (z. B. weil sich Git-Stand, Messdaten-Ordner oder die erste Messung
+inzwischen geändert haben), ist die Freigabe **trotzdem verbraucht**. Das Skript erfährt es auf zwei
+Wegen: `warte` wirft `SkriptFehler("Start verworfen: ...")` mit dem Zusatz „Die Skript-Freigabe ist
+verbraucht“, und das Ereignis `befehl_verworfen` (Text mit Grund) erscheint in `bei_ereignis`.
+Danach Ursache beheben und `messen(freigabe=...)` mit neuer Freigabe erneut aufrufen; die
+Betriebsart bleibt MESSEN, jeder weitere Start braucht ohnehin eine neue Freigabe.
+
+**Protokoll.** Optionales Feld `skript_freigabe` in jedem Messprotokoll und im Ereignis
+`durchgang_start` (`schema_version` bleibt 4): `aufbau_geprueft`, `bemerkung`, `messreihe_sha256`,
+`erste_messung_id`, `erteilt`, `git_hash`, `git_dirty`, `trockenlauf_durchgang_id`,
+`wiederholungen_max_je_messung`, `durchgang_start`; dazu `quelle: "skript"` und `skript`.
+
+**Probelauf im Simulator.** Mit `freigabe=...` gilt `STANDARD_POLITIK_MESSEN` auch gegen den Simulator;
+die Zeitlimit-Pflicht wird nur beim Start geprüft. Der Probelauf prüft weder die Generator-Prüfung
+der Steuerung noch nachträgliche Änderungen (beides greift nur mit `skript_freigabe` am echten Gerät).
+Die Freigabe selbst wird dort nicht gebraucht und nicht verbraucht (kein
+Feld `skript_freigabe`); so lässt sich dasselbe Skript vorher durchspielen.
+
+**Grenzen.** Die Freigabe schützt vor Versehen, nicht vor Absicht (SK-3, B5): `Sitzung.starte` mit
+eigener Freigabe oder geänderter Quelltext umgehen sie. Messungen nach dem Trockenlauf sind nicht
+trocken gelaufen (N6); für sie greifen nur die Prüfungen je Messung. Ohne gelesenen sauberen
+Git-Stand am Messrechner (`git_dirty` unbekannt) ist jede Skript-Messung gesperrt (gewollt).

@@ -106,7 +106,7 @@ def _sitzung(
         s.aktiviere_skriptbetrieb()
     s.verbinde()
     s.verarbeite()
-    s.einfuegen(0, Messung(name="M1", einstellungsdatei=_set(tmp_path)))
+    s.einfuegen(0, Messung(name="M1", einstellungsdatei=_set(tmp_path), zeitlimit_s=60.0))
     return s, fabrik
 
 
@@ -276,7 +276,7 @@ def test_freigabe_gilt_nur_einen_durchgang(tmp_path: Path) -> None:
 
 def test_freigabe_wird_beim_start_verbraucht(tmp_path: Path) -> None:
     s, _ = _bereit(tmp_path)
-    s.einfuegen(1, Messung(name="M2", einstellungsdatei=_set(tmp_path)))
+    s.einfuegen(1, Messung(name="M2", einstellungsdatei=_set(tmp_path), zeitlimit_s=60.0))
     _starte_messen(s)
     s.quittiere()
     s.verarbeite()
@@ -315,7 +315,7 @@ def test_freigabe_erlischt_bei_aenderung_der_ersten_messung(tmp_path: Path) -> N
 def test_aenderung_einer_spaeteren_messung_laesst_die_freigabe_bestehen(tmp_path: Path) -> None:
     """N6: Die Warteschlange bleibt änderbar; nur die erste Messung ist gebunden."""
     s, _ = _sitzung(tmp_path)
-    s.einfuegen(1, Messung(name="M2", einstellungsdatei=_set(tmp_path)))
+    s.einfuegen(1, Messung(name="M2", einstellungsdatei=_set(tmp_path), zeitlimit_s=60.0))
     _trockenlauf(s)
     s.erteile_skript_freigabe(FREIGABE)
     zweite = s.warteschlange.eintraege()[1]
@@ -508,7 +508,7 @@ def test_generator_aus_erlaubt_den_scan_und_protokolliert_die_freigabe(tmp_path:
 def test_generator_pruefung_gilt_auch_fuer_spaeter_geaenderte_messungen(tmp_path: Path) -> None:
     """Jede Messung läuft durch die Prüfung, auch eine nach der Freigabe eingefügte."""
     s, fabrik = _bereit(tmp_path)
-    s.einfuegen(1, Messung(name="M2", einstellungsdatei=_set(tmp_path)))
+    s.einfuegen(1, Messung(name="M2", einstellungsdatei=_set(tmp_path), zeitlimit_s=60.0))
     _starte_messen(s)
     assert s.zustandsbild().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
     assert _scan_zaehler(fabrik) == 2
