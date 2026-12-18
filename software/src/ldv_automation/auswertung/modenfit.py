@@ -25,7 +25,7 @@ Differenzen :math:`10^{-7}\max(1, |\theta_j|)`, Start :math:`\lambda = 10^{-3}`,
 Gültigkeit (FG-03 3.6): Linearität, schwache Dämpfung (ζ < 0,2), Fitband mit nur den Moden der
 Gruppe und konstantem Residuum. Ohne Rauschen und Leckage exakt für :math:`B/\Delta f \ge 0{,}64`
 (RF-F1); Pole bei Impulsanregung trotz Abschneidung unverfälscht (RF-F4); Burst-Chirp mit
-Rechteckfenster ζ-Fehler <= 2,5 % (RF-F5). Moden, die Stufe 1 nicht als getrennte Spitzen
+Rechteckfenster ζ-Fehler <= 2,4 % (RF-F5). Moden, die Stufe 1 nicht als getrennte Spitzen
 findet, erkennt auch dieser Fit nicht. Hann-Fenster auf transienten Daten ist nicht geprüft (M5).
 """
 

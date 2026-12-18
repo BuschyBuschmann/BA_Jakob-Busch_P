@@ -1,0 +1,239 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Abschnitt 5.1 „Verifikation der Software“ (Paket TH-5.1), Stand 2026-12-17
+%
+% Verwendete Unterlagen (Details und Belegstellen: 05_1_verifikation_software_belege.md):
+%   KONVENTIONEN.md (Abschnitte Standard-Prüfung, Hardware, Verifikation);
+%   Fachgrundlagen FG-02 (Abschnitt 9), FG-03 (Abschnitt 9), FG-05 (Abschnitt 5), FG-06 (Abschnitt 5);
+%   ADR-009, ADR-031, ADR-049;
+%   Laborbuch 2026-10-21_projekt-setup, 2026-10-26_u2-ablauf-simulator, 2026-10-30_w5-auswertung-stufe2,
+%   2026-11-02_k-achse-frequenzachse, 2026-11-23_messrechner-com-trockenlauf, 2026-11-26_bandbreite-psv-stufen,
+%   2026-12-04_R090-M0-M3-umsetzung, 2026-12-10_A3-integration, 2026-12-10_A4-fehler-ueberspringen,
+%   2026-12-10_R090-M4b-umsetzung, 2026-12-10_R092-M9-probe-anregung, 2026-12-11_R092-M8-generator-sicherheit,
+%   2026-12-16_b1-ansicht6-vergleich, 2026-12-17_a8-r024-achsenabgleich;
+%   Nachverfolgungsmatrix in_progress/anforderungen/nachverfolgung.md (nur Spalten Test und Stand);
+%   Code und Konfiguration (nur gelesen, nichts ausgeführt): software/pyproject.toml, software/tests/
+%   (Verzeichnisse, Kopfkommentare der Testmodule test_aw_rf_*.py, test_aw_golden_datei.py, test_importrichtung.py,
+%   geraet_com/fake_psv_com.py, gui/conftest.py).
+%
+% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx (in der
+% SLA-Vorlage geladen), booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen
+% und vor Abgabe zu entfernen.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Verifikation der Software}
+\label{sec:verifikation-software}
+
+Dieser Abschnitt zeigt, wie geprüft wird, ob die Software ihre Spezifikation erfüllt.
+Maßstab sind analytische Referenzfälle aus den Fachgrundlagen, die aus dem Lastenheft abgeleiteten Anforderungen und das Verhalten gegenüber einem Simulator des Vibrometers.
+Das ist Verifikation im engeren Sinn: Der Code rechnet, was die Festlegung verlangt.\belegfehlt{Definition von Verifikation und Validierung (V\&V): Quelle noch zu belegen (Norm oder Lehrbuch)}
+Ob die Festlegung selbst zu den Ergebnissen der Messsoftware PSV passt, ist eine andere Frage; diese Validierung steht in Abschnitt~\ref{sec:validierung-psv}.
+Hier folgen die Teststrategie, die Referenzfälle, die dokumentierten Testläufe, die Mutationsproben und die Grenzen dessen, was ohne das Vibrometer prüfbar ist.
+
+\subsection{Teststrategie}
+\label{sec:verif-strategie}
+
+Jede Änderung am Code unter \texttt{software/} durchläuft dieselbe Prüfkette: Lint und Formatprüfung mit \texttt{ruff}, statische Typprüfung mit \texttt{mypy~-{}-strict} und \texttt{pytest} mit Zweigabdeckung (\texttt{pytest-cov}).
+Die Mindestabdeckung legt der Verfasser auf \SI{90}{\percent} fest.
+Ausnahmen sind nur für dünnen Code direkt an der Hardware (COM-Adapter) und am Bildschirm (Qt-Widgets) zulässig und stehen jeweils mit Begründung als Kommentar an der Stelle bzw.\ in der Konfiguration.
+Die Logik der Oberfläche liegt deshalb Qt-frei in eigenen Modulen und wird im Standardlauf voll gemessen; die Widget-Module laufen nur in den Oberflächentests und werden dort getrennt gemessen.
+
+Die Tests gliedern sich nach den Schichten des Pakets: \texttt{domaene}, \texttt{ablauf}, \texttt{geraet} (Simulator), \texttt{geraet\_com} (COM-Adapter), \texttt{protokoll}, \texttt{persistenz}, \texttt{sitzung}, \texttt{skript}, \texttt{benachrichtigung}, \texttt{hintergrund}, \texttt{auswertung}, \texttt{darstellung}, \texttt{gui} und \texttt{integration}.
+Zwei Marker trennen Tests mit besonderen Voraussetzungen vom Standardlauf: \texttt{hardware} für Tests, die den Messrechner brauchen, und \texttt{gui} für Oberflächentests mit Qt.
+Die pytest-Voreinstellung wählt beide ab (\texttt{-m 'not hardware and not gui'}), sodass der Standardlauf ohne Vibrometer und ohne Anzeige läuft.
+Die Oberflächentests laufen mit \texttt{QT\_QPA\_PLATFORM=offscreen} und setzen die Qt-Systembibliotheken voraus; sie verwenden die matplotlib-Standardwerte unabhängig von einer \texttt{matplotlibrc} des Rechners.
+Das Testverzeichnis enthält keinen Test mit dem Marker \texttt{hardware}; der Marker ist definiert, der Standardlauf prüft also ausschließlich gegen Simulator und Attrappen.
+
+Weitere Regeln der Teststrategie sind verbindlich festgelegt:
+\begin{itemize}
+  \item Toleranzen (\texttt{rtol}, \texttt{atol}) stehen in Tests immer explizit und mit Begründung.
+  \item Zufall entsteht nur über einen übergebenen Seed bzw.\ einen \texttt{numpy.random.Generator}.
+  \item Ein Test erzwingt die Importrichtung der Schichten (Abschnitt~\xrefoffen{3.5 bzw.\ 4.2: Architektur}): Er liest die Importe per Syntaxbaum und prüft sie gegen die Regeln, etwa dass \texttt{pywin32} nur im COM-Bindungsmodul und im Outlook-Modul vorkommt.
+  \item Jede Auswertefunktion wird gegen einen analytischen Referenzfall aus den Fachgrundlagen getestet (Abschnitt~\ref{sec:verif-referenz}).
+\end{itemize}
+
+\subsubsection{Simulator und COM-Fake}
+\label{sec:verif-simulator}
+
+Die Hardware wird nur über eine abstrakte Schnittstelle angesprochen; ein Simulator dieser Schnittstelle ist Pflicht.
+Der Simulator liegt als Gerätenachbildung auf der Ebene dieser Schnittstelle im Paket selbst; der Adapter zur COM-Schnittstelle von PSV wird mit einem COM-Fake geprüft, der nur im Testverzeichnis liegt.
+% Entscheidung: ADR-009
+Die Alternative, das COM-Objektmodell vollständig nachzubauen, ist wegen des Aufwands verworfen.
+Der Fake bildet unter anderem Zustände, den Scan mit Abfrage des Endes, den Abbruch, den Validator der Einstellungen, das Laden und Speichern von Einstellungsdateien, COM-Ausnahmen mit Fehlercode und hängende Aufrufe nach.
+Erfundene Gerätewerte in Simulator und Testständen sind nur als ausdrücklich gekennzeichnete Platzhalter zulässig.
+
+Daraus folgt eine Grenze: Simulator und Fake prüfen die Logik der Software, nicht das Verhalten des Geräts.
+Der COM-Fake bildet etwa den Aufruf eines \texttt{CDispatch}-Objekts nicht ab; das Laborbuch hält fest, dass dies am Gerät zu beobachten ist (Eintrag vom 2.~November 2026).
+Auch der Achsenabgleich nach einem Scan ist nur im Simulator getestet. Dort entsteht keine \texttt{.svd}-Datei, sodass jede Simulatormessung \glqq Achse nicht prüfbar\grqq{} meldet; den Fall einer echten Abweichung prüfen nur Simulatortests (Eintrag vom 17.~Dezember 2026).
+Abschnitt~\ref{sec:verif-geraet} fasst zusammen, was am Gerät bestätigt ist.
+
+\subsection{Referenzfälle aus den Fachgrundlagen}
+\label{sec:verif-referenz}
+
+Für jede Stufe der Auswertung liegt eine Fachgrundlage vor, deren Abschnitt \glqq Referenzfälle\grqq{} Eingang, Sollwert und Toleranz mit Begründung festlegt.
+Die Referenzfälle werden zu Tests; die Kopfkommentare der Testmodule nennen die zugehörigen Fälle.
+Tabelle~\ref{tab:verif-module} ordnet die Fachgrundlagen den Testmodulen zu.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Fachgrundlagen mit ihren Referenzfällen und die Testmodule unter \texttt{software/tests/auswertung/}, die sie umsetzen (Zuordnung nach den Kopfkommentaren der Testmodule). Die Kennungen RF-G, RF-M und RF-K sind nur zusammen mit der Fachgrundlage (FG) eindeutig, weil mehrere Fachgrundlagen dieselben Kürzel mit eigenem Umfang verwenden.}
+  \label{tab:verif-module}
+  \begin{tabular}{llll}
+    \toprule
+    Gegenstand & FG & Referenzfälle & Testmodul \\
+    \midrule
+    Skalierung, Band-Effektivwert & FG-02 & RF-S1 bis S3, RF-B1 bis B9 & \texttt{test\_aw\_rf\_band} \\
+    $H_1$, $H_2$, Kohärenz, Zufallsfehler, Punktmittel & FG-02 & RF-H1 bis H8, RF-U1 bis U7, RF-G1 bis G4 & \texttt{test\_aw\_rf\_frf} \\
+    Spitzen, $-3$\,dB-Breite, Nachbarmoden & FG-02 & RF-P0 bis P5, RF-M1 bis M4 & \texttt{test\_aw\_rf\_spitzen} \\
+    Schwingform 3D, Umrechnung & FG-04 & RF-3D1 bis 3D7, RF-W1 bis W3 & \texttt{test\_aw\_rf\_schwingform} \\
+    Konvention, Phasensinn, Passivität & FG-02 & RF-K1 bis K4 & \texttt{test\_aw\_rf\_plausibilitaet} \\
+    Modenfit (Dämpfung) & FG-03 & RF-F1 bis F9 & \texttt{test\_aw\_rf\_b1} \\
+    Vergleich, Spitzenpaarung, Drift & FG-03 & RF-V1 bis V7 & \texttt{test\_aw\_rf\_b5} \\
+    Komponentenbezug, Normalen, Bahnellipse & FG-03 & RF-G1 bis G5 & \texttt{test\_aw\_rf\_b8} \\
+    Kennwerttabelle und MAC & FG-05 & RF-M1 bis M10, RF-K1 bis K8 & \texttt{test\_aw\_rf\_kennwerte} \\
+    Lokales Koordinatensystem & FG-06 & RF-L1 bis L8 & \texttt{test\_aw\_lokal\_ks} \\
+    Zeitdaten, Massenlinie & FG-07 & RF-Z1 bis Z4, RM1 bis RM6 & \texttt{test\_aw\_zeitdaten\_massenlinie} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Art der Sollwerte.}
+Die Fachgrundlagen unterscheiden drei Arten von Sollwerten, und die Toleranz folgt der Art.
+Ein \emph{exakter} Sollwert folgt aus einer geschlossenen Form; die Toleranz deckt nur die Gleitkommarundung ab (\texttt{rtol} $10^{-12}$).
+Ein \emph{Algorithmus-Sollwert} folgt deterministisch aus der Vorschrift des Verfahrens, auch wenn dieses von der physikalischen Größe abweicht; er ist auf zehn gültige Stellen angegeben (\texttt{rtol} $10^{-9}$).
+Eine \emph{physikalische Wahrheit} dient dem Vergleich, wenn die Diskretisierung eine bekannte Abweichung erzeugt; dann gilt die Toleranz der Diskretisierungstabelle.
+Statistische Fälle (Monte-Carlo-Läufe) verwenden einen festen Seed und weiten die Toleranz begründet auf einen relativen Bereich; ein Beispiel ist die Standardabweichung von $\lvert\hat H_1\rvert/\lvert H\rvert$ bei $n_d = 25$ und $\gamma^2 = 0{,}9$ mit Formelwert 0,04714 und einer Toleranz von $\pm\SI{10}{\percent}$, weil die Formel eine Näherung erster Ordnung ist.
+
+\paragraph{Ausgewählte Fälle.}
+Tabelle~\ref{tab:verif-faelle} zeigt Fälle, die Eigenschaften der Auswertung stellvertretend prüfen.
+Die Sollwerte stammen unverändert aus den Fachgrundlagen.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ausgewählte Referenzfälle mit Sollwert und Toleranz. Eingänge sind synthetisch; Quelle jeweils die Fachgrundlage, Abschnitt \glqq Referenzfälle\grqq.}
+  \label{tab:verif-faelle}
+  \small
+  \begin{tabular}{p{1.6cm}p{4.4cm}p{4.6cm}p{2.6cm}}
+    \toprule
+    Fall & Eingang & Sollwert & Toleranz \\
+    \midrule
+    RF-S1 & $x = 2\cos(2\pi\cdot\SI{100}{\hertz}\,t + \pi/3)$ m/s auf Linie 64 & $\hat X_{64} = 1 + 1{,}7320508076\,\mathrm{i}$ m/s & \texttt{rtol} $10^{-12}$ \\
+    RF-S2 & wie S1, Frequenz bei $64{,}5\,\Delta f$ (Ton zwischen zwei Linien) & größter Betrag 1,2752815250 (Rechteck, $-\SI{36,24}{\percent}$) bzw.\ 1,6976528729 (Hann, $-\SI{15,12}{\percent}$) & \texttt{rtol} $10^{-9}$ \\
+    RF-B1 & Band $64 \pm 3$ Linien, Rechteck und Hann & Effektivwert $2/\sqrt{2} = \SI{1,4142135624}{\meter\per\second}$ (Parseval) & \texttt{rtol} $10^{-12}$ \\
+    RF-H2 & $H = 0{,}8 + 0{,}3\mathrm{i}$, Rauschen $N_R = \SI{0,05}{\newton\squared}$ und $N_V = \SI{0,08}{(\meter\per\second)\squared}$ & $\gamma^2 = 0{,}8583186361$; $H_1 = 0{,}9523809524\,H$; $H_2 = 1{,}1095890411\,H$ & \texttt{rtol} $10^{-10}$ \\
+    RF-P1 & Einmassenschwinger \SI{100}{\hertz}, $\zeta = 0{,}01$, $\Delta f = \SI{0,25}{\hertz}$ & $f_\mathrm{sp} = \SI{100,000298644}{\hertz}$; $B = \SI{2,000591366}{\hertz}$; $\zeta = 0{,}010002927$ & \texttt{rtol} $10^{-9}$ \\
+    RF-P3 & \SI{100}{\hertz}, $\zeta = 0{,}005$, $\Delta f = \SI{1,5625}{\hertz}$ (Breite unterhalb von $\Delta f$) & $\zeta = 0{,}006582400$ (wahr: 0,005), Kennzeichen \texttt{aufloesungsbegrenzt} & \texttt{rtol} $10^{-9}$; Kennzeichen exakt \\
+    RF-M3 & zwei Moden bei \SI{100}{\hertz} und \SI{106}{\hertz} ($\zeta = 0{,}01$) & Kennzeichen \texttt{nachbarmode} nur an der oberen Spitze (Abstand \SI{6,28}{\hertz} $<$ $3B$ = \SI{6,40}{\hertz}) & exakt \\
+    RF-F1 & Modenfit am Einmassenschwinger, 17 Linien, Rasterlage 0 und 0,37 & $f_r = \SI{100}{\hertz}$, $\zeta = 0{,}005$ ohne Kennzeichen & $f_r$: \texttt{atol} \SI{e-7}{\hertz}; $\zeta$: \texttt{rtol} $10^{-6}$ \\
+    RF-V1 & MAC von $\phi_{11}$ mit $\phi_{11}$ bzw.\ mit $\phi_{21}$ bzw.\ mit $\phi_{11} + 0{,}5\,\phi_{21}$ & 1; 0; 0,8 & \texttt{atol} $10^{-12}$ \\
+    RF-M5 (FG-05) & $v = (1, \mathrm{i})/\sqrt{2}$: MAC$(v,v)$ und MAC$(v,\bar v)$ & 1 und 0; die transponierte (nicht hermitesche) Zählerform lieferte 0 für $(v,v)$ & \texttt{atol} $10^{-14}$ \\
+    RF-L1 (FG-06) & Normale $(0,0,1)$ & Drehmatrix $R = I$, $\hat v' = \hat v$ & exakt (\texttt{array\_equal}) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Fälle RF-P3 und RF-F1 halten auch Grenzen der Verfahren fest: Bei einer Breite unterhalb des Linienabstands überschätzt die Halbwertsbreite die Dämpfung (0,0066 statt 0,005), und das Verfahren kennzeichnet dies. Der komplexe Modenfit liefert dagegen bei exakter Modellform ohne Rauschen auch bei einer Breite unterhalb des Linienabstands die wahre Dämpfung $\zeta = 0{,}005$ ohne Kennzeichen (RF-F1, Tabelle~\ref{tab:verif-faelle}); mit Rauschen wächst seine Unsicherheit.
+Ähnlich dokumentiert RF-M1 eine bekannte Verfahrensgrenze: Zwei Moden im Abstand von einer halben Halbwertsbreite ergeben nur eine Spitze mit rund \SI{52}{\percent} zu großer Breite, ohne Kennzeichen.
+Die Beschreibung der Verfahren steht in Abschnitt~\ref{sec:auswertung-darstellung}.
+
+\paragraph{Synthetische Raster.}
+Die gemeinsamen Testdaten der ersten Fachgrundlage verwenden $\Delta f = \SI{1,5625}{\hertz}$ bei $n_\mathrm{FFT} = 1600$.
+Diese Werte gehen auf eine frühere Fehldeutung der Frequenzachse der Beispieldatei zurück (Faktor 2,5; am 2.~November 2026 anhand der Datei korrigiert, richtig ist $\Delta f = \SI{0,625}{\hertz}$).
+Sie sind in sich stimmig, und die Sollwerte bleiben gültig, weil die Referenzfälle Algorithmen prüfen und nicht die Datei.
+Aus demselben Grund bleibt der Fehler selbst bis zum Vergleich mit der Datei unentdeckt: Synthetische Referenzfälle zeigen eine falsche Rasterannahme nicht (Einschätzung des Verfassers).
+Die Fachprüfung führt ihn auf einen Zirkelschluss über ein Satzfeld der Datei zurück, dessen Bedeutung nur \glqq plausibel\grqq{} belegt war.
+Diese Erfahrung begründet, dass die Frequenzachse seither immer gegen die Achsdaten der Datei oder ein Golden File geprüft wird; die Prüfung gegen die PSV-Daten steht in Abschnitt~\ref{sec:validierung-psv}, die Einordnung als Fehler und Grenze in Abschnitt~\xrefoffen{5.4 Fehler, Grenzen und Unsicherheiten}.
+
+\subsection{Dokumentierte Testläufe}
+\label{sec:verif-laeufe}
+
+Das Laborbuch hält zu jedem abgeschlossenen Paket fest, welche Prüfungen mit welchem Ergebnis liefen.
+Tabelle~\ref{tab:verif-laeufe} gibt fünf dieser Stände wieder.
+Die Zahlen sind Angaben \emph{laut Laborbuch}; für diese Arbeit ist kein neuer Lauf ausgeführt.
+Die Zeilen stammen aus verschiedenen Läufen mit verschiedenem Umfang und teils verschiedenen Berichtenden und sind deshalb nicht als Messreihe lesbar.
+Insbesondere hängt die Abdeckung davon ab, welche Teile mitgemessen werden (Abschnitt~\ref{sec:verif-strategie}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Standardlauf, Abdeckung und Oberflächenlauf ausgewählter Stände \emph{laut Laborbuch}. Ein Strich bedeutet, dass der Eintrag keine Angabe enthält. Die letzte Spalte nennt, wer den Lauf ausgeführt bzw.\ gemeldet hat.}
+  \label{tab:verif-laeufe}
+  \small
+  \begin{tabular}{llrrrl}
+    \toprule
+    Stand (Eintrag) & Datum & Standardlauf & Abdeckung & Oberfläche & Quelle der Zahl \\
+    \midrule
+    Ablauf und Simulator (U2) & 26.10.2026 & \num{831} & \SI{97,46}{\percent} & -- & Re-Review RR-U2b \\
+    Frequenzachse (K-ACHSE) & 02.11.2026 & \num{1495} & \SI{98,48}{\percent} & -- & Orchestrator \\
+    Bandbreite (BW-9) & 26.11.2026 & \num{3115} & \SI{98,35}{\percent} & \num{667} & Reviewer \\
+    Fehler überspringen (A4) & 10.12.2026 & \num{4430} & \SI{95,46}{\percent} & \num{777} & Orchestrator \\
+    Achsenabgleich (A8) & 17.12.2026 & \num{5082}, einer übersprungen & mindestens \SI{90}{\percent} & \num{900} & Umsetzungsbericht \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Für die Zeile Achsenabgleich nennt das Laborbuch die Abdeckung nur als \glqq mindestens \SI{90}{\percent}\grqq; die Zahlen stammen aus den Umsetzungsberichten und sind laut Eintrag nicht neu ausgeführt.
+Der übersprungene Test prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
+
+Das Laborbuch benennt auch Abweichungen von der Mindestabdeckung von \SI{90}{\percent}.
+Im Paket \glqq Einstellungen anwenden im Ablauf und Skript\grqq{} (M4, 8.\ Dezember 2026) und im vorangehenden Paket M0 bis M3 (4.\ Dezember 2026) liegt die Gesamtabdeckung im Lauf ohne Oberflächentests bei \SI{88,3}{\percent}.
+Ursache ist, dass die Oberflächentests in der Cloud-Umgebung (der Entwicklungsumgebung, in der der Code ohne Messrechner entsteht) ohne die Systembibliothek \texttt{libEGL} nicht laufen; die Mindestabdeckung gilt damit laut Laborbuch als \glqq formal nicht erreicht\grqq.
+Im Paket zur Vergleichsansicht (16.\ Dezember 2026) liegt der Standardlauf mit \SI{93,43}{\percent} über der Mindestabdeckung; nach den letzten Korrekturen gibt es jedoch nur gezielte Nachprüfungen und keinen erneuten Gesamtlauf.
+Zudem sind zwei Abweichungen zwischen Berichten nicht aufgeklärt: Für zwei Pakete vom 10.\ Dezember 2026 nennen die Einträge \SI{97,21}{\percent} bzw.\ \SI{95,43}{\percent} Abdeckung bei derselben Zahl von \num{4191} Tests; die Ursache ist laut Laborbuch nicht geprüft. Die \SI{97,21}{\percent} (M9) sind eine Angabe laut Auftrag und im Eintrag nicht neu ausgeführt; die \SI{95,43}{\percent} (M10) stammen aus dem Standardlauf des Pakets.
+Auch die Zeile A4 der Tabelle (\num{4430} Tests, \SI{95,46}{\percent}) steht am selben Tag neben \num{4191} Tests in den Einträgen M9 und M10; ob es sich um unterschiedliche Stände desselben Tages handelt, geht aus den Einträgen nicht hervor, und die Differenz gilt als nicht aufgeklärt.
+Ein weiterer Eintrag nennt einen Zwischenstand von \SI{98,03}{\percent}, den der Reviewer nicht nachvollziehen kann (er misst \SI{98,35}{\percent}).
+
+\subsection{Mutationsproben}
+\label{sec:verif-mutation}
+
+Dass die Tests Fehler auch finden, wird gelegentlich durch gezielte Änderungen des Codes (Mutationen) geprüft; ein Werkzeug zur systematischen Mutationsprüfung der gesamten Suite wird nicht eingesetzt, die Proben sind Einzelprüfungen in den Paketen.
+Das Laborbuch führt folgende Proben:
+\begin{itemize}
+  \item Vergleich und Bezug von Schwingformen: Eine vertauschte Drehrichtung ($R$ statt $R^\mathsf{T}$, $D$ statt $D^\mathsf{T}$) wird von Tests erkannt (Eintrag vom 30.~Oktober 2026).
+  \item Zurücklesen und Einstellungsdateien (R-090, M4b): zwölf von 15 Mutanten werden erkannt (Angabe des Reviews, Eintrag vom 10.~Dezember 2026).
+  \item Generatorsicherheit (M8): Alle 14 Sicherheitsvorbedingungen werden erkannt, danach weitere Mutanten; die Ergebnisse liegen laut Eintrag nicht als Datei im Repository (Angabe laut Auftrag, Eintrag vom 11.~Dezember 2026).
+  \item Probe-Anregung (M9): Die Mutante \glqq Probe-Stopp in \texttt{\_aufraeumen} entfernt\grqq{} wird nicht erkannt; laut Auftrag ist das beabsichtigt, weil das Trennen die Anregung ohnehin stoppt (Defense in Depth). Ob danach ein Test ergänzt wurde, ist nicht belegt.
+  \item Achsenabgleich (A8-1): Von zwölf Mutationen lässt jede mindestens einen Test rot werden; dabei fällt eine Absicherung im Aufruf als toter Codezweig auf und wird entfernt (Eintrag vom 17.~Dezember 2026).
+\end{itemize}
+Die Proben sagen etwas über die Wirksamkeit der Tests an diesen Stellen, nicht über die gesamte Suite.
+Ein Anteil erkannter Mutanten für das Gesamtpaket liegt nicht vor.
+
+\subsection{Prüfung gegen das Gerät}
+\label{sec:verif-geraet}
+
+Code, der das Vibrometer anspricht, ist ohne Gerät nur gegen Simulator und Fake prüfbar.
+Ein Hardwaretest gilt erst als bestanden, wenn der Verfasser ihn am Gerät bestätigt hat.
+Am 23.~November 2026 läuft die Software in Version 0.2.0 am Messrechner gegen PSV 10.4 über COM, ohne echte Messung.
+Das Laborbuch führt als bestanden: das Lesen der Gerätedaten (318 Zugriffe, keine Verweigerung), das Lesen des Abgleichs, den Pausenpunkt im Trockenlauf, die Warn- und Verweigerungsstufe der Abgleichgrenze und die Sperre des Messens ohne Freischaltung.
+Der Trockenlauf mit Bandbreite endet mit einem Befund: PSV übernimmt die Einstellung \SI{5600}{\hertz} nicht (zurückgelesen \SI{5000}{\hertz}) und zeigt bei \SI{4000}{\hertz} \glqq Ungültiger Wert\grqq; in einem weiteren Lauf mit \SI{6250}{\hertz} und Mittelung~5 bleibt der Wert \glqq Bis\grqq{} bei \SI{5}{\kilo\hertz}.
+Als Folge gilt seither, dass die Bandbreite nur als von PSV gemeldete Stufe gesetzt wird, \glqq Von\grqq{} und \glqq Bis\grqq{} mitgesetzt und zurückgelesen werden und eine Abweichung ein Fehler ist; die Nachverfolgung führt die Bandbreite als Stufe mit \glqq Von\grqq/\glqq Bis\grqq{} am 3.~Dezember 2026 als am Gerät bestätigt.
+% Entscheidung: ADR-031
+Ein Simulator bildet nur bekanntes Verhalten nach und hätte diesen Befund nicht geliefert; der Befund zeigt den Wert der Gerätetermine neben den Tests.
+Am 3.~Dezember 2026 bestehen am Gerät in Version 0.3.0 die Stufenliste der Bandbreite, die Ablehnung von \SI{5600}{\hertz} als keine PSV-Stufe, der Trockenlauf mit \SI{4000}{\hertz} (Von 0, Bis 4000 gesetzt), die gegenseitige Sperre von Oberfläche und Skript sowie die Verweigerung des Messens aus dem Skript; auch dort findet keine echte Messung statt.
+Die Animation besteht eine Sichtprüfung am 23.~November 2026 nicht (Punktnummern und Achsenbeschriftung überlappen).
+
+Nicht am Gerät bestätigt ist nach dem Laborbuch unter anderem das Messen selbst (Warteschlange mit echten Scans), der Achsenabgleich nach einem echten Scan, die Speicherung der Nachweis-Einstellungsdatei und die Einheit einzelner COM-Größen.
+Für diese Punkte liegen Prüfanleitungen vor (zum Beispiel für den Achsenabgleich); kein Punkt daraus gilt als bestanden.
+
+Das Laborbuch belegt auch einen Fall, in dem grüne Einzeltests einen echten Fehler verdecken: Bei der Integration der Sperren (10.~Dezember 2026) bleibt ein falscher Gerätestand nach dem Laden einer Einstellungsdatei unentdeckt, weil kein Einzeltest den Stand nach dem Laden prüft; der Fehler fällt erst bei der Integrationsprüfung auf.
+Die Integrationsprüfung ergänzt die Einzeltests daher als eigener Schritt.
+
+\subsection{Rückverfolgung der Anforderungen}
+\label{sec:verif-rueckverfolgung}
+
+Jede Anforderung des Lastenhefts ist in einer Nachverfolgungsmatrix mit Umsetzung, Test, Nachweis und Stand verknüpft.
+Der Stand unterscheidet \glqq offen\grqq, \glqq in Arbeit\grqq, \glqq umgesetzt\grqq, \glqq getestet\grqq, \glqq am Gerät bestätigt\grqq{} und \glqq dokumentiert\grqq.
+Er unterscheidet damit ausdrücklich, ob eine Anforderung gegen den Simulator getestet oder am Gerät bestätigt ist; Beispiele sind R-016 und R-017 (\glqq getestet (Simulator)\grqq) gegenüber R-003a (\glqq am Gerät bestätigt\grqq).
+Die Testspalte nennt je Anforderung die Testmodule; für die Frequenzachse und die Dämpfung (R-023) etwa den Protokolltest und den Akzeptanztest des Ablaufs, mit dem Stand \glqq getestet (Simulator), am Gerät offen\grqq.
+\belegfehlt{Quantitative Übersicht (Anzahl der Anforderungen je Stand): nicht ausgezählt; Auszählung der Nachverfolgungsmatrix und Abgleich mit dem Lastenheft nötig, bevor eine Zahl in den Text kommt}
+
+\subsection{Grenzen der Verifikation}
+\label{sec:verif-grenzen}
+
+Jede Art von Evidenz, auf die sich die Verifikation stützt, hat eine Grenze.
+Die Referenzfälle prüfen, ob der Code die Festlegung der Fachgrundlage umsetzt; sie prüfen nicht, ob die Festlegung die Messwirklichkeit trifft (Abschnitt~\ref{sec:validierung-psv}).
+Die Eingänge sind synthetisch, und die Sollwerte stammen aus Prüfskripten im Anhang der Fachgrundlagen, die dieselbe Arbeitsgruppe geschrieben hat; eine unabhängige Zweitimplementierung liegt nicht vor.
+Die Testläufe laufen gegen Simulator und Fake; was sie über das Gerät sagen, ist auf das beschränkt, was diese Nachbildungen abbilden.
+Die Mutationsproben sind Einzelprüfungen.
+Die Laufzahlen in Tabelle~\ref{tab:verif-laeufe} sind Berichtsangaben aus dem Laborbuch, nicht für diese Arbeit neu ermittelt, und die Abdeckung wird je nach Lauf mit unterschiedlichem Umfang gemessen.
+Schließlich ist die Prüfung am Gerät auf den dokumentierten Trockenlauf beschränkt; eine echte Messung mit der Software am Messrechner ist laut Laborbuch nicht bestätigt.

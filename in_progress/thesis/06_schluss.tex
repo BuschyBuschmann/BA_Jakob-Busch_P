@@ -1,0 +1,121 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Kapitel 6 „Schlussfolgerung und Ausblick“, Abschnitte 6.1 und 6.2 (Paket TH-16-R1), Stand 2026-12-18
+%
+% Verwendete Unterlagen (Details und Belegstellen: 06_schluss_belege.md):
+%   Kapitel-Rohfassungen 03_4, 04_1 bis 04_6, 05_1 bis 05_5 (Ergebnisse nur so, wie dort belegt),
+%   anforderungen/nachverfolgung.md (Spalte Stand), anforderungen/lastenheft.md (Kann-Anforderungen), TODO.md (Gerätestand),
+%   planung/expose.md, planung/gliederung.md, Vorlage CHAPTERS_CONTENT/06_conclusion.tex (Leitfragen), KONVENTIONEN.md.
+% Interne Unterlagen sind hier nicht als Quelle zitiert. Wertende Aussagen des Verfassers (Zielerreichung, Fazit) sind
+% als Vorschlag gekennzeichnet und in 06_schluss_belege.md gelistet.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Zusammenfassung}
+\label{sec:zusammenfassung}
+
+Dieser Abschnitt fasst Vorgehen und Ergebnisse zusammen und bewertet, ob das Ziel erreicht ist.
+Kennungen der Form R-nnn bezeichnen Anforderungen des Lastenhefts (Anhang~\ref{app:lastenheft}).
+Die Aussagen geben den Stand der Abschnitte~\ref{sec:verifikation-software} bis~\ref{sec:bewertung} wieder.
+
+\subsection*{Vorgehen}
+
+Die Arbeit entwickelt ein Python-Softwarepaket, das über PSV und dessen COM-Schnittstelle das 3D-Laser-Doppler-Vibrometer ansteuert und die Messdaten auswertet.
+Zuerst analysiert sie die COM-Schnittstelle anhand der Herstellerunterlagen und durch lesenden Zugriff am Messrechner (Abschnitt~\ref{sec:com-analyse}).
+Aus der Ausschreibung und den Vorgaben der Betreuer entsteht ein Lastenheft mit 55 gültigen Anforderungen (Abschnitt~\ref{sec:anforderungen}).
+Das Paket ist in Schichten aufgebaut und gegen einen Simulator der Schnittstelle testbar (Abschnitt~\ref{sec:softwarekonzept}).
+Es umfasst die Ansteuerung mit Messwarteschlange, Messprotokoll und Skript-Schnittstelle (Abschnitt~\ref{sec:ansteuerung-warteschlange}), einen eigenen Leser für die Messdateien (Abschnitt~\ref{sec:datenuebernahme}), die Auswertung und Darstellung (Abschnitt~\ref{sec:auswertung-darstellung}) und eine Oberfläche zur Bedienung der Warteschlange und der Auswertung (Abschnitt~\ref{sec:benutzeroberflaeche}).
+Verifiziert wird die Software mit automatisierten Tests, analytischen Referenzfällen und dem Simulator (Abschnitt~\ref{sec:verifikation-software}); der Datenweg wird gegen PSV validiert (Abschnitt~\ref{sec:validierung-psv}) und das Paket an drei Terminen am Messrechner erprobt (Abschnitt~\ref{sec:erprobung-messrechner}).
+
+\subsection*{Hauptergebnisse}
+
+\autoref{tab:schluss-ergebnisse} stellt die Hauptergebnisse und ihren Stand zusammen.
+Die Spalte Stand nennt, was am Gerät bestätigt ist und was nicht.
+
+\begin{table}[t]
+  \centering
+  \caption{Hauptergebnisse und Stand der Bestätigung (nach den Abschnitten~\ref{sec:verifikation-software} bis~\ref{sec:bewertung})}
+  \label{tab:schluss-ergebnisse}
+  \begin{tabular}{p{0.26\textwidth}p{0.36\textwidth}p{0.28\textwidth}}
+    \toprule
+    Bereich & Ergebnis & Stand \\
+    \midrule
+    Anbindung an PSV & Verbinden, Lesen von Zustand und Einstellungen, Abgleich lesen und prüfen, Bandbreite als PSV-Stufe mit Von und Bis & am Gerät bestätigt (23.\,11. und 3.\,12.\,2026) \\
+    Warteschlange und Skript & Warteschlange mit Pausenpunkt, Skriptanbindung mit Betriebssperre & Trockenlauf am Gerät bestätigt; Messen offen \\
+    Auswertung gegen PSV & Spektren und $H_1$ an einem Messpunkt einer vorhandenen Datei stimmen mit den PSV-Werten der Vergleichsdatei überein; $\zeta$ des Modenfits liegt \SI{5}{\percent} bis \SI{9}{\percent} über dem PSV-Wert, beide Spitzen sind auflösungsbegrenzt & an einer Datei geprüft; PSV-Anzeige offen; Toleranz für Spitzen ohne Kennzeichen nicht geprüft \\
+    Verifikation & Standardlauf mit \num{5082} Tests (ein Test übersprungen), Auswertefunktionen gegen Referenzfälle aus den Fachgrundlagen (Lauf vom 17.\,12.\,2026) & ohne Gerät; kein neuer Lauf für diese Arbeit \\
+    Oberfläche & Bedienung von Warteschlange und Auswertung & teilweise am Gerät bestätigt (Nur lesen, Trockenlauf, Freischaltung); der Prüfpunkt UI-38 (flüssige und lesbare Animation) nicht erfüllt \\
+    Fehlerbefund & Fehler der Frequenzachse am 2.\,11.\,2026 am Messrechner erkannt und korrigiert; von der Verifikation ohne Gerät nicht erkannt & behoben \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Bei der Erprobung am Messrechner zeigt sich ein Fehler der Frequenzachse: Der eigene Leser nimmt für die Beispieldatei $\Delta f = \SI{1,5625}{\hertz}$ statt $\Delta f = \SI{0,625}{\hertz}$ an (Abschnitt~\ref{sec:fehler-achse}).
+Das zeigt, dass eine Verifikation gegen Referenzfälle den Code gegen die Festlegung prüft, nicht die Festlegung gegen das Gerät.
+
+\subsection*{Zielerreichung}
+
+\todo{Verfasser: Bewertung der Zielerreichung prüfen und in eigenen Worten festlegen. Vorschlag nach Stand der Abschnitte~\ref{sec:erprobung-geraetestand} und~\ref{sec:bewertung-grenzen}: Das Ziel ist als Software erreicht und am Gerät nur teilweise nachgewiesen.}
+Als Software ist das Paket funktional vorhanden und ohne Gerät verifiziert.
+Am Gerät sind die Anbindung an PSV, das Lesen und die Trockenläufe bestätigt.
+Der Kern des Ziels, schnellere und reproduzierbare Strukturtests, ist damit nicht nachgewiesen:
+Eine echte Messung mit Scan und Anregung am Vibrometer liegt nicht vor; die Schritte T4 bis T6 des Versuchsplans (Messungen über die Warteschlange, Abschnitt~\ref{sec:aufbau-durchfuehrung}) sind nicht durchgeführt, und die Messung aus dem Skript ohne anwesende Person ist nur im Simulator getestet.
+Die Wiederholbarkeit einer Messung am Gerät ist nicht gezeigt (Abschnitt~\ref{sec:bewertung-reproduzierbarkeit}).
+Der Zeitvergleich zwischen manueller und automatischer Messreihe ist nicht durchgeführt (Abschnitt~\ref{sec:bewertung-zeit}).
+Die Anregung bleibt gesperrt, bis Amplitudengrenzen und Laserregeln geklärt sind (Abschnitt~\ref{sec:erprobung-vorgaben}).
+
+Weitere Grenzen betreffen die Auswertung und die Messunsicherheit.
+Die Polarität der Referenzkanäle Ref1 und Ref2 ist nicht geklärt, daher ist die absolute Phase der Schwingform offen.
+Die Unsicherheit von Vibrometer, Kraftsensor und Lagerung ist nicht quantifiziert, und Daten liegen nur für einen Prüfling in frei hängender Lagerung vor (Abschnitt~\ref{sec:unsicherheiten}).
+\autoref{tab:bew-grenzen} listet alle Grenzen mit ihrem Stand.
+
+\section{Ausblick}
+\label{sec:ausblick}
+
+Der Ausblick ordnet die offenen Punkte danach, ob sie die Aussage der Arbeit begrenzen oder das Paket erweitern.
+
+\subsection*{Offene Punkte zur Zielerreichung}
+
+\autoref{tab:ausblick-offen} nennt die Punkte, die nach dem Stand dieser Arbeit offen sind, und was zu ihrer Klärung nötig ist.
+
+\begin{table}[t]
+  \centering
+  \caption{Offene Punkte nach dem Stand der Arbeit (nach den Abschnitten~\ref{sec:erprobung-geraetestand}, \ref{sec:unsicherheiten} und~\ref{sec:bewertung-grenzen})}
+  \label{tab:ausblick-offen}
+  \begin{tabular}{p{0.30\textwidth}p{0.58\textwidth}}
+    \toprule
+    Punkt & Was offen ist \\
+    \midrule
+    Anregung und Probe-Anregung (R-092; Anforderungen im Anhang~\ref{app:lastenheft}) & gesperrt, bis die Betreuer Amplitudengrenzen und Laserregeln festlegen; am Gerät nicht bestätigt \\
+    Messung aus dem Skript (R-081) & nur im Simulator getestet; Test am Gerät ohne anwesende Person offen; Anregung aus dem Skript zurückgestellt bis zur Festlegung der Grenzen \\
+    Achsenabgleich nach dem Scan (R-024) & im Simulator getestet; am Gerät offen, weil bisher keine echte Messung vorliegt \\
+    Oberfläche (Prüfpunkt UI-38) & Animation bei der Sichtprüfung nicht bestanden (Wiedergabe ruckelt leicht, Beschriftungen überlappen); Teil über Remotedesktop offen; Maßstab für die Reaktionszeit fehlt; Verbinden der Oberfläche nach Skriptende offen \\
+    Wiederholbarkeit und Zeitaufwand & keine Messreihe am Gerät; Rahmen des Vergleichs liegt vor (Abschnitt~\ref{sec:bewertung-zeit}) \\
+    Polarität von Ref1 und Ref2 & Ursache ungeklärt; Kontrollversuch ausstehend \\
+    Messunsicherheit und Lagerung & nicht quantifiziert \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Als nächster Schritt steht eine echte Messreihe am Messrechner an, sobald die Betreuer die Amplitudengrenzen und Laserregeln festlegen.
+Mit ihr lassen sich auch die Schritte T4 bis T6, die Messung aus dem Skript, der Achsenabgleich nach dem Scan und der Zeitvergleich durchführen.
+Dazu gehören Wiederholungsmessungen derselben Warteschlange, aus denen sich die Streuung von Frequenz, Dämpfung und Kohärenz ergibt.
+Akzeptanzgrenzen für diese Streuung haben die Betreuer bisher nicht genannt; sie sind vorher festzulegen.
+Ein Kontrollversuch zur Polarität von Ref1 und Ref2 und eine Abschätzung der Messunsicherheit sichern die Auswertung zusätzlich ab.
+
+\subsection*{Mögliche Erweiterungen}
+
+Das Lastenheft führt Kann-Anforderungen, die nicht umgesetzt sind:
+\begin{itemize}
+  \item Vorher-Nachher-Vergleich zweier Messungen mit Frequenzverschiebung und Amplitudenänderung je Mode (R-078),
+  \item Qualitäts- und Konsistenzmaße wie Kohärenzkarte, AutoMAC und Phasenkollinearität (R-079),
+  \item Starrkörperanalyse und Bewertung der Lagerungsgüte (R-082),
+  \item Export im UFF-Format für Fremdsoftware zur Modalanalyse (R-083).
+\end{itemize}
+Hinzu kommt die Anregung aus dem Skript (Teilschritt A5-3 der Skript-Messung ohne Person, Abschnitt~\ref{sec:ansteuerung-ohne-person}); sie ist bis zur Festlegung der Grenzen zurückgestellt.
+Für Zeitdaten (R-056) liegt der Rechenkern vor, der Leser fehlt.
+Die gestufte weitergehende Auswertung (R-054) lässt sich bis zur Modalanalyse ausbauen.
+Der KI-Assistent für Warteschlangen (R-040), der aus einer Beschreibung in Alltagssprache eine Warteschlange erstellen soll, ist gestrichen.
+Für andere Prüflinge und Lagerungen ist das Paket nicht erprobt; die Software setzt keine bestimmte Lagerung voraus (Abschnitt~\ref{sec:erprobung-vorgaben}).
+Ob das Paket nach der Arbeit am Institut weiter genutzt wird, ist nicht geklärt.
+\todo{Verfasser: Weiterverwendung am Institut mit den Betreuern klären (Frage F18 im Erwartungsmanagement) und hier festhalten}

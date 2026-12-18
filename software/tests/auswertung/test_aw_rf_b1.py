@@ -1,4 +1,9 @@
-"""Referenzfälle B-1 (FG-03 9.1, RF-F1 bis RF-F7) und Randfälle 6.3 des Moden-Fits.
+"""Referenzfälle B-1 (FG-03 9.1) und Randfälle 6.3 des Moden-Fits.
+
+In dieser Datei geprüft: RF-F1 (exakt), RF-F2 (Monte Carlo), RF-F3 (zwei Moden),
+RF-F3b (Gruppenbildung), RF-F4 (Impulsantwort), RF-F5 (Burst; Halbwertsbreite nur als
+Dokumentation), RF-F6 (Kennzeichen, konjugiert, zu wenige Linien, Gruppe zu groß) und
+RF-F7 (Vorzeichen). RF-F8 und RF-F9 sind in dieser Datei nicht geprüft.
 
 Toleranzen wie FG-03 9.1; Begründung je Test. Sollwerte unverändert aus FG-03.
 Raster, Δf = 1,5625 Hz und Burst-Parameter sind synthetische Testdaten, nicht die Beispieldatei

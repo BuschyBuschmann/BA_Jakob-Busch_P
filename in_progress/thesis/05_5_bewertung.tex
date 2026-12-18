@@ -1,0 +1,151 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Abschnitt 5.5 „Bewertung“ (Paket TH-46-55-R1), Stand 2026-12-18 – nur Rahmen und Methode, keine Ergebnisse
+%
+% Verwendete Unterlagen (Details und Belegstellen: 05_5_bewertung_belege.md):
+%   in_progress/planung/expose.md (Problemstellung, Ziel, Abgrenzung), in_progress/planung/gliederung.md (5.5);
+%   KONVENTIONEN.md (Abschnitte Messdaten, Hardware, Verifikation, Polytec-Konventionen);
+%   Laborbuch 2026-12-04_antworten-daniel-florian, 2026-11-23_messrechner-com-trockenlauf;
+%   in_progress/versuche/2026-11-09_pruefdateien-warteschlange/versuchsplan.md;
+%   in_progress/anforderungen/nachverfolgung.md (nur Spalte Stand: R-020, R-023, R-024, R-081, R-090–R-092);
+%   thesis/04_2_ansteuerung_warteschlange.tex (Messprotokoll), thesis/05_3_erprobung_messrechner.tex,
+%   thesis/05_4_fehler_grenzen.tex.
+% Interne Unterlagen sind hier nicht als Quelle zitiert; Verweise auf Anhang sind Platzhalter.
+%
+% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx (in der
+% SLA-Vorlage geladen), booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen
+% und vor Abgabe zu entfernen.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Bewertung}
+\label{sec:bewertung}
+
+Dieser Abschnitt bewertet das Softwarepaket nach drei Gesichtspunkten: Reproduzierbarkeit, Zeitaufwand und Grenzen.
+Für die Reproduzierbarkeit und den Zeitaufwand liegen bislang keine Messergebnisse vor, weil keine echte Messreihe mit dem Vibrometer durchgeführt wurde (Abschnitt~\ref{sec:erprobung-geraetestand}).
+Der Abschnitt legt deshalb fest, was gemessen werden soll und woran das Ergebnis zu beurteilen ist, und benennt die Stellen für die Ergebnisse.
+Die Grenzen des Pakets sind dagegen aus dem erreichten Stand belegt.
+Kennungen der Form R-nnn bezeichnen Anforderungen des Lastenhefts (Abschnitt~\ref{sec:anforderungen}, Anhang~\ref{app:lastenheft}).
+
+\subsection{Reproduzierbarkeit}
+\label{sec:bewertung-reproduzierbarkeit}
+
+Reproduzierbar ist eine Messung, wenn Aufbau, Einstellungen, Softwarestand und Messdatei so festgehalten sind, dass dieselbe Messung wiederholt und ihr Ergebnis nachvollzogen werden kann.
+Die Problemstellung nennt die Reproduzierbarkeit und die Dokumentation der verwendeten Einstellungen und Dateien ausdrücklich als Ziel des Pakets.
+\autoref{tab:bew-repro} ordnet dem die Mittel zu, die das Paket dafür vorsieht, und den Stand ihrer Bestätigung.
+
+\begin{table}[t]
+  \centering
+  \caption{Mittel des Pakets zur Reproduzierbarkeit und Stand der Bestätigung (Stand der Bestätigung nach den Abschnitten~\ref{sec:verifikation-software} und~\ref{sec:erprobung-geraetestand})}
+  \label{tab:bew-repro}
+  \begin{tabular}{p{0.28\textwidth}p{0.36\textwidth}p{0.26\textwidth}}
+    \toprule
+    Mittel & Inhalt & Stand \\
+    \midrule
+    Messprotokoll je Messversuch (R-020) & Einstellungen von PSV, geänderte Parameter, Versionen von PSV und Paket, Zeitstempel, Status, Pfad der Messdatei & im Simulator getestet; am Gerät nur für Trockenläufe vorhanden \\
+    Frequenzachse im Protokoll (R-023) & $\Delta f$, Bandbreite, Linienzahl, Blockdauer & im Simulator getestet; am Gerät offen \\
+    Einstellungen mit Soll, Ist und Status (R-090, R-091) & Zurücklesen jeder gesetzten Einstellung; Abweichung ist ein Fehler & nur Simulator und COM-Fake; am Gerät ist nur die Bandbreite mit Von und Bis bestätigt (R-011) \\
+    Softwareversion (Git-Hash) & Messdaten und Exporte tragen den Git-Hash; jeder ausgelieferte Stand erhält eine neue Versionsnummer & Regel der Projektkonventionen; Exporte mit SHA-256 der Datendatei \\
+    Konfigurationsdatei & wird vollständig ins Messprotokoll übernommen & Regel der Projektkonventionen \\
+    Rohdaten & werden nie überschrieben; Rohdateien werden nur lesend geöffnet & Regel der Projektkonventionen \\
+    Nachweis-\texttt{.set} & Sicherung des Einstellungsstands je Messung & \texttt{Settings.Save} am Gerät unbestätigt \\
+    Achsenabgleich nach dem Scan (R-024) & Vergleich der Frequenzachse der Messdatei mit dem Soll & im Simulator getestet; am Gerät offen \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Tabelle zeigt, was das Paket festhält; sie zeigt nicht, dass eine Wiederholung dieselben Ergebnisse liefert.
+Dieser Nachweis steht aus.
+Als Methode wird vorgeschlagen, dieselbe Warteschlange an demselben Aufbau mehrfach auszuführen und die Ergebnisse der Läufe zu vergleichen.
+Zu vergleichen sind die Frequenzen und die Dämpfungen der erkannten Moden sowie die Kohärenz; die Standardabweichung über mehrere Messungen wird mit $\mathrm{ddof}=1$ gerechnet, wie es die Projektkonventionen festlegen.
+Dämpfungsangaben nennen dabei Bandgrenzen und Methode.
+Die Betreuer weisen darauf hin, dass sich die Linearität eines einzelnen Tests über die Kohärenz bestimmen lässt; eine Pegelreihe ist erwünscht, aber nicht festgelegt (Abschnitt~\ref{sec:aufbau-pruefling}).
+Der Versuchsplan für die Prüfdateien enthält Kriterien für die Plausibilität der automatisch erzeugten Messungen; er ist nicht durchgeführt (Abschnitt~\ref{sec:aufbau-durchfuehrung}).
+Eine Wiederholungsmessung zur Streuung ist seit dem ersten Termin am Messrechner am 2.~November 2026 vorgeschlagen; sie hängt an der Freigabe der Anregung durch die Betreuer.
+
+\belegfehlt{Ergebnis der Wiederholungsmessungen: Streuung von Frequenz, Dämpfung und Kohärenz über mehrere Läufe derselben Warteschlange; keine Messung durchgeführt}
+\belegfehlt{Akzeptanzgrenzen für die Streuung (zulässige Abweichung der Frequenz und der Dämpfung zwischen Läufen): von den Betreuern nicht genannt, im Lastenheft nicht festgelegt}
+\xrefoffen{Tabelle mit Streuungen der Läufe, sobald Messdaten vorliegen}
+
+Belegt ist die Reproduzierbarkeit des Datenwegs gegenüber PSV: Spektren und die Übertragungsfunktion $H_1$ an einem Messpunkt der Beispieldatei stimmen mit den PSV-Werten der Vergleichsdatei überein, nicht mit der PSV-Anzeige am Gerät (Abschnitt~\ref{sec:validierung-psv}).
+Dieser Nachweis betrifft die Auswertung einer vorhandenen Datei; über die Wiederholbarkeit einer Messung am Gerät sagt er nichts aus.
+
+\subsection{Zeitaufwand}
+\label{sec:bewertung-zeit}
+
+Der Zeitaufwand soll an derselben Messreihe verglichen werden, einmal von Hand in PSV und einmal mit der Software.
+Von Hand heißt: Der Messpunkt wird eingegeben, Kameras und Laser werden ausgerichtet, die Struktur wird angeregt und die Messung wird gestartet; jede Messung wird einzeln eingegeben, und dafür ist Anwesenheit am Messrechner nötig.
+Mit der Software läuft die Reihe über eine Warteschlange automatisch nacheinander, auch aus einem Skript ohne anwesende Person.
+Die Einrichtung, die Geometrie und die Ausrichtung bleiben in PSV und gehören in beiden Fällen zum Aufwand.
+Ein möglicher Zeitgewinn betrifft deshalb nur die Ausführung der Reihe.
+
+Dieser Vergleich ist nicht durchgeführt; es liegen weder Zeiten der manuellen noch der automatischen Reihe vor.
+Die Messung am Gerät mit Scan und Anregung ist an keinem der drei Termine am Messrechner Teil der Erprobung (Abschnitt~\ref{sec:erprobung-messrechner}).
+Die Messung aus dem Skript ohne Person ist nur im Simulator getestet und am Gerät offen.
+\autoref{tab:bew-zeit} legt den Rahmen für die Messung fest.
+
+\begin{table}[t]
+  \centering
+  % OPUS-C: Größen und Erfassungsweise sind ein Vorschlag der Rohfassung und vom Verfasser zu bestätigen oder zu ändern
+  % (siehe 05_5_bewertung_belege.md, Abschnitt „Als Vorschlag … gekennzeichnet“).
+  \caption{Vorgeschlagener Rahmen des Zeitvergleichs manuell/automatisch; die Spalte Ergebnis bleibt bis zur Messung leer, automatisch erfasste Zeiten stammen aus dem Messprotokoll (R-020, Abschnitt~\ref{sec:bewertung-reproduzierbarkeit})}
+  \label{tab:bew-zeit}
+  \begin{tabular}{p{0.20\textwidth}p{0.33\textwidth}p{0.17\textwidth}p{0.20\textwidth}}
+    \toprule
+    Größe & Definition und Erfassung & Quelle & Ergebnis \\
+    \midrule
+    Gesamtdauer der Reihe & vom Start der ersten bis zum Ende der letzten Messung; automatisch aus den Zeitstempeln der Messprotokolle, von Hand per Stoppuhr oder Notiz & Messprotokoll bzw.\ Notiz & \belegfehlt{nicht gemessen} \\
+    Bedienzeit der Person & Zeit, in der die Person am Messrechner eingreift (Eingaben, Start je Messung, Umstellen); in der Software die Zeit für Aufbau der Warteschlange und Start & Notiz des Verfassers & \belegfehlt{nicht gemessen} \\
+    Messzeit je Punkt & Dauer des Scans je Punkt; hängt von Linienzahl, Mittelung und Bandbreite ab & Messprotokoll & \belegfehlt{nicht gemessen} \\
+    Fehler und Wiederholungen & Zahl der abgelehnten, fehlgeschlagenen und wiederholten Messungen mit Ursache & Messprotokoll, Ereignisprotokoll & \belegfehlt{nicht gemessen} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Für die Auslegung der Messung gelten folgende Bedingungen: Beide Reihen verwenden dieselben Parameter, denselben Prüfling und dasselbe Messgitter, und die Reihenfolge der Durchführung ist festzuhalten, weil ein Lerneffekt die zweite Reihe begünstigt.
+Der Versuchsplan nennt als Planwert für die Scandauer etwa \SI{17,8}{\second} je Punkt, aus der Beispieldatei abgeleitet; das ergibt für ein Raster mit neun Punkten rund \SI{2,7}{\minute} je Datei.
+Das ist eine Annahme des Versuchsplans und kein Messwert.
+\belegfehlt{Größe der Messreihe (Zahl der Parameterstufen, Punkte und Wiederholungen) für den Zeitvergleich: nicht festgelegt}
+\xrefoffen{Tabelle mit gemessenen Zeiten, sobald die Reihe vorliegt}
+
+Die Aussage der Arbeit zum Zeitaufwand bleibt bis dahin auf die Funktion beschränkt: Das Paket führt eine Reihe ohne Eingabe je Messung aus, wie es Simulator und Trockenlauf zeigen; eine Zeitersparnis ist nicht belegt.
+
+\subsection{Grenzen des Pakets}
+\label{sec:bewertung-grenzen}
+
+Die Grenzen folgen aus dem erreichten Stand der Erprobung (Abschnitt~\ref{sec:erprobung-geraetestand}) und den Befunden der Fehleranalyse (Abschnitt~\ref{sec:fehler-grenzen}).
+\autoref{tab:bew-grenzen} fasst sie zusammen; die Spalte Stand nennt, was bestätigt ist und was nicht.
+
+% OPUS-C: als longtable gesetzt (vorher Gleitumgebung mit „Float too large“); Inhalt unverändert.
+% Quelle der Spalte Stand (aus der Bildunterschrift verschoben): Nachverfolgungsmatrix, Spalte Stand.
+  \begin{longtable}{@{}p{0.24\textwidth}p{0.68\textwidth}@{}}
+  \caption{Grenzen des Pakets (Stand nach den Abschnitten~\ref{sec:erprobung-geraetestand} und~\ref{sec:fehler-grenzen})}
+  \label{tab:bew-grenzen} \\
+    \toprule
+    Bereich & Grenze und Stand \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Bereich & Grenze und Stand \\
+    \midrule
+    \endhead
+    Messen am Gerät & Eine echte Messung mit Scan und Anregung ist am Gerät nicht bestätigt; die Schritte T4 bis T6 des Versuchsplans (Messungen über die Warteschlange, Abschnitt~\ref{sec:aufbau-durchfuehrung}) sind nicht durchgeführt. Die Messung aus dem Skript ohne Person (R-081) ist nur im Simulator getestet, am Gerät offen. \\
+    Anregung und Laser & Der Generator und die Probe-Anregung (R-092) sind nur gegen Simulator und COM-Fake getestet und am Gerät nicht bestätigt. Die Anregung bleibt gesperrt, bis die Amplitudengrenze festgelegt ist; die Laserregeln sind ebenfalls offen. \\
+    Einstellungen von PSV & Das Lesen und Setzen aller Einstellungen (R-090, R-091) ist nur gegen Simulator und COM-Fake getestet; am Gerät ist die Bandbreite mit Von und Bis bestätigt. Der Einstellungsdialog von PSV sperrt die Datenerfassung, wenn er geöffnet ist; die Software hat dafür keine Abhilfe. \\
+    Protokoll und Abgleich & Das Nachweis-\texttt{.set} (\texttt{Settings.Save}) und der Achsenabgleich nach dem Scan sind am Gerät unbestätigt; der Simulator erzeugt keine \texttt{.svd}-Datei. \\
+    Oberfläche & Die Oberfläche ist am Gerät teilweise bestätigt (Nur lesen, Trockenlauf, Freischaltung); die Animation erfüllt den Prüfpunkt UI-38 nicht (flüssige und lesbare Bedienung der Animation, auch über Remotedesktop; Abschnitt~\ref{sec:ausw-animation}), das Verbinden der Oberfläche nach Skriptende ist offen. \\
+    Auswertung & Die Dämpfung des Modenfits liegt am verglichenen Messpunkt um \SIrange{5}{9}{\percent} über dem PSV-Wert, beide Spitzen sind auflösungsbegrenzt; die Toleranz für Spitzen ohne dieses Kennzeichen ist nicht geprüft (Annahme M11: Modenfit gegen die Peak-Anpassung von PSV, Tabelle~\ref{tab:ausw-annahmen}). Die Polarität von Ref1 und Ref2 ist nicht geklärt (Annahme M8: gleiches Vorzeichen beider Referenzkanäle, Tabelle~\ref{tab:ausw-annahmen}). Eine PCA-Auswertung steht nicht zur Verfügung, weil die Lizenz am Messrechner die Option nicht enthält (Abschnitt~\ref{sec:grenzen-psv}). \\
+    Messunsicherheit & Die Unsicherheit von Vibrometer, Kraftsensor und Lagerung ist nicht quantifiziert. \\
+    Aufbau und Übertragbarkeit & Daten liegen nur für einen Prüfling in frei hängender Lagerung vor. Die Software setzt keine Lagerung voraus; für andere Lagerungen oder Prüflinge ist sie nicht erprobt. \\
+    Umfang der Arbeit & Einrichtung, Geometrie und Ausrichtung bleiben in PSV; eine vollständige Modalanalyse und die Ansteuerung weiterer Hardware sind nicht Teil der Arbeit. \\
+    \bottomrule
+  \end{longtable}
+
+Simulator und COM-Fake prüfen die Logik der Software, nicht das Verhalten des Geräts; Aussagen zum Zusammenspiel mit dem Gerät stützen sich nur auf Lesemodus und Trockenläufe.
+Wo in den Tabellen dieses Abschnitts \glqq nur Simulator\grqq{} oder \glqq im Simulator getestet\grqq{} steht, ist die Funktion nicht als am Gerät funktionsfähig nachgewiesen.
+An die Betreuer gerichtet und nicht beantwortet sind unter anderem die Amplitudengrenzen der Anregung, die Laserregeln, die Prüflingsmasse und die Bewertung der Abgleichswerte (Abschnitte~\ref{sec:erprobung-termin2} und~\ref{sec:erprobung-vorgaben}).
+
+\belegfehlt{Anforderungswert für die Reaktionszeit der Oberfläche als Maßstab für den Prüfpunkt UI-38 und die gemessenen Animationszeiten}
+
+Insgesamt ist das Paket als Software verifiziert und in Lese- und Trockenlaufbetrieb am Gerät erprobt (Abschnitte~\ref{sec:verifikation-software} und~\ref{sec:erprobung-messrechner}).
+Der Nachweis an einer echten Messreihe, der Wiederholbarkeit und Zeitaufwand beantworten würde, steht aus.

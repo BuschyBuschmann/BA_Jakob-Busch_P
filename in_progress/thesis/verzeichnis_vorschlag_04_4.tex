@@ -1,0 +1,53 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Vorschlag für Symbol- und Abkürzungsverzeichnis zu Abschnitt 4.4 (Paket T-4.4).
+% Format wie BIB_AND_GLOSSARY/Input_glossaries.tex der SLA-Vorlage (type={notation} bzw. \newacronym).
+% Stand TH-LATEX-3: als Kopie in projekt/BIB_AND_GLOSSARY/Input_glossaries.tex übernommen und dort um Symbole aus 3.3
+% (k, k_s, c, j, T, S_1, S_2) ergänzt; Änderungen hier dorthin nachziehen. Doppeleinträge mit 3.2 prüfen.
+% Stand OPUS-E (2026-12-18): s_c korrigiert, lateinische Zeichen aus dem griechischen Block umsortiert, sechs Symbole aus 4.4 ergänzt
+%   (gamma^2_min, Delta f_tol, s, theta, v-Dach, d-Dach); 04_4 nutzt jetzt j und S_1/S_2 aus dem Verzeichnis (Eintrag in Input_glossaries.tex).
+% Quelle der Bedeutungen: FG-02, FG-03, FG-05, FG-06.
+% Stand T-4.4-K: d_max, d_min und Q ergänzt; W_RBW ist eigene Herleitung (Beleg fehlt).
+% Stand T-4.4-K2: ε, γ, s_c, 𝒞, p_min, n_fit, n_P und M ergänzt. Doppelungen mit den Kapiteln 3.2 und 3.3 nicht geprüft (dort nicht gelesen).
+
+% ---- Lateinische Zeichen
+\newglossaryentry{Hone}{name={$H_1$}, text={$H_1$}, symbol={\ensuremath{[a]/[b]}}, description={Übertragungsfunktion $\mathrm{CP}_{ab}/\mathrm{AP}_b$}, sort=ROMANH1, type={notation}}
+\newglossaryentry{Htwo}{name={$H_2$}, text={$H_2$}, symbol={\ensuremath{[a]/[b]}}, description={Übertragungsfunktion $\mathrm{AP}_a/\mathrm{CP}_{ab}^{*}$}, sort=ROMANH2, type={notation}}
+\newglossaryentry{AP}{name={$\mathrm{AP}$}, text={$\mathrm{AP}$}, symbol={\ensuremath{[a]^2}}, description={Autospektrum (quadratisch gemittelter Betrag der Blöcke, Spitzenwert)}, sort=ROMANAP, type={notation}}
+\newglossaryentry{CP}{name={$\mathrm{CP}$}, text={$\mathrm{CP}$}, symbol={\ensuremath{[a]\cdot[b]}}, description={Kreuzspektrum $\langle \hat A\hat B^{*}\rangle$, $a$ Antwort, $b$ Referenz}, sort=ROMANCP, type={notation}}
+\newglossaryentry{CPH}{name={$\mathrm{CPH}$}, text={$\mathrm{CPH}$}, symbol={\ensuremath{[a]}}, description={Kohärentes Spektrum der Antwort mit Phase relativ zur Referenz}, sort=ROMANCPH, type={notation}}
+\newglossaryentry{B3dB}{name={$B$}, text={$B$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={$-3$-dB-Breite einer Spitze}, sort=ROMANB, type={notation}}
+\newglossaryentry{fsp}{name={$f_\mathrm{sp}$}, text={$f_\mathrm{sp}$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={Spitzenfrequenz aus der Parabelanpassung}, sort=ROMANfsp, type={notation}}
+\newglossaryentry{Rrot}{name={$R$}, text={$R$}, symbol={\ensuremath{[1]}}, description={Drehmatrix in das lokale Koordinatensystem (Zeilen: lokale Basisvektoren)}, sort=ROMANR, type={notation}}
+\newglossaryentry{nvec}{name={$\vec n$}, text={$\vec n$}, symbol={\ensuremath{[1]}}, description={Flächennormale (Einheitsvektor)}, sort=ROMANn, type={notation}}
+\newglossaryentry{nd}{name={$n_d$}, text={$n_d$}, symbol={\ensuremath{[1]}}, description={Zahl der gemittelten Blöcke}, sort=ROMANnd, type={notation}}
+\newglossaryentry{WRBW}{name={$W_\mathrm{RBW}$}, text={$W_\mathrm{RBW}$}, symbol={\ensuremath{[1]}}, description={Fensterfaktor der Auflösungsbandbreite (Rechteck 1, Hann 1,5)}, sort=ROMANWRBW, type={notation}}
+\newglossaryentry{MACsym}{name={$\mathrm{MAC}$}, text={$\mathrm{MAC}$}, symbol={\ensuremath{[1]}}, description={Modal Assurance Criterion, hermitesche Form}, sort=ROMANMAC, type={notation}}
+\newglossaryentry{dmax}{name={$d_\mathrm{max}$}, text={$d_\mathrm{max}$}, symbol={\ensuremath{\mathrm{[m/s]}}}, description={große Halbachse der Bahnellipse der komplexen Amplitude (Code: \texttt{auslenkung\_max}); Einheit von $\hat v$}, sort=ROMANdmax, type={notation}}
+\newglossaryentry{dmin}{name={$d_\mathrm{min}$}, text={$d_\mathrm{min}$}, symbol={\ensuremath{\mathrm{[m/s]}}}, description={kleine Halbachse der Bahnellipse der komplexen Amplitude (Code: \texttt{auslenkung\_min})}, sort=ROMANdmin, type={notation}}
+\newglossaryentry{Qfaktor}{name={$Q$}, text={$Q$}, symbol={\ensuremath{[1]}}, description={Güte, $f_\mathrm{sp}/B$}, sort=ROMANQ, type={notation}}
+\newglossaryentry{sc}{name={$s_c$}, text={$s_c$}, symbol={\ensuremath{[1]}}, description={Vorzeichen $s_c\in\{+1,-1\}$ des Kanals $c$, Voreinstellung $+1$}, sort=ROMANsc, type={notation}}
+\newglossaryentry{Ccal}{name={$\mathcal C$}, text={$\mathcal C$}, symbol={\ensuremath{[1]}}, description={Option der komplexen Konjugation der Kreuzspektren (Voreinstellung: keine Konjugation)}, sort=CALC, type={notation}}
+\newglossaryentry{pmin}{name={$p_\mathrm{min}$}, text={$p_\mathrm{min}$}, symbol={\ensuremath{[1]}}, description={Prominenzfaktor der Spitzensuche gegenüber dem höheren der beiden Minima im Fenster (Voreinstellung zwei)}, sort=ROMANpmin, type={notation}}
+\newglossaryentry{nfit}{name={$n_\mathrm{fit}$}, text={$n_\mathrm{fit}$}, symbol={\ensuremath{[1]}}, description={Zahl der Linien über und unter einer Spitzengruppe im Fitband (Voreinstellung sechs)}, sort=ROMANnfit, type={notation}}
+\newglossaryentry{nP}{name={$n_\mathcal P$}, text={$n_\mathcal P$}, symbol={\ensuremath{[1]}}, description={Zahl der gültigen Punkte einer Mittelung über die Menge $\mathcal P$}, sort=ROMANnP, type={notation}}
+\newglossaryentry{Mmittel}{name={$M$}, text={$M$}, symbol={\ensuremath{[\cdot]}}, description={Punktmittel je Linie, Betragsmittel $M^\mathrm{Betrag}$ bzw. quadratisches Mittel $M^\mathrm{quadr}$ über die gültigen Punkte; Einheit der gemittelten Größe}, sort=ROMANM, type={notation}}
+\newglossaryentry{vhat}{name={$\hat v$}, text={$\hat v$}, symbol={\ensuremath{\mathrm{[m/s]}}}, description={komplexe Schnelleamplitude (Spitzenwert) eines Punkts und einer Komponente; bei der Quelle $H_1$ in $(\mathrm{m/s})/\mathrm{N}$}, sort=ROMANvhat, type={notation}}
+\newglossaryentry{dhat}{name={$\hat d$}, text={$\hat d$}, symbol={\ensuremath{\mathrm{[m]}}}, description={komplexe Auslenkungsamplitude $\hat v/(\mathrm{i}\omega)$ der Animation; bei der Quelle $H_1$ in $\mathrm{m/N}$}, sort=ROMANdhat, type={notation}}
+\newglossaryentry{sueber}{name={$s$}, text={$s$}, symbol={\ensuremath{[1]}}, description={Überhöhungsfaktor der Animation (bei der Option Schnelle Skalierung in s)}, sort=ROMANs, type={notation}}
+
+% ---- Griechische Zeichen
+\newglossaryentry{gammasq}{name={$\gamma^2$}, text={$\gamma^2$}, symbol={\ensuremath{[1]}}, description={Kohärenz}, sort=GREEKgamma, type={notation}}
+\newglossaryentry{gamma}{name={$\gamma$}, text={$\gamma$}, symbol={\ensuremath{[1]}}, description={Betrag der Kohärenz, $\gamma=\sqrt{\gamma^2}$; $\lvert\mathrm{CPH}\rvert=\gamma\sqrt{\mathrm{AP}_a}$}, sort=GREEKgammaB, type={notation}}
+\newglossaryentry{eps}{name={$\varepsilon$}, text={$\varepsilon$}, symbol={\ensuremath{[1]}}, description={Zufallsfehler (relativ) der Betragsschätzung $\lvert\hat H_1\rvert$ nach Näherungsformel}, sort=GREEKepsilon, type={notation}}
+\newglossaryentry{zeta}{name={$\zeta$}, text={$\zeta$}, symbol={\ensuremath{[1]}}, description={Dämpfungsgrad (Angabe immer mit Methode und Bandgrenzen)}, sort=GREEKzeta, type={notation}}
+\newglossaryentry{Deltaf}{name={$\Delta f$}, text={$\Delta f$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={Linienabstand der Frequenzachse}, sort=GREEKDeltaf, type={notation}}
+\newglossaryentry{dftol}{name={$\Delta f_\mathrm{tol}$}, text={$\Delta f_\mathrm{tol}$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={Frequenztoleranz der Zeilenbildung in der Kennwerttabelle (Vorschlag $2\,\Delta f$)}, sort=GREEKDeltaftol, type={notation}}
+\newglossaryentry{rhofit}{name={$\rho$}, text={$\rho$}, symbol={\ensuremath{[1]}}, description={Residuum des Modenfits $\lVert H-\hat H\rVert_2/\lVert H\rVert_2$}, sort=GREEKrho, type={notation}}
+\newglossaryentry{gammasqmin}{name={$\gamma^2_\mathrm{min}$}, text={$\gamma^2_\mathrm{min}$}, symbol={\ensuremath{[1]}}, description={Kohärenzschwelle für Kennzeichnungen (Voreinstellung $0{,}9$, einstellbar)}, sort=GREEKgammamin, type={notation}}
+\newglossaryentry{theta}{name={$\theta$}, text={$\theta$}, symbol={\ensuremath{\mathrm{[rad]}}}, description={Phasenwinkel der Animation, $\theta=\omega t$}, sort=GREEKtheta, type={notation}}
+
+% ---- Abkürzungen
+\newacronym{PSV}{PSV}{Polytec Scanning Vibrometer}
+\newacronym{FRF}{FRF}{Frequency Response Function (Frequenzgang)}
+\newacronym{MAC}{MAC}{Modal Assurance Criterion}
+\newacronym{RMS}{RMS}{Root Mean Square (Effektivwert)}

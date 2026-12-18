@@ -1,0 +1,354 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Abschnitt 4.5 „Benutzeroberfläche“ (Paket TH-4.5), Stand 2026-12-17
+%
+% Verwendete Unterlagen (Details und Belegstellen: 04_5_benutzeroberflaeche_belege.md):
+%   ADR-001 (mit Nachtrag 2026-10-27), ADR-026, ADR-034, ADR-048 (Wortlaut ein Entwurf des Assistenzsystems, vom Verfasser noch nicht gesichtet; die zugrunde liegenden Entscheidungen B2 und K-G1 hat er am 16.12.2026 getroffen),
+%   ADR-049 und ADR-050 nur als Randverweis (nicht Gegenstand dieses Abschnitts);
+%   Design-Briefs UI-K1 (in_progress/design), A6-2, B1, B2 (in_progress/planung);
+%   Laborbuch 2026-10-27_u4-gui, 2026-12-09_R090-M5-M6-umsetzung, 2026-12-10_R090-M4b-umsetzung, 2026-11-23_messrechner-com-trockenlauf, 2026-12-10_R092-M10-probe-button,
+%   2026-12-11_a6-2-benachrichtigung-gui, 2026-12-11_b3c-dateiname, 2026-12-16_b1-ansicht6-vergleich,
+%   2026-12-16_b2-g1-gui-lokales-ks;
+%   Code software/src/ldv_automation/gui, tests/test_importrichtung.py, gui/hauptfenster.py, gui/tokens.py (nur gelesen);
+%   Querverweise auf 04_4_auswertung_darstellung.tex (Darstellung, Diagramme, Animation, lokales KS).
+%
+% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx,
+% booktabs, tabularx, graphicx. LaTeX-Voraussetzung: Die Einheit Pixel (\px) ist im Projekt in
+% projekt/SETTINGS/better_units.sty deklariert (Stand BUILD_BERICHT.md); ohne sie \DeclareSIUnit{\px}{px} ergänzen.
+% Überarbeitung OPUS-E (2026-12-18): Tempus, Formulierung, interne Kennungen (ADR, Pakete, Commits, Pfade) in
+%   Kommentare verschoben; Befunde: analyse_opus/OPUS-E_befunde.md. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen
+% und vor Abgabe zu entfernen.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Benutzeroberfläche}
+\label{sec:benutzeroberflaeche}
+
+Dieser Abschnitt beschreibt die grafische Oberfläche des Softwarepakets: die gewählte Technologie, ihre Einbindung in die Paketarchitektur, den Aufbau des Hauptfensters und die Reiter für Messen, Auswerten und Einstellungen.
+Die Darstellung der Messdaten selbst (Diagramme, Schwingform, Animation, Vergleich) ist Gegenstand von Abschnitt~\ref{sec:auswertung-darstellung}; hier stehen nur die Bedienung und die Entscheidungen der Oberfläche.
+Zum Schluss folgen das Vorgehen bei Entwurf und Abnahme und der Prüfstand.
+Der Abschnitt hält ausdrücklich fest, was an der Oberfläche bisher nur ohne Bildschirm oder gegen den Simulator geprüft ist.
+
+\subsection{Technologie und Einbindung in die Architektur}
+\label{sec:ui-technologie}
+
+Am 26.~Oktober 2026 entscheidet sich der Verfasser für PySide6 mit Qt Widgets als dünne Schicht über einem Kern ohne Oberfläche.
+% ADR-001.
+Betrachtet werden drei Alternativen (Tabelle~\ref{tab:ui-alternativen}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Alternativen der Oberflächentechnologie (Entscheidung vom 26.~Oktober 2026).}
+  \label{tab:ui-alternativen}
+  \begin{tabularx}{\textwidth}{lXX}
+    \toprule
+    Alternative & Vorteile & Nachteile \\
+    \midrule
+    PySide6 (Qt) & beste Eignung für die Warteschlange (Model/View), Brücke zwischen Threads per Signal erprobt, matplotlib einbettbar, offline installierbar & Lernkurve, etwa \SI{84}{\mega\byte}, Systembibliotheken für Tests im Container \\
+    NiceGUI & schnell gebaut, Tests ohne Bildschirm & Browser am Messrechner nötig, viele Web-Abhängigkeiten \\
+    Tkinter & Standardbibliothek, kein Installationsrisiko & veraltet, kein Drag-and-drop, schwach für die Auswertung \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Die Entscheidung folgt der Empfehlung der Entscheidungsvorlage; Größenangaben und Eigenschaften stammen aus dieser Vorlage und sind hier nicht erneut geprüft.
+Tests der Oberfläche laufen mit \texttt{pytest-qt} unter dem Marker \texttt{gui} ohne Bildschirm (Qt-Plattform \glqq offscreen\grqq).
+
+Ein Fehler der neuesten PySide6-Version erzwingt am 27.~Oktober 2026 eine Korrektur der Entscheidung.
+Unter Python~3.11 senkt \texttt{pyside6-essentials==6.12.0} bei jedem Qt-Aufruf ohne Rückgabewert den Referenzzähler von \texttt{None}; nach einigen tausend Aufrufen bricht der Interpreter mit \texttt{none\_dealloc} ab.
+Eine Messreihe mit je 100 Aufrufen von \texttt{setText} ergibt für Version 6.12.0 den Wert $-100$ und für die Versionen 6.11.3, 6.11.0, 6.10.2 und 6.9.3 den Wert~0; bei \num{100000} Aufrufen stürzt 6.12.0 ab.
+Der Verfasser entscheidet sich für \texttt{pyside6-essentials==6.11.3}.
+Ein Regressionstest (\texttt{test\_pyside\_\allowbreak verliert\_\allowbreak keine\_\allowbreak referenzen\_\allowbreak auf\_none}) bewacht den Fehler, und jede neue PySide6-Version muss ihn bestehen.
+Das Verhalten des Windows-Pakets am Messrechner ist zum Zeitpunkt der Entscheidung ungeprüft; ein Ergebnis der Prüfung ist in den gesichteten Unterlagen nicht belegt und bleibt offen \belegfehlt{Ergebnis der Prüfung des Windows-Wheels 6.11.3 am Messrechner (offener Punkt im Laborbuch vom 27.~Oktober 2026; Folgeeintrag nicht gesichtet)}.
+
+\paragraph{Schichten und Importregeln.}
+Die Oberfläche liegt im Paket \texttt{gui} und ist als oberste Schicht gebaut.
+Ein Test liest die Importe per Syntaxbaum und erzwingt die Richtungen.
+% Test: software/tests/test_importrichtung.py.
+Für den Messbetrieb gilt $\texttt{gui} \to \texttt{sitzung} \to \texttt{ablauf}$ und darunter Domäne, Geräteschnittstelle, Protokoll und Persistenz.
+Für die Auswertung darf \texttt{gui} zusätzlich die Pakete \texttt{auswertung}, \texttt{darstellung} und \texttt{hintergrund} importieren; \texttt{darstellung} greift nur auf \texttt{auswertung} zu, und \texttt{hintergrund} verwendet nur die Standardbibliothek, weil es im Arbeitsprozess läuft.
+Die Pakete \texttt{skript}, \texttt{zusammenbau} und \texttt{sperre} darf die Oberfläche nicht importieren; die umgekehrte Richtung ist für \texttt{skript} und \texttt{zusammenbau} ebenfalls ausgeschlossen.
+Der Zugriff auf das Gerät läuft damit nie an der Sitzung vorbei; die Oberfläche enthält weder COM- noch Whitelist-Logik.
+Ein Vorschlag, die Regel als \glqq GUI importiert nur \texttt{sitzung}\grqq{} in die Projektkonventionen aufzunehmen, liegt dem Verfasser zur Entscheidung vor und gilt daher nicht als festgelegt; die tatsächlich geprüfte Regel ist die oben genannte.
+
+\paragraph{Zustandsmodule ohne Qt.}
+Die Logik jeder Ansicht steht in Modulen, die Qt nicht laden, und die Widgets verdrahten sie nur.
+Beispiele sind \texttt{anzeige}, \texttt{tokens} und \texttt{fassade} im Messreiter, \texttt{achsen\_zustand} für die Achseneinstellung und \texttt{ks\_zustand} für das lokale Koordinatensystem.
+Für \texttt{ks\_zustand} prüft ein Test, dass weder Qt noch matplotlib geladen werden.
+% Akzeptanzkriterium UI-19 des Design-Briefs B2.
+Der Vorteil ist, dass sich Zustände, Texte und Sperrgründe ohne Bildschirm testen lassen; das gilt für den größten Teil der Oberfläche.
+
+\paragraph{Hintergrundrechnung.}
+Rechenintensive Aufträge der Oberfläche laufen nur über das Paket \texttt{hintergrund} in einem eigenen Prozess (\texttt{spawn}), nie in einem \texttt{QThread}.
+Das gilt unter anderem für den Vergleich in Ansicht~6 (Abschnitt~\ref{sec:ui-ansicht6}).
+Die Regeln zum Ausführer (Teilgrößen der Übergabe, Abfrage und Abbruch jedes Auftrags) stehen in den Projektkonventionen.
+
+\subsection{Aufbau des Hauptfensters}
+\label{sec:ui-hauptfenster}
+
+Das Hauptfenster trägt in dieser Reihenfolge drei Reiter: \glqq Messen\grqq, \glqq Auswerten\grqq{} und \glqq Einstellungen\grqq.
+% Reihenfolge: addTab-Aufrufe in gui/hauptfenster.py.
+Das Standardformat ist $1366\times768$ Pixel, die Mindestgröße \SI{1100}{\px}$\,\times\,$\SI{680}{\px}.
+% Konstanten FENSTER_MIN_BREITE_PX, FENSTER_MIN_HOEHE_PX in gui/tokens.py.
+Der Design-Brief des Reiters \glqq Einstellungen\grqq{} (im Folgenden \glqq Brief\grqq) verlangt, dass die Beschriftung bei einer Systemschrift bis \SI{125}{\percent} lesbar bleibt.
+% Design-Brief UI-K1.
+Eine Mobil- oder Touchansicht gibt es nicht.
+
+Der Reiter \glqq Messen\grqq{} bildet die Warteschlange ab (R-010 bis R-018): Messungen und Pausenpunkte werden in einem Editor angelegt, in der Reihenfolge der Warteschlange gelistet und über einen Startdialog als Durchgang gestartet.
+Die Nummern der Einträge sind vorläufig, bis die Sitzung die endgültige Dateinummer vergibt; die Oberfläche kennzeichnet vorläufige Nummern.
+Dieser Teil entsteht am 27.~Oktober 2026 nach einem eigenen Design-Brief; für ihn liegt eine Checkliste für einen Handtest vor.
+% Paket U4; Checkliste: in_progress/versuche/2026-11-02_prototyp/handtest_U4_gui.md.
+Ein Befehl, der zum Zustand der Sitzung nicht passt, ist gesperrt; die Sperre trägt eine Revision aus der Sitzung, sodass ein ausstehender Start an den Schnappschuss und die Betriebsart gebunden bleibt.
+% Korrektur K-U4.
+Der Editor fragt bei ungespeicherten Eingaben nach, bevor die Auswahl wechselt.
+
+Eine Statuszeile und ein Hinweisband gehören zu allen Reitern.
+Das Hinweisband zeigt genau einen Hinweis, den ranghöchsten; weitere Hinweise stehen im Tooltip oder hinter dem Knopf \glqq Details\grqq.
+Alle Hinweise tragen Symbol und Text, Farbe allein trägt keine Information; Symbole kommen ausschließlich aus \texttt{tokens.symbol()} mit ASCII-Rückfall.
+Farben, Schriftgrößen und Abmessungen stammen aus einer Datei mit Gestaltungsvorgaben (\texttt{tokens.py}); neue Elemente führen keine neuen Farben ein.
+
+\subsection{Reiter \glqq Einstellungen\grqq{} (R-090, R-091)}
+\label{sec:ui-einstellungen}
+
+\subsubsection{Entscheidung für einen Katalog}
+\label{sec:ui-katalog}
+
+Die Messeinstellungen sind nicht gleichartig: Es gibt Schalter, Stufenlisten, Kanaltabellen mit Kanalindex und Abhängigkeiten zwischen Feldern (Modus, Bandbreite, Linien, Von und Bis, Messbereich).
+Die Entscheidung vom 4.~Dezember 2026 (Anhang~\xrefoffen{Anhang: Entwurfsentscheidungen}) ersetzt vier fest verdrahtete Schlüssel durch einen datengetriebenen Einstellungskatalog, den Oberfläche und Skript gemeinsam nutzen.
+% ADR-034.
+Der bestehende Editor lässt sich dafür nicht erweitern, weil sein Modell Schalter, Kanaltabellen und Abhängigkeiten nicht abbildet.
+Die Oberfläche entsteht deshalb als neues Widget; \texttt{editor.py} bleibt unverändert und für die Warteschlange zuständig.
+Die vier Schlüssel des Editors (Bandbreite, Von, Bis, Mittelung) erscheinen im neuen Reiter nur lesend mit dem Zusatz \glqq im Reiter Messen einzustellen\grqq.
+Eine Zusammenführung beider ist nicht Teil dieser Umsetzung; bis dahin gibt es für diese vier Größen zwei Bedienwege, von denen nur einer schreibt.
+
+\subsubsection{Aufbau und Bedienung}
+\label{sec:ui-einstellungen-aufbau}
+
+Der Reiter folgt dem am 3.~Dezember 2026 freigegebenen Brief.
+Oben steht eine Kopfleiste mit der Quelle (\glqq .set laden\grqq{} oder \glqq komplett neu\grqq), den Knöpfen \glqq Aus PSV zurücklesen\grqq, \glqq Als .set speichern\grqq{} und \glqq Einstellungen übernehmen\grqq{} sowie einem Zustandstext.
+Darunter liegen links eine senkrechte Liste der neun Unterreiter (Allgemein, Kanäle, Filter, Frequenz, Fenster, Trigger, SE, Vibrometer, Generator), rechts die Formularfläche und unten die Anregungsleiste (Abschnitt~\ref{sec:ui-anregung}).
+Jedes Feld zeigt Soll, Ist und Status.
+Eine Eingabe ändert nur den Sollwert im Widget und markiert das Feld als \glqq geändert\grqq; erst \glqq Einstellungen übernehmen\grqq{} schreibt in fester Reihenfolge, liest den Gesamtstand zurück und füllt Ist und Status.
+Die Oberfläche schreibt nie selbst, sondern ruft die Fachlogik über die Fassade auf.
+Ein Teilfehler stoppt das Übernehmen nicht: Geschriebene Felder bleiben, fehlerhafte werden rot und tragen einen Klartext, und der Gesamtzustand nennt die Zahl der Fehler.
+
+Je Feld gilt genau ein Zustand, in dieser Rangfolge: Gesamtsperre, Fehler oder nicht verfügbar, abgelehnt, gesperrt mit Grund, nur Anzeige, geändert, Soll gleich Ist, eingerastet, vom Gerät geändert.
+Rastet das Gerät einen Wert auf eine Stufe ein, steht am Feld \glqq eingerastet auf \dots\grqq; ändert es einen Wert still, steht dort \glqq vom Gerät geändert\grqq.
+Felder, die per COM nicht schreibbar sind (unter anderem Fensterparameter, Gate und AUX IN, \glqq Signal begrenzen\grqq), sind Anzeigefelder mit Schloss und Begründung; sie bleiben mit der Tastatur fokussierbar, damit ein Screenreader den Grund liest.
+Auswahlfelder für Bandbreite und Linien bieten nur die vom Gerät gemeldeten Stufen an; bei leerer Liste ist das Feld gesperrt mit dem Text \glqq Gerät meldet keine Stufen\grqq.
+Der Messmodus ist \glqq FFT\grqq{} und nur angezeigt.
+
+Eine Gesamtsperre gilt bei offenem PSV-Einstellungsdialog, laufender Messung, laufender Anregung oder fehlender Verbindung.
+Dann sind alle Eingaben und die Knöpfe zum Übernehmen, Laden und Speichern gesperrt, das Hinweisband nennt Grund und Handlung, und das Zurücklesen bleibt bedienbar, soweit eine Verbindung besteht.
+Ohne gelesenen Stand steht in den Feldern \glqq Noch nicht gelesen\grqq; ein Lesefehler erzeugt einen Hinweis mit \glqq Wiederholen\grqq, aber keine stille Wiederholung.
+Der Quellenwechsel bei nicht übernommenen Änderungen öffnet einen Dialog mit \glqq Verwerfen\grqq{} und \glqq Abbrechen\grqq.
+Der Kanalreiter zeigt eine Zeile je Kanal (am Gerät neun) und hält die Kanalnamen beim waagerechten Scrollen sichtbar.
+
+Die Bedienung ist vollständig per Tastatur möglich, jedes bedienbare Element trägt einen sichtbaren Fokusrahmen von \SI{2}{\px}, und Strg+Enter löst das Übernehmen nur im nicht gesperrten Zustand aus; Strg+1 bis Strg+9 wählen den Unterreiter.
+Abbildung~\ref{fig:ui-einstellungen} ist als Platz für die Aufnahme des Reiters vorgesehen.
+
+\begin{figure}[htbp]
+  \centering
+  % PLATZHALTER: keine Datei vorhanden. Nach KONVENTIONEN.md entstehen Abbildungen nur per Skript aus
+  % gespeicherten Daten; ein Skript für diesen Reiter existiert nicht (noch zu erstellen).
+  \fbox{\parbox[c][5cm][c]{0.8\textwidth}{\centering Platzhalter: Reiter \glqq Einstellungen\grqq{} mit Kopfleiste, Unterreiterliste, Formular und Anregungsleiste}}
+  \caption{Reiter \glqq Einstellungen\grqq{} (Aufbau nach dem Design-Brief). \todo{Abbildung fehlt: Sie muss per Skript aus gespeicherten Daten entstehen; ein solches Skript existiert nicht und ist zu erstellen. Danach Auflösung und Softwarestand nennen}}
+  \label{fig:ui-einstellungen}
+\end{figure}
+
+\paragraph{Messung ohne .set-Datei (R-091).}
+Seit der Umsetzung vom 9.~Dezember 2026 ist eine Messung auch ohne .set-Datei möglich;
+% Paket M5 (Laborbuch 2026-12-09_R090-M5-M6-umsetzung). der Eintrag trägt eine Quelle (\texttt{set} oder \texttt{neu}), und das Protokollschema bleibt unverändert (Entscheidung des Verfassers).
+Die Wirkung im Ablauf beschreibt Abschnitt~\xrefoffen{4.2 Ansteuerung und Warteschlange}.
+
+\paragraph{Stand.}
+Die Seite ist gegen Attrappen und den Simulator geprüft.
+Eine Erweiterung vom 10.~Dezember 2026 setzt in der Sitzung das Zurücklesen der Geräteeinstellungen, das Laden und Speichern einer .set-Datei und den Dialogstatus um; die Oberfläche nutzt diese Funktionen ohne Änderung an \texttt{gui}.
+% Paket M4b, Commit b552b99 (Laborbuch 2026-12-10_R090-M4b-umsetzung).
+Das Review ergibt FREIGABE MIT AUFLAGEN mit sieben MINOR-Befunden.
+Der Dialogstatus ist der Stand des letzten Zugriffs und keine Live-Abfrage; das Speichern ist synchron mit begrenzter Wartefrist (bis \SI{60}{\second}), die Oberfläche kann dabei blockieren.
+Am Gerät offen sind fünf Prüfpunkte: \texttt{Settings.Save} per COM, Lesen bei offenem Einstellungsdialog, \texttt{Settings.Load} mit Lademaske bei fremder .set, der Messmodus nach dem Laden und die Dauer des Speicherns.
+% Prüfpunkte 3.1 bis 3.5 des Plans zu M4b.
+Bestätigt ist am Gerät nichts; die Darstellung bei einer Systemschrift von \SI{125}{\percent} und das Aussehen am Bildschirm sind nicht geprüft.
+
+\subsection{Anregungsleiste (R-092)}
+\label{sec:ui-anregung}
+
+Die Anregungsleiste steht am unteren Rand des Reiters \glqq Einstellungen\grqq{} und bleibt in jedem Unterreiter sichtbar.
+% Paket M10; Akzeptanzkriterien UI-18 bis UI-30 des Briefs UI-K1.
+Sie dient einer Probe-Anregung: Der Anwender wählt einen Messpunkt, startet die Anregung, liest die Aussteuerung der drei Vibrometerkanäle (Top, Left, Right) und stoppt.
+Die Fachentscheidung, ob ein Start zulässig ist, trifft ausschließlich die Funktion \texttt{probe\_moeglich()} der Fachlogik; die Oberfläche zeigt deren Ergebnis.
+Die Sicherheitsschicht dahinter beschreibt Abschnitt~\xrefoffen{4.2 Sicherheitsschicht der Probe-Anregung}.
+
+Die Leiste listet jede Bedingung für den Start mit Häkchen oder Kreuz und bei einem Kreuz den Grund im Klartext.
+Der Brief nennt sieben Bedingungen: Gerät verbunden und gestoppt, Einstellungen übernommen, Messpunkt gewählt, Amplitude gesetzt und gegen die Grenze geprüft, Laserregeln erfüllt, Softwarestand ohne nicht eingecheckte Änderungen und keine Betriebssperre durch Skript oder Messung.
+Solange die Amplitudengrenze und die Laserregeln nicht festgelegt sind, bleibt der Start gesperrt, und die Leiste nennt diesen Grund.
+% Amplitudengrenze: offene Frage O16.
+Auch ein unsauberer oder unbekannter Softwarestand sperrt den Start.
+
+Der Start verlangt eine bewusste Handlung.
+Die Wahl eines Messpunkts bewegt den Laser nicht; der Start-Knopf trägt die Beschriftung \glqq Anregung starten (Laser fährt, Laser an)\grqq, und über der Leiste steht ein Warnband.
+Ein Tastaturkürzel zum Starten existiert nicht, der Start ist nur per Klick oder Leertaste auf dem fokussierten Knopf möglich.
+Während \glqq Vorbereiten\grqq{} und \glqq Anregung läuft\grqq{} ist der Start gesperrt, Stopp ist aktiv und hervorgehoben, und Generatorreiter und Amplitude sind mit dem Text \glqq Anregung läuft; zum Ändern stoppen und neu starten\grqq{} gesperrt.
+Stopp ist in jedem Zustand bedienbar, auch nach einem Fehler; Esc in der Leiste löst ihn aus.
+Nach dem Stopp erscheint \glqq Generator aus (zurückgelesen)\grqq.
+Wird der Generator nicht als aus bestätigt, erscheint ein roter, nicht schließbarer Alarm \glqq Generator nicht bestätigt aus -- Shaker prüfen\grqq{} bis zur Quittierung.
+Beim Schließen des Fensters stoppt die Oberfläche die Anregung zuerst.
+Die Aussteuerung erscheint als Balken mit Prozentzahl und dem Text \glqq übersteuert\grqq{} ab einer Schwelle, die das Gerät oder die Fachlogik liefert; fehlen Lesewerte, steht \glqq keine Daten\grqq, und die Anregung läuft weiter.
+Die Anzeige aktualisiert höchstens zweimal je Sekunde und verschiebt weder Fokus noch Layout.
+
+Die Design-Abnahme findet, dass die Leiste bei laufender Anregung und \SI{1100}{\px} Fensterbreite abgeschnitten ist (MAJOR); eine Korrektur behebt das.
+% Korrektur K-M10.
+Die Amplitude für den Balken stammt aus \texttt{geraete\_stand.\allowbreak generator.\allowbreak amplitude\_v}, weil die Gesamtlesung keine Generatorfelder liefert; Einheit und Kanalreihenfolge am Gerät sind nicht bestätigt.
+Die Leiste ist nur gegen den Simulator getestet.
+Der Hardwaretest der Probe-Anregung steht aus, und der Start bleibt gesperrt, bis die Amplitudengrenze und die Laserregeln festgelegt sind.
+% Hardwaretest V7.
+
+\subsection{Weitere Bedienelemente des Reiters \glqq Messen\grqq}
+\label{sec:ui-messen-weitere}
+
+\paragraph{Dateiname je Messung (R-026).}
+Im Editor gibt es das Feld \glqq Name / Datei\grqq{} mit dem Platzhalter \glqq Dateiname (optional)\grqq.
+Ohne Eingabe gilt der Standardname \texttt{JJJJ-MM-TT\_Messergebnis}, bei einer Kollision mit Zähler (\texttt{\_2}, \texttt{\_3}), bei einer Wiederholung mit \texttt{\_v<k>}.
+Ein gewählter Name, der bereits existiert, wird in der Vorprüfung abgewiesen, bevor das Gerät angesprochen wird; eine Datei wird nie überschrieben.
+Die Namensregeln stehen in \texttt{domaene/dateiname.py}: erlaubt sind Buchstaben, Ziffern, Leerzeichen und \texttt{\_ - . + ( ) ,}, höchstens 100 Zeichen, keine reservierten Windows-Namen; eine Endung \texttt{.svd} wird entfernt.
+Zeichensatz und Längengrenze sind in der Umsetzung gewählt; der Verfasser hat sie nicht ausdrücklich bestätigt.
+Die Namensregel ohne Präfix \texttt{NN\_} ist eine Entscheidung des Verfassers.
+Das Verhalten auf NTFS und an der Grenze \texttt{MAX\_PATH} ist nicht geprüft, und die Sichtprüfung des Felds und des Startdialogs bei \SI{125}{\percent} Schrift steht aus.
+
+\paragraph{Benachrichtigung (R-025).}
+Eine Schaltfläche in der Statuszeile zeigt den Zustand der Benachrichtigung immer als Symbol und Wort an und öffnet einen nicht modalen Dialog nach einem eigenen Design-Brief.
+% Design-Brief A6-2, Akzeptanzkriterien UI-1 bis UI-19.
+Der Dialog bietet die Empfängerwahl aus dem lokalen Adressbuch (nur Namen, nie Adressen), eine Testnachricht an alle gewählten Empfänger, den Kanalstatus und die Liste der letzten Zustellungen (höchstens 20).
+\glqq Als Standard speichern\grqq{} schreibt nur die Namen; ohne diesen Knopf bleibt die Datei \texttt{benachrichtigung.json} byte-gleich.
+Die Datei wird nicht geschrieben, wenn sie sich seit dem Lesen geändert hat (SHA-256-Prüfung).
+Der Startdialog zeigt eine Zeile zur Benachrichtigung und blockiert den Start nie.
+Ein Zustellfehler erscheint im Hinweisband mit dem Stil \glqq warn\grqq{} und nie als Alarm; die Messung läuft weiter.
+Der Wortlaut ist festgelegt: Eine erfolgreiche Übergabe heißt \glqq an Outlook übergeben\grqq, nie \glqq zugestellt\grqq, weil der Empfang der E-Mail nicht geprüft wird.
+Das Programm startet auch ohne gültiges Adressbuch; der Chip zeigt dann \glqq nicht eingerichtet\grqq.
+Das ist eine bewusste Änderung: In der früheren Fassung bricht das Programm in diesem Fall mit dem Code~2 ab; der Skriptpfad wirft weiterhin einen Fehler.
+Der Verfasser hat diese Verhaltensänderung noch zu bestätigen.
+Beim Schließen des Fensters schließt die Oberfläche offene Nachrichten ab; die Wartezeit beträgt höchstens die Frist (Standard \SI{30}{\second}), die Taktung des Arbeitsprozesses kann etwa \SI{0,2}{\second} darüber liegen, am Gerät ist das nicht gemessen.
+Der Outlook-Versand am Messrechner (elf Prüfpunkte), die Darstellung des Briefumschlag- und des Sanduhrsymbols am Messrechner und die Sichtprüfung bei \SI{125}{\percent} Schrift sind offen; eine Bestätigung liegt in den gesichteten Unterlagen nicht vor \belegfehlt{Bestätigung der Prüfpunkte BN1 bis BN11 am Messrechner}.
+% Prüfpunkte BN1 bis BN11 (Laborbuch 2026-12-11_a6-2-benachrichtigung-gui).
+Die Architektur der Zustellung beschreibt Abschnitt~\xrefoffen{4.2 Benachrichtigung}.
+
+\subsection{Reiter \glqq Auswerten\grqq}
+\label{sec:ui-auswerten}
+
+Der Reiter \glqq Auswerten\grqq{} bietet sechs Ansichten: Spektrum, FRF mit Kohärenz, Spitzen und Bänder, Schwingform mit Animation, eigene Diagramme und Vergleich.
+Die Darstellung selbst erzeugt die gemeinsame Zeichenschicht; sie ist in Abschnitt~\ref{sec:ausw-zeichenschicht} beschrieben und wird hier nicht wiederholt.
+Abschnitt~\ref{sec:auswertung-darstellung} beschreibt auch die Achsenleiste (Abschnitt~\ref{sec:ausw-mehrere}), die Phasendarstellung (Abschnitt~\ref{sec:ausw-phase}) und die Bedienung der Animation (Abschnitt~\ref{sec:ausw-animation}).
+Der Reiter hält mehrere geladene Messungen; die Ansichten 1 bis 4 arbeiten auf der aktiven Messung, Ansicht~5 greift auf alle zu.
+Die Auswahlspalte links trägt die Punktliste, die Kanalpaarwahl und, je nach Ansicht, weitere Gruppen; sie ist \SI{260}{\px} breit.
+Hintergrundaufträge des Reiters starten erst, wenn er zum ersten Mal aktiviert wird.
+
+\subsubsection{Spitzentabelle in Ansicht~3}
+\label{sec:ui-ansicht3}
+
+Die Spitzentabelle hat sieben Spalten (Nr, $f$, $\zeta$, untere und obere Bandgrenze, Methode, Kennzeichen); die Beispieldatei enthält 111 Spitzen.
+Der Design-Brief der Auswerteansichten sieht sie in der \SI{260}{\px} breiten Auswahlspalte vor, wo sieben Spalten keinen Platz finden; zugleich müssen Plot und Tabelle gleichzeitig sichtbar sein, damit der Klick auf eine Zeile die Spitze im Plot markiert.
+Der Verfasser entscheidet sich am 5.~November 2026 (Anhang~\xrefoffen{Anhang: Entwurfsentscheidungen}) für einen Splitter unter dem Plot mit den Reitern \glqq Spitzen\grqq{} und \glqq Bänder\grqq, einer Standardhöhe von mindestens sechs Zeilen und einer gemerkten Position.
+Die Entscheidung stützt sich auf die Design-Abnahme.
+% ADR-026 mit Nachtrag 1 und 2; Design-Brief K-AUSW.
+Zwei Ergänzungen der Entscheidung am selben Tag ziehen Folgerungen aus dem Platzmangel bei $1366\times768$: Mit sechs Tabellenzeilen bleiben nur etwa \SI{140}{\px} Plot, mit fünf Zeilen eine Plotachse von \SI{98}{\px}, weil Legende, Teilstriche und Werkzeugleiste etwa \SI{170}{\px} beanspruchen.
+Die Angaben der gewählten Spitze stehen deshalb als Textblock in der Auswahlspalte, im Plot bleibt ein Ring, und die Legende (mit Mittelformel und Punktzahl) wandert ebenfalls in die Auswahlspalte.
+Standard sind vier Tabellenzeilen; gemessen ergibt das eine Achse von \SI{203}{\px} bei $1366\times768$ und von \SI{115}{\px} bei $1100\times680$.
+Die Abweichung von der ursprünglichen Forderung, den Marker im Plot zu beschriften, ist bewusst.
+Thesis-Abbildungen und Arbeitsbild behalten Legende, Streifen und Kasten in der Voreinstellung der Zeichenfunktion; die Optionen der Oberfläche gelten dort nicht.
+
+\subsubsection{Ansicht~6 \glqq Vergleich\grqq{} (R-075, R-076)}
+\label{sec:ui-ansicht6}
+
+Die Ansicht bindet Kennwerttabelle und MAC-Vergleich (Abschnitt~\ref{sec:ausw-vergleich}) an die Oberfläche an.
+Vor dem Design-Brief der Ansicht entscheidet der Verfasser: eine eigene Ansicht statt eines Dialogs, Berechnung im Hintergrund, kein Export, Passpunkte, Kanalpaar und Quelle aus den vorhandenen Einstellungen nur als Textzeile, und ein Ergebnis bleibt bei Wechsel der Auswahl als \glqq veraltet\grqq{} stehen.
+Der Auftrag selbst liegt in \texttt{auswertung/jobs.py} und nicht in der Sitzungsfassade (Korrektur der Architektur).
+% ADR-041.
+Er ist ohne Qt, startet über den Prozessausführer im \texttt{spawn}-Prozess, ist abbrechbar und prüft die SHA-256-Summen der Eingaben; bei Abweichung bricht er ab (fail-closed).
+
+Die Ansicht ersetzt die Zonen Auswahlspalte und Auswahlzone.
+Links steht eine Einstellspalte von \SI{340}{\px} mit der Messungswahl (zwei bis drei Messungen, die erste gewählte ist der Bezug), den Parametern und den Knöpfen \glqq Berechnen\grqq{} und \glqq Abbrechen\grqq; rechts folgen Hinweisband, Fortschrittszeile und die Reiter \glqq Kennwerte\grqq{} und \glqq MAC\grqq.
+Zwei Parameter sind einstellbar und als Vorgabe ohne Beleg gekennzeichnet: der Faktor der Frequenztoleranz $\Delta f_\mathrm{tol}$ (Standard 2) und die Warnung unter $N$ gemeinsamen Punkten (Standard 10).
+Die Ansicht kennt die Zustände leer, läuft, fertig, Fehler, abgebrochen und veraltet.
+Sie zeigt keine Diagramme, keine Ampeln und kein Urteil, weil die Fachgrundlage keine Schwelle festlegt.
+Eine feste Spalte \glqq Nr\grqq{} bleibt beim waagerechten Scrollen sichtbar.
+Die Ansicht hat das Tastaturkürzel Strg+6; \glqq Abbrechen\grqq{} liegt auf Alt+A, weil der Design-Brief der Ansicht Alt+B doppelt belegt.
+% Design-Brief B1.
+
+Befunde des Reviews (nur MINOR) und der Design-Abnahme sind behoben.
+Nach den beiden letzten Korrekturen folgt nur eine gezielte Nachprüfung, kein erneuter Gesamtlauf.
+Nicht geprüft sind der Pfad des Prozessausführers mit zwei verschiedenen echten Messdateien (im Review läuft er von Hand zweimal mit derselben Datei, in \SI{8,3}{\second} bei einer MAC-Matrix von $111\times111$), die Darstellung bei \SI{125}{\percent} Schrift, ein Mausklick auf die feste Spalte und die Animation beim Wechsel von Ansicht~4 zu Ansicht~6.
+
+\subsubsection{Lokales Koordinatensystem in den Ansichten (R-070)}
+\label{sec:ui-lokal-ks}
+
+Die fachliche Konstruktion steht in Abschnitt~\ref{sec:ausw-lokal-ks}; hier folgt die Anbindung (Entscheidung im Anhang~\xrefoffen{Anhang: Entwurfsentscheidungen}).
+% Paket G1, ADR-048.
+% HINWEIS FÜR DEN VERFASSER (stand bisher sichtbar im Fließtext): Die zugrunde liegenden Entscheidungen (Design-Brief B2
+% und Korrekturentscheidungen K-G1) hat er am 16.12.2026 getroffen; der Wortlaut der ADR-048 ist ein Entwurf des
+% Assistenzsystems, den er noch nicht gesichtet hat.
+Eine Gruppe \glqq Lokales KS\grqq{} in der Auswahlspalte der Ansichten 1, 2 und 4 enthält die Kästchen \glqq Lokales KS verwenden\grqq{} und \glqq Normale umkehren\grqq{} und eine Statuszeile mit dem Sicherheitsgrad.
+Der KS-Punkt ist der in der Punktliste gewählte Punkt; es gibt keine zweite Punktwahl.
+Alle Ansichten teilen eine gecachte Instanz der Annahmen der Stufe~2 je Reiter, sodass Hinweisband, Stempel und Darstellung denselben Status der Annahme M12 zeigen.
+Bei einem ungültigen KS (Punkt ohne Element, entartete Normale) gibt es keinen stillen Rückfall auf das Ursprungssystem, weil sonst falsche Komponenten als lokal erscheinen würden: Ansicht~6 nennt den Grund, nicht transformierbare Größen (\texttt{AP}, Kohärenz, $H_2$) zeigen \glqq--\grqq{} und sind deaktiviert statt versteckt.
+Bei der Wahl \glqq Mittel\grqq{} bleibt das KS intern an und wirkt wieder; die Anzeige lautet \glqq KS pausiert\grqq{} (Entscheidung des Verfassers).
+In Ansicht~4 bleiben die Orte im Ursprungssystem, die Ebene wird nicht gedreht, und ein Hinweis nennt das; die Kennwerttabelle in Ansicht~6 erhält eine Spalte \glqq Amplitude lokal\grqq{} nur bei einem KS-Ergebnis.
+Das Ergebnis des Vergleichs trägt das KS als Stempel.
+Die Annahme M12 (Richtung der Komponenten im Geometriesystem) bleibt als Hinweis \glqq M12 Annahme\grqq{} dauerhaft sichtbar.
+Die Oberfläche folgt ihrem Design-Brief bis auf wenige Abweichungen, die die Design-Abnahme als akzeptabel bewertet: Das Hinweisband sitzt in der Auswahlzone statt in Zone~C, Details erscheinen über einen Meldungsdialog, und es gibt keine Alt-Kürzel.
+
+\subsection{Vorgehen bei Entwurf, Umsetzung und Abnahme}
+\label{sec:ui-vorgehen}
+
+Jede größere Oberflächenänderung durchläuft denselben Ablauf.
+Ein Grunddesign und ein Design-Brief mit nummerierten Akzeptanzkriterien (UI-1, UI-2, \dots) entstehen vor der Umsetzung und werden vom Verfasser freigegeben.
+Danach folgt die Umsetzung gegen den Brief mit Tests ohne Bildschirm, dann eine Design-Abnahme gegen den Brief und ein Code-Review, jeweils unabhängig von der Umsetzung.
+Befunde der Schwere BLOCKER und MAJOR führen zu einer Korrektur und einem Re-Review; über MINOR- und NITPICK-Befunde entscheidet der Verfasser.
+Entwurfsentscheidungen mit echten Alternativen sind mit Begründung im Anhang~\xrefoffen{Anhang: Entwurfsentscheidungen} festgehalten.
+Erst diese unabhängige Prüfung deckt mehrere Fehler auf: Beim Reiter \glqq Einstellungen\grqq{} findet das Review einen BLOCKER (Rundung beim Durchtabben) und zwei MAJOR-Befunde (die Editor-Schlüssel sind schreibbar; ein Schreibfehler beim Zurücklesen wird verschluckt), die inzwischen behoben sind; bei der Anregungsleiste findet die Design-Abnahme die bei \SI{1100}{\px} abgeschnittene Leiste (Abschnitt~\ref{sec:ui-anregung}).
+Für Qt gilt seit einer Entscheidung des Verfassers vom 18.~November 2026 zusätzlich: Nach jedem Umbau eines Layouts zur Laufzeit ruft der Code \texttt{updateGeometry()} am umgebauten Widget auf, damit das Elternlayout keine veraltete Größe verwendet.
+
+Die Briefe fordern für alle Elemente: nur vorhandene Gestaltungsvorgaben, Status nie nur als Farbe, Tastaturbedienung mit sichtbarem Fokus, Namen und Beschreibungen für Screenreader (\texttt{accessibleName}, \texttt{accessibleDescription}), Kontrast von mindestens 4,5:1 für Text und 3:1 für Rahmen, deutsche Klartexte und eine Mindestgröße von \SI{1100}{\px}$\,\times\,$\SI{680}{\px}.
+Die Kontrastwerte beruhen auf Vorgaben der Briefe; die Messung der Farbpaare ist ungeprüft, ein Nachweis liegt in den gesichteten Unterlagen nicht vor \belegfehlt{Messung der Kontrastverhältnisse der Farbpaare in \texttt{tokens.py}}.
+
+\subsection{Prüfstand und Grenzen}
+\label{sec:ui-stand}
+
+Tabelle~\ref{tab:ui-stand} fasst zusammen, was geprüft ist.
+\glqq Offscreen\grqq{} bezeichnet automatisierte Tests im Container ohne Bildschirm und gegen den Simulator oder Attrappen; \glqq Gerät\grqq{} bezeichnet die Prüfung am Messrechner.
+
+  % Pakete je Zeile: U4; M6; M4b (Prüfpunkte 3.1 bis 3.5); M10 (Korrektur K-M10, Hardwaretest V7); B3c; A6-2 (BN1 bis BN11); B1; G1 (Korrektur K-G1).
+  \begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}}
+  \caption{Prüfstand der Oberfläche (Laborbücher bis 16.~Dezember 2026). \glqq Offscreen\grqq: automatisierte Tests, Review und Design-Abnahme ohne Bildschirm; \glqq Gerät\grqq: Messrechner.}
+  \label{tab:ui-stand} \\
+    \toprule
+    Bestandteil & Offscreen & Gerät \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Bestandteil & Offscreen & Gerät \\
+    \midrule
+    \endhead
+    Reiter \glqq Messen\grqq{} (Warteschlange, Editor, Startdialog) & umgesetzt; Review und Design-Abnahme & Handtest durch den Verfasser und Hardwaretest nicht erfolgt \\
+    Reiter \glqq Einstellungen\grqq{} & gegen Attrappen und Simulator; Review nach Korrektur FREIGABE; Design-Abnahme mit Auflagen & nichts bestätigt; Sichtprüfung offen \\
+    Zurücklesen, .set laden und speichern, Dialogstatus & Sitzung ohne Änderung an \texttt{gui}; Review FREIGABE MIT AUFLAGEN, sieben MINOR & nichts bestätigt; fünf Prüfpunkte offen \\
+    Anregungsleiste & gegen Simulator; Review nur MINOR; Abnahme nach Korrektur & nichts bestätigt; Hardwaretest offen \\
+    Dateiname & Simulator; Review und Abnahme mit Auflagen, behoben & nichts bestätigt; NTFS und \texttt{MAX\_PATH} offen \\
+    Benachrichtigung & Attrappe; Review und Abnahme mit Auflagen, behoben & Outlook-Versand (elf Prüfpunkte) offen \\
+    Ansicht~6 Vergleich & Hintergrundjob getestet; kein erneuter Gesamtlauf nach letzter Korrektur & nichts bestätigt; Sichtprüfung bei \SI{125}{\percent} offen \\
+    Lokales KS & Review nur MINOR, Abnahme mit Auflagen; Korrektur umgesetzt & M12-Hardwaretest offen; Sichtprüfung offen \\
+    \bottomrule
+  \end{longtable}
+
+Testzahlen verschiedener Stände werden hier nicht zusammengeführt.
+Nach dem Bericht zur letzten Korrektur vom 16.~Dezember 2026 bestehen 900 Tests der Oberfläche offscreen; die Zahl ist für diesen Abschnitt nicht erneut ermittelt.
+% Umsetzungsbericht zu K-G1 (Laborbuch 2026-12-16_b2-g1-gui-lokales-ks).
+Ein Test der Oberfläche prüft Logik, Zustände und Texte, aber nicht, wie die Oberfläche am Bildschirm aussieht.
+Ob Beschriftungen bei \SI{125}{\percent} Systemschrift abgeschnitten werden, ob die Anregungsleiste bei \SI{1100}{\px} Breite vollständig lesbar ist und wie die Symbole der Statuszeile am Messrechner erscheinen, ist deshalb nicht belegt.
+Die Design-Abnahme ist keine Prüfung am Gerät, und kein Prüfpunkt dieses Abschnitts gilt als bestanden, solange der Verfasser ihn nicht bestätigt hat.
+
+Die Oberfläche hat folgende Grenzen.
+Sie ist auf einen Desktop-Bildschirm in deutscher Sprache ausgelegt, ohne Mobil- oder Touchansicht.
+Der Prüfpunkt UI-38 zur Animation ist nur teilweise bearbeitet: Die lokale Sichtprüfung am Messrechner ist nicht bestanden (Wiedergabe ruckelt leicht, Punktnummern überlappen die Marker, Achsenticks überlappen die Beschriftung; Abschnitt~\ref{sec:ausw-animation}), der Teil über Remotedesktop ist offen (Abschnitt~\ref{sec:ausw-mehrere}); das Protokoll des Termins vom 23.~November 2026 führt UI-38 als Ganzes als nicht bestanden.
+Dateizugriffe der Oberfläche setzen lokale Pfade voraus; ob Netzpfade im GUI-Takt tragen, ist am Messrechner zu prüfen.
+Alle Aussagen über die Anbindung des Geräts gelten nur für den Simulator, solange keine Prüfung am Messrechner vorliegt.

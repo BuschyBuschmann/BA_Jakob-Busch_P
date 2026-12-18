@@ -1,0 +1,199 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Abschnitt 3.2 „Signalverarbeitung für Schwingungsmessungen“ (Paket TH-23-R1), Stand 2026-12-18
+%
+% Verwendete Unterlagen (Details und Belegstellen: 03_2_signalverarbeitung_belege.md):
+%   in_progress/fachgrundlagen/FG-02_auswertung-stufe1.md (Abschnitte 2.1 bis 2.4, 3.1 bis 3.5, 3.7, 3.8);
+%   in_progress/fachgrundlagen/FG-V1_pruefdateien-fenster-mittelung.md (Fenster Rechteck/Hanning);
+%   in_progress/analysen/2026-10-23_I2_messtechnik-fachgrundlagen.md (Abschnitte 3.1 bis 3.4);
+%   in_progress/literatur/2026-12-18_kapitel23_quellen.md (Abschnitt 3.2);
+%   literatur.bib: polytec2015theory (volltext teilweise, Abschn. 3.2, 3.4, 5.1, 5.4, 6.4, Tab. 5.1, Tab. 6.1);
+%   Laborbuch 2026-11-02_k-achse-frequenzachse; KONVENTIONEN.md (Polytec-Konventionen, Vorzeichen).
+%   Fachbücher zur Signalanalyse (Bendat/Piersol u. a.) sind nicht gelesen und nur in \belegfehlt genannt.
+%
+% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx, amsmath
+% und booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen und vor Abgabe zu
+% entfernen.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Signalverarbeitung für Schwingungsmessungen}
+\label{sec:signalverarbeitung}
+
+Dieser Abschnitt definiert die Größen der Messdatei in den Konventionen der Arbeit: Spektrum, Frequenzachse, Fenster, Mittelung, Frequenzgang und Kohärenz.
+Die Signalverarbeitung der Erfassung läuft in der PSV-Software (Polytec Scanning Vibrometer); das Softwarepaket liest die gespeicherten Spektren und rechnet mit ihnen weiter (Abschnitt~\ref{sec:datenuebernahme}).
+Die Festlegungen stammen aus der Fachgrundlage dieser Arbeit; Herstellerangaben sind als solche zitiert.
+
+\subsection{Spektrum und Skalierung}
+\label{sec:sv-spektrum}
+
+Die Zeitabhängigkeit ist $e^{+\mathrm{i}\omega t}$.
+Ein reales Signal mit der komplexen Amplitude $\hat{x}$ ist dann $x(t) = \mathrm{Re}\{\hat{x}\,e^{\mathrm{i}\omega t}\} = \lvert\hat{x}\rvert\cos(\omega t + \arg\hat{x})$.
+Ein positiver Phasenwinkel bedeutet, dass das betrachtete Signal dem Bezugssignal vorauseilt; die Phasenangaben dieser Arbeit nennen immer beide Signale.
+
+Die Spektren der Messdatei sind einseitig und auf den Spitzenwert (0-to-peak) skaliert.
+Für ein Zeitsignal $x_n$ mit $n = 0,\dots,N-1$ und dem Fenster $w_n$ gilt auf der Linie $k \ge 1$
+\begin{equation}
+  \hat{X}_k = \frac{2}{\sum_n w_n}\sum_{n=0}^{N-1} w_n\,x_n\,e^{-\mathrm{i}2\pi kn/N} .
+  \label{eq:sv-spektrum}
+\end{equation}
+Ein Sinus der Amplitude $A$ und der Phase $\varphi$, dessen Frequenz auf der Linie $k_0$ liegt, ergibt $\hat{X}_{k_0} = A\,e^{\mathrm{i}\varphi}$ bei Rechteck- und Hann-Fenster.
+Der Hersteller skaliert so, dass eine harmonische Schwingung der Amplitude eins im Fenster eine Linie der Amplitude eins erzeugt \cite[Abschn.~3.2, S.~3-3]{polytec2015theory}.
+Der Effektivwert einer Linie ist $\lvert\hat{X}_k\rvert/\sqrt{2}$; er wird nur zur Anzeige berechnet.
+
+Das Softwarepaket berechnet keine Spektren aus Zeitdaten der Erfassung.
+Gl.~\eqref{eq:sv-spektrum} legt fest, was die gespeicherten Größen bedeuten; nach ihr entstehen auch die Testdaten.
+Aus den Spektren $\hat{A}$ der Antwort $a$ und $\hat{B}$ der Referenz $b$ entstehen über die $n_d$ Blöcke einer Messung mit dem Mittelwert $\langle\cdot\rangle$ das Autospektrum und das Kreuzspektrum
+\begin{equation}
+  \mathrm{AP}_a = \big\langle \lvert\hat{A}\rvert^{2}\big\rangle, \qquad
+  \mathrm{CP}_{ab} = \big\langle \hat{A}\,\hat{B}^{*}\big\rangle .
+  \label{eq:sv-leistungen}
+\end{equation}
+Die Einheit von $\mathrm{AP}_a$ ist das Quadrat der Einheit von $a$; die von $\mathrm{CP}_{ab}$ ist das Produkt der Einheiten von $a$ und $b$.
+Als kohärentes Spektrum $\mathrm{CPH}_{ab}$ speichert die Datei die Antwort mit der Phase relativ zur Referenz; sein Betrag stimmt mit $\lvert\mathrm{CP}_{ab}\rvert/\sqrt{\mathrm{AP}_b}$ auf \SI{0,6}{\percent} überein (Abschnitt~\ref{sec:ausw-konventionen}).
+Der Hersteller definiert das Kreuzspektrum von Referenz $R$ und Vibrometer $V$ als $\mathrm{CP}_{RV} = R^{*}V$; das entspricht Gl.~\eqref{eq:sv-leistungen} mit der Antwort $V$ und der Referenz $R$.
+\belegfehlt{Gleichungen 3.6 bis 3.13 des Theory Manuals liegen als Bildformeln vor und sind nicht gelesen; die Übereinstimmung der Definitionen mit dem Hersteller beruht auf dem Analysebericht I2 (Abschnitt 3.4)}
+
+\subsection{Frequenzachse und Auflösung}
+\label{sec:sv-achse}
+
+Bei der PSV-Software gilt für die schnelle Fourier-Transformation (FFT) $f_s = 2{,}5\cdot BW$ mit der Bandbreite $BW$ und der Abtastfrequenz $f_s$; die Blocklänge ist $N = 2{,}5\cdot n_\mathrm{FFT}$ Abtastwerte bei $n_\mathrm{FFT}$ Linien.
+Die Frequenzauflösung ist
+\begin{equation}
+  \Delta f = \frac{BW}{n_\mathrm{FFT}} = \frac{f_s}{N} = \frac{1}{T}, \qquad f_k = k\,\Delta f
+  \label{eq:sv-achse}
+\end{equation}
+mit der Blockdauer $T = N/f_s$ in \si{\second} und der Linie $k = 1,\dots,n_\mathrm{FFT}$.
+Die Gleichstromlinie ist nicht gespeichert; die erste Linie liegt bei $\Delta f$.
+Die Linienlage ist an einer Beispieldatei am Messrechner bestätigt; Tabelle~\ref{tab:sv-datei} nennt die Parameter dieser Datei.
+% OPUS-B: Beleg „(Laborbuch 2026-11-02)“ aus dem Fließtext in den Kommentar verschoben
+% (laborbuch/2026-11-02_k-achse-frequenzachse.md).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Parameter der Beispieldatei \texttt{20261012\_ref\_Mitte.svd}.}
+  \label{tab:sv-datei}
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    Größe & Symbol & Wert \\
+    \midrule
+    Bandbreite & $BW$ & \SI{1000}{\hertz} \\
+    Abtastfrequenz & $f_s$ & \SI{2500}{\hertz} \\
+    Blocklänge & $N$ & \num{4000} \\
+    Blockdauer & $T$ & \SI{1,6}{\second} \\
+    Linienzahl & $n_\mathrm{FFT}$ & \num{1600} \\
+    Frequenzauflösung & $\Delta f$ & \SI{0,625}{\hertz} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Das Softwarepaket leitet die Achse nicht aus Annahmen ab, sondern übernimmt sie aus den Achsdaten der Datei und prüft sie gegen diese.
+Ein früherer Lesefehler, der das Feld der Abtastfrequenz als Bandbreite deutete, verfälschte alle Frequenzen der Datei um den Faktor $2{,}5$; Abschnitt~\ref{sec:fehler-achse} berichtet ihn.
+Die Auflösung begrenzt, welche Resonanzbreiten sich noch bestimmen lassen; Abschnitt~\ref{sec:ods-daempfung-3db} gibt den Zusammenhang an.
+
+\subsection{Fensterung und Rauschbandbreite}
+\label{sec:sv-fenster}
+
+Liegt eine Schwingungsfrequenz nicht auf einer Linie, verteilt sich ihre Energie auf Nachbarlinien (Leckeffekt); ein Fenster mindert ihn \cite[Abschn.~5.1, S.~5-1]{polytec2015theory}.
+Das Fenster verbreitert zugleich die Linie.
+Der Rauschbandbreitenfaktor
+\begin{equation}
+  W_\mathrm{RBW} = \frac{N\sum_n w_n^{2}}{\big(\sum_n w_n\big)^{2}}
+  \label{eq:sv-wrbw}
+\end{equation}
+beschreibt diese Verbreiterung; die Auflösungsbandbreite ist $W_\mathrm{RBW}\,\Delta f$.
+Tabelle~\ref{tab:sv-fenster} zeigt die Werte der beiden Fenster, die die Arbeit verwendet.
+Das periodische Hann-Fenster ist $w_n = 0{,}5 - 0{,}5\cos(2\pi n/N)$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Kenngrößen der Fenster nach Angaben des Herstellers \cite[Tab.~5.1, S.~5-7]{polytec2015theory}.}
+  \label{tab:sv-fenster}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Fenster & $W_\mathrm{RBW}$ & größter Amplitudenfehler \\
+    \midrule
+    Rechteck & \num{1,0}  & \SI{-36}{\percent} \\
+    Hann (Hersteller: „Hanning“) & \num{1,5}  & \SI{-15}{\percent} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Aus Gl.~\eqref{eq:sv-wrbw} folgt $W_\mathrm{RBW} = 1$ für das Rechteckfenster und $W_\mathrm{RBW} = 1{,}5$ für das Hann-Fenster; die Werte stimmen mit der Tabelle überein.
+Der Amplitudenfehler gilt für Frequenzen zwischen zwei Linien.
+Der Effektivwert eines Bandes ist $\sqrt{\sum_k \mathrm{AP}_k/(2W_\mathrm{RBW})}$ mit der Summe über die Linien $k$ des Bandes; für Signalanteile auf den Linien ist das nach Parseval exakt (Abschnitt~\ref{sec:ausw-konventionen}).
+Beim Lesen der Messdatei erkennt das Softwarepaket das verwendete Fenster nicht sicher; Abschnitt~\ref{sec:daten-fenster-mittelung} behandelt die Zuordnung.
+\belegfehlt{Allgemeine Fenstertheorie (Harris 1978) und Definition des Amplitudenfehlers in Tab.~5.1: nicht gelesen; die Werte sind Herstellerangaben}
+
+\subsection{Mittelung}
+\label{sec:sv-mittelung}
+
+Die Erfassung mittelt über $n_d$ Blöcke.
+Der Hersteller mittelt Kreuzleistungen immer komplex; Frequenzgänge und Kohärenz hängen deshalb nicht von der gewählten Art der Mittelung ab \cite[Abschn.~6.4, S.~6-5]{polytec2015theory}.
+Eine Phase ist nur mit einer Referenz oder einem Trigger definiert \cite[Tab.~6.1]{polytec2015theory}.
+Ohne Mittelung ist die Kohärenz stets eins und trägt keine Aussage \cite[S.~3-5]{polytec2015theory}; die Auswertung gibt sie dann als nicht bestimmt aus.
+Die Mittelung über die Messpunkte, etwa das Betragsmittel gegenüber dem quadratischen Mittel, unterscheidet sich von der Mittelung über die Blöcke und steht in Abschnitt~\ref{sec:ausw-spektren}.
+
+\subsection{Frequenzgang und Kohärenz}
+\label{sec:sv-frf}
+
+Aus den Größen in Gl.~\eqref{eq:sv-leistungen} entstehen die Schätzer des Frequenzgangs und die Kohärenz:
+\begin{equation}
+  H_1 = \frac{\mathrm{CP}_{ab}}{\mathrm{AP}_b}, \qquad
+  H_2 = \frac{\mathrm{AP}_a}{\mathrm{CP}_{ab}^{*}}, \qquad
+  \gamma^{2}_{ab} = \frac{\lvert\mathrm{CP}_{ab}\rvert^{2}}{\mathrm{AP}_a\,\mathrm{AP}_b} = \frac{H_1}{H_2} \in [0,1] .
+  \label{eq:sv-frf}
+\end{equation}
+Beide Schätzer haben dieselbe Phase $\arg\mathrm{CP}_{ab}$; es gilt $\lvert H_1\rvert \le \lvert H_2\rvert$.
+Ihre Einheit ist $[a]/[b]$.
+Bei der Antwort Vib in \si{\metre\per\second} und der Kraft Ref1 in \si{\newton} ist $H_1$ eine Mobilität in $(\si{\metre\per\second})/\si{\newton}$; die Beschleunigung Ref2 gegenüber Ref1 ergibt die Akzeleranz in $(\si{\metre\per\second\squared})/\si{\newton}$.
+Der Hersteller beschreibt $H_1$ als abhängig hauptsächlich vom Rauschen im Eingang (der Referenz) und $H_2$ hauptsächlich vom Rauschen im Ausgang (dem Vibrometer): Bei Eingangsrauschen fällt $H_1$ kleiner, bei Ausgangsrauschen $H_2$ größer aus als der wahre Frequenzgang \cite[S.~3-5]{polytec2015theory}.
+Bei Scanmessungen überwiegt meist das Vibrometerrauschen; deshalb ist $H_1$ für die Betriebsschwingform günstiger \cite[S.~3-6]{polytec2015theory}.
+
+Nachvollziehen lässt sich das an einem Rauschmodell.
+Sei $S_x$ die Leistung des Nutzsignals, $N_R$ das unkorrelierte Rauschen am Eingang, $N_V$ das am Ausgang und $H$ der wahre Frequenzgang.
+Dann gilt (eigene Herleitung)
+% OPUS-B: Angabe „Fachgrundlage FG-02“ aus dem Fließtext in den Kommentar verschoben (FG-02, Abschnitt 3.3).
+\begin{equation}
+  H_1 = H\,\frac{S_x}{S_x+N_R}, \qquad
+  H_2 = H\,\frac{\lvert H\rvert^{2}S_x + N_V}{\lvert H\rvert^{2}S_x}, \qquad
+  \gamma^{2} = \frac{S_x}{S_x+N_R}\cdot\frac{\lvert H\rvert^{2}S_x}{\lvert H\rvert^{2}S_x + N_V} .
+  \label{eq:sv-rauschmodell}
+\end{equation}
+$H_1$ bleibt unbeeinflusst von $N_V$ und $H_2$ von $N_R$.
+Die Kohärenz ist das Maß für den Anteil der Ausgangsleistung, der vom Eingang stammt: Eins bedeutet, alles stammt vom Eingang, null, nichts \cite[Abschn.~3.4, S.~3-4]{polytec2015theory}.
+Nach dem Hersteller entspricht eine Kohärenz von \num{0,99} einem relativen Rauschen von etwa \num{0,01} \cite[S.~3-6]{polytec2015theory}.
+\belegfehlt{Standardherleitung von H1, H2 und Kohärenz sowie Rauschmodell aus der Fachliteratur (Bendat und Piersol; Brandt): Volltexte fehlen; die Formeln stützen sich auf Fachgrundlage FG-02 und das Theory Manual ohne Bildformeln}
+
+Aus der Schnelle $\hat{v}$ entstehen Weg und Beschleunigung je Linie mit $\omega_k = 2\pi f_k$ in \si{\radian\per\second} durch
+\begin{equation}
+  \hat{d} = \frac{\hat{v}}{\mathrm{i}\omega_k}, \qquad \hat{a} = \mathrm{i}\omega_k\,\hat{v} .
+  \label{eq:sv-umrechnung}
+\end{equation}
+Der Weg eilt der Schnelle um $\pi/2$ nach, die Beschleunigung eilt um $\pi/2$ vor.
+Entsprechend ergibt die Mobilität geteilt durch $\mathrm{i}\omega_k$ die Rezeptanz in \si{\metre\per\newton} und multipliziert mit $\mathrm{i}\omega_k$ die Akzeleranz.
+
+\subsection{Zufallsfehler der Schätzer}
+\label{sec:sv-zufall}
+
+Aus endlich vielen Blöcken folgen Schätzfehler.
+Für den normierten Zufallsfehler (Standardabweichung durch Erwartungswert) gilt in erster Näherung bei $n_d$ unabhängigen Blöcken
+\begin{equation}
+  \varepsilon\big[\lvert\hat{H}_1\rvert\big] \approx \frac{\sqrt{1-\gamma^{2}}}{\lvert\gamma\rvert\sqrt{2n_d}}, \qquad
+  \sigma\big[\arg\hat{H}_1\big] \approx \varepsilon\big[\lvert\hat{H}_1\rvert\big]\ \text{in rad}, \qquad
+  \varepsilon\big[\hat{\gamma}^{2}\big] \approx \frac{\sqrt{2}\,(1-\gamma^{2})}{\lvert\gamma\rvert\sqrt{n_d}} .
+  \label{eq:sv-zufall}
+\end{equation}
+Die Formeln sind aus der Fachgrundlage dieser Arbeit übernommen, die sich auf Bendat und Piersol stützt.
+% OPUS-B: Kennung „FG-02“ aus dem Fließtext in den Kommentar verschoben (FG-02, Abschnitte 3.4 und 3.5).
+\belegfehlt{Zufallsfehlerformeln nach Bendat und Piersol: Volltext nicht gelesen, Formeln nur über FG-02 belegt}
+Eine Monte-Carlo-Rechnung mit gaußschen Blöcken und Rauschen am Ausgang (\num{40000} Wiederholungen) prüft sie.
+Die Angaben dazu sind eine Nachrechnung der Fachgrundlage; ein Skript liegt nicht im Repository.
+Bei $n_d = 25$ stimmen die Formeln auf $\pm\SI{6}{\percent}$ mit der Monte-Carlo-Rechnung überein.
+Bei $n_d = 7$ unterschätzen sie den Fehler von $\lvert H_1\rvert$ um bis zu \SI{8}{\percent} und den von $\hat{\gamma}^{2}$ bei $\gamma^{2} = \num{0,99}$ um bis zu \SI{18}{\percent}.
+Die Formeln eignen sich damit als Hinweis auf die Messunsicherheit, nicht aber als Grundlage statistischer Tests.
+Der Schätzer $\hat{\gamma}^{2}$ ist verzerrt: Bei wahrer Kohärenz null ist sein Erwartungswert $1/n_d$, und sein \SI{95}{\percent}-Quantil ist $1 - 0{,}05^{1/(n_d-1)}$, bei $n_d = 7$ also \num{0,393}.
+Eine Kohärenzschwelle von $\gamma^{2}_\mathrm{min} = \num{0,9}$ liegt weit darüber und führt bei $n_d = 7$ zu einem Zufallsfehler von $\lvert H_1\rvert$ von etwa \SI{9}{\percent} (Formel \num{0,089}, Monte-Carlo \num{0,096}).
+Die Formeln setzen stationäre Zufallssignale und unabhängige Blöcke voraus.
+Systematische Fehler wie Leckage durch nicht abgeklungene Burst-Antworten, Auflösungsbias oder Nichtlinearität erfassen sie nicht.
+Die Rechenvorschriften und ihre Referenzfälle stehen in den Abschnitten~\ref{sec:ausw-spektren} und~\ref{sec:verif-referenz}.

@@ -1,0 +1,90 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Kapitel 1 „Einleitung“, Abschnitte 1.1 bis 1.3 (Paket TH-16-R1), Stand 2026-12-18
+%
+% Verwendete Unterlagen (Details und Belegstellen: 01_einleitung_belege.md):
+%   planung/expose.md (Motivation, Ziel, Abgrenzung, Lösungsweg), Input/Softwarepaket für Luft- und Raumfahrt_Daniel.pdf (Ausschreibung),
+%   planung/erwartungsmanagement.md, planung/gliederung.md, anforderungen/nachverfolgung.md,
+%   Kapitel-Rohfassungen 02 bis 05 (nur für Aufbau-Überblick und Verweise), KONVENTIONEN.md.
+% Interne Unterlagen sind hier nicht als Quelle zitiert; der Text enthält bewusst keine Literaturhinweise
+% (Stand der Technik und Belege stehen in Kapitel 2).
+%
+% Vorlagenneutral: Kapitelüberschrift steht in der Hauptdatei; Abschnitte als \section.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Motivation}
+\label{sec:motivation}
+
+Strukturdynamische Versuche an Luft- und Raumfahrtstrukturen messen, wie sich eine Struktur unter Anregung bewegt.
+Am Institut für Strukturmechanik und Leichtbau (SLA) der RWTH Aachen geschieht das mit einem 3D-Laser-Doppler-Vibrometer (LDV) und der zugehörigen Messsoftware PSV von Polytec.
+Das Vibrometer erfasst berührungslos die Schwingungsgeschwindigkeit an vielen Punkten der Oberfläche; PSV steuert die Messung und stellt die Ergebnisse dar (Abschnitt~\ref{sec:sdt-ldv}).
+
+Der heutige Ablauf einer Messung ist nach den Angaben des Verfassers manuell.
+Der Messpunkt wird eingegeben, Kameras und Laser werden auf ihn ausgerichtet, die Struktur wird angeregt, und die Messung wird gestartet.
+\belegfehlt{Heutiger Ablauf einer Messung am Institut: Angaben des Verfassers vom 29.10.2026 (Exposé), am Messrechner am 2.\,11.\,2026 teilweise präzisiert; Quelle für die Darstellung abstimmen}
+Dieser Ablauf hat vier Einschränkungen:
+\begin{itemize}
+  \item Die Bedienung ist an die Software am Messrechner gebunden.
+  \item Jede Messung wird einzeln eingegeben und gestartet; Messungen laufen nicht automatisch nacheinander, und es muss jemand am Messrechner anwesend sein.
+  \item Reproduzierbarkeit und Dokumentation der verwendeten Einstellungen und Dateien hängen davon ab, wie sorgfältig der Ablauf von Hand festgehalten wird.
+  \item Die Auswertung folgt den vorgegebenen Funktionen von PSV, die nicht für jede Fragestellung passen; eine Weiterverarbeitung der Daten in Python ist erwünscht.
+\end{itemize}
+
+Unbeaufsichtigte Messreihen sind für Strukturtests am Institut und für die Weiterverwendung in Forschungsprojekten von Bedeutung.
+Künftig betrifft dies auch Messungen für die Luft- und Raumfahrtindustrie.
+\belegfehlt{Bedeutung unbeaufsichtigter Messreihen für Institut, Forschungsprojekte und Industrie: Aussage des Verfassers im Exposé, keine zitierbare Quelle}
+Abschnitt~\ref{sec:sdt-handlungsbedarf} ordnet diese Einschränkungen in den Stand der Technik ein.
+
+\section{Zielsetzung und Abgrenzung}
+\label{sec:zielsetzung}
+
+Die Ausschreibung nennt als Ziel die Vereinfachung und Beschleunigung reproduzierbarer Strukturtests.
+Die Arbeit verfolgt dieses Ziel mit einem Softwarepaket in Python.
+Es soll die vorhandene Schnittstelle zum Vibrometer nutzen, den Versuchsablauf automatisieren sowie die aufgenommenen Daten auswerten und visualisieren.
+Daraus folgt die Leitfrage:
+Wie lässt sich der Messablauf mit dem PSV-System über die COM-Schnittstelle so automatisieren, dass Strukturtests reproduzierbar, nachvollziehbar dokumentiert und schneller durchführbar sind?
+\belegfehlt{Leitfrage: Formulierung ist ein Vorschlag aus dem Erwartungsmanagement und mit den Betreuern nicht abgestimmt}
+
+\autoref{tab:ziele} fasst die Teilziele zusammen und nennt den Abschnitt, in dem die Arbeit sie behandelt.
+
+\begin{table}[t]
+  \centering
+  \caption{Teilziele der Arbeit und Abschnitte, die sie behandeln (Zuordnung nach dem Aufbau der Arbeit, Abschnitt~\ref{sec:aufbau-arbeit})}
+  \label{tab:ziele}
+  \begin{tabular}{p{0.52\textwidth}p{0.36\textwidth}}
+    \toprule
+    Teilziel & Behandelt in \\
+    \midrule
+    Messungen über die COM-Schnittstelle ansteuern und in einer Warteschlange automatisch nacheinander ausführen & Abschnitte~\ref{sec:com-analyse} und~\ref{sec:ansteuerung-warteschlange} \\
+    Messungen mit Einstellungen und Softwarestand dokumentieren, damit sie reproduzierbar sind & Abschnitte~\ref{sec:ansteuerung-warteschlange} und~\ref{sec:bewertung-reproduzierbarkeit} \\
+    Messdaten in Python übernehmen, auswerten und darstellen & Abschnitte~\ref{sec:datenuebernahme} und~\ref{sec:auswertung-darstellung} \\
+    Warteschlange und Auswertung über eine einfache Oberfläche bedienen & Abschnitt~\ref{sec:benutzeroberflaeche} \\
+    Eignung an einem realen Strukturtest nachweisen und mit der Auswertung von PSV vergleichen & Abschnitte~\ref{sec:versuchsaufbau} und~\ref{sec:verifikation-software} bis~\ref{sec:bewertung}; der Nachweis am realen Strukturtest ist nicht erreicht (Abschnitt~\ref{sec:zusammenfassung}) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Arbeit grenzt sich in folgenden Punkten ab:
+\begin{itemize}
+  \item Die Arbeit ersetzt PSV nicht. Sie greift über COM auf PSV zu; Einrichtung, Geometrie und Ausrichtung bleiben in PSV.
+  \item Eine vollständige Modalanalyse ist nicht Teil der Arbeit. Weitergehende Auswertungen sind gestuft und folgen dem Lastenheft (Abschnitt~\ref{sec:anforderungen}).
+  \item Die Ansteuerung weiterer Hardware wie eines externen Signalgenerators oder einer Positioniereinheit ist nicht Teil der Arbeit.
+  \item Ein KI-Assistent, der aus einer Beschreibung in Alltagssprache eine Warteschlange erstellt, ist nicht Teil der Arbeit; die zugehörige Anforderung ist gestrichen (Abschnitt~\ref{sec:anf-aenderungen}).
+\end{itemize}
+
+Die Arbeit berichtet den erreichten Stand einschließlich seiner Grenzen.
+Insbesondere liegt bis zum Stand dieser Fassung keine echte Messung mit Anregung am Vibrometer vor; Aussagen zum Gerät beruhen auf Lesemodus und Trockenläufen (Abschnitt~\ref{sec:erprobung-geraetestand}).
+
+\section{Aufbau der Arbeit}
+\label{sec:aufbau-arbeit}
+
+Der Aufbau folgt der Vorlage des Instituts.
+Der Stand der Technik (Abschnitte~\ref{sec:sdt-strukturtests} bis~\ref{sec:sdt-handlungsbedarf}) ordnet Strukturtests in der Luft- und Raumfahrt, die Laser-Doppler-Vibrometrie und die Automatisierung von Messabläufen ein und leitet den Handlungsbedarf ab.
+Die Methodik stellt zunächst die Grundlagen bereit, die Auswertung und Fehlerbetrachtung benötigen: das Messprinzip des 3D-Vibrometers (Abschnitt~\ref{sec:messprinzip}), die Signalverarbeitung (Abschnitt~\ref{sec:signalverarbeitung}) sowie Betriebsschwingformen und Dämpfungsschätzung (Abschnitt~\ref{sec:ods-daempfung}).
+Danach legt sie die Anforderungen (Abschnitt~\ref{sec:anforderungen}) und das Softwarekonzept (Abschnitt~\ref{sec:softwarekonzept}) fest.
+
+Die Umsetzung (Abschnitte~\ref{sec:com-analyse} bis~\ref{sec:versuchsaufbau}) beschreibt die Analyse der COM-Schnittstelle, die Ansteuerung mit Warteschlange, die Datenübernahme aus den Messdateien, die Auswertung und Darstellung, die Benutzeroberfläche sowie den Versuchsaufbau.
+Die Analyse und Auswertung der Ergebnisse (Abschnitte~\ref{sec:verifikation-software} bis~\ref{sec:bewertung}) verifiziert die Software ohne Gerät, vergleicht den Datenweg mit PSV, berichtet die Erprobung am Messrechner, dokumentiert Fehler und Grenzen und bewertet das Paket.
+Die Schlussfolgerung (Abschnitte~\ref{sec:zusammenfassung} und~\ref{sec:ausblick}) fasst das Ergebnis zusammen und nennt offene Punkte.
+Der Anhang enthält die Bedienungsanleitung (Anhang~\ref{app:bedienung}), das Lastenheft (Anhang~\ref{app:lastenheft}) und die Versuchsprotokolle (Anhang~\ref{app:protokolle}).

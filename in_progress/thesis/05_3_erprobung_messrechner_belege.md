@@ -1,0 +1,34 @@
+# Belegliste zu 5.3 „Erprobung am Messrechner“ (Rohfassung, KI-Entwurf, TH-5.3-R1, 2026-12-17)
+
+Text: `05_3_erprobung_messrechner.tex`. Pfade relativ zu `in_progress/`. LB = Laborbuch. Nichts kompiliert, nur statisch geprüft.
+
+| Aussage | Beleg |
+|---|---|
+| Drei Termine 2.11., 23.11., 3.12.; Software je Termin | LB 2026-11-02_messrechner-erster-termin, 2026-11-23_messrechner-com-trockenlauf, 2026-12-03_messrechner-skript-bandbreite |
+| Termin 1: COM nicht registriert, parallele PSV 10.2/10.3/10.4; Software nicht am Gerät bestanden; Aufbau | LB 2026-11-02 („Ergebnis“, „Nicht erreicht“) |
+| Tabelle 23.11. (Werte, Bewertung) | LB 2026-11-23 („Ergebnis“); `versuche/2026-11-23_messrechner/README.md` |
+| Animationszeiten, Bilder/s, 6,3 s Prüfung | LB 2026-11-23; `versuche/2026-11-23_messrechner/messungen/animation_lokal.md` |
+| Tabelle 3.12. | LB 2026-12-03_messrechner-skript-bandbreite |
+| Gerätestand (bestätigt/offen) | `anforderungen/nachverfolgung.md` Spalte Stand (R-001, R-003a/b, R-010, R-011, R-030, R-080, R-081, R-090–R-092, R-020, R-024) |
+| Nicht durchgeführt: T4–T6, Prüfdateien, D1–D3, Remotedesktop | LB 2026-11-23 „Nicht durchgeführt“; kapitel-map (Hinweis: kein Laborbucheintrag zum Versuch 2026-11-09) |
+| Antworten Betreuer Pegel, Lagerung, offene O16 | LB 2026-12-04_antworten-daniel-florian (Wiedergabe durch Verfasser, nicht gegengeprüft) |
+
+## Nicht belegt / Nutzer muss liefern
+- Ergebnisse einer echten Messung (Scan mit Anregung): fehlen; Messen am Gerät nie bestätigt.
+- Datenblatt PCB 288D01, Typschild Shaker; Empfindlichkeiten nur aus dem Laborbuch.
+- Maßstab für die Bewertung der Animations- und Prüfzeiten (Anforderungswert) – nur UI-38 als nicht bestanden notiert.
+- Rohdaten/Protokolle des 3.12. (laut LB noch nicht gesichert/hochgeladen); PSV-Ausgangsstand 3.12. nicht zurückgeladen.
+- Schriftliche Betreuerbelege zu Pegel/Lagerung.
+- Anhang „Protokolle der Messtermine“ (Platzhalter `\xrefoffen`).
+- Offen: Daniels Antwort zu Abgleich Index 0 und 2; Versuchsplan Prüfdateien (T4–T6, K1–K10) nicht durchgeführt.
+- Annahme: Thesis-Zählung „drei Termine“ aus Laborbuch; weitere Termine nach 3.12. nicht belegt.
+
+## Nachträge TH-5.3-K1 (2026-12-17)
+- Nachzug `\xrefoffen` -> `\ref` auf 5.3/5.4: 04_1:196, 04_4:72, 04_2:426 (dort bewusst nicht geändert).
+- B1 (Erkundung): Spalte „Bestätigt“ im LB 2026-11-23 leer („–“); Tabelle nennt „alle Prüfpunkte ok“ nur als Programmausgabe.
+- Skriptanbindung: LB 2026-12-03 belegt Nur lesen nur über die Oberfläche (Abschnitt 0); aus dem Skript Trockenlauf, Sperre, abgelehntes Messen (SK8–SK20). Prüfanleitung: `software/docs/pruefanleitung_skript_messen.md`, `skript.md`.
+- UI-38: ADR-028/029 (Tempo/Lesbarkeit, Sichtprüfung am Messrechner).
+- Zeiten (ruckelt, 6,3 s) rein deskriptiv, kein Maßstab im Repo.
+- Doppelung mit 05_1 `sec:verif-geraet`: per `\ref` verwiesen; Tabellen bleiben als Einzelergebnisse.
+- Betreuervorgaben (Abschnitt „Betreuervorgaben“): Zuordnung zu 3.4 mit Verfasser klären.
+- Tempus: Berichte über Termine stehen im Präsens (KONVENTIONEN.md „durchgängig Präsens, auch in der Durchführung“).

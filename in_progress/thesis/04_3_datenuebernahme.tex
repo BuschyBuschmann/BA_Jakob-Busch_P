@@ -1,0 +1,324 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Abschnitt 4.3 „Datenübernahme“ (Paket TH-4.3), Stand 2026-12-17
+%
+% Verwendete Unterlagen (Details und Belegstellen: 04_3_datenuebernahme_belege.md):
+%   ADR-020 (eigener Leser als Hauptweg), ADR-023 (Leser im Hauptpaket);
+%   Laborbuch 2026-11-03_r023-r055-frequenzachse-daempfung, 2026-11-03_auswerten-t1-leser-prozess,
+%   2026-11-09_betreuertermin-daniel, 2026-11-23_messrechner-com-trockenlauf;
+%   Fachgrundlagen FG-V1 (Prüfdateien Fenster/Mittelung), FG-02 (2.2, 2.3, 4, 6.1, 9.9);
+%   Analysebericht W2 (Aufbau der .svd-Datei), Ergebnisse 7b (Versuch 2026-11-02, M1, M2, M5);
+%   Versuchsplan und Protokoll in_progress/versuche/2026-11-09_pruefdateien-warteschlange/ (nur Plan, nicht durchgeführt);
+%   Lastenheft R-022, R-023, R-032, R-024; Nachverfolgung R-022, R-032;
+%   Code software/src/ldv_automation/auswertung/svd_lesen.py, laden.py, daten.py, svd_adapter.py, jobs.py (nur gelesen);
+%   Literatur: polytec2015theory (Prüfstand volltext teilweise; inhaltliche Aussagen nur
+%   Abschn. 6.4, S. 6-5, und Tab. 5.1, S. 5-7); polytecpfa, polytecbem, olefile2023, harris2020numpy
+%   (nur Verweise ohne inhaltliche Aussage; Prüfstände siehe Belegliste).
+%
+% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx
+% (in der SLA-Vorlage geladen), amsmath, booktabs, tabularx. Die Hilfsbefehle unten sind
+% nur Markierungen für offene Stellen und vor Abgabe zu entfernen.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Datenübernahme}
+\label{sec:datenuebernahme}
+
+Dieser Abschnitt beschreibt, wie die Messdaten aus einer Messdatei (\texttt{.svd}) der Herstellersoftware PSV des Vibrometers in das Softwarepaket gelangen (R-022).
+Er legt dar, welchen Weg das Paket wählt und warum, wie die Datei aufgebaut ist und wie die Dekodierung abgesichert ist.
+Danach folgen der Datenvertrag zur Auswertung, die Einstellungen, die der Leser aus der Datei übernimmt, und der Stand von Fenster und Mittelung.
+Der Abschnitt schließt mit dem Stand der Erprobung und den Grenzen.
+Die Berechnung der Spektralgrößen steht in Abschnitt~\ref{sec:auswertung-darstellung}, der Vergleich mit der PSV-Anzeige in Abschnitt~\ref{sec:validierung-psv}.
+
+\subsection{Datenweg}
+\label{sec:daten-weg}
+
+Die Messdatei ist das Rohdatum der Messung.
+Sie enthält die von PSV gemittelten Spektren je Messpunkt, die Geometrie und die Erfassungseinstellungen.
+Zwei Wege führen von dort nach Python.
+Der erste nutzt Polytec File Access, die Programmierschnittstelle des Herstellers zum Lesen von Messdateien~\cite{polytecpfa}.
+Der zweite liest die Datei mit einem eigenen Leser, der den Aufbau des Dateiformats selbst auswertet.
+Tabelle~\ref{tab:daten-alternativen} stellt die betrachteten Alternativen gegenüber.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Alternativen für den Datenweg der Auswertung.}
+  \label{tab:daten-alternativen}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.26\textwidth}XX}
+    \toprule
+    Alternative & Vorteile & Nachteile \\
+    \midrule
+    A: eigener Leser als Hauptweg, File Access als Gegenprobe am Messrechner
+      & läuft auf jedem Betriebssystem, auch in der Testumgebung; am Messrechner gegen PSV bestätigt
+      & Dateiformat nicht dokumentiert; neue PSV-Versionen können den Leser brechen \\
+    B: File Access als Hauptweg
+      & offizieller, dokumentierter Weg
+      & nur unter Windows mit Polytec-Installation; Auswertung ohne Messrechner nicht testbar; Ersatzobjekte für die COM-Schnittstelle nötig \\
+    C: beide Wege gleichberechtigt mit automatischem Abgleich
+      & größte Sicherheit
+      & doppelter Pflegeaufwand \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Der Verfasser entscheidet sich für Alternative A.
+Ausschlaggebend sind die Plattformunabhängigkeit der Auswertung, ihre Testbarkeit ohne Messrechner und ein belegter Gleichstand mit PSV an einem Messpunkt.
+Dieser Punkt trägt das Label 132; das Label ist die Kennzahl, unter der die Geometrie der Datei den Punkt führt.
+An diesem Messpunkt liefert der eigene Leser für die Geschwindigkeitsspektren in $x$-, $y$- und $z$-Richtung bitgleiche Werte wie File Access, und $H_1$ stimmt bis auf eine relative Abweichung von höchstens $\num{5,8e-8}$ überein.
+File Access dient am Messrechner weiterhin als Gegenprobe, ausschließlich lesend.
+Ein Abgleich gegen die von PSV bzw. Polytec File Access bereitgestellten Werte (\glqq Golden File\grqq, Vergleichsdatei \texttt{golden\_punkt1\_label132.csv} mit den PSV-Werten für einen Messpunkt) ist für jede neue PSV-Version und jede neue Messkonfiguration vorgesehen.
+Die Bewertung dieses Vorgehens, also die Validierung gegen das Herstellerwerkzeug und die Grenzen eines undokumentierten Formats, steht in Abschnitt~\ref{sec:validierung-psv}.
+
+Der Leser liegt im Hauptpaket und nicht in einem Hilfsverzeichnis für Werkzeuge.
+Nur so kann das installierte Paket am Messrechner die Datei lesen.
+Er benötigt neben NumPy~\cite{harris2020numpy} nur die Bibliothek \texttt{olefile}~\cite{olefile2023}, die Verbunddokumente im Format Compound File Binary liest \belegfehlt{Quelle für die Spezifikation Compound File Binary fehlt}.
+Beide sind Hauptabhängigkeiten des Pakets; \texttt{matplotlib} kommt für die Darstellung hinzu (Abschnitt~\ref{sec:ausw-zeichenschicht}).
+
+\subsection{Aufbau der Messdatei und Dekodierung}
+\label{sec:daten-aufbau}
+
+Die untersuchte Messdatei stammt aus einer am 12.~Oktober 2026 aufgenommenen Messung mit \num{135} Punkten und umfasst \num{27115520}~Byte.
+Sie ist ein OLE-Verbunddokument (Object Linking and Embedding; Verbunddatei im Format Compound File Binary) mit \num{282} Streams in \num{62} Storages.
+Die Kodierung ist am Beispiel erschlossen; der Hersteller dokumentiert sie nicht.
+Tabelle~\ref{tab:daten-inhalt} fasst die Inhalte zusammen, die der Leser verwendet.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Für die Auswertung verwendete Inhalte der Messdatei (Beispieldatei mit \num{135} Punkten).}
+  \label{tab:daten-inhalt}
+  \begin{tabularx}{\textwidth}{lX}
+    \toprule
+    Inhalt & Kodierung \\
+    \midrule
+    Spektren je Punkt
+      & \num{17} Signale (Kreuz-, Auto- und Betragsspektren); je Punkt \num{1600} Linien als \texttt{float32}; komplexe Werte verschränkt als Real- und Imaginärteil \\
+    Signalformel
+      & Klartext je Signal, aus dem der Leser Signalart und die Rollen Antwort und Referenz ableitet \\
+    Punktmittel
+      & \num{35} von PSV gespeicherte Mittel über alle Punkte (Gegenprobe) \\
+    Banddaten
+      & \num{29} Streams mit Kanalnamen, Einheiten und einem Bandwert je Punkt (Gegenprobe) \\
+    Einstellungen
+      & Abtastfrequenz, Linienzahl, Abtastwerte, Bandbreite und Endfrequenz; Mittelungsart und -anzahl \\
+    Geometrie
+      & Koordinaten und Label der Messpunkte, Elemente \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Zahlen liegen im Format little-endian vor, Zeichenketten als UTF-16LE mit vorangestellter Längenangabe.
+Die Einstellungen der Fourier-Transformation liegen im Stream \texttt{Info/DAQ\_Settings\_Fft}; die daraus gelesenen Felder heißen im Folgenden Fft-Felder.
+Den Fft-Kopf dieses Streams liest auch der Achsenabgleich nach dem Scan (Abschnitt~\ref{sec:ansteuerung-achse}).
+Die Spektren sind gemittelt gespeichert; die Beispieldatei enthält weder Zeitdaten noch gespeicherte Übertragungsfunktionen oder Kohärenzspektren je Punkt.
+Die Software berechnet $H_1$, $H_2$ und die Kohärenz deshalb selbst aus Kreuz- und Autospektren (Abschnitt~\ref{sec:ausw-spektren}).
+Die Skalierung der Spektren und die Bedeutung der Größen legt Abschnitt~\ref{sec:ausw-konventionen} fest (Gl.~\eqref{eq:spektrum-skalierung}).
+
+Drei Entscheidungen des Lesers betreffen die Zuordnung der Daten.
+Erstens liest er die Rollen von Antwort und Referenz aus der Signalformel und nicht aus der Reihenfolge der Kanalnamen, weil diese nach aufsteigender Kanalnummer und nicht nach Rolle geordnet sind.
+Die Zuordnung von Kanalnummer zu Kanalname stützt er auf zwei voneinander unabhängige Anker, die Kanaleinstellungen der Datei und eine feste Namensordnung; widersprechen sie einander, bricht er ab.
+Zweitens ordnet er die Datensätze über ein Kennfeld im Datensatz den Messpunkten der Geometrie zu.
+Dieses Feld ist als \texttt{float32} bitgleich mit dem entsprechenden Feld der Geometrie, für alle \num{135} Punkte.
+Drittens übernimmt er Einheit und Titel eines Kanals nur dann aus den Banddaten, wenn Kanalreihenfolge und Titelanfang zur Signalart passen.
+
+Jedes Ergebnisfeld trägt einen Sicherheitsgrad.
+\glqq Gesichert\grqq{} bedeutet, dass mindestens zwei unabhängige Prüfungen an der Datei vorliegen, \glqq plausibel\grqq{}, dass eine Prüfung oder eine Konsistenzbeobachtung vorliegt, und \glqq offen\grqq{}, dass das Feld nicht dekodiert ist und nur unverändert durchgereicht wird.
+Tabelle~\ref{tab:daten-sicherheit} nennt die Einstufung.
+Felder mit Grad \glqq offen\grqq{} gehen nicht in die Auswertung ein.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Sicherheitsgrad der Ergebnisfelder des Lesers.}
+  \label{tab:daten-sicherheit}
+  \begin{tabularx}{\textwidth}{lX}
+    \toprule
+    Grad & Felder \\
+    \midrule
+    gesichert
+      & Spektralwerte und ihre Verschränkung; Punktreihenfolge; Signalformel; Punktmittel; Bandwerte; Frequenzachse und Fft-Felder (Abtastfrequenz, Linienzahl, Abtastwerte, Bandbreite) \\
+    plausibel
+      & Einheiten; Skalierung auf den Spitzenwert; Bedeutung des Antwortspektrums mit Phase relativ zur Referenz; Zeitstempel; Punktlabel und Koordinaten; Elemente; Start- und Endfrequenz; Mittelung \\
+    offen
+      & ein Datensatzfeld unbekannter Bedeutung (Offset \texttt{0x34}); Statusfelder der Punkte \\
+    nicht gelesen
+      & das Fenster (der Leser besitzt dafür kein Feld; Abschnitt~\ref{sec:daten-fenster-mittelung}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Absicherung der Dekodierung}
+\label{sec:daten-absicherung}
+
+Weil das Format undokumentiert ist, kann eine Fehldeutung unbemerkt bleiben.
+Der Leser wird deshalb auf drei Ebenen abgesichert.
+
+Die erste Ebene sind Rechenprüfungen an der Beispieldatei.
+Sie nutzen Beziehungen, die jede richtige Dekodierung erfüllen muss.
+Das Betragsquadrat des Kreuzspektrums darf das Produkt der beiden Autospektren nicht überschreiten, Autospektren und Betragsspektren sind nicht negativ, und das Quadrat des Betragsspektrums überschreitet das Autospektrum nicht (Jensen-Ungleichung).
+Die Bandwerte je Punkt stimmen mit den aus den Spektren berechneten Summen auf höchstens $\num{5,8e-8}$ (Kreuz- und Autospektren) bzw.\ $\num{5,6e-8}$ (Betrags- und Antwortspektren) überein, die \num{35} Punktmittel auf höchstens $\num{9,3e-7}$.
+Insgesamt umfassen die Prüfungen des Lesers an der Beispieldatei \num{73} Einzelprüfungen (\num{6}, \num{7}, \num{4}, \num{1}, \num{17}, \num{35} und \num{3} je Prüfgruppe), die alle bestehen.
+Eine falsche Verschränkung von Real- und Imaginärteil würde diese Prüfungen verletzen: Mit der verworfenen Alternative liegen \SI{52}{\percent} der Werte über dem zulässigen Höchstwert.
+Die Prüfungen belegen Werte, Datentyp und die Definitionen von $H_1$, $H_2$ und Kohärenz.
+Sie sind unempfindlich gegen eine Vertauschung der Punkte; die Punktzuordnung sichern die Bandwerte je Punkt, das Kennfeld und eine Gegenprobe über die Geometrie ab.
+
+Die zweite Ebene ist der Vergleich mit PSV am Messrechner.
+Der eigene Leser und File Access liefern am Punkt mit Label 132 gleiche Werte (Abschnitt~\ref{sec:daten-weg}); die Frequenzachse der Datei stimmt exakt mit dem PSV-Export überein.
+Die Einzelheiten und die Grenzen dieses Vergleichs stehen in Abschnitt~\ref{sec:val-datenweg}.
+
+Die dritte Ebene ist die strikte Prüfung beim Lesen.
+Weicht eine Datei vom erschlossenen Layout ab, bricht der Leser mit einer Fehlermeldung ab, statt einen Wert zu raten.
+Das gilt zum Beispiel bei einem Lesezugriff über das Streamende hinaus, bei widersprüchlichen Kanalankern, bei einer Startfrequenz ungleich null oder bei einer Abtastfrequenz, die nicht zur Bandbreite passt.
+Eine Ausnahme bildet die Mittelung, die bei abweichendem Layout keinen Wert liefert (Abschnitt~\ref{sec:daten-fenster-mittelung}).
+
+Dass die Absicherung notwendig ist, zeigt ein Fehler der ersten Auswertung.
+Sie deutet das Feld mit der Abtastfrequenz (\SI{2500}{\hertz}) als Bandbreite.
+Alle daraus berechneten Frequenzen der Beispieldatei sind dadurch um den Faktor \num{2,5} zu hoch (Linienabstand $\Delta f = \SI{1,5625}{\hertz}$ statt $\SI{0,625}{\hertz}$).
+Der Fehler fällt am 2.~November 2026 am Messrechner beim Vergleich mit File Access und dem Export von PSV auf.
+Richtig sind die Bandbreite \SI{1000}{\hertz}, die Abtastfrequenz \SI{2500}{\hertz}, \num{4000} Abtastwerte, die Blockdauer \SI{1,6}{\second} und die Achse von \SI{0,625}{\hertz} bis \SI{1000}{\hertz}.
+Dimensionslose Größen wie Dämpfungsgrad, Güte, Kohärenz und MAC sowie alle Angaben in Linien bleiben vom Fehler unberührt.
+Als Folge liest der Leser die Achse stets aus der Datei, und die Software gleicht sie nach jedem Scan mit der Einstellung ab (Abschnitt~\ref{sec:ansteuerung-achse}); dieser Abgleich ist bislang nur im Simulator getestet, am Gerät steht er aus (R-024).
+
+\subsection{Datenvertrag und Laden}
+\label{sec:daten-laden}
+
+Zwischen Leser und Rechenkern steht ein schmaler Adapter.
+Er beschreibt die benötigten Attribute des Leserergebnisses als Schnittstelle und importiert den Leser selbst nicht; so lassen sich Adapter und Rechenkern mit Ersatzobjekten testen.
+Der Adapter bildet das Leserergebnis auf die Eingangsdaten der Auswertung ab.
+Diese enthalten die Frequenzachse $f_k = k\cdot\Delta f$ mit $k = 1, \dots, K$ in \si{\hertz}, wobei die Linie bei null fehlt, die Autospektren, Betragsspektren, Kreuzspektren und Antwortspektren je Kanal bzw.\ Kanalpaar, die Einheit je Kanal und die Messpunkte mit Index, Label und Koordinaten in \si{\metre}.
+Die Felder haben die Form $(P, K)$ mit der Punktzahl $P$ und der Linienzahl $K$ und den Datentyp \texttt{float64} bzw.\ \texttt{complex128}.
+Indizes sind nullbasiert; Index und Label der Punkte werden getrennt geführt.
+Die Prüfung beim Aufbau verlangt unter anderem eine streng steigende Achse, passende Formen und nicht negative Auto- und Betragsspektren.
+Zu den Eingangsdaten gehört die Herkunft der Daten: der Pfad, die SHA-256-Prüfsumme der Datei und die Dateizeit.
+Die Prüfsumme wird vor dem Lesen gebildet; die Datei wird nur lesend geöffnet und bleibt unverändert, was ein Test an der Beispieldatei prüft.
+Die Programmversion von PSV, mit der die Datei entstand, liefert der Leser nicht, weil der entsprechende Stream nur zwei nicht eindeutig zuordenbare Zahlen enthält.
+Die Zeitzone der Dateizeit ist offen; der Wert wird ohne Zeitzone geführt.
+
+Beim Laden fasst eine Funktion folgende Schritte zusammen: Prüfsumme bilden, Datei lesen, über den Adapter die Eingangsdaten bilden und die Einstellungen der Datei zusammenstellen.
+Die Einstellungen speisen die Parameterzeile der Auswertungsoberfläche (R-032).
+Sie umfassen Bandbreite, Linienzahl, $\Delta f$, Abtastfrequenz, Mittelung, Punktzahl und die Referenzkanäle mit Einheit.
+Für die Beispieldatei lauten die Werte \SI{1000}{\hertz}, \num{1600} Linien, $\Delta f = \SI{0,625}{\hertz}$, \SI{2500}{\hertz}, komplexe Mittelung mit der Anzahl sieben und \num{135} Punkte; als Referenzen erscheinen Ref1 in \si{\newton} und Ref2 in \si{\meter\per\second\squared}.
+Als Referenzen gelten die zweiten Kanäle der Kreuzspektren.
+Die Einstellungen reisen in einem eigenen Objekt neben den Eingangsdaten, damit sich die Exportformate nicht ändern.
+Fehler beim Laden meldet das Paket als eigene Fehlerart mit lesbarem Text und dem Dateipfad: Datei fehlt, keine gültige PSV-Datei, Abweichung vom Layout oder Verletzung des Datenvertrags.
+Einen Ersatzwert setzt es nie.
+
+Das Laden läuft in einem eigenen Prozess, damit die Oberfläche beim Einlesen einer Datei von etwa \SI{27}{\mega\byte} nicht einfriert.
+Der Prozess überträgt das Ergebnis in Teilen von höchstens \SI{4}{\mebi\byte} über eine Pipe und lässt sich abbrechen.
+Ein Versuch mit einem Prozesspool scheitert, weil sich ein laufender Auftrag nicht abbrechen lässt und das Senden eine Lücke von \SI{983}{\milli\second} erzeugt.
+Am 23.~November 2026 wird am Messrechner (Windows~10, PSV~10.4) eine Kopie der Beispieldatei geladen.
+Das Lesen der Datei dauert im Median von drei Wiederholungen \SI{0,141}{\second} (Bereich \SIrange{0,138}{0,143}{\second}), der vollständige Ladeauftrag einschließlich Prozessstart \SI{0,543}{\second}, davon der Start des Prozesses \SI{0,276}{\second}.
+Die anschließende Plausibilitätsprüfung der geladenen Daten dauert \SI{6,28}{\second}.
+Sie ergibt eine Warnung und einen Hinweis; sieben Prüfungen enden mit „nicht prüfbar“, 36 sind bestanden.
+Diese Plausibilitätsprüfung ist von den \num{73} Einzelprüfungen des Lesers (Abschnitt~\ref{sec:daten-absicherung}) zu unterscheiden.
+Der Versuch bestätigt, dass kein Prozess hängen bleibt und der Wechsel des Reiters während des Ladens sofort reagiert.
+
+\subsection{Fenster und Mittelung}
+\label{sec:daten-fenster-mittelung}
+
+Die Parameterzeile soll nach R-032 mindestens Bandbreite, Linien, $\Delta f$, Mittelung und Fenster zeigen.
+Mittelung und Fenster unterscheiden sich im Stand der Dekodierung.
+
+\paragraph{Mittelung.}
+Mittelungsart und -anzahl stehen im Stream \texttt{Info/DAQ\_Settings\_Fft/Average}.
+Er enthält vier ganze Zahlen mit Layoutversion, Art, einem Feld unbekannter Bedeutung und Anzahl.
+Die Beispieldatei enthält die Werte $[1, 2, 0, 7]$, also die Art \glqq komplex\grqq{} (Code~2 der Aufzählung \texttt{PTCAverageType} des Herstellers~\cite{polytecbem}; Themendatei \texttt{PTCAverageType} im Auszug der Herstellerdokumentation) und die Anzahl sieben.
+Beide Werte decken sich mit den Werten, die Polytec File Access am Messrechner aus derselben Datei liest (Art~2, Anzahl~7); sie sind damit eine vom eigenen Leser unabhängige Gegenprobe.
+Der Leser prüft Länge, Version, Art und Anzahl streng; bei Abweichung liefert er keinen Wert, und die Oberfläche zeigt \glqq –\grqq.
+Der Grad bleibt \glqq plausibel\grqq, weil nur eine Datei mit nur einer Einstellung vorliegt.
+Das dritte Feld ist in der Beispieldatei null und wird nicht gelesen.
+
+\paragraph{Fenster.}
+Für das Fenster hat der Leser kein Feld.
+Mit nur einer Datei lässt sich kein Feld einem Fenster zuordnen; ein Vergleich der Streams zweier Dateien mit unterschiedlichem Fenster würde die Zuordnung ermöglichen, liegt aber nicht vor.
+Der Leser liefert daher keinen Wert, und die Parameterzeile zeigt \glqq –\grqq{} mit einem erklärenden Hinweis.
+Die Anforderung R-032 ist damit für das Fenster nicht erfüllt.
+Dass die Beispieldatei mit einem Rechteckfenster aufgenommen wurde, ist durch Polytec File Access am Messrechner belegt (Code~0 der Aufzählung \texttt{PTCWindowFunction}~\cite{polytecbem}); der eigene Leser liest das Fenster nicht.
+Die Auswertung verwendet deshalb für den Rauschbandbreiten-Faktor
+\begin{equation}
+  W_\mathrm{RBW} = \frac{N \sum_n w_n^2}{\left(\sum_n w_n\right)^2}
+  \label{eq:w-rbw}
+\end{equation}
+den Wert $W_\mathrm{RBW} = 1{,}0$ (Rechteckfenster) als Voreinstellung und führt ihn mit dem Status \glqq Annahme\grqq{} in der Liste der Annahmen (vgl.\ Abschnitt~\ref{sec:ausw-konventionen}).
+Wurde eine Datei mit anderem Fenster aufgenommen, erkennt der Leser das nicht, und die Annahme ist dann falsch.
+
+\paragraph{Geplante Klärung.}
+Der Versuchsplan sieht zwei zusätzliche Dateien vor, die das Fenster-Feld und das Mittelungs-Feld identifizieren sollen.
+Datei~R ist die Grundlinie, Datei~A unterscheidet sich durch das Hanning-Fenster, Datei~B durch die Betragsmittelung mit der Anzahl zehn bei wieder zurückgesetztem Fenster (Tabelle~\ref{tab:daten-pruefdateien}).
+Alle drei entstehen mit gleicher Einstellungsdatei und gleichem $3 \times 3$-Raster kurz nacheinander.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Geplante Prüfdateien R, A und B (Stand: nicht gemessen) mit den erwarteten Änderungen im Dateiinhalt. Die Erwartungen zu Fensterkanälen und \texttt{Global} sind Hypothesen.}
+  \label{tab:daten-pruefdateien}
+  \begin{tabularx}{\textwidth}{l>{\raggedright\arraybackslash}p{0.28\textwidth}X}
+    \toprule
+    Datei & Änderung gegenüber R & Erwartung im Dateiinhalt \\
+    \midrule
+    R & keine (Rechteck, komplex, Anzahl \num{7}) & Grundlinie \\
+    A & Fenster Rechteck $\rightarrow$ Hanning
+      & je aktivem Kanal eine ganze Zahl $0 \rightarrow 7$ im Stream der Kanaleinstellungen am gleichen relativen Offset; Korrekturfaktor der Fensterfunktion ändert sich \\
+    B & Mittelung komplex \num{7} $\rightarrow$ Betrag \num{10}
+      & Stream \texttt{Average}: $[1,2,0,7] \rightarrow [1,1,0,10]$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Die Sollwerte für Datei~A stehen im Versuchsplan; sie stützen sich auf die Fachgrundlage und sind unbestätigt.
+Für Hanning gilt $W_\mathrm{RBW} = \num{1,5}$ nach Gl.~\eqref{eq:w-rbw}, übereinstimmend mit Tabelle~5.1 des Theory Manuals des Herstellers~\cite[Tab.~5.1, S.~5-7]{polytec2015theory}.
+Den Rauschboden eines stationären Breitbandsignals (Faktor \num{1,5} in der Leistung, \SI{1,76}{\decibel}) hat die Fachgrundlage mit einer Simulation nachgerechnet; das Skript liegt nicht im Repository.
+Ein Fenster gilt als gesichert zugeordnet, wenn ein einziges Offsetmuster $0 \rightarrow 7$ in mindestens drei Kanalrecords auftritt und der am Gerät per COM zurückgelesene Einstellwert dazu passt.
+Die Mittelung gilt als gesichert, wenn der Stream \texttt{Average} genau $[1,1,?,10]$ zeigt und COM am Gerät Art~1 und Anzahl~10 liest.
+Die Rücklesewerte der Beispieldatei stammen dagegen aus File Access an der Datei.
+
+Die Art der Mittelung lässt sich nicht an $H_1$ oder an der Kohärenz erkennen.
+Laut Herstellerangabe beeinflusst sie diese Größen nicht, weil Kreuzspektren immer komplex gemittelt werden \cite[Abschn.~6.4, S.~6-5]{polytec2015theory}.
+Ändern kann sich nur das Antwortspektrum.
+In der Beispieldatei liegt die Kohärenz bei einem Median von \num{0,99988} (Bereich \SIrange{60}{1000}{\hertz}); bei dieser Kohärenz sind die beiden Mittelungsarten im Spektrum nicht zu unterscheiden.
+Nutzbar sind nur Linien mit niedriger Kohärenz.
+Unter \num{0,9} liegen in der Beispieldatei \SI{0,94}{\percent} aller Linien, das sind etwa \num{15} je Punkt und bei einem $3 \times 3$-Raster etwa \num{135}.
+Unter \num{0,5} liegen \SI{0,31}{\percent}, das sind etwa fünf je Punkt und bei einem $3 \times 3$-Raster etwa \num{45}.
+Die Unterscheidung über das Dateifeld ist daher der verlässlichere Weg als eine Auswertung der Spektren.
+
+Der geplante Termin am 9.~November 2026 fällt aus, weil der Messrechner nicht verfügbar ist.
+Am 23.~November 2026 laufen am Messrechner Installation, Erkundung der COM-Schnittstelle, Nur-Lesen und Trockenläufe; die Prüfdateien R, A und B werden nicht gemessen.
+Fenster und Mittelung bleiben deshalb in dem beschriebenen Stand: Die Mittelung ist plausibel, das Fenster ist nicht lesbar.
+Die erwarteten Werte in Tabelle~\ref{tab:daten-pruefdateien} und die Sollwerte zu Datei~A sind unbestätigt.
+
+\subsection{Stand und Grenzen}
+\label{sec:daten-stand}
+
+Tabelle~\ref{tab:daten-stand} fasst zusammen, was für die Datenübernahme belegt ist und was nicht.
+Am Gerät belegt ist ausschließlich der Leser an einer einzigen Beispieldatei; die Anforderung R-022 ist damit teilweise erfüllt, der Vergleich mit der Anzeige von PSV ist offen.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Stand der Datenübernahme.}
+  \label{tab:daten-stand}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.3\textwidth}X}
+    \toprule
+    Gegenstand & Stand \\
+    \midrule
+    Leser an der Beispieldatei
+      & am Punkt mit Label 132 gegen File Access und den PSV-Export geprüft (2.~November 2026); Rechenprüfungen und Test an der Datei bestehen \\
+    Laden und Prozess am Messrechner
+      & Zeiten gemessen, kein hängender Prozess (23.~November 2026); geladen wird eine Kopie der Beispieldatei \\
+    Datei aus einer Messung der Software
+      & nicht gelesen; eine echte Messung über die Warteschlange fand bisher nicht statt \\
+    Mittelung
+      & plausibel, eine Datei, eine Einstellung \\
+    Fenster
+      & nicht lesbar; Prüfdateien nicht gemessen \\
+    Startfrequenz ungleich null (Zoom-FFT)
+      & nicht geprüft; der Leser verlangt null und bricht sonst ab \\
+    Andere PSV-Versionen und Messkonfigurationen
+      & nicht geprüft; ein neuer Abgleich gegen PSV ist vorgesehen \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Mehrere Grenzen folgen daraus.
+Das Dateiformat ist undokumentiert; eine neue PSV-Version kann den Leser brechen, und die strikte Prüfung meldet das nur, wenn sich das Layout sichtbar ändert.
+Alle Aussagen zur Dekodierung stützen sich auf eine Datei desselben Aufbaus, mit einem 3D-Vibrometer, einer Kraftreferenz und einer Beschleunigungsreferenz.
+Messungen ohne Referenz, mit anderer Kanalbelegung oder mit anderem Fenster sind nicht geprüft.
+Die Datenübernahme aus einer von der Software selbst gesteuerten Messung ist offen; sie hängt an der ersten echten Messung (Abschnitt~\ref{sec:ansteuerung-warteschlange}).
+Das Gleiche gilt für den Abgleich der Frequenzachse nach dem Scan, der bisher nur im Simulator läuft.
+Die Prüfung des Lesers am Messrechner deckt Geschwindigkeit der Übernahme und die Werte an einem Punkt ab, nicht die Übereinstimmung mit der Anzeige von PSV (Abschnitt~\ref{sec:validierung-psv}).

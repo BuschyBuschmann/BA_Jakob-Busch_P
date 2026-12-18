@@ -1,0 +1,76 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Abschnitt 5.2 „Validierung gegen PSV“ (aus Paket T-4.4 herausgelöst, Korrektur T-4.4-K), Stand 2026-12-17
+%
+% Verwendete Unterlagen (Details: 04_4_auswertung_darstellung_belege.md):
+%   Prüfbericht zu den Messrechnerprüfungen vom 2.11.2026 (in_progress/versuche/2026-11-02_prototyp/ergebnisse_7b.md);
+%   Fachgrundlagen FG-02 (Abschnitte 3.3, 3.9, 8, 9.9), FG-03 (3.1, 11), FG-05, FG-06 (nur als Stand);
+%   Nachverfolgungsmatrix (R-050, R-051: „PSV-Anzeige offen“);
+%   Literatur: polytec2022psvhandbuch (S. 9-11 am PDF bestätigt).
+% Interne Unterlagen sind hier nicht als Quelle zitiert; Verweise auf Anhang/Dokumentation sind Platzhalter.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\section{Validierung gegen PSV}
+\label{sec:validierung-psv}
+
+Dieser Abschnitt stellt zusammen, was die Auswertung aus Abschnitt~\ref{sec:auswertung-darstellung} gegen die Werte der PSV-Software und gegen Referenzfälle belegt und was offen bleibt.
+Er ergänzt die Verifikation in Abschnitt~\ref{sec:verifikation-software}: Dort wird geprüft, ob der Code die Festlegung der Fachgrundlagen umsetzt; hier wird geprüft, ob die Ergebnisse zu denen der Messsoftware PSV passen.
+Verglichen wird an Kopien der Beispieldatei \texttt{20261012\_ref\_Mitte.svd} (Rechnername BEOWOLF, PSV~10.4.0.1; Prüfungen vom 2.~November 2026, Gerätestand in Abschnitt~\ref{sec:erprobung-geraetestand}).
+Die PSV-Anzeige und die Peak-Anpassung von PSV werden am Messrechner abgelesen; der Vergleich des eigenen Lesers mit der Vergleichsdatei ist eine Rechnung mit den Werten der Datei, deren Ort nicht dokumentiert ist.
+Die Kürzel M1 bis M12 bezeichnen die Annahmen der Auswertung (Tabelle~\ref{tab:ausw-annahmen}).
+Die Datei ist eine vorhandene Messung; die Software hat sie nicht selbst erzeugt, und die Prüfungen schreiben nichts in das Original.
+PSV dient als Vergleichswert, nicht als Wahrheit: Die absolute Kalibrierung der Messkette ist nicht geprüft, und die Deutung der PSV-Größen als Spitzenwerte ist eine PSV-interne Festlegung.
+\glqq Golden File\grqq{} bezeichnet dabei die Vergleichsdatei \texttt{golden\_punkt1\_label132.csv} mit den PSV-Werten für den Punkt mit Label 132 (Herkunft: PSV und Polytec File Access); \glqq PSV-Anzeige\grqq{} bezeichnet die Werte, die die PSV-Oberfläche zeigt.
+\glqq Referenzfälle\grqq{} sind analytische oder synthetische Fälle, die als automatisierte Tests laufen.
+
+\subsection{Datenweg: Spektren, Punktmittel, Übertragungsfunktion und Bandwerte}
+\label{sec:val-datenweg}
+
+Gegen das Golden File am Punkt mit Label 132 stimmt das kohärente Spektrum $\mathrm{CPH}$ bitgleich überein, und $H_1$ des Golden Files gleicht $\mathrm{CP}/\mathrm{AP}_\mathrm{Ref1}$ aus dem eigenen Leser mit einer relativen Abweichung von höchstens $\num{5,8e-8}$ (Annahme M1, Tabelle~\ref{tab:ausw-annahmen}).
+Die Betragsmittel von $\lvert H_1\rvert$ reproduzieren die gespeicherten PSV-Punktmittel mit höchstens $\num{9,3e-7}$.
+Beide Angaben schließen einander nicht aus: \glqq Bitgleich\grqq{} gilt für ausgelesene Größen, die der Leser unverändert übernimmt; die kleinen Abweichungen gelten für Größen, die die Software selbst berechnet (Division, Mittelung über Punkte).
+Die Abweichung von höchstens $\num{5,8e-8}$ ist durch die float32-Rundung der Datei erklärt (relativ etwa $\num{6e-8}$); für $\num{9,3e-7}$ ist die Ursache nicht gesondert nachgewiesen.
+% Beleg float32-Rundung: Fachgrundlage FG-02; ergebnisse_7b.md M1
+Welche Signale die \texttt{.svd}-Datei selbst speichert und welche nur das Golden File enthält, ist hier nicht belegt.
+Ob die Anzeige der PSV-Oberfläche mit den Spektren, $H_1$ und den Punktmitteln übereinstimmt, ist offen (Anforderungen zu Spektren und Punktmitteln: PSV-Anzeige offen); für das Band folgt unten ein Vergleich mit der Anzeige.
+
+Unter Annahme M10 (Band einschließlich beider Grenzlinien), die am Messrechner bestätigt ist, ergibt das Band \SIrange{158,75}{163,75}{\hertz} am Punkt mit Label 132 eine Bandnorm von \SI{50,4776}{\milli\meter\per\second\per\newton} aus neun Linien; die PSV-Anzeige zeigt \SI{50,48}{\milli\meter\per\second\per\newton}.
+
+\subsection{Spitzen und Modenfit}
+\label{sec:val-spitzen}
+
+Gegen die Peak-Anpassung von PSV (Band-Cursor, Punkt mit Label 132) liegt $\zeta$ des Modenfits bei gleichen Bandgrenzen um \SI{+8,8}{\percent} und \SI{+5,0}{\percent} über dem PSV-Wert.
+Die PSV-Spitzen liegen bei \SI{160,7}{\hertz} und \SI{247,7}{\hertz}; die Fitfrequenzen betragen \SI{160,563}{\hertz} und \SI{247,669}{\hertz}.
+PSV bestimmt die Spitze durch eine Peak-Anpassung nach kleinsten Quadraten \cite[S.~9-11]{polytec2022psvhandbuch}; das zitierte Handbuch gehört zu Version 10.1, erprobt wird mit Version 10.4, und die Übereinstimmung der Berechnung beider Versionen ist nicht geprüft (vgl. Abschnitt~\ref{sec:grenzen-psv}).
+Die Modellform und die Gewichtung der beiden Verfahren sind nicht abgeglichen.
+Beide Spitzen sind in der eigenen Auswertung als auflösungsbegrenzt gekennzeichnet ($B/\Delta f < 3$; $\num{0,89}$ und $\num{1,44}$); zwei Spitzen an einem Punkt reichen nicht, um eine Toleranz festzulegen (Annahme M11 nur teilweise geprüft).
+Toleranzen für Spitzen ohne dieses Kennzeichen sind nicht am Gerät geprüft.
+Alle Vergleiche beruhen auf einer Datei und einem Punkt (Label 132); eine Streuung über Punkte, Dateien oder Wiederholungen ist nicht untersucht.
+
+\subsection{Prüfstand der Auswertefunktionen}
+\label{sec:val-pruefstand}
+
+Tabelle~\ref{tab:ausw-stand} fasst den Stand der Unterlagen vom 17.~Dezember 2026 zusammen; RF-L1 bis RF-L8 bezeichnen die Referenzfälle des lokalen Systems, M8, M11 und M12 die Annahmen aus Tabelle~\ref{tab:ausw-annahmen}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Prüfstand der Auswertefunktionen (Stand der Unterlagen vom 17.~Dezember 2026).}
+  \label{tab:ausw-stand}
+  \begin{tabularx}{\textwidth}{lXX}
+    \toprule
+    Funktion & Prüfung ohne Gerät & Vergleich mit PSV bzw. am Gerät \\
+    \midrule
+    Spektren, Punktmittel, $H_1$ & Referenzfälle & Golden File Label 132: CPH bitgleich, $H_1$ relativ $\le\num{5,8e-8}$, Punktmittel $\le\num{9,3e-7}$; Vergleich mit der PSV-Anzeige offen \\
+    Bänder & Referenzfälle & Bandnorm \SI{50,4776}{\milli\meter\per\second\per\newton} gegen \SI{50,48}{\milli\meter\per\second\per\newton} (PSV-Anzeige) \\
+    Spitzen, $-3$-dB-Breite & Referenzfälle & nur zwei Spitzen, beide als auflösungsbegrenzt gekennzeichnet; Toleranzen für Spitzen ohne Kennzeichen nicht geprüft \\
+    Modenfit & Referenzfälle & $\zeta$ um $+\SI{8,8}{\percent}$ und $+\SI{5,0}{\percent}$ über PSV, keine Toleranz festgelegt \\
+    Schwingform, Phase & Referenzfälle & absolute Phase hängt an M8 (offen) \\
+    Lokales System & Kern \texttt{lokal\_ks} mit Tests RF-L1 bis RF-L8; Fachgrundlage freigegeben & nicht am Gerät bestätigt (Annahme M12); Anbindung an die Oberfläche in Arbeit \\
+    Zeitdaten, Massenlinie & Referenzfälle (nur Rechenkern) & PSV-Gegenprobe offen; nicht am Gerät bestätigt \\
+    Kennwerte und MAC & Referenzfälle (synthetisch) & keine reale zweite Messdatei; nichts am Gerät bestätigt \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Belegt sind damit der Datenweg an einem Punkt einer Datei gegen die Vergleichsdatei und die Bandnorm gegen die PSV-Anzeige; die PSV-Anzeige für Spektren, Punktmittel und $H_1$, Toleranzen für den Modenfit und der Nachweis über weitere Punkte, Dateien und Wiederholungen stehen aus.

@@ -135,8 +135,13 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | Installationsart Messrechner klären: Git-Arbeitsordner oder Wheel. Bei Wheel stammt `git_dirty` aus `_build_info.json`, Prüfschritt 3 wird übersprungen (er würde einen echten Scan auslösen). Antwort des Nutzers steht aus | Jakob | Prüfanleitung Skript-Messen, Schritt 3 |
 | ☐ | Eintrag `generator_amplitude_max_v` = 10 V am Messrechner (O16) und Laserregeln festlegen; danach Entscheidung über A5-3 (Anregung aus dem Skript) | Jakob | Laborbuch 2026-12-17_a5-skript-messen-ohne-person |
 | ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer); M11 gemäß PL-090 zurückgestellt bis O16 und Laserregeln | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
-| ☐ | Vor dem Commit sichten (Nutzer): Thesis-Rohfassungen 4.4 und 5.2, ADR-042 bis ADR-050 (Anlage freigegeben, Inhalt noch nicht gesichtet), Funktionsübersichten 2026-12-02 und 2026-12-03 (.md und .docx). Alles liegt unversioniert im Arbeitsstand | Jakob | Laborbuch 2026-12-17_a5-skript-messen-ohne-person; KI-Register |
-| ☐ | Thesis 4.4: Kleinkorrekturen N1 bis N4 offen; im Text steht noch ein `\todo` zu einer Abbildung (`04_4_auswertung_darstellung.tex`, Z. 627) | wissenschaftlicher-autor, Jakob | `in_progress/thesis/04_4_auswertung_darstellung_belege.md` |
+| ☐ | Vor dem Commit sichten (Nutzer): Thesis-Rohfassungen 4.2, 4.4, 4.5 und 5.2, ADR-042 bis ADR-050 (Anlage freigegeben, Inhalt noch nicht gesichtet), Funktionsübersichten 2026-12-02 und 2026-12-03 (.md und .docx). Alles liegt unversioniert im Arbeitsstand | Jakob | Laborbuch 2026-12-17_a5-skript-messen-ohne-person; KI-Register |
+| ☐ | Thesis 4.4: Kleinkorrektur N1 bis N4 als TH-4.4-K3 umgesetzt (Agentenbericht, nicht vom Nutzer geprüft); Re-Gutachten nach K3 offen. Im Text steht noch ein `\todo` zu einer Abbildung (`04_4_auswertung_darstellung.tex`, Z. 627; Stand vor K3 nicht neu geprüft) | wissenschaftlicher-autor, Jakob | `in_progress/thesis/04_4_auswertung_darstellung_belege.md`; KI-Register |
+| ☐ | Thesis 4.2 und 4.5: Rohfassungen (`in_progress/thesis/04_2_ansteuerung_warteschlange.tex`, `04_5_benutzeroberflaeche.tex`, jeweils mit `_belege.md`, nicht kompiliert, nicht committet). Gutachten G1 FREIGABE MIT AUFLAGEN (4.2: 3 MAJOR, 11 MINOR, 1 NITPICK; 4.5: 2 MAJOR, 8 MINOR/NITPICK); Korrekturpakete TH-4.2-K1 und TH-4.5-K1 umgesetzt; Re-Gutachten G2 läuft, Ergebnis ausstehend. Nutzer sichtet 04_2 und 04_5 (zusätzlich zu 04_4, 05_2, ADR-042 bis ADR-050, Funktionsübersichten) | Jakob, wissenschaftlicher-autor | KI-Register; `in_progress/kapitel-map.md` |
+| ☐ | Thesis 4.2: offen für den Nutzer: (a) Absatz zu R-003/ADR-030 in 4.2 behalten? (b) Gerätestand-Tabelle 4.2.8 nach 5.3 bzw. 5.4 verschieben? (c) Befunde 11 und 12 aus Gutachten G1 (Präteritum, interne Kürzel, Umfang ca. 10 Seiten) bei der Überarbeitung | Jakob | `04_2_ansteuerung_warteschlange.tex` |
+| ☐ | Thesis 4.5: Zeichensatz und Länge 100 des Dateinamens bestätigen; Programmstart ohne gültiges Adressbuch bestätigen; `\DeclareSIUnit{\px}{px}` in die Institutsvorlage ergänzen | Jakob, software-engineer | `04_5_benutzeroberflaeche.tex` |
+| ☐ | Literatur LIT-HB: Basic-Engine-Manual in `literatur.bib` anlegen (Version am Messrechner erfragen); Eintrag `polytec2025com` auf Prüfstand `volltext` (Volltext ausstehend); `polytec2022psvsoftware` um Nachtrag S. 8-3 und 8-11 ergänzt | Jakob, literatur-rechercheur | `in_progress/literatur/literatur.bib` |
+| ☐ | ScanEx/Generator-Verhalten klären (Gerät oder Herstellerauskunft; für die COM-Methode ScanEx nicht belegt). Vor A5-3 zu klären | Jakob | Handbuchnachtrag PSV S. 8-3, 8-11 |
 | ◐ | R-092 Probe-Anregung (Button, auch aus dem Skript, ausgegraut bis Einstellungen und Messpunkt gesetzt) (Plan PL-090, Pakete M8–M10; ADR-035) | software-engineer | M8 bis M10 umgesetzt und reviewt (Commits 6e39cc9, 07073de, c06fbfc; nur Simulator; Logik, Skript und Anregungsleiste in der Oberfläche); Start bleibt gesperrt bis O16 und Laserregeln geklärt; M11 (Messrechner) offen; Laborbuch 2026-12-11_R092-M8-generator-sicherheit, 2026-12-10_R092-M9-probe-anregung, 2026-12-10_R092-M10-probe-button |
 | ☐ | Messrechner M0 (nur lesen: Verfügbarkeit, Enum-Werte, Vibrometerweg, Filter-ProgID, Fensterparameter) gemäß Plan PL-090 | Jakob | Ergebnis bestimmt Vibrometerweg (ADR-038, noch nicht angelegt) |
 | ◐ | O16 Amplitudengrenze Shaker: Nutzer nannte am 2026-12-16 10 V und stellte klar, dass die Anregung nur als Generatoreinstellung an PSV übertragen wird (Spitzen-/Effektivwert und Ort der Spannung daher nicht weiter relevant). Gelesen als `generator_amplitude_max_v` = 10 V auf die eingestellte PSV-Generatoramplitude (Code: Amplitude plus Betrag des Offsets höchstens die Grenze). Noch nicht in der Messrechner-Konfiguration; Eintrag und Freigabe der Anregung erfolgen am Messrechner durch den Nutzer. Laserregeln weiter offen | Jakob | Eintrag am Messrechner; Laserregeln |
@@ -172,6 +177,46 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ☐ | P8 Zeitplan mit Meilensteinen (sobald Abgabetermin bekannt) | `/ba-planung`, Jakob | nach Anmeldung | |
 | ☐ | P8 Glossar-Grundgerüst (Abkürzungen, Formelzeichen) | wissenschaftlicher-autor | nach Gliederung | |
 | ☐ | Klären: aktuelle LaTeX-Vorlage und Logo (F14), gültige Formalien (F13) | Jakob, Daniel | – | |
+
+## 4a Sichtung ab Sonntag (ungecommitteter Arbeitsstand, Stand 2026-12-17)
+
+Nichts davon ist committet. Zuordnung in `in_progress/ki-nutzung.md` und `in_progress/kapitel-map.md`. Sichtungslisten: `in_progress/planung/2026-12-17_sichtungsliste_sonntag.md` und `in_progress/planung/2026-12-17_messrechner_pruefliste.md`.
+
+| | Aufgabe | Wer | Bis | Hinweis |
+|---|---|---|---|---|
+| ☐ | Ungecommittete Dateien sichten: Thesis-Rohfassungen 4.1 bis 4.5, 5.1 bis 5.4 (`in_progress/thesis/`, jeweils mit `_belege.md`); `in_progress/thesis/verzeichnis_vorschlag_04_4.tex`; ADR-042 bis ADR-050 (`in_progress/entscheidungen/`, Wortlaut noch nicht gesichtet); Funktionsübersichten 2026-12-02 und 2026-12-03 (.md und .docx); Plan R-024 (`in_progress/planung/2026-12-17_A8_plan-r024-achsenabgleich.md`); Literatur-Änderungen (`in_progress/literatur/literatur.bib`, `leseliste.md`) | Jakob | ab Sonntag | KI-Register |
+| ☐ | Testzahlen-Tabelle in 5.1 behalten oder streichen (Gutachter: frischer Lauf mit Git-Hash bevorzugt, sonst streichen) | Jakob | Sichtung | `05_1_verifikation_software.tex` |
+| ☐ | Absatz zu R-003/ADR-030 in 4.2 behalten? | Jakob | Sichtung | `04_2_ansteuerung_warteschlange.tex` |
+| ☐ | Gerätestand-Tabelle 4.2.8 nach 5.3 bzw. 5.4 verschieben? | Jakob | Sichtung | `04_2_ansteuerung_warteschlange.tex` |
+| ☐ | Programmstart ohne gültiges Adressbuch und Dateiname-Zeichensatz/Länge 100 bestätigen | Jakob | Sichtung | `04_5_benutzeroberflaeche.tex` |
+| ☐ | `\DeclareSIUnit{\px}{px}` in der Institutsvorlage: Ergänzung bestätigen | Jakob | Sichtung | `in_progress/thesis/` |
+| ☐ | Prüfdatei-Sollwerte in 4.3: ja oder nein? | Jakob | Sichtung | `04_3_datenuebernahme.tex` |
+| ☐ | Wer hat wann `/regserver` ausgeführt? | Jakob | Sichtung | – |
+| ☐ | Release Notes PSV 10.4 und Handbuch 10.4 vom Messrechner besorgen | Jakob | Sichtung | – |
+| ☐ | Basic-Engine-Manual-Version bestätigen | Jakob | Sichtung | – |
+| ☐ | Wortlaut ADR-042 bis ADR-050 sichten | Jakob | Sichtung | `in_progress/entscheidungen/` |
+| ☐ | Quellen: learn.microsoft.com (MS-CFB) und Volltext ISO/IEC/IEEE 24765 oder Oberkampf/Roy für die V&V-Definition; Netzfreigabe bzw. PDFs klären | Jakob | Sichtung | `in_progress/literatur/leseliste.md` |
+| ☐ | CHM-Themen in 4.1 gegenlesen | Jakob | Sichtung | `04_1_com_schnittstelle.tex` |
+| ☐ | Neue Frage: genau drei Termine bis 3.12.? | Jakob | Sichtung | – |
+| ☐ | Neue Frage: 5.4 klammert Zeitvergleich manuell/automatisch (5.5) aus – so lassen? | Jakob | Sichtung | `05_4_fehler_grenzen.tex` |
+| ☐ | Neue Frage: Betreuervorgaben (05_3) nach 3.4? | Jakob | Sichtung | `05_3_erprobung_messrechner.tex` |
+| ☐ | Prüfliste-Widersprüche klären: M7 (PL-090 Schreiben vs. Animation-Nutzerurteil), M12 (η vs. x/y), V7 (Probe-Hardwaretest vs. FA-B10), M4b ohne Anleitung | Jakob | Sichtung | `in_progress/planung/2026-12-17_messrechner_pruefliste.md` |
+| ☐ | 5.1: „Einschätzung des Verfassers“ zu Zirkelschluss, „kein Mutationswerkzeug“ und „keine Zweitimplementierung“ prüfen; M9-Test-Nachtrag bestätigen | Jakob | Sichtung | `05_1_verifikation_software.tex` |
+| ☐ | 4.1: welche zwei der acht Signale in `golden_punkt1_label132.csv` fehlen; Anhang „Protokolle der Messtermine“ anlegen?; ADR-010 fortschreiben? | Jakob | Sichtung | `04_1_com_schnittstelle.tex` |
+| ☐ | Nachzug `\xrefoffen` → `\ref` nach Sichtung (04_1 Zeile 196, 04_4 Zeile 72, 04_2 Zeile 426; zusätzlich 05_1; Ersatz `\ref{sec:softwarekonzept}`, `\ref{sec:anforderungen}`, `\ref{sec:erprobung-messrechner}`) | Jakob | Sichtung | `04_1_com_schnittstelle.tex`, `04_4_auswertung_darstellung.tex`, `04_2_ansteuerung_warteschlange.tex`, `05_1_verifikation_software.tex` |
+| ☐ | Docstrings veraltet: `test_aw_rf_b1.py` (nur F1–F7) und `test_aw_rf_b5.py` (nur V1–V5); nur Kommentar. Geändert, nicht committet (nur Kommentare, 57 Tests grün); mit dem nächsten vollen Testlauf committen | software-engineer | nächster voller Testlauf | `software/tests/auswertung/test_aw_rf_b1.py`, `test_aw_rf_b5.py` |
+| ☐ | Wortlaut des Re-Gutachtens 5.2 vom 16.12. liegt nicht vor (Auflagen nicht einzeln abgehakt; neues Gutachten G3 ersetzt es) | Jakob | Sichtung | `in_progress/thesis/05_2_validierung_psv_rohfassung.tex` |
+| ☐ | Frage: Speichert die .svd-Datei selbst H1 oder nur die Vergleichsdatei `golden_punkt1_label132.csv` (aus PSV-Export/File Access)? Belegt ist nur die CSV | Jakob | Sichtung | `in_progress/thesis/05_2_validierung_psv_rohfassung.tex` |
+| ☐ | PSV-Gegenprobe R-056 und PSV-Anzeige (R-050/R-051) am Messrechner offen | Jakob | Messrechner | – |
+| ◐ | Erste komplette Rohfassung der Bachelorarbeit (Stand 2026-12-18, nicht committet; Sichtung durch Jakob offen): Gesamtfassung `in_progress/thesis/projekt/`, vorläufige Ansicht `in_progress/thesis/projekt/Preambel_main.pdf` | wissenschaftlicher-autor, Jakob | Sichtung nächste Woche; `in_progress/kapitel-map.md` |
+| ☐ | Frage G4/F1 an den Betreuer: Seitenumfang (zählt der Textteil ohne Verzeichnisse und Literatur? Anhang zulässig? größerer Umfang bei Softwarearbeit tolerabel?). Textteil 136 Seiten gegen Vorgabe unter 50; Kürzung erst nach Antwort | Jakob | `in_progress/planung/2026-12-18_umfang_kuerzungsvorschlag.md` |
+| ☐ | Platzhalter in `SETTINGS/document_info.sty` füllen (Name, Matrikelnummer, Betreuer, Abgabedatum); Logo `rwth_sla` fehlt | Jakob | `in_progress/thesis/projekt/SETTINGS/document_info.sty` |
+| ☐ | Anhänge A–C nur Gerüst: Frage an Betreuer, ob Text übernommen oder nur verwiesen wird | Jakob | `in_progress/thesis/projekt/APPENDIX/` |
+| ☐ | Fragen aus den Gutachten: Leitfrage 1.2 bestätigen; Zielerreichung in 6.1 festlegen; Weiterverwendung am Institut (F18); Quelle zum heutigen Ablauf am Institut (1.1, 2.4); G2 (3.1 behalten?) | Jakob | nächster Betreuertermin |
+| ☐ | Fachquellen beschaffen: Rothberg 2017, Bendat/Piersol, Ewins, Göge 2007, Castellini 2006, Rothberg 2012, Brandt 2011, Standardwerk Betriebsschwingform, QTec-3D-Kurzanleitung (Laserwellenlänge), NASA-Normen (Titel/Nummer oder Host-Freigabe) | Jakob | `in_progress/literatur/leseliste.md` |
+| ☐ | Aufbau 12.10. und 2.11. identisch? Fotos für 4.6 auswählen; Größe der Messreihe für den Zeitvergleich und Streuungsgrenze festlegen (5.5) | Jakob | `in_progress/thesis/04_6_versuchsaufbau.tex`, `05_5_bewertung.tex` |
+| ☐ | 3.5: eigene Begründungen zu COM-Bibliothek, Binding, Whitelist und Nebenläufigkeit ergänzen (Repo nennt nur „Empfehlung Architekturplan, vom Nutzer übernommen“) | Jakob | `03_5_softwarekonzept.tex` |
+| ☐ | Folgepakete Thesis: Symbole S/T/c in 04_4 angleichen; R-IDs in 04_2/04_4 erklären; Biber-Warnung Fremdzeichen in `literatur.bib` Z. 282 beheben; Skripte für Tab. 3.1 und Monte-Carlo-Zahlen (3.2) ablegen | software-engineer, wissenschaftlicher-autor | `in_progress/thesis/` |
 
 ## 5 Offene Fragen an den Betreuer (Auswahl)
 

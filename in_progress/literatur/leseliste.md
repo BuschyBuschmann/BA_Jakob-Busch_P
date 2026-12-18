@@ -353,3 +353,46 @@ Netz: doi.org, sandv.com, pcb.com, jcgt.org, graphics.pixar.com, osti.gov, cross
 | ISO 7626-2 | ungeprüft, nicht in .bib | nur Suchhinweis aus FG-07 R4; in diesem Paket nicht verifiziert | Katalogprüfung offen |
 | Ewins/Brandt Gleichungsnummern | offen | nur am Volltext möglich | -- |
 
+
+## Nachtrag LIT-CHM (2026-12-17): Quellenprüfung Polytec-Hilfedateien
+
+**Volltext benötigt** (Ablage: `Input/literatur/`):
+
+| Priorität | Quelle | Grund | Bezug |
+|---|---|---|---|
+| B | Polytec „Release Notes“ PSV 10.4 (im Software Handbuch PSV wird auf die Release Notes auf dem Polytec-USB-Stick verwiesen) | Angabe zu `/regserver` (COM-Registrierung) und zur Version 10.4 konnte nicht belegt werden. Kein Eintrag in literatur.bib, da das Dokument nicht vorliegt. | Ablauf G, Installation und COM-Anbindung |
+| B | Polytec Software Manual / Handbuch PSV 10.4 (Acquisition, vom Messrechner) | Siehe Zeile „Volltext benötigt (R-0211)“ oben; für Versionsabgleich der COM-Angaben | Ablauf G |
+
+**Lücken (LIT-CHM):**
+- `/regserver`: in den vorliegenden Texten (Handbücher PDF, Textauszug von Basic Engine Manual und PFA) nicht gefunden. Die übrigen CHM-Dateien (Psv_deu.chm, PsvMsa_deu.chm, PsvPres_deu.chm, PsvStage_deu.chm, PsvUhf_deu.chm, PsvVibroScan_deu.chm, PsvMsa100_3D_deu.chm) liegen nicht als Text vor und sind mit den verfügbaren Werkzeugen nicht durchsucht (kein CHM-Extraktor installiert). Nachholbar mit `extract_chmLib` oder vergleichbarem Werkzeug.
+- Early Binding, Cast, Sharing Violation und Python-Beispiele sind belegt (siehe `polytecbem.md`, `polytecpfa.md`). Numerische Fehlercodes sind nicht belegt.
+
+---
+
+# Ergänzung Paket LIT-TM (Stand 2026-12-17)
+
+**Nicht in `literatur.bib` aufgenommen (nur Suchtreffer, Existenz nicht eingesehen):**
+
+| Priorität | Quelle | Grund | Status |
+|---|---|---|---|
+| B | Microsoft, [MS-CFB] Compound File Binary File Format, Microsoft Open Specifications (learn.microsoft.com/openspecs/windows_protocols/ms-cfb) | Dateiformat der .svd-Dateien (OLE-Container); Quelle für Header-Aufbau und Signatur | ungeprüft: learn.microsoft.com im Netz nicht auflösbar; Revision unbekannt |
+| B | ISO/IEC/IEEE 24765:2017 (Systems and software engineering vocabulary, SEVOCAB) | Begriffsdefinition Verifikation/Validierung | Bestätigt nur Existenz/Ausgabe über IEEE- und NASA-Treffer; Wortlaut der Definitionen nicht eingesehen |
+| B | Oberkampf, W. L.; Roy, C. J.: Verification and Validation in Scientific Computing, Cambridge University Press 2010, ISBN 978-0-521-11360-1 | Lehrbuch V&V für numerische Simulation; Definitionen und Seitenzahl noch zu prüfen | Verlagsfrontmatter als Suchtreffer; Kapitel/Seite nicht eingesehen |
+
+---
+
+# Ergänzung Paket LIT-K23 (Stand 2026-12-18): Volltext-Wünsche für Kapitel 2 und 3
+
+Neu in `literatur.bib`: `polytec2023physgrundlagen` (Polytec Schulungsunterlage 02, im Repo, gelesen). Keine neuen externen Quellen: ihre Existenz war in dieser Sitzung nicht einsehbar (NASA-Hosts nicht freigegeben, `elib.dlr.de`-Suche mit HTTP 429).
+
+| Priorität | bibkey | Grund (Abschnitt) | Hinweis |
+|---|---|---|---|
+| A | rothberg2017ldvreview | 2.2 und 3.1: einzige begutachtete Übersicht zu Scanning-/3D-LDV im Bestand; derzeit nur Metadaten | Rothberg, S. J. et al.: An international review of laser Doppler vibrometry: making light work of vibration measurement, Optics and Lasers in Engineering 99 (2017), S. 11-22; Zugang RWTH |
+| A | bendat2010random | 3.2: H1/H2, Kohärenz, Schätzfehler als Fachquelle statt Herstellertext | Bendat, Piersol: Random Data, 4. Aufl., Wiley 2010 (Kap. zu Übertragungsfunktions- und Kohärenzschätzern); Bibliothek |
+| A | ewins2000modal | 3.3: Halbwertsbreite/-3-dB-Dämpfung, Peak-Picking, Gültigkeit | Ewins: Modal Testing, 2. Aufl. 2000; Ausgabe am Exemplar prüfen |
+| A | goege2007gvt | 2.1: Rolle des GVT im aeroelastischen Prozess (nur Abstract bekannt) | IMAC XXV 2007; Volltext nicht öffentlich; Anfrage beim DLR/Betreuer |
+| B | castellini2006ldv, rothberg2012framework | 2.2/3.1: Entwicklung/Grenzen der LDV; Vektormodell und Unsicherheit der 3D-Zerlegung | RWTH |
+| B | brandt2011noise | 3.2: Fensterung, Mittelung, Leckeffekt als Lehrbuch | Bibliothek |
+| B | schwarz1999ods (UNSICHER) oder anderes Standardwerk zu Betriebsschwingformen | 3.3: Definition der Betriebsschwingform | Existenz/Autoren am Original prüfen; sonst Ersatz nennen lassen |
+| B | NASA-Norm(en) zu Schwingprüfung (Titel/Nummer vom Nutzer) | 2.1: gewünschter Normenvergleich ECSS/NASA | Nutzer nennt Titel oder gibt NASA-Host frei; ohne Nennung kein Eintrag |
+| C | Luftfahrt-Richtlinie GVT | 2.1: bestehende Lücke | Hinweis vom Betreuer erbeten |

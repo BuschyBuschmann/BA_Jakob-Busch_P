@@ -1,0 +1,105 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Abschnitt 3.1 „Messprinzip des 3D-Laser-Doppler-Vibrometers“ (Paket TH-23-R1), Stand 2026-12-18
+% Dieser Abschnitt ist in der Gliederung als [neu] und [offen] geführt (Frage G2 an den Betreuer):
+% Alternative ist, das Messprinzip nur in Abschnitt 2.2 zu belassen und 3.1 zu streichen.
+%
+% Verwendete Unterlagen (Details und Belegstellen: 03_1_messprinzip_belege.md):
+%   in_progress/literatur/2026-12-18_kapitel23_quellen.md (Abschnitt 3.1);
+%   literatur.bib: polytec2023physgrundlagen (volltext, Folien), polytec2015theory (volltext teilweise);
+%   in_progress/analysen/2026-10-23_I2_messtechnik-fachgrundlagen.md (Abschnitte 2.1 und 6.1, FG-03/FG-11 des Vorschlags);
+%   KONVENTIONEN.md (Abschnitt Hardware, Vorzeichen); in_progress/planung/gliederung.md (Zeile 3.1).
+%
+% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx, amsmath
+% und booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen und vor Abgabe zu
+% entfernen.
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+% Kapiteleinleitung Kapitel 3 (steht unter der Kapitelüberschrift, vor Abschnitt 3.1)
+Dieses Kapitel legt die Grundlagen, die Anforderungen und das Konzept des Softwarepakets fest, soweit sie über das Wissen eines Ingenieurs der Strukturmechanik hinausgehen.
+Es beginnt mit dem Messprinzip des Vibrometers, behandelt die Signalverarbeitung und die Dämpfungsschätzung und endet mit den Anforderungen und dem Softwarekonzept.
+
+\section{Messprinzip des 3D-Laser-Doppler-Vibrometers}
+\label{sec:messprinzip}
+
+Dieser Abschnitt erklärt Doppler-Effekt, Heterodyn-Interferometrie und die Zerlegung der gemessenen Geschwindigkeit mit drei Scanköpfen, soweit die Auswertung und die Fehlerquellen sie brauchen.
+Er stützt sich auf Herstellerunterlagen, weil zum Messprinzip keine ausgewertete Fachliteratur vorliegt.
+
+\subsection{Doppler-Effekt und Heterodyn-Interferometrie}
+\label{sec:mp-doppler}
+
+Laserlicht ist monochromatisch, gerichtet und kohärent; Interferenz setzt Kohärenz voraus \cite{polytec2023physgrundlagen}.
+Bewegt sich die Oberfläche mit der Geschwindigkeit $v$ relativ zum Vibrometer, verschiebt sich die Frequenz des reflektierten Strahls.
+Bei Bewegung vom Vibrometer weg gilt $\Delta f = -2v/\lambda$, bei Bewegung zum Vibrometer hin $\Delta f = +2v/\lambda$ \cite[Folie~20]{polytec2023physgrundlagen}.
+Allgemein hängt die Verschiebung von der Komponente der Geschwindigkeit in Strahlrichtung ab:
+\begin{equation}
+  \Delta f = \frac{2\,(\vec{v}\cdot\vec{e})}{\lambda} = \frac{2v}{\lambda}\cos\theta .
+  \label{eq:mp-doppler}
+\end{equation}
+Dabei ist $\vec{e}$ der Einheitsvektor vom Messpunkt zum Vibrometer, $\lambda$ die Wellenlänge des Lasers in \si{\metre} und $\theta$ der Winkel zwischen Geschwindigkeit und Strahlrichtung \cite[Folie~21]{polytec2023physgrundlagen}.
+Mit dieser Wahl von $\vec{e}$ ergibt eine Bewegung zum Vibrometer hin ein positives $\Delta f$.
+Das Gerät misst also nur die Geschwindigkeitskomponente in Strahlrichtung.
+Der Faktor $\cos\theta$ führt bei schrägem Einfall zum Kosinusfehler $1-\cos\theta$.
+Er beträgt etwa \SI{1,5}{\percent} bei \SI{10}{\degree}, \SI{6,0}{\percent} bei \SI{20}{\degree} und \SI{13,4}{\percent} bei \SI{30}{\degree} (eigene Rechnung nach Gl.~\eqref{eq:mp-doppler}).
+
+Die Frequenzverschiebung liegt um viele Größenordnungen unter der Laserfrequenz und wird deshalb interferometrisch bestimmt.
+Überlagern sich zwei Wellen leicht verschiedener Frequenz, entsteht eine Schwebung; im Interferometer des Typs Mach-Zehnder erfasst der Detektor diese Schwebung, und sie entspricht der Doppler-Verschiebung \cite[Folien~26 f.]{polytec2023physgrundlagen}.
+Als Strahlquellen nennt der Hersteller unter anderem Helium-Neon-Laser mit \SI{633}{\nano\metre}, Erbium-Faserlaser mit \SI{1550}{\nano\metre} und Nd:YAG-Laser mit \SI{532}{\nano\metre} \cite[Folie~11]{polytec2023physgrundlagen}.
+\belegfehlt{Wellenlänge und Trägerfrequenz des Messlasers im verwendeten PSV QTec 3D: nur über die Kurzbetriebsanleitung (Prüfstand metadaten) bekannt; Stelle gegenlesen}
+
+Bei der PC-basierten digitalen Demodulation (VDD) beschreibt das Theory Manual des Herstellers (Software~9.1) folgendes Verfahren: Das Interferometer erzeugt mit einer Bragg-Zelle ein hochfrequentes Trägersignal, und eine digitale Demodulation wandelt es in die Quadratursignale $I$ und $Q$ im Basisband um.
+Der Zeiger aus $I$ und $Q$ dreht sich mit der Interferometerphase; der Drehsinn gibt die Bewegungsrichtung der Probe an, und die Phasendifferenz $\Delta\varphi$ ist proportional zur Verschiebung $\Delta x$ \cite[Abschn.~12, S.~12-1 f.]{polytec2015theory}.
+Die Quadratursignale legen damit die Richtung der Bewegung fest, die ein einfacher Intensitätsdetektor nicht liefert.
+\belegfehlt{Dass das verwendete PSV QTec 3D nach diesem Verfahren (VDD-Demodulation, Handbuch zu Software 9.1) arbeitet, ist nicht belegt; die Zuordnung zum Gerät fehlt in den gelesenen Unterlagen}
+\belegfehlt{Allgemeine Herleitung von Doppler-Effekt und Heterodyn-Interferometrie aus der Fachliteratur (Rothberg et al. 2017; Rothberg und Tirabassi 2012): Volltexte fehlen; die Formeln in Abschnitt 12 des Theory Manuals (Gl. 12.1 bis 12.5) sind als Bildformeln nicht gelesen}
+
+\subsection{Zerlegung der Geschwindigkeit mit drei Scanköpfen}
+\label{sec:mp-3d}
+
+Ein einzelner Scankopf liefert nur die Komponente in Strahlrichtung.
+Das 3D-Vibrometer richtet drei Strahlen aus unterschiedlichen Richtungen auf denselben Messpunkt.
+Die Software rechnet die in Strahlrichtung gemessenen Komponenten mit den Positionen der Scanköpfe im Objektsystem in die Komponenten $x$, $y$ und $z$ um \cite[Abschn.~14.1, S.~14-1]{polytec2015theory}.
+Wie der Hersteller die Umrechnung intern bildet, ist in den gelesenen Unterlagen nicht dokumentiert.
+
+Unter welchen Bedingungen die Umrechnung gelingt, lässt sich an einem linearen Modell zeigen.
+Sei $\vec{d}_k$ der Einheitsvektor vom Messpunkt zum Scankopf $k = 1, 2, 3$ und $\vec{v} = (v_x, v_y, v_z)^\mathsf{T}$ die Geschwindigkeit des Punktes im Objektsystem.
+Nach der Vorzeichenkonvention dieser Arbeit bedeutet eine positive Geschwindigkeit je Kopf Bewegung in Richtung dieses Kopfes.
+Dann misst Kopf $k$ die Projektion $u_k = \vec{d}_k\cdot\vec{v}$, und mit der Matrix $\mathbf{D}$ aus den Zeilen $\vec{d}_k^{\,\mathsf{T}}$ gilt
+\begin{equation}
+  \vec{u} = \mathbf{D}\,\vec{v}, \qquad \vec{v} = \mathbf{D}^{-1}\vec{u} .
+  \label{eq:mp-zerlegung}
+\end{equation}
+Das Modell ist eine eigene Herleitung und kein Herstellerverfahren.
+Die Umkehrung in Gl.~\eqref{eq:mp-zerlegung} setzt $\det\mathbf{D}\neq 0$ voraus: Liegt ein Strahl in der Ebene der beiden anderen, ist $\mathbf{D}$ singulär, und eine Komponente bleibt unbestimmt.
+Die Güte der Umkehrung beschreibt die Konditionszahl $\kappa(\mathbf{D})$.
+Je größer $\kappa$ ist, desto stärker verstärkt die Umkehrung Messfehler.
+
+Für den Sonderfall dreier Strahlen mit gleichem Winkel $\vartheta$ zur Flächennormalen und gleichen Azimutabständen von \SI{120}{\degree} zeigt Tabelle~\ref{tab:mp-kondition} die Größenordnung.
+Dabei haben die drei Köpfe unkorreliertes Rauschen mit gleicher Standardabweichung $\sigma$; $\sigma_x/\sigma$ bis $\sigma_z/\sigma$ geben die Verstärkung des Rauschens je Komponente an.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Konditionszahl und Rauschverstärkung der Zerlegung für drei Strahlen gleichen Winkels $\vartheta$ zur Flächennormalen (symmetrische Idealanordnung; Nachrechnung).}
+  % OPUS-B: „Skript nicht im Repository“ aus der Bildunterschrift entfernt, weil der Text unter der
+  % Tabelle es bereits nennt (sonst stünde die Angabe auch im Tabellenverzeichnis).
+  \label{tab:mp-kondition}
+  \begin{tabular}{@{}rrrrr@{}}
+    \toprule
+    $\vartheta$ in \si{\degree} & $\kappa(\mathbf{D})$ & $\sigma_x/\sigma$ & $\sigma_y/\sigma$ & $\sigma_z/\sigma$ \\
+    \midrule
+    \num{40}   & \num{1,685} & \num{1,270} & \num{1,270} & \num{0,754} \\
+    \num{45}   & \num{1,414} & \num{1,155} & \num{1,155} & \num{0,816} \\
+    \num{54,7} & \num{1,000} & \num{1,000} & \num{1,000} & \num{1,000} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Orthogonale Strahlen ($\vartheta \approx \SI{54,7}{\degree}$) verstärken das Rauschen am geringsten.
+Der reale Aufbau weicht von der Idealanordnung ab; die Tabelle zeigt deshalb nur die Größenordnung und gilt nicht für den Aufbau der Erprobung (Abschnitt~\xrefoffen{4.6 Versuchsaufbau}).
+Die Werte der Tabelle sind eine Nachrechnung; ein Skript dazu liegt nicht im Repository.
+
+Die Qualität der Zerlegung hängt zusätzlich vom Abgleich der Köpfe zum Objektsystem ab.
+Das Softwarepaket liest und prüft den Abgleich vor jeder Messung (Abschnitt~\ref{sec:ansteuerung-warteschlange}).
+Die Komponenten $X$, $Y$ und $Z$ der Messdatei liegen im Koordinatensystem dieses Abgleichs; das ist eine Annahme, die am Gerät nicht bestätigt ist (Abschnitt~\ref{sec:ausw-lokal-ks}).
+\belegfehlt{Messunsicherheit der Vektorzerlegung (Winkelfehler des Abgleichs, Strahlgeometrie) aus belegter Fachliteratur (Rothberg und Tirabassi 2012; Rohe 2020): nur Metadaten, Volltexte fehlen}

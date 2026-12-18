@@ -1,2 +1,24 @@
 __pycache__/
 *.pyc
+
+# LaTeX-Build-Artefakte (Thesis-Projekt)
+in_progress/thesis/projekt/**/*.aux
+in_progress/thesis/projekt/*.log
+in_progress/thesis/projekt/*.bbl
+in_progress/thesis/projekt/*.blg
+in_progress/thesis/projekt/*.bcf
+in_progress/thesis/projekt/*.run.xml
+in_progress/thesis/projekt/*.toc
+in_progress/thesis/projekt/*.lof
+in_progress/thesis/projekt/*.lot
+in_progress/thesis/projekt/*.lol
+in_progress/thesis/projekt/*.out
+in_progress/thesis/projekt/*.glo
+in_progress/thesis/projekt/*.gls
+in_progress/thesis/projekt/*.glg
+in_progress/thesis/projekt/*.acn
+in_progress/thesis/projekt/*.acr
+in_progress/thesis/projekt/*.alg
+in_progress/thesis/projekt/*.ist
+in_progress/thesis/projekt/*.sy*
+in_progress/thesis/projekt/__pycache__/

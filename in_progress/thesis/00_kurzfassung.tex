@@ -1,0 +1,36 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Kurzfassung (Paket TH-16-R1), Stand 2026-12-18
+%
+% Verwendete Unterlagen (Details: 00_kurzfassung_belege.md):
+%   planung/expose.md (Abschnitt 2), Kapitel-Rohfassungen 04_*, 05_*, Nachverfolgungsmatrix, TODO.md (Gerätestand).
+% Vorlage: CHAPTERS_REST/04_abstract_de.tex (höchstens eine DIN-A4-Seite, keine Formeln, keine Literaturhinweise).
+% Hilfsbefehle für offene Stellen (vor Abgabe entfernen):
+\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
+\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
+\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+
+\chapter*{Kurzfassung}
+\markboth{Kurzfassung}{Kurzfassung}
+%% ==============================
+Strukturtests mit dem 3D-Laser-Doppler-Vibrometer am Institut für Strukturmechanik und Leichtbau laufen heute über die Bedienung der Messsoftware PSV am Messrechner.
+Messungen werden einzeln eingegeben und gestartet und lassen sich nicht automatisch nacheinander ausführen; dafür muss eine Person am Messrechner anwesend sein.
+Die Auswertung beschränkt sich auf die vorgegebenen Funktionen von PSV.
+
+Ziel der Arbeit ist ein Python-Softwarepaket, das PSV über die vorhandene COM-Schnittstelle ansteuert, Messungen in einer Warteschlange nacheinander ausführt, jede Messung mit ihren Einstellungen dokumentiert und Messdaten in Python auswertet und darstellt.
+PSV wird nicht ersetzt; Einrichtung, Geometrie und Ausrichtung bleiben in PSV.
+Eine vollständige Modalanalyse und die Ansteuerung weiterer Hardware sind nicht Teil der Arbeit.
+
+Zunächst analysiert die Arbeit die COM-Schnittstelle anhand der Herstellerunterlagen und durch lesenden Zugriff am Messrechner; die Anforderungen hält ein Lastenheft fest.
+Das Paket ist in Schichten aufgebaut, die sich ohne Gerät gegen einen Simulator der Schnittstelle testen lassen.
+Es umfasst die Ansteuerung mit Messwarteschlange, einen eigenen Leser für die Messdateien, die Auswertung mit Spektren, Übertragungsfunktion, Spitzensuche, Dämpfungsschätzung und Betriebsschwingform sowie eine grafische Oberfläche.
+
+Die Software ist durch automatisierte Tests gegen den Simulator und gegen analytische Referenzfälle verifiziert.
+An einem Messpunkt einer vorhandenen Messdatei stimmen die eigenen Spektren und die Übertragungsfunktion mit den PSV-Werten einer Vergleichsdatei überein; der Abgleich mit der Anzeige in PSV steht aus.
+Die Dämpfung des eigenen Modenfits liegt um einige Prozent über dem Wert der Peak-Anpassung von PSV.
+Am Messrechner bestätigt sind das Verbinden mit PSV, das Lesen von Einstellungen sowie Trockenläufe der Warteschlange und der Skriptanbindung.
+Eine echte Messung mit Anregung am Vibrometer ist bisher nicht durchgeführt; die Anregung bleibt gesperrt, bis Amplitudengrenzen und Laserregeln geklärt sind.
+Der Nachweis an einem realen Strukturtest und der Vergleich des Zeitaufwands von manueller und automatischer Messreihe stehen aus.
+
+\begin{keywords}
+Automatisierung, Laser-Doppler-Vibrometrie, Messwarteschlange, Python, Strukturdynamik
+\end{keywords}

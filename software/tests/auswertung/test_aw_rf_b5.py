@@ -1,4 +1,10 @@
-"""Referenzfälle B-5 (FG-03 9.2, RF-V1 bis RF-V5) und Randfälle 6.3 des Vergleichs."""
+"""Referenzfälle B-5 (FG-03 9.2) und Randfälle 6.3 des Vergleichs.
+
+In dieser Datei geprüft: RF-V1 (MAC, inkl. V1b 3D), RF-V2 (Kabsch und Zuordnung, inkl.
+V2b Rauschen, V2c Komponenten drehen, V2d Entartung), RF-V3 (Spitzenpaarung, inkl.
+Signifikanz), RF-V4 (FRF-Vergleich) und RF-V5 (Drift). RF-V6 und RF-V7 sind in dieser
+Datei nicht geprüft.
+"""
 
 from __future__ import annotations
 
