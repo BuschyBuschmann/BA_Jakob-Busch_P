@@ -49,3 +49,5 @@ Text: `in_progress/thesis/03_3_betriebsschwingformen_daempfung.tex`. Pfade relat
 - Symbolliste (Kollisionen aufgelöst): Linienindex k (Frequenzlinie); Steifigkeit k_s; Dämpfung c; Komponentenindex j; Blockdauer T; S₁ = Σ|v̂_j|², S₂ = Σ v̂_j² (vorher S und T). Abhängige Dateien (z. B. 04_4) nutzen eventuell noch S, T, c als Komponentenindex und müssen angeglichen werden.
 - Kapitelabschlusssatz am Ende der Datei ergänzt (verweist auf 3.4).
 - `\belegfehlt` im Text: vorher 2, nachher 2.
+
+- Dämpfungsvergleich entfernt 2026-12-21 (Nutzerentscheidung): Abschnitt 3.3, Satz zum Vergleich mit der Peak-Anpassung, jetzt als offener Punkt; wird am Messrechner neu geprüft.

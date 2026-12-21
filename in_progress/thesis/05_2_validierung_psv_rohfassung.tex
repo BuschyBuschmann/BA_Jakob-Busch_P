@@ -17,7 +17,7 @@
 Dieser Abschnitt stellt zusammen, was die Auswertung aus Abschnitt~\ref{sec:auswertung-darstellung} gegen die Werte der PSV-Software und gegen Referenzfälle belegt und was offen bleibt.
 Er ergänzt die Verifikation in Abschnitt~\ref{sec:verifikation-software}: Dort wird geprüft, ob der Code die Festlegung der Fachgrundlagen umsetzt; hier wird geprüft, ob die Ergebnisse zu denen der Messsoftware PSV passen.
 Verglichen wird an Kopien der Beispieldatei \texttt{20261012\_ref\_Mitte.svd} (Rechnername BEOWOLF, PSV~10.4.0.1; Prüfungen vom 2.~November 2026, Gerätestand in Abschnitt~\ref{sec:erprobung-geraetestand}).
-Die PSV-Anzeige und die Peak-Anpassung von PSV werden am Messrechner abgelesen; der Vergleich des eigenen Lesers mit der Vergleichsdatei ist eine Rechnung mit den Werten der Datei, deren Ort nicht dokumentiert ist.
+Die PSV-Anzeige wird am Messrechner abgelesen; der Vergleich des eigenen Lesers mit der Vergleichsdatei ist eine Rechnung mit den Werten der Datei, deren Ort nicht dokumentiert ist.
 Die Kürzel M1 bis M12 bezeichnen die Annahmen der Auswertung (Tabelle~\ref{tab:ausw-annahmen}).
 Die Datei ist eine vorhandene Messung; die Software hat sie nicht selbst erzeugt, und die Prüfungen schreiben nichts in das Original.
 PSV dient als Vergleichswert, nicht als Wahrheit: Die absolute Kalibrierung der Messkette ist nicht geprüft, und die Deutung der PSV-Größen als Spitzenwerte ist eine PSV-interne Festlegung.
@@ -40,13 +40,9 @@ Unter Annahme M10 (Band einschließlich beider Grenzlinien), die am Messrechner 
 \subsection{Spitzen und Modenfit}
 \label{sec:val-spitzen}
 
-Gegen die Peak-Anpassung von PSV (Band-Cursor, Punkt mit Label 132) liegt $\zeta$ des Modenfits bei gleichen Bandgrenzen um \SI{+8,8}{\percent} und \SI{+5,0}{\percent} über dem PSV-Wert.
-Die PSV-Spitzen liegen bei \SI{160,7}{\hertz} und \SI{247,7}{\hertz}; die Fitfrequenzen betragen \SI{160,563}{\hertz} und \SI{247,669}{\hertz}.
-PSV bestimmt die Spitze durch eine Peak-Anpassung nach kleinsten Quadraten \cite[S.~9-11]{polytec2022psvhandbuch}; das zitierte Handbuch gehört zu Version 10.1, erprobt wird mit Version 10.4, und die Übereinstimmung der Berechnung beider Versionen ist nicht geprüft (vgl. Abschnitt~\ref{sec:grenzen-psv}).
-Die Modellform und die Gewichtung der beiden Verfahren sind nicht abgeglichen.
-Beide Spitzen sind in der eigenen Auswertung als auflösungsbegrenzt gekennzeichnet ($B/\Delta f < 3$; $\num{0,89}$ und $\num{1,44}$); zwei Spitzen an einem Punkt reichen nicht, um eine Toleranz festzulegen (Annahme M11 nur teilweise geprüft).
-Toleranzen für Spitzen ohne dieses Kennzeichen sind nicht am Gerät geprüft.
-Alle Vergleiche beruhen auf einer Datei und einem Punkt (Label 132); eine Streuung über Punkte, Dateien oder Wiederholungen ist nicht untersucht.
+Ein Vergleich der Dämpfung des Modenfits mit der Peak-Anpassung von PSV steht aus; er wird an weiteren Messungen am Messrechner geprüft.
+Toleranzen für Spitzen und Modenfit sind nicht am Gerät geprüft (Annahme M11).
+Alle Vergleiche dieses Abschnitts beruhen auf einer Datei und einem Punkt (Label 132); eine Streuung über Punkte, Dateien oder Wiederholungen ist nicht untersucht.
 
 \subsection{Prüfstand der Auswertefunktionen}
 \label{sec:val-pruefstand}
@@ -63,8 +59,8 @@ Tabelle~\ref{tab:ausw-stand} fasst den Stand der Unterlagen vom 17.~Dezember 202
     \midrule
     Spektren, Punktmittel, $H_1$ & Referenzfälle & Golden File Label 132: CPH bitgleich, $H_1$ relativ $\le\num{5,8e-8}$, Punktmittel $\le\num{9,3e-7}$; Vergleich mit der PSV-Anzeige offen \\
     Bänder & Referenzfälle & Bandnorm \SI{50,4776}{\milli\meter\per\second\per\newton} gegen \SI{50,48}{\milli\meter\per\second\per\newton} (PSV-Anzeige) \\
-    Spitzen, $-3$-dB-Breite & Referenzfälle & nur zwei Spitzen, beide als auflösungsbegrenzt gekennzeichnet; Toleranzen für Spitzen ohne Kennzeichen nicht geprüft \\
-    Modenfit & Referenzfälle & $\zeta$ um $+\SI{8,8}{\percent}$ und $+\SI{5,0}{\percent}$ über PSV, keine Toleranz festgelegt \\
+    Spitzen, $-3$-dB-Breite & Referenzfälle & Vergleich mit PSV steht aus; Toleranzen nicht am Gerät geprüft \\
+    Modenfit & Referenzfälle & Vergleich der Dämpfung mit der Peak-Anpassung von PSV steht aus; keine Toleranz festgelegt \\
     Schwingform, Phase & Referenzfälle & absolute Phase hängt an M8 (offen) \\
     Lokales System & Kern \texttt{lokal\_ks} mit Tests RF-L1 bis RF-L8; Fachgrundlage freigegeben & nicht am Gerät bestätigt (Annahme M12); Anbindung an die Oberfläche in Arbeit \\
     Zeitdaten, Massenlinie & Referenzfälle (nur Rechenkern) & PSV-Gegenprobe offen; nicht am Gerät bestätigt \\

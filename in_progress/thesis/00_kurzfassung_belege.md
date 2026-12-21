@@ -8,7 +8,7 @@ Texte: `00_kurzfassung.tex` (DE), `00_abstract_en.tex` (EN, inhaltsgleich; die V
 | Ziel, Abgrenzung (kein PSV-Ersatz, keine vollständige Modalanalyse, keine weitere Hardware) | `planung/expose.md` Abschnitt 2 (Ziel) |
 | Vorgehen (COM-Analyse, Lastenheft, Schichten, Simulator) | `planung/expose.md` (Lösungsweg); `thesis/04_1`, `03_4`, `03_5` |
 | Verifikation mit Tests, Simulator, Referenzfällen | `thesis/05_1_verifikation_software.tex` |
-| Spektren/H1 stimmen an einer Datei mit PSV überein; Dämpfung des Modenfits um einige Prozent (5 bis 9 %) abweichend | `thesis/05_2_validierung_psv_rohfassung.tex`, `05_5_bewertung.tex` Tab. Grenzen |
+| Spektren/H1 stimmen an einer Datei mit PSV überein; Dämpfung des Modenfits um einige Prozent (5 bis 9 %) abweichend | `thesis/05_2_validierung_psv_rohfassung.tex`, `05_5_bewertung.tex` Tab. Grenzen | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | Am Gerät bestätigt: Verbinden, Lesen, Trockenläufe, Skriptanbindung | `thesis/05_3_erprobung_messrechner.tex` (Gerätestand); Matrix Spalte Stand |
 | Keine echte Messung mit Anregung; Anregung gesperrt bis Amplitudengrenzen und Laserregeln; Zeitvergleich/Nachweis offen | `thesis/05_3` (Vorgaben, Gerätestand), `05_5_bewertung.tex`; Matrix R-081, R-092 |
 

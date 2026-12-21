@@ -14,7 +14,7 @@ Text: `05_5_bewertung.tex`. Pfade relativ zu `in_progress/`. LB = Laborbuch. Nic
 | Kriterien K1–K10 des Versuchsplans (Plausibilität der Warteschlangen-Messungen); Planwert 17,8 s je Punkt, R/A ≈ 2,7 min (Kennzeichen [N, A] = Annahme) | `versuche/2026-11-09_pruefdateien-warteschlange/versuchsplan.md` Abschnitte 1 und 4 (K1–K10 nicht im Einzelnen gelesen); 9 × 17,8 s = 160,2 s ≈ 2,7 min nachgerechnet |
 | Wiederholungsmessung als Vorschlag (T8, B-5) | `versuche/2026-11-02_prototyp/tagesanalyse.md` Abschnitt 5 (Vorschlag, nicht durchgeführt) |
 | Datenweg gegenüber PSV bestätigt (Spektren, H1) | `versuche/2026-11-02_prototyp/ergebnisse_7b.md` M1, M4; `thesis/05_2_validierung_psv_rohfassung.tex` |
-| Grenzentabelle: R-081, R-092 (gesperrt bis O16, Laserregeln), R-090/R-091, Einstellungsdialog gesperrt, UI-38, Verbinden nach Skriptende, ζ +5…+9 %, M11, M8, keine PCA, Messunsicherheit, Simulator ohne .svd | `anforderungen/nachverfolgung.md` (Spalte Stand); `thesis/05_3_erprobung_messrechner.tex`; `thesis/05_4_fehler_grenzen.tex`; LB 2026-12-04 |
+| Grenzentabelle: R-081, R-092 (gesperrt bis O16, Laserregeln), R-090/R-091, Einstellungsdialog gesperrt, UI-38, Verbinden nach Skriptende, ζ +5…+9 %, M11, M8, keine PCA, Messunsicherheit, Simulator ohne .svd | `anforderungen/nachverfolgung.md` (Spalte Stand); `thesis/05_3_erprobung_messrechner.tex`; `thesis/05_4_fehler_grenzen.tex`; LB 2026-12-04 | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | Eine Lagerung, ein Prüfling; Software setzt keine Lagerung voraus | LB 2026-11-02; LB 2026-12-04 |
 | Messen am Gerät nie bestätigt; T4–T6 nicht durchgeführt | `thesis/05_3_erprobung_messrechner.tex` Abschnitt Gerätestand; LB 2026-11-23 |
 

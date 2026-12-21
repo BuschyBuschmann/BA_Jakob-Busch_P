@@ -13,7 +13,7 @@ Auflagen des Re-Gutachtens vom 16.12. (FREIGABE MIT AUFLAGEN): Der Wortlaut ist 
 | Aussageart Zeitdaten/Massenlinie: nur Rechenkern, PSV-Gegenprobe offen | nachverfolgung.md R-056/R-057 |
 | aufloesungsbegrenzt vergibt die eigene Spitzenfunktion (B/Δf = 0,89; 1,44 < 3) | FG-02 Z.376, 548, 550 |
 | Bandnorm 50,4776 mm/s/N, neun Linien, 158,75 bis 163,75 Hz; PSV-Anzeige 50,48 | ergebnisse_7b.md M10 (Band-Cursor 158,8 bis 163,8 gerundet, 50,478); FG-02 Abschnitt 8 |
-| Spitzen 160,7/247,7 Hz (PSV), 160,563/247,669 Hz (Fit), zeta +8,8 % / +5,0 %; beide aufloesungsbegrenzt; M11 teilweise | ergebnisse_7b.md M11 und B-1-Zeile |
+| Spitzen 160,7/247,7 Hz (PSV), 160,563/247,669 Hz (Fit), zeta +8,8 % / +5,0 %; beide aufloesungsbegrenzt; M11 teilweise | ergebnisse_7b.md M11 und B-1-Zeile | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | Peak-Anpassung kleinste Quadrate, Handbuch Version 10.1, erprobt mit 10.4 | `polytec2022psvhandbuch` S. 9-11 (Volltext); 05_4 Abschnitt grenzen-psv |
 | Absolute Kalibrierung nicht geprüft; Spitzenwert-Deutung PSV-intern | ergebnisse_7b.md M4 |
 | V&V-Abgrenzung (Verifikation 5.1, Validierung 5.2) | 05_1 Abschnitt verif-strategie, Zeile 30 bis 31 |
@@ -28,7 +28,7 @@ Einleitung (V&V, Gerätestand, PSV als Vergleichswert); Datenweg (Reichweite der
 
 1. Wortlaut der Auflagen des Re-Gutachtens (nicht auffindbar).
 2. PSV-Anzeige für Spektren, H1, Punktmittel (R-050/R-051) und PSV-Gegenprobe R-056 (Zeitdatenspektren): Messung am Messrechner.
-3. Ursache der Abweichung 9,3e-7 (nicht gesondert nachgewiesen), Toleranzen für Spitzen ohne Kennzeichen (M11), absolute Phase (M8), Geometrie-KS (M12), Amplitudengang bis 1 kHz.
+3. Ursache der Abweichung 9,3e-7 (nicht gesondert nachgewiesen), Toleranzen für Spitzen ohne Kennzeichen (M11), absolute Phase (M8), Geometrie-KS (M12), Amplitudengang bis 1 kHz. Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft (Abschnitt val-spitzen jetzt nur offener Punkt).
 4. Zweite reale Messdatei für MAC/Kennwerte.
 5. Volltexte (Bendat/Piersol, Ewins/Maia, Allemang) betreffen 4.4, nicht 5.2.
 6. Quelle für Definition V&V (offen in 05_1).

@@ -10,7 +10,7 @@ Text: `05_4_fehler_grenzen.tex`. Pfade relativ zu `in_progress/`. Nichts kompili
 | Bandbreite nur als PSV-Stufe, Zurücklesen | KONVENTIONEN.md „Hardware“ (ADR-031); LB 2026-11-26_bandbreite-psv-stufen (nicht neu gelesen) |
 | Abgleich Index 0/1/2 | LB 2026-11-23 (Test 2) |
 | Peak-Fit PSV = Kleinste Quadrate Einmassenschwinger | `\cite{polytec2022psvhandbuch}` S. 9-11 (Prüfstand volltext teilweise) |
-| ζ-Abweichung +5…+9 %, auflösungsbegrenzt, M11 offen, keine PCA | LB 2026-11-02_messrechner-erster-termin; thesis/05_2_validierung_psv_rohfassung.tex |
+| ζ-Abweichung +5…+9 %, auflösungsbegrenzt, M11 offen, keine PCA | LB 2026-11-02_messrechner-erster-termin; thesis/05_2_validierung_psv_rohfassung.tex | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | Polarität Ref1/Ref2 (M8) offen | LB 2026-11-02_k-achse (Offene Punkte); LB 2026-11-23 (Frage „Inv.“) |
 | Simulator ohne .svd; Fake ohne `CDispatch.__call__` | LB 2026-12-17_a8-r024-achsenabgleich; LB 2026-11-02_k-achse |
 

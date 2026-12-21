@@ -47,7 +47,7 @@ Text: `in_progress/thesis/04_4_auswertung_darstellung.tex`. Pfade relativ zu `in
 | rms, rms_psv, bandnorm; W_RBW; leeres Band, abgeschnittenes Band; −3,0 % beim Rechteckfenster | FG-02 3.8; Theory Manual Gl. 3.17 nur über FG-02 („TM … über I2“) |
 | Modenfit: Variablenprojektion + Levenberg-Marquardt; exakt ab B/Δf = 0,64; Rauschen 1,35 % / 4,2 %; Zwei-Moden-Fit gegen +106 % | FG-03 3.1, 3.2, 3.6 [N] (RF-F1 bis RF-F3) |
 | n_fit = 6, 13 Linien, Gruppe < 3B, n_max = 4, ≥ 4n+3 Linien, ρ_max = 0,10, σ-Grenzen, n_P = 20, Median/IQR | FG-03 3.3, 3.4, 3.5; Code `annahmen.py` `SchwellenStufe2` [Code, nur Felder gelesen, Werte der Voreinstellung nicht im Detail abgeglichen] |
-| ζ_Fit +8,8 % / +5,0 % über PSV (Label 132, 160,7 Hz / 247,7 Hz); beide PSV-Spitzen `aufloesungsbegrenzt`; keine Toleranz | FG-02 Abschnitt 8 (M11-Tabelle); FG-03 11 (M11); ergebnisse_7b.md M11 |
+| ζ_Fit +8,8 % / +5,0 % über PSV (Label 132, 160,7 Hz / 247,7 Hz); beide PSV-Spitzen `aufloesungsbegrenzt`; keine Toleranz | FG-02 Abschnitt 8 (M11-Tabelle); FG-03 11 (M11); ergebnisse_7b.md M11 | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | keine vollständige Modalanalyse | FG-03 1 „Nicht enthalten“; Lastenheft R-054 |
 | Quellen Ewins/Maia: Metadaten | FG-03 10; literatur.bib (Prüfstand metadaten) → **BELEG FEHLT** im Text markiert |
 
@@ -160,7 +160,7 @@ Text: `in_progress/thesis/04_4_auswertung_darstellung.tex`. Pfade relativ zu `in
 
 | Aussage | Beleg |
 |---|---|
-| PSV-Spitzen 160,7 Hz und 247,7 Hz; Fitfrequenzen 160,563 Hz und 247,669 Hz; ζ-Abweichungen +8,8 % und +5,0 % | FG-02 Abschnitt 8 (Tabelle, Zeilen 1 und 2); `versuche/2026-11-02_prototyp/ergebnisse_7b.md` (Tabelle Peak-Fit und Zeile B-1 an Label 132) |
+| PSV-Spitzen 160,7 Hz und 247,7 Hz; Fitfrequenzen 160,563 Hz und 247,669 Hz; ζ-Abweichungen +8,8 % und +5,0 % | FG-02 Abschnitt 8 (Tabelle, Zeilen 1 und 2); `versuche/2026-11-02_prototyp/ergebnisse_7b.md` (Tabelle Peak-Fit und Zeile B-1 an Label 132) | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 
 ## Verzeichnisvorschlag (`verzeichnis_vorschlag_04_4.tex`, Korrektur K2)
 
