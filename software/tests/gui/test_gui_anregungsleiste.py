@@ -125,7 +125,7 @@ def test_tab_reihenfolge_leiste_nach_formular_ui18(seite: Any) -> None:
 
 def test_bedingungsliste_haken_und_kreuz_ui19(seite: Any) -> None:
     w, s = seite()
-    assert len(_texte(w)) == 8 and all(x.startswith(OK) for x in _texte(w))
+    assert len(_texte(w)) == 7 and all(x.startswith(OK) for x in _texte(w))
     assert w.leiste.btn_start.isEnabled()
     s.setze(
         probe_moeglich=probe_moeglich(
@@ -134,7 +134,6 @@ def test_bedingungsliste_haken_und_kreuz_ui19(seite: Any) -> None:
                 messpunkt_gesetzt=False,
                 verbunden=False,
                 ruhe=False,
-                git_dirty=True,
                 betriebssperre_gehalten=False,
                 amplitude_max_v=None,
                 laserpruefung_vorhanden=False,
@@ -143,7 +142,7 @@ def test_bedingungsliste_haken_und_kreuz_ui19(seite: Any) -> None:
     )
     w.aktualisiere(w._sitzung.zustandsbild())
     texte = _texte(w)
-    assert len(texte) == 8 and all(x.startswith(X) for x in texte)
+    assert len(texte) == 7 and all(x.startswith(X) for x in texte)
     assert not w.leiste.btn_start.isEnabled()
     # kein Grund der Fachfunktion bleibt unzugeordnet (sonst fehlt eine Zeile der Liste)
     assert not any(b.schluessel == "weitere" for b in al.bedingungen(s.bild.probe_moeglich))
@@ -165,16 +164,13 @@ def test_o16_und_laserregeln_sperren_ui20(seite: Any) -> None:
     assert "probe_start" not in _namen(s)
 
 
-def test_git_dirty_ui21(seite: Any) -> None:
-    w, s = seite()
-    s.setze(probe_moeglich=moeglich(git_dirty=True))
-    w.aktualisiere(w._sitzung.zustandsbild())
-    assert not w.leiste.btn_start.isEnabled()
-    assert f"{X} Software-Stand mit Änderungen" in _texte(w)
-    s.setze(probe_moeglich=moeglich(git_dirty=None))
-    w.aktualisiere(w._sitzung.zustandsbild())
-    assert not w.leiste.btn_start.isEnabled()
-    assert f"{X} Software-Stand unbekannt" in _texte(w)
+def test_git_stand_ist_keine_bedingung_der_leiste_ui21(seite: Any) -> None:
+    """S-04 (SPERR-UMB-1): Der Git-Stand erscheint nicht in der Liste und sperrt nichts."""
+    w, _ = seite()
+    assert not any("Software-Stand" in x for x in _texte(w))
+    assert w.leiste.btn_start.isEnabled()
+    with pytest.raises(TypeError):
+        moeglich(git_dirty=True)
 
 
 def test_messpunkt_und_einstellungen_ui22(seite: Any) -> None:
@@ -580,7 +576,7 @@ def test_start_gesperrt_nicht_per_taste_ui30(seite: Any, qtbot: QtBot) -> None:
 def test_start_prueft_am_frischen_bild_erneut_ui30(seite: Any) -> None:
     w, s = seite()
     assert w.leiste.btn_start.isEnabled()
-    s.setze(probe_moeglich=moeglich(git_dirty=True))  # zwischen Takt und Klick gesperrt
+    s.setze(probe_moeglich=moeglich(messpunkt_gesetzt=False))  # zwischen Takt und Klick gesperrt
     w.leiste.btn_start.click()
     assert "probe_start" not in _namen(s)
     assert not w.leiste.btn_start.isEnabled()

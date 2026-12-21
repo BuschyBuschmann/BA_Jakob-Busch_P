@@ -29,15 +29,11 @@ GUT = FreigabeLage(
     verbunden=True,
     gestoppt=True,
     meldungen_unterdrueckt=True,
-    git_hash="a" * 40,
-    git_dirty=False,
-    git_grund=None,
     wurzel_ok=True,
     wurzel_text="Messdaten-Wurzel beschreibbar: D:/Messdaten",
     sperre_gehalten=True,
     probe_aktiv=False,
     ruhe=True,
-    trockenlauf_ok=True,
 )
 
 NAMEN = [
@@ -46,13 +42,10 @@ NAMEN = [
     "verbindung",
     "geraet_gestoppt",
     "meldungen_unterdrueckt",
-    "git_hash",
-    "git_sauber",
     "messdaten_wurzel",
     "betriebssperre",
     "keine_probe",
     "kein_durchgang",
-    "trockenlauf",
 ]
 
 
@@ -75,14 +68,10 @@ def test_alles_erfuellt_meldet_keine_luecke() -> None:
         ({"verbunden": False}, {"verbindung", "geraet_gestoppt", "meldungen_unterdrueckt"}),
         ({"gestoppt": False}, {"geraet_gestoppt"}),
         ({"meldungen_unterdrueckt": False}, {"meldungen_unterdrueckt"}),
-        ({"git_hash": None, "git_grund": "git fehlt"}, {"git_hash"}),
-        ({"git_dirty": True}, {"git_sauber"}),
-        ({"git_dirty": None}, {"git_sauber"}),
         ({"wurzel_ok": False, "wurzel_text": "Messdaten-Wurzel fehlt"}, {"messdaten_wurzel"}),
         ({"sperre_gehalten": False}, {"betriebssperre"}),
         ({"probe_aktiv": True}, {"keine_probe"}),
         ({"ruhe": False}, {"kein_durchgang"}),
-        ({"trockenlauf_ok": False}, {"trockenlauf"}),
     ],
 )
 def test_jede_bedingung_einzeln_gemeldet(
@@ -94,17 +83,17 @@ def test_jede_bedingung_einzeln_gemeldet(
     assert len(fehlende_bedingungen(pruefe_freigabe(lage))) == len(erwartet_offen)
 
 
-@pytest.mark.parametrize(("dirty", "erfuellt"), [(False, True), (True, False), (None, False)])
-def test_git_dirty_nur_false_gibt_frei(dirty: bool | None, erfuellt: bool) -> None:
-    """N6: ``git_dirty`` ``True`` und ``None`` (unbekannt) sperren (fail-closed)."""
-    ergebnis = {b.name: b for b in pruefe_freigabe(replace(GUT, git_dirty=dirty))}
-    assert ergebnis["git_sauber"].erfuellt is erfuellt
-    if not erfuellt:
-        assert "git_dirty" in ergebnis["git_sauber"].text or "lokale" in ergebnis["git_sauber"].text
+def test_git_stand_und_trockenlauf_sind_keine_bedingungen() -> None:
+    """SPERR-UMB-1 (S-04): Git-Stand und Trockenlauf der ersten Messung sperren nicht mehr."""
+    namen = {b.name for b in pruefe_freigabe(GUT)}
+    assert not namen & {"git_hash", "git_sauber", "trockenlauf"}
+    assert not {"git_hash", "git_dirty", "git_grund", "trockenlauf_ok"} & set(
+        FreigabeLage.__dataclass_fields__
+    )
 
 
 def test_mehrere_luecken_werden_alle_genannt() -> None:
-    lage = replace(GUT, git_dirty=True, sperre_gehalten=False, trockenlauf_ok=False)
+    lage = replace(GUT, sperre_gehalten=False, probe_aktiv=True, ruhe=False)
     assert len(fehlende_bedingungen(pruefe_freigabe(lage))) == 3
     fehler = FreigabeAbgelehnt(fehlende_bedingungen(pruefe_freigabe(lage)))
     assert len(fehler.fehlend) == 3 and "nicht freigegeben" in str(fehler)

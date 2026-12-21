@@ -8,8 +8,8 @@ Steuerung :meth:`~ldv_automation.ablauf.steuerung.Steuerung._aufruf` mit Dauerme
 Zustandsmaschine ``AUS -> VORBEREITET -> AUSGABE -> STOPPEND -> AUS`` (+ ``FEHLER``):
 
 ``AUS -> VORBEREITET``
-    Nur wenn **alle** Sperren fehlen (Amplitudengrenze konfiguriert, Softwarestand sauber
-    ``git_dirty is False``, Betriebssperre gehalten (ohne Nachweis gesperrt), Punkt- und
+    Nur wenn **alle** Sperren fehlen (Amplitudengrenze konfiguriert,
+    Betriebssperre gehalten (ohne Nachweis gesperrt), Punkt- und
     Laserprüfung vorhanden und erfüllt, Auftrag innerhalb der Grenze); jede Ablehnung geschieht
     **ohne** Geräteaufruf (:class:`AnregungGesperrt`). Danach: Gerät gestoppt, Fenster öffnen,
     ``GeneratorsOn`` **gelesen = False** (eine fremde Ausgabe wird nie angefasst), Von/Bis,
@@ -67,7 +67,6 @@ from ldv_automation.geraet.schnittstelle import (
 _T = TypeVar("_T")
 
 CODE_AMPLITUDE_MAX = "amplitude_max_fehlt"
-CODE_GIT_DIRTY = "git_dirty"
 CODE_SPERRE = "betriebssperre"
 CODE_LASER = "laserregeln_offen"
 CODE_PUNKT_LASER = "punkt_laser"
@@ -315,9 +314,6 @@ class Anregung:
     amplitude_max_v : float or None
         Amplitudengrenze ``generator.amplitude_max_v`` in V, **ohne Standardwert**; ``None``
         sperrt die Anregung (O16 offen).
-    git_dirty : bool or None
-        Softwarestand: nur ``False`` (sauber) erlaubt die Anregung (R-081); ``True`` und
-        ``None`` (unbekannt) sperren.
     sperre_gehalten : callable or None
         Liefert, ob die Betriebssperre (ADR-033) gehalten wird. ``None`` (ohne Angabe) und
         ``False`` sperren die Anregung (fail-closed wie die Laserprüfung); Simulator-Tests
@@ -339,7 +335,6 @@ class Anregung:
         *,
         uhr: Uhr,
         amplitude_max_v: float | None,
-        git_dirty: bool | None,
         sperre_gehalten: Callable[[], bool] | None = None,
         punkt_laser_pruefung: Callable[[], str | None] | None = None,
         alarm: Callable[[str], None] | None = None,
@@ -360,7 +355,6 @@ class Anregung:
         self._g = geraet
         self._uhr = uhr
         self._max = amplitude_max_v
-        self._git_dirty = git_dirty
         self._sperre_gehalten = sperre_gehalten
         self._punkt_laser = punkt_laser_pruefung
         self._alarm = alarm
@@ -406,11 +400,6 @@ class Anregung:
                 CODE_AMPLITUDE_MAX,
                 "Amplitudengrenze generator.amplitude_max_v ist nicht konfiguriert (O16 offen): "
                 "Anregung gesperrt",
-            )
-        if self._git_dirty is not False:
-            grund = "unbekannt" if self._git_dirty is None else "mit nicht eingecheckten Änderungen"
-            raise AnregungGesperrt(
-                CODE_GIT_DIRTY, f"Softwarestand {grund} (git_dirty): Anregung gesperrt (R-081)"
             )
         if self._sperre_gehalten is None or not self._sperre_gehalten():
             raise AnregungGesperrt(

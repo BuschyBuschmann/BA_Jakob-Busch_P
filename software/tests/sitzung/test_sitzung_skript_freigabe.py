@@ -129,10 +129,11 @@ def _auf_messen(s: Sitzung) -> None:
     assert s.betriebsart is Betriebsart.MESSEN and s.zustandsbild().verbunden
 
 
-def _bereit(tmp_path: Path, **kwargs: object) -> tuple[Sitzung, Fabrik]:
-    """Trockenlauf gelaufen, Freigabe erteilt, Betriebsart MESSEN verbunden."""
+def _bereit(tmp_path: Path, *, trocken: bool = True, **kwargs: object) -> tuple[Sitzung, Fabrik]:
+    """Trockenlauf gelaufen (``trocken=False``: nicht), Freigabe erteilt, MESSEN verbunden."""
     s, fabrik = _sitzung(tmp_path, **kwargs)  # type: ignore[arg-type]
-    _trockenlauf(s)
+    if trocken:
+        _trockenlauf(s)
     s.erteile_skript_freigabe(FREIGABE)
     _auf_messen(s)
     return s, fabrik
@@ -214,16 +215,31 @@ def test_oberflaechenweg_bleibt_unveraendert(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("dirty", [True, None])
-def test_git_dirty_true_und_none_sperren_den_skriptweg(tmp_path: Path, dirty: bool | None) -> None:
-    s, fabrik = _sitzung(tmp_path, build=replace(SAUBER, git_dirty=dirty))
-    _trockenlauf(s)
-    s.erteile_skript_freigabe(FREIGABE)
-    with pytest.raises(FreigabeAbgelehnt, match=r"git_dirty|lokal"):
-        s.setze_betriebsart(Betriebsart.MESSEN)
-    assert s.betriebsart is Betriebsart.TROCKENLAUF
-    offen = {v.name for v in s.skript_voraussetzungen() if not v.erfuellt}
-    assert offen == {"git_sauber"}
-    assert len(fabrik.erzeugt) == 1
+def test_git_dirty_true_und_none_sperren_den_skriptweg_nicht(
+    tmp_path: Path, dirty: bool | None
+) -> None:
+    """SPERR-UMB-1 (S-04): Unbekannter oder geänderter Git-Stand ist nur ein Protokollhinweis."""
+    s, fabrik = _bereit(tmp_path, build=replace(SAUBER, git_dirty=dirty))
+    assert all(v.erfuellt for v in s.skript_voraussetzungen())
+    assert not {"git_hash", "git_sauber"} & {v.name for v in s.skript_voraussetzungen()}
+    _starte_messen(s)
+    assert s.zustandsbild().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+    assert "starte_scan" in fabrik.messen_aufrufe()
+    protokoll = _protokolle(s)[0]
+    assert protokoll["git_dirty"] is dirty
+    hinweise = " ".join(str(x) for x in protokoll["einschraenkungen"])  # type: ignore[attr-defined]
+    assert "git_dirty" in hinweise
+
+
+def test_git_hash_unbekannt_sperrt_den_skriptweg_nicht(tmp_path: Path) -> None:
+    unbekannt = BuildInfo(
+        paket_version="0.2.0", git_hash=None, git_dirty=None, quelle="keine", grund="kein Git"
+    )
+    s, _ = _bereit(tmp_path, build=unbekannt)
+    _starte_messen(s)
+    assert s.zustandsbild().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+    protokoll = _protokolle(s)[0]
+    assert protokoll["git_hash"] is None and protokoll["git_hash_grund"] == "kein Git"
 
 
 def test_git_dirty_false_ist_frei(tmp_path: Path) -> None:
@@ -233,12 +249,21 @@ def test_git_dirty_false_ist_frei(tmp_path: Path) -> None:
     assert all(v.erfuellt for v in s.skript_voraussetzungen())
 
 
-def test_ohne_trockenlauf_keine_freigabe_zum_messen(tmp_path: Path) -> None:
+def test_ohne_trockenlauf_messen_mit_freigabe_moeglich(tmp_path: Path) -> None:
+    """SPERR-UMB-1 (S-06): Der Trockenlauf der ersten Messung ist keine Pflicht mehr."""
+    s, fabrik = _bereit(tmp_path, trocken=False)
+    assert all(v.erfuellt for v in s.skript_voraussetzungen())
+    assert "trockenlauf" not in {v.name for v in s.skript_voraussetzungen()}
+    _starte_messen(s)
+    assert s.zustandsbild().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+    assert "starte_scan" in fabrik.messen_aufrufe()
+    feld = _protokolle(s)[0]["skript_freigabe"]
+    assert feld["trockenlauf_durchgang_id"] is None  # type: ignore[index]
+
+
+def test_ohne_trockenlauf_bleibt_die_freigabe_pflicht(tmp_path: Path) -> None:
     s, _ = _sitzung(tmp_path)
-    s.erteile_skript_freigabe(FREIGABE)
-    offen = {v.name for v in s.skript_voraussetzungen() if not v.erfuellt}
-    assert offen == {"trockenlauf"}
-    with pytest.raises(FreigabeAbgelehnt, match="Trockenlauf"):
+    with pytest.raises(FreigabeAbgelehnt, match="Keine gültige Skript-Freigabe"):
         s.setze_betriebsart(Betriebsart.MESSEN)
 
 
@@ -371,14 +396,14 @@ def test_steuerung_verwirft_skriptstart_in_messen_ohne_freigabe(tmp_path: Path) 
 
 
 @pytest.mark.parametrize("dirty", [True, None])
-def test_steuerung_zweitpruefung_git_dirty(tmp_path: Path, dirty: bool | None) -> None:
+def test_steuerung_zweitpruefung_git_dirty_sperrt_nicht(tmp_path: Path, dirty: bool | None) -> None:
     s, fabrik = _bereit(tmp_path)
     nachweis = _nachweis(s)
     s.steuerung._build = replace(SAUBER, git_dirty=dirty)  # Stand ändert sich nach der Prüfung
     s.steuerung.starte(_auftrag(nachweis, tmp_path))
     s.verarbeite()
-    assert any("lokale" in t or "git_dirty" in t for t in _verworfen(s))
-    assert "starte_scan" not in fabrik.messen_aufrufe()
+    assert not _verworfen(s)
+    assert "starte_scan" in fabrik.messen_aufrufe()
 
 
 def test_steuerung_zweitpruefung_erste_messung_geaendert(tmp_path: Path) -> None:
@@ -403,14 +428,14 @@ def test_steuerung_zweitpruefung_ohne_betriebssperre(tmp_path: Path) -> None:
     assert "starte_scan" not in fabrik.messen_aufrufe()
 
 
-def test_steuerung_zweitpruefung_ohne_trockenlauf(tmp_path: Path) -> None:
+def test_steuerung_zweitpruefung_ohne_trockenlauf_sperrt_nicht(tmp_path: Path) -> None:
     s, fabrik = _bereit(tmp_path)
     nachweis = _nachweis(s)
     s.steuerung.verwerfe_trockenlauf()
     s.steuerung.starte(_auftrag(nachweis, tmp_path))
     s.verarbeite()
-    assert any("Trockenlauf" in t for t in _verworfen(s))
-    assert "starte_scan" not in fabrik.messen_aufrufe()
+    assert not _verworfen(s)
+    assert "starte_scan" in fabrik.messen_aufrufe()
 
 
 def test_steuerung_zweitpruefung_wurzel_nicht_vorhanden(tmp_path: Path) -> None:

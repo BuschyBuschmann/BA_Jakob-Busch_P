@@ -1216,7 +1216,7 @@ class SkriptSitzung:
 
         Läuft ausschließlich durch die Zustandsmaschine der Anregung (ADR-035). **Ohne
         konfigurierte Amplitudengrenze** (``generator_amplitude_max_v`` in der Konfiguration, O16
-        offen), ohne Messpunkt/Laserprüfung, bei ``git_dirty``, ohne Betriebssperre, ohne
+        offen), ohne Messpunkt/Laserprüfung, ohne Betriebssperre, ohne
         gesetzte Einstellungen oder bei laufendem Durchgang bleibt sie gesperrt: Es geschieht
         nichts am Gerät. Danach ist die Probe aktiv, bis :meth:`probe_stopp` (bzw. das Ende des
         ``with``-Blocks von :meth:`probe`) sie beendet; :meth:`setze_einstellungen` und Durchgänge
@@ -1707,8 +1707,9 @@ class SkriptSitzung:
         Gegen die **echte PSV** nur mit ``freigabe`` (:class:`SkriptFreigabe`, gilt für diesen einen
         Durchgang): Ohne sie :class:`MessenGesperrt`, nichts wird gestartet, auch die Betriebsart
         wird nicht gewechselt. Mit ihr wechselt die Hülle unter der Betriebssperre von TROCKENLAUF
-        nach MESSEN, wenn alle Freischaltbedingungen erfüllt sind (u. a. Trockenlauf der ersten
-        Messung in dieser Sitzung, saubere Software, Generator aus); sonst
+        nach MESSEN (bzw. bleibt in MESSEN, wenn die Sitzung so geöffnet wurde), wenn alle
+        Freischaltbedingungen erfüllt sind (u. a. Generator aus; weder ein Trockenlauf noch ein
+        sauberer Git-Stand sind nötig, SPERR-UMB-1); sonst
         :class:`~ldv_automation.ablauf.freigabe.FreigabeAbgelehnt` mit jeder fehlenden Bedingung.
 
         Mit ``freigabe`` braucht jede wartende Messung ein ``zeitlimit_s`` (sonst
@@ -1831,9 +1832,12 @@ def oeffne(
         ``True``: Gerät ist der Simulator. Standard: ``not psv``.
     psv : bool
         ``True``: NUR_LESEN, TROCKENLAUF und MESSEN über COM an der echten PSV (nur unter
-        Windows mit pywin32). Das Skript startet PSV nie selbst. Messen braucht ``freigabe=``.
+        Windows mit pywin32). Das Skript startet PSV nie selbst. Messen braucht ``freigabe=``,
+        auch bei ``betriebsart=Betriebsart.MESSEN`` (SPERR-UMB-1).
     betriebsart : Betriebsart, optional
-        Anfangsbetriebsart (nicht ``MESSEN``). Standard bei ``simulator=True``: ``SIMULATOR``.
+        Anfangsbetriebsart. ``MESSEN`` nur mit ``psv=True`` (SPERR-UMB-1): Die Sitzung startet dann
+        direkt in ``MESSEN``; Messen bleibt an ``freigabe=`` und alle Freischaltbedingungen
+        gebunden. Standard bei ``simulator=True``: ``SIMULATOR``.
         Bei ``psv=True`` **Pflicht** (z. B. ``Betriebsart.NUR_LESEN``): Ohne Angabe würde das
         ``with`` im Simulator ohne Betriebssperre starten und erst beim ersten Durchgang mit der
         PSV verbinden; deshalb ``ValueError``.
@@ -1871,6 +1875,10 @@ def oeffne(
             "oeffne: genau eines von simulator und psv muss True sein "
             f"(simulator={simulator}, psv={psv})"
         )
+    if betriebsart is Betriebsart.MESSEN and not psv:
+        raise ValueError(
+            "oeffne: betriebsart=MESSEN gibt es nur bei psv=True (der Simulator misst in SIMULATOR)"
+        )
     if betriebsart is None:
         if psv:
             raise ValueError(
@@ -1905,6 +1913,7 @@ def oeffne(
         konfiguration=konf.ablauf_konfiguration(),
         aufruf_warnung_s=konf.aufruf_warnung_s,
         konfiguration_info=konf.protokoll_info(),
+        messen_start=betriebsart is Betriebsart.MESSEN,
         betriebssperre=_sperre.Betriebssperre(
             sperrdatei or _sperre.standard_pfad(),
             _sperre.ART_SKRIPT,

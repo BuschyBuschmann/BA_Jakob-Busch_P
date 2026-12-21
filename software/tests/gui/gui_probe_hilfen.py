@@ -27,7 +27,6 @@ def voraussetzungen(**aus: Any) -> ProbeVoraussetzungen:
         "messpunkt_gesetzt": True,
         "verbunden": True,
         "ruhe": True,
-        "git_dirty": False,
         "betriebssperre_gehalten": True,
         "amplitude_max_v": 2.0,
         "laserpruefung_vorhanden": True,

@@ -29,7 +29,7 @@ from ldv_automation.geraet.simulator import (
     SimulatorKonfiguration,
 )
 from ldv_automation.sitzung import Betriebsart, Sitzung
-from ldv_automation.skript import ProbeGesperrt, an
+from ldv_automation.skript import an
 from ldv_automation.sperre import ART_OBERFLAECHE, ART_SKRIPT, Betriebssperre, SperreBelegt
 
 AUFTRAG = AnregungsAuftrag(amplitude_v=1.0)
@@ -399,21 +399,15 @@ def test_haengender_stopp_macht_das_geraet_unklar_und_die_sperre_bleibt(tmp_path
 
 
 @pytest.mark.parametrize("build", [GIT_DIRTY, GIT_UNBEKANNT], ids=["dirty", "unbekannt"])
-def test_softwarestand_sperrt_gleich_in_funktion_status_und_skript(
-    tmp_path: Path, build: Any
-) -> None:
+def test_softwarestand_sperrt_die_probe_nicht(tmp_path: Path, build: Any) -> None:
+    """SPERR-UMB-1 (S-04): ``git_dirty`` True oder None sperrt nicht (Funktion, Status, Skript)."""
     a = _bereit(tmp_path, build=build)
     s = a.sitzung
-    moeglich = s.probe_moeglich()
-    assert not moeglich.moeglich and len(moeglich.gruende) == 1
-    grund = moeglich.gruende[0]
-    assert "Softwarestand" in grund and "git_dirty" in grund
-    nr = s.probe_start(AUFTRAG)
-    _warte_befehl(a, nr)
-    status = s.zustandsbild().probe
-    assert status.phase == "gesperrt" and status.code == "probe_nicht_moeglich"
-    assert status.meldung == moeglich.text == grund
-    assert a.fabrik.anregungsaufrufe() == []
+    assert s.probe_moeglich().moeglich
+    _starte_probe(a)
+    assert s.zustandsbild().probe.phase == "ausgabe"
+    s.probe_stopp()
+    s.verarbeite()
 
     skript = tmp_path / "s.py"
     skript.write_text("x = 1\n", encoding="utf-8")
@@ -421,12 +415,10 @@ def test_softwarestand_sperrt_gleich_in_funktion_status_und_skript(
     with an(b.sitzung, synchron=True, simulator=True, uhr=b.uhr, skript_pfad=skript) as sk:
         sk.setze_einstellungen(fft__linien=800)
         sk.waehle_messpunkt(1)
-        assert sk.probe_moeglich().text == moeglich.text
-        with pytest.raises(ProbeGesperrt) as info:
-            sk.probe_start(1.0)
-    assert info.value.status is not None and info.value.status.meldung == moeglich.text
-    assert grund in str(info.value) and "probe_nicht_moeglich" in str(info.value)
-    assert b.fabrik.anregungsaufrufe() == []
+        assert sk.probe_moeglich().moeglich
+        status = sk.probe_start(1.0)
+        assert status.phase == "ausgabe"
+        sk.probe_stopp()
 
 
 def test_amplitude_ueber_der_grenze_wird_von_der_zustandsmaschine_abgelehnt(tmp_path: Path) -> None:

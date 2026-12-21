@@ -79,11 +79,15 @@ def _sitzung(
 # --- U2-11 ----------------------------------------------------------------------------
 
 
-def test_u2_11_ohne_git_hash_kein_messen(tmp_path: Path) -> None:
+def test_u2_11_ohne_git_hash_sperrt_messen_nicht_mehr(tmp_path: Path) -> None:
+    """S-04 (SPERR-UMB-1): Ein unbekannter Git-Hash ist keine Freischaltbedingung mehr."""
     s, fabrik = _sitzung(tmp_path, build=OHNE_GIT)
     s.einfuegen(0, Messung(name="M1", einstellungsdatei=_set(tmp_path)))
-    with pytest.raises(ValueError, match="Git-Hash unbekannt: git fehlt"):
+    offen = [v.name for v in s.messen_voraussetzungen() if not v.erfuellt]
+    assert offen == ["trockenlauf"]  # GUI-Weg: nur der Trockenlauf fehlt, nicht der Git-Hash
+    with pytest.raises(ValueError, match="Trockenlauf") as fehler:
         s.setze_betriebsart(Betriebsart.MESSEN)
+    assert "Git" not in str(fehler.value)
     assert s.betriebsart is Betriebsart.SIMULATOR
 
     # SIMULATOR funktioniert
@@ -108,9 +112,8 @@ def test_u2_11_ohne_git_hash_kein_messen(tmp_path: Path) -> None:
     assert bild.ergebnis is DurchgangErgebnis.VOLLSTAENDIG
     assert bild.eintraege[1].trockenlauf
     assert "starte_scan" not in fabrik.erzeugt[1].aufgerufene_methoden()
-    # Trotz gelungenem Trockenlauf bleibt MESSEN wegen des Git-Hashs gesperrt
-    with pytest.raises(ValueError, match="Git-Hash"):
-        s.setze_betriebsart(Betriebsart.MESSEN)
+    # Der unbekannte Git-Hash steht nicht mehr unter den offenen Bedingungen (S-04)
+    assert "git_hash" not in {v.name for v in s.messen_voraussetzungen()}
 
 
 def test_messen_freischaltung_und_bestaetigung(tmp_path: Path) -> None:
@@ -161,7 +164,6 @@ def test_voraussetzungen_einzeln(tmp_path: Path) -> None:
         "verbindung": True,
         "geraet_gestoppt": False,
         "meldungen_unterdrueckt": False,
-        "git_hash": True,
         "messdaten_wurzel": False,
         "trockenlauf": False,
     }

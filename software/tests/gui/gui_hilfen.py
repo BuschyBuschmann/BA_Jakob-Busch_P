@@ -85,7 +85,6 @@ VORAUSSETZUNGEN_ERFUELLT = tuple(
         "verbindung",
         "geraet_gestoppt",
         "meldungen_unterdrueckt",
-        "git_hash",
         "messdaten_wurzel",
         "trockenlauf",
     )

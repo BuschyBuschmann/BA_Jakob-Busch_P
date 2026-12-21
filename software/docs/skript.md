@@ -23,7 +23,7 @@ synchron=False, uhr=None)`: `messdaten` ist Pflicht (kein stiller Standard; glei
 Oberfläche). Standard ist der Simulator; `psv=True` nutzt die echte PSV über COM (nur Windows mit
 pywin32, das Skript startet PSV nie selbst). Bei `psv=True` ist `betriebsart` **Pflicht**
 (z. B. `Betriebsart.NUR_LESEN`); ohne Angabe wirft `oeffne` `ValueError`, damit das `with` nicht
-unbemerkt im Simulator ohne Betriebssperre startet. Ohne `psv` ist der Standard `SIMULATOR`. `konfig` ist die JSON-Konfiguration des Messrechners.
+unbemerkt im Simulator ohne Betriebssperre startet. `Betriebsart.MESSEN` ist als Startbetriebsart nur mit `psv=True` erlaubt (SPERR-UMB-1); Messen braucht trotzdem `freigabe=`. Ohne `psv` ist der Standard `SIMULATOR`. `konfig` ist die JSON-Konfiguration des Messrechners.
 `an(sitzung, ...)` hüllt eine vorhandene `Sitzung` ein und ist (vor allem mit `simulator=True`)
 eine **reine Testhilfe**, nicht der normale Einstieg; Skripte benutzen `oeffne(...)`. Auf die
 umhüllte Sitzung (`s.sitzung`) greift ein Skript **nicht** zu (siehe Abschnitt 8). Beim Betreten laufen Geräte- und
@@ -253,7 +253,7 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
 
 * **Gesperrt** (`ProbeGesperrt`, Gerät unberührt, `e.code`, `e.status`): keine Amplitudengrenze
   (`generator_amplitude_max_v` in der Konfiguration, **O16 offen: ohne sie ist jede Anregung
-  gesperrt**), Amplitude plus `|offset|` über der Grenze, `git_dirty` oder unbekannt, Betriebssperre
+  gesperrt**), Amplitude plus `|offset|` über der Grenze, Betriebssperre
   nicht gehalten, Einstellungen nicht gesetzt, kein Messpunkt, keine Laserprüfung
   (`probe_laserpruefung` der `Sitzung`; Laserregeln offen, daher ohne Haken immer gesperrt),
   Laserprüfung lehnt den Punkt ab, Durchgang aktiv.
@@ -261,7 +261,7 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
   (`SetSelectedMeasPoints`/`SetLaserOn` bleiben verboten). Der Messpunkt ist die Wahl der Software
   und geht nur an den Prüf-Haken.
 * **Echte PSV:** Es gibt keine zusätzliche Skript-Sperre; es gelten nur die Sperren oben
-  (Amplitudengrenze O16, Laser-Haken, Betriebssperre, `git_dirty`, Einstellungen, Messpunkt).
+  (Amplitudengrenze O16, Laser-Haken, Betriebssperre, Einstellungen, Messpunkt; der Git-Stand sperrt nicht, SPERR-UMB-1).
   Der Hardwaretest (V7) steht aus.
 * **Während der Probe** sind Durchgänge, `setze_einstellungen` und Lesen der Einstellungen
   abgelehnt; Trennen und Gerätetausch stoppen sie zuerst und werden verworfen, wenn der Generator
@@ -415,10 +415,10 @@ Messrechner (Prüfanleitung `pruefanleitung_skript_messen.md`, Ergebnis über `/
 from ldv_automation.skript import oeffne, SkriptFreigabe, Politik, FehlerPolitik
 from ldv_automation.sitzung import Betriebsart
 
-with oeffne(messdaten=Path("D:/Messdaten"), psv=True, betriebsart=Betriebsart.TROCKENLAUF) as s:
+# MESSEN darf direkt die Startbetriebsart sein (nur psv=True, SPERR-UMB-1); gemessen wird trotzdem nur mit freigabe=
+with oeffne(messdaten=Path("D:/Messdaten"), psv=True, betriebsart=Betriebsart.MESSEN) as s:
     s.messung("Platte_Mitte", "D:/psv/platte.set", zeitlimit_s=300.0)  # Zeitlimit ist Pflicht
-    s.trockenlauf()  # Trockenlauf der ersten Messung (Pflicht, in dieser Sitzung)
-    s.zuruecksetzen()  # die Messung wartet wieder; der Trockenlauf bleibt gebunden
+    # ein Trockenlauf vorher ist möglich (s.trockenlauf()), aber keine Pflicht mehr
     bericht = s.messen(freigabe=SkriptFreigabe(aufbau_geprueft=True, bemerkung="Aufbau geprüft"))
 ```
 
@@ -441,10 +441,12 @@ im Geräte-Thread ein zweites Mal, kurz vor dem Start):
 3. Betriebsart: Wechsel TROCKENLAUF nach MESSEN unter der gehaltenen Betriebssperre (erneutes
    Verbinden), nur mit gültiger Freigabe. Eine Bedingung fehlt: `FreigabeAbgelehnt` mit jeder
    einzeln im Text, die Freigabe wird entzogen (bleibt nie liegen).
-4. Freischaltbedingungen: Verbindung, Gerät gestoppt, `SuppressMessagesForAutomation`, Git-Hash
-   bekannt **und** `git_dirty = False` (unbekannt sperrt), Messdaten-Ordner geeignet und beschreibbar
-   (dieselben Regeln wie in der Sitzung), Betriebssperre gehalten, keine Probe, kein Durchgang,
-   Trockenlauf der unveränderten ersten Messung.
+4. Freischaltbedingungen (neun, SPERR-UMB-1): Freigabe vorhanden, erste Messung unverändert, Verbindung,
+   Gerät gestoppt, `SuppressMessagesForAutomation`, Messdaten-Ordner geeignet und beschreibbar
+   (dieselben Regeln wie in der Sitzung), Betriebssperre gehalten, keine Probe, kein Durchgang.
+   Der Git-Stand (`git_hash`, `git_dirty`, auch unbekannt) und ein Trockenlauf der ersten Messung
+   sind **keine** Bedingungen mehr; der Git-Stand steht als Hinweis im Messprotokoll
+   (`git_dirty`, `einschraenkungen`).
 5. Vor **jedem** Scan liest die Steuerung den Generatorstand: Nur „aus“ erlaubt den Scan (ADR-044,
    `ScanEx` startet einen in der `.set` aktiven Generator selbst). Aktiv, `GeneratorsOn`, mehr als ein
    Generator oder nicht lesbar: `verweigert`, Abbruch. Der Offset des Generators ist nicht lesbar
@@ -485,6 +487,7 @@ Die Freigabe selbst wird dort nicht gebraucht und nicht verbraucht (kein
 Feld `skript_freigabe`); so lässt sich dasselbe Skript vorher durchspielen.
 
 **Grenzen.** Die Freigabe schützt vor Versehen, nicht vor Absicht (SK-3, B5): `Sitzung.starte` mit
-eigener Freigabe oder geänderter Quelltext umgehen sie. Messungen nach dem Trockenlauf sind nicht
-trocken gelaufen (N6); für sie greifen nur die Prüfungen je Messung. Ohne gelesenen sauberen
-Git-Stand am Messrechner (`git_dirty` unbekannt) ist jede Skript-Messung gesperrt (gewollt).
+eigener Freigabe oder geänderter Quelltext umgehen sie. Ohne Trockenlauf greifen nur die Prüfungen je
+Messung (N6, SPERR-UMB-1). Ein unbekannter oder lokal geänderter Git-Stand blockiert nichts; er steht nur
+als Hinweis im Messprotokoll. Ein Start in MESSEN (`oeffne(..., psv=True, betriebsart=MESSEN)`)
+ersetzt die Freigabe nicht: ohne `freigabe=` bleibt `MessenGesperrt`.

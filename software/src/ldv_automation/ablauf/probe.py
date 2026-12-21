@@ -88,8 +88,6 @@ class ProbeVoraussetzungen:
         Verbindung zum Gerät steht und das Gerät ist verwendbar.
     ruhe : bool
         Kein Durchgang, keine eigene Messung, keine laufende oder unvollständig gestoppte Probe.
-    git_dirty : bool or None
-        Softwarestand; nur ``False`` (sauber) erfüllt die Bedingung (``None`` = unbekannt sperrt).
     betriebssperre_gehalten : bool
         Die Betriebssperre (ADR-033) wird gehalten (bzw. ist für diese Betriebsart nicht nötig).
     amplitude_max_v : float or None
@@ -103,7 +101,6 @@ class ProbeVoraussetzungen:
     messpunkt_gesetzt: bool
     verbunden: bool
     ruhe: bool
-    git_dirty: bool | None
     betriebssperre_gehalten: bool
     amplitude_max_v: float | None
     laserpruefung_vorhanden: bool
@@ -166,12 +163,6 @@ def probe_moeglich(v: ProbeVoraussetzungen) -> ProbeMoeglich:
         gruende.append("nicht mit einem verwendbaren Gerät verbunden")
     if not v.ruhe:
         gruende.append("Durchgang, Messung oder Probe-Anregung aktiv (keine Ruhe)")
-    if v.git_dirty is not False:
-        gruende.append(
-            "Softwarestand unbekannt (git_dirty)"
-            if v.git_dirty is None
-            else "Softwarestand mit nicht eingecheckten Änderungen (git_dirty, R-081)"
-        )
     if not v.betriebssperre_gehalten:
         gruende.append("Betriebssperre nicht gehalten (ADR-033)")
     if not _grenze_gueltig(v.amplitude_max_v):
@@ -516,7 +507,6 @@ class ProbeLauf:
         anfrage: int,
         messpunkt: int,
         amplitude_max_v: float | None,
-        git_dirty: bool | None,
         haken: ProbeHaken,
     ) -> ProbeStatus:
         """Startet die Probe über :meth:`Anregung.starte` (alle Sperren der Zustandsmaschine).
@@ -532,7 +522,6 @@ class ProbeLauf:
                 geraet,
                 uhr=self._uhr,
                 amplitude_max_v=amplitude_max_v,
-                git_dirty=git_dirty,
                 sperre_gehalten=_sicher_sperre(haken.sperre_gehalten),
                 punkt_laser_pruefung=_sicher_laser(haken.punkt_laser_pruefung, self),
                 alarm=self._alarm,

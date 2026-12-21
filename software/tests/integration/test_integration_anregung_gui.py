@@ -286,10 +286,8 @@ def test_amplitude_ueber_der_grenze_wird_abgelehnt_und_nichts_wird_ausgegeben(
     [
         ({"grenze": None}, "amplitude"),
         ({"laser": None}, "laser"),
-        ({"build": GIT_DIRTY}, "git"),
-        ({"build": GIT_UNBEKANNT}, "git"),
     ],
-    ids=["ohne_grenze", "ohne_laserhaken", "dirty", "git_unbekannt"],
+    ids=["ohne_grenze", "ohne_laserhaken"],
 )
 def test_jeder_grund_der_funktion_hat_eine_zeile_der_leiste_ohne_rest(
     tmp_path: Path, szene: Callable[..., Szene], kw: dict[str, Any], schluessel: str
@@ -306,7 +304,7 @@ def test_jeder_grund_der_funktion_hat_eine_zeile_der_leiste_ohne_rest(
     assert s.seite.leiste.btn_start.toolTip() == offen[0].grund
 
 
-def test_alle_acht_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
+def test_alle_sieben_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
     tmp_path: Path, szene: Callable[..., Szene]
 ) -> None:
     fremd: list[Betriebssperre] = []
@@ -321,7 +319,7 @@ def test_alle_acht_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
     try:
         assert not s.bild.verbunden
         gruende = s.a.sitzung.probe_moeglich().gruende
-        assert len(gruende) == 7  # Einstellungen, Punkt, Verbindung, Sperre, Grenze, Git, Laser
+        assert len(gruende) == 6  # Einstellungen, Punkt, Verbindung, Sperre, Grenze, Laser
         liste = bedingungen(s.bild.probe_moeglich)
         assert all(b.schluessel != "weitere" for b in liste)
         assert len([b for b in liste if not b.erfuellt]) == len(gruende)
@@ -333,12 +331,12 @@ def test_alle_acht_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
 def test_start_gesperrt_text_der_leiste_entspricht_status_und_skript(
     tmp_path: Path, szene: Callable[..., Szene]
 ) -> None:
-    """Dieselbe Sperre (``git_dirty``): Funktion, Zustandsbild und Skript nennen denselben Grund."""
-    s = szene(tmp_path, build=GIT_DIRTY, nach_laden=NACH_LADEN)
+    """Ohne Amplitudengrenze nennen Funktion, Zustandsbild und Leiste denselben Grund."""
+    s = szene(tmp_path, grenze=None, nach_laden=NACH_LADEN)
     _lade_set(s, tmp_path)
     _waehle_punkt(s, 2)
     grund = s.a.sitzung.probe_moeglich().text
-    assert "git_dirty" in grund
+    assert "Amplitudengrenze" in grund
     nr = s.a.sitzung.probe_start(AnregungsAuftrag(amplitude_v=0.5))  # an der Leiste vorbei
     s.bis(lambda: s.bild.probe_befehle_fertig >= nr)
     assert s.bild.probe.phase == "gesperrt" and s.bild.probe.meldung == grund
@@ -444,3 +442,15 @@ def test_durchgang_sperrt_die_leiste_und_loescht_punkt_und_einstellungen(
     _uebernehme(s, kanal__2__aktiv=True)
     _waehle_punkt(s, 2)
     assert leiste.btn_start.isEnabled()
+
+
+@pytest.mark.parametrize("build", [GIT_DIRTY, GIT_UNBEKANNT], ids=["dirty", "git_unbekannt"])
+def test_git_stand_sperrt_die_leiste_nicht(
+    tmp_path: Path, szene: Callable[..., Szene], build: Any
+) -> None:
+    """S-04 (SPERR-UMB-1): unbekannter oder geänderter Git-Stand blockiert die Probe nicht."""
+    s = szene(tmp_path, build=build, nach_laden=NACH_LADEN)
+    _lade_set(s, tmp_path)
+    _waehle_punkt(s, 1)
+    assert s.a.sitzung.probe_moeglich().moeglich
+    assert all(b.erfuellt for b in bedingungen(s.bild.probe_moeglich))

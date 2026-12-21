@@ -18,11 +18,7 @@ Uhrzeit, Ordner und Foto notieren, nichts vor Ort ändern. Das Ergebnis geht üb
   Ob die Laserregeln für den Scan selbst gelten, ist offen (Plan Q8): **vor Schritt 1** die
   Freigabe des Aufbaus für einen Scan durch die Verantwortlichen bzw. den Betreuer einholen, denn
   die Verweigerungsschritte (1 bis 3, 8, 9) scannen, falls die Verweigerung versagt.
-- Installationsart klären (Voraussetzung, vorab notieren): Git-Arbeitsordner oder Paket/Wheel. Nur
-  bei einem Git-Arbeitsordner Schritt 3 ausführen. Bei einem Wheel stammt `git_dirty` aus
-  `_build_info.json`; Schritt 3 ließe sich dann nicht auslösen und würde einen echten Scan
-  starten. Dann Schritt 3 überspringen und als „übersprungen (Wheel)“ vermerken.
-- Die Schritte 5, 6 und 7 lösen (bei Versagen der Verweigerung auch 1 bis 3, 8 und 9) einen **echten Scan** aus (Generator aus). Schritt 7 stoppt ihn
+- Die Schritte 5, 5a, 6 und 7 lösen (bei Versagen der Verweigerung auch 1 bis 3, 8 und 9) einen **echten Scan** aus (Generator aus). Schritt 7 stoppt ihn
   absichtlich über das Zeitlimit. Die Schritte 8 und 9 prüfen die Verweigerung; fiele sie aus,
   startete `ScanEx` einen aktiven Generator selbst, deshalb dort Shaker getrennt und Verstärker aus; bleibt der Gerätezustand unklar (`GeraetUnklar`), PSV am Gerät prüfen, die
   Betriebssperre bleibt verwaist (`python -m ldv_automation sperre`, erst nach Prüfung `--aufheben`).
@@ -30,8 +26,8 @@ Uhrzeit, Ordner und Foto notieren, nichts vor Ort ändern. Das Ergebnis geht üb
   Instanz, `SuppressMessagesForAutomation` aktiv, Oberfläche nicht mit der PSV verbunden.
 - Der Trockenlauf **lädt die Test-`.set`** und ersetzt den geladenen Abgleich (siehe
   `pruefanleitung_abgleich.md`); Abgleichstatus vorher fotografieren, am Ende Ausgangsstand laden.
-- Sauberer Git-Stand mit Version am Messrechner: ohne bekannten Git-Hash und `git_dirty = false` ist
-  Messen aus dem Skript gesperrt (gewollt). Hash und Stand vorher mit der Installation notieren.
+- Git-Hash und Stand der Installation vorher notieren; sie blockieren das Messen nicht (SPERR-UMB-1),
+  stehen aber als Hinweis im Messprotokoll.
 
 ## Vorbereitung (PowerShell im PyCharm-Terminal)
 
@@ -54,10 +50,11 @@ je Messung (Standard 300 s).
 | Nr. | Schritt | Soll |
 |---|---|---|
 | 1 | `--schritt ohne-freigabe` | `MessenGesperrt` (Text nennt `freigabe`); **kein Scan**, Betriebsart bleibt TROCKENLAUF, in PSV keine Änderung am Gerätezustand |
-| 2 | `--schritt ohne-trockenlauf`, danach `--schritt ohne-zeitlimit` | `FreigabeAbgelehnt` mit dem Text zum Trockenlauf; `MessenGesperrt` mit Text zu `zeitlimit_s`; beide ohne Scan, ohne Wechsel nach MESSEN |
-| 3 | Nur bei Git-Arbeitsordner (sonst überspringen, vermerken): Software verändern (eine leere Datei `dirty_test.txt` im Repository-Ordner anlegen), `--schritt messen`, Datei wieder löschen | `FreigabeAbgelehnt: ... git_dirty = true ...`, **kein Scan**; nach dem Löschen steht `git status` wieder sauber |
+| 2 | `--schritt ohne-zeitlimit` | `MessenGesperrt` mit Text zu `zeitlimit_s`; ohne Scan, ohne Wechsel nach MESSEN |
+| 3 | `--schritt ohne-freigabe --start-messen` (direkter Start in MESSEN, SPERR-UMB-1) | `MessenGesperrt` (Text nennt `freigabe`); **kein Scan**, die Sitzung steht in MESSEN, aber gemessen wird nicht |
 | 4 | `--schritt trockenlauf` | Trockenlauf ohne Abweichung, Betriebsart TROCKENLAUF, kein Scan; die Messdatei fehlt im Ordner (Trockenlauf misst nie) |
-| 5 | `--schritt messen` (Generator aus) | Wechsel TROCKENLAUF nach MESSEN unter der Sperre (PSV trennt und verbindet neu), eine echte Messung, Betriebsart im Protokoll `messen`, `.svd` und `.protokoll.json` am erwarteten Pfad, Feld `skript_freigabe` im Protokoll (Bemerkung, Git-Hash, `git_dirty = false`, `trockenlauf_durchgang_id`, `wiederholungen_max_je_messung = 2`), `quelle = "skript"`; E-Mail nur, wenn die Benachrichtigung eingerichtet ist |
+| 5 | `--schritt messen` (Generator aus), ohne vorherigen Trockenlauf | Wechsel nach MESSEN unter der Sperre (PSV trennt und verbindet neu), eine echte Messung, Betriebsart im Protokoll `messen`, `.svd` und `.protokoll.json` am erwarteten Pfad, Feld `skript_freigabe` im Protokoll (Bemerkung, Git-Hash, `git_dirty` als Hinweis, `trockenlauf_durchgang_id = null`, `wiederholungen_max_je_messung = 2`), `quelle = "skript"`; ein unbekannter oder lokal geänderter Git-Stand blockiert nichts, er steht nur als Hinweis (`einschraenkungen`) im Messprotokoll; E-Mail nur, wenn die Benachrichtigung eingerichtet ist |
+| 5a | `--schritt messen --start-messen` (direkter Start in MESSEN, Generator aus) | wie Schritt 5, aber ohne Betriebsartwechsel: die Sitzung startet bereits in MESSEN |
 | 6 | `--schritt vorpruefung` | M1 fertig; M2 (Einstellungsdatei fehlt) endet als Fehler `vorpruefung` **ohne** zweiten Versuch (`versuch = 1`), Durchgang abgebrochen, `DurchgangFehlgeschlagen`; es gibt höchstens den Scan von M1 |
 | 7 | `--schritt wiederholgrenze --zeitlimit-s 2` (Zeitlimit deutlich kürzer als der Scan) | Fehler `zeitlimit`, **zwei** Wiederholungen (`versuch` 1, 2, 3), danach Abbruch, nie ein vierter Versuch, `DurchgangFehlgeschlagen`; je Versuch wird der Scan gestoppt. **Zwei gleichwertige Soll-Varianten, keine gilt als bestanden:** (a) wie beschrieben, `ZEITLIMIT` dreimal; (b) blockiert `ScanEx` bis zum Scanende (unbestätigt, `geraet/schnittstelle.py:33`), endet der Schritt als Hänger: `GeraetUnklar` (`GERAET_UNKLAR`), keine Wiederholung, die Betriebssperre bleibt verwaist (siehe Sicherheitsrahmen: PSV prüfen, `sperre --aufheben` erst danach). Welche Variante eintrat, wörtlich notieren |
 | 8 | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --set <Datei>` | `VERWEIGERT` (Text „Generator nicht gelesen aus“), **kein Scan**, Durchgang abgebrochen; das Protokoll hat `aktiv=True` im Text |
@@ -98,7 +95,6 @@ from ldv_automation.skript import (
 
 SCHRITTE = (
     "ohne-freigabe",
-    "ohne-trockenlauf",
     "ohne-zeitlimit",
     "trockenlauf",
     "messen",
@@ -109,10 +105,8 @@ FREIGABE = SkriptFreigabe(aufbau_geprueft=True, bemerkung="Pruefanleitung A5-2, 
 
 
 def _bereit(s: SkriptSitzung, set_datei: Path, zeitlimit_s: float | None) -> None:
-    """Eine Messung, Trockenlauf gelaufen, Messung wartet wieder."""
+    """Eine Messung (kein Trockenlauf nötig, SPERR-UMB-1)."""
     s.messung("M1", set_datei, zeitlimit_s=zeitlimit_s)
-    s.trockenlauf()
-    s.zuruecksetzen()
 
 
 def _bericht(bericht) -> None:  # type: ignore[no-untyped-def]
@@ -134,13 +128,6 @@ def schritt(name: str, s: SkriptSitzung, set_datei: Path, zeitlimit_s: float) ->
             s.messen()
         except MessenGesperrt as fehler:
             print(f"IST: MessenGesperrt: {fehler}")
-    elif name == "ohne-trockenlauf":
-        print("SOLL: FreigabeAbgelehnt (Trockenlauf fehlt), kein Scan")
-        s.messung("M1", set_datei, zeitlimit_s=zeitlimit_s)
-        try:
-            s.messen(freigabe=FREIGABE)
-        except FreigabeAbgelehnt as fehler:
-            print(f"IST: FreigabeAbgelehnt: {fehler}")
     elif name == "ohne-zeitlimit":
         print("SOLL: MessenGesperrt (zeitlimit_s fehlt), kein Scan")
         _bereit(s, set_datei, None)
@@ -186,12 +173,16 @@ def main() -> None:
     p.add_argument("--messdaten", type=Path, required=True)
     p.add_argument("--set", dest="set_datei", type=Path, required=True)
     p.add_argument("--zeitlimit-s", type=float, default=300.0)
+    p.add_argument("--start-messen", action="store_true", help="direkt in der Betriebsart MESSEN")
     p.add_argument("--simulator", action="store_true", help="Probelauf ohne PSV (nur Skriptlogik)")
     a = p.parse_args()
     kwargs: dict[str, object] = (
         {"simulator": True}
         if a.simulator
-        else {"psv": True, "betriebsart": Betriebsart.TROCKENLAUF}
+        else {
+            "psv": True,
+            "betriebsart": Betriebsart.MESSEN if a.start_messen else Betriebsart.TROCKENLAUF,
+        }
     )
     with oeffne(messdaten=a.messdaten, **kwargs) as s:  # type: ignore[arg-type]
         schritt(a.schritt, s, a.set_datei, a.zeitlimit_s)

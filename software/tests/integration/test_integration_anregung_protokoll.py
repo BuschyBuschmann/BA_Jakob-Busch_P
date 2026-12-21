@@ -213,18 +213,18 @@ def test_nach_neu_verbinden_nennt_der_hinweis_die_set_nicht_mehr(tmp_path: Path)
 # --- Git-Hash und Dirty -----------------------------------------------------------------------
 
 
-def test_git_stand_steht_im_protokoll_und_dirty_sperrt_die_probe(tmp_path: Path) -> None:
+def test_git_stand_steht_im_protokoll_und_dirty_sperrt_die_probe_nicht(tmp_path: Path) -> None:
     a = baue(tmp_path, build=GIT_DIRTY)
     _vorbereiten(a)
     _probe(a, AnregungsAuftrag(amplitude_v=1.0))
     protokoll = _messe_ueber_fassade(a)
     assert protokoll["git_hash"] == "e" * 40 and protokoll["git_dirty"] is True
     (probe,) = protokoll["anregung"]["proben"]
-    assert probe["phase"] == "gesperrt" and "git_dirty" in probe["meldung"]
-    assert a.fabrik.anregungsaufrufe() == []
+    assert probe["phase"] != "gesperrt"  # SPERR-UMB-1 (S-04): nur Hinweis, keine Sperre
+    assert any("git_dirty" in t for t in protokoll["einschraenkungen"])
 
 
-def test_unbekannter_git_stand_steht_als_null_mit_grund_und_sperrt_die_probe(
+def test_unbekannter_git_stand_steht_als_null_mit_grund_und_sperrt_die_probe_nicht(
     tmp_path: Path,
 ) -> None:
     build = BuildInfo(
@@ -237,7 +237,8 @@ def test_unbekannter_git_stand_steht_als_null_mit_grund_und_sperrt_die_probe(
     assert protokoll["git_hash"] is None and protokoll["git_dirty"] is None
     assert protokoll["git_hash_grund"] == "kein Git"
     (probe,) = protokoll["anregung"]["proben"]
-    assert probe["phase"] == "gesperrt" and "unbekannt" in probe["meldung"]
+    assert probe["phase"] != "gesperrt"
+    assert any("unbekannt" in t for t in protokoll["einschraenkungen"])
     assert GIT_UNBEKANNT.git_dirty is None
 
 

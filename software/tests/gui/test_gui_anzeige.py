@@ -608,23 +608,21 @@ def test_ui_14_voraussetzung_zeilen_aus_der_sitzung() -> None:
         Voraussetzung(name="verbindung", erfuellt=True, text="Verbindung steht"),
         Voraussetzung(name="geraet_gestoppt", erfuellt=False, text="PSV gestoppt"),
         Voraussetzung(name="meldungen_unterdrueckt", erfuellt=True, text="Suppress"),
-        Voraussetzung(name="git_hash", erfuellt=True, text="Git"),
         Voraussetzung(name="messdaten_wurzel", erfuellt=False, text="Wurzel fehlt"),
         Voraussetzung(name="neu", erfuellt=False, text="Neue Bedingung"),
     ]
     z = a.voraussetzung_zeilen(v)
-    assert [x.text for x in z][:5] == [
+    assert [x.text for x in z][:4] == [
         "Verbindung steht, Gerät gestoppt",
         "Meldungen unterdrückt (Suppress)",
-        "Git-Hash bekannt",
         "Messdaten-Ordner gesetzt und beschreibbar",
         "Trockenlauf des ersten Eintrags ohne Abweichung in dieser Sitzung",
     ]
-    assert [x.erfuellt for x in z] == [False, True, True, False, False, False]
+    assert [x.erfuellt for x in z] == [False, True, False, False, False]
     assert z[0].detail == "Verbindung steht; PSV gestoppt"
-    assert z[3].abhilfe == "In den Einstellungen setzen."
-    assert z[4].detail == "Keine Angabe der Sitzung" and not z[4].erfuellt
-    assert z[5].text == "Neue Bedingung"
+    assert z[2].abhilfe == "In den Einstellungen setzen."
+    assert z[3].detail == "Keine Angabe der Sitzung" and not z[3].erfuellt
+    assert z[4].text == "Neue Bedingung"
     assert z[1].abhilfe == ""
 
 

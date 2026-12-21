@@ -509,12 +509,17 @@ class Sitzung:
         Steuerung durchgereicht (:class:`~ldv_automation.ablauf.steuerung.Steuerung`). ``None``
         (Standard): kein Abgleich. Der Einstieg setzt ihn über
         :func:`ldv_automation.zusammenbau.erzeuge_achsenleser` ein.
+    messen_start : bool
+        Erlaubt ``betriebsart=MESSEN`` als Anfangsbetriebsart (nur die Skript-Hülle,
+        :func:`ldv_automation.skript.oeffne`, SPERR-UMB-1). Die Oberfläche setzt es nie.
+        Die Betriebsart ersetzt keine Freigabe: Jeder Start eines Durchgangs in ``MESSEN`` prüft
+        Skript-Freigabe und Freischaltbedingungen (:meth:`starte`).
 
     Raises
     ------
     ValueError
-        Wenn ``betriebsart`` ``MESSEN`` ist (Freischaltung nur über
-        :meth:`setze_betriebsart`).
+        Wenn ``betriebsart`` ``MESSEN`` ist und ``messen_start`` fehlt (Freischaltung sonst nur
+        über :meth:`setze_betriebsart`).
     """
 
     def __init__(
@@ -539,8 +544,9 @@ class Sitzung:
         psv_prozess_leser: ProzessLeser | None = None,
         psv_prozessname: str = STANDARD_PROZESSNAME,
         achsenleser: Callable[[Path], DateiAchse] | None = None,
+        messen_start: bool = False,
     ) -> None:
-        if betriebsart is Betriebsart.MESSEN:
+        if betriebsart is Betriebsart.MESSEN and not messen_start:
             raise ValueError("Sitzung: MESSEN nur über setze_betriebsart nach Freischaltung")
         self._fabrik = geraete_fabrik
         self._uhr: Uhr = uhr or Echtzeituhr()
@@ -1478,7 +1484,6 @@ class Sitzung:
             and wurzel.is_dir()
             and os.access(wurzel, os.W_OK | os.X_OK)
         )
-        build = self._build
         return (
             Voraussetzung(
                 name="verbindung",
@@ -1494,16 +1499,6 @@ class Sitzung:
                 name="meldungen_unterdrueckt",
                 erfuellt=verbindung is not None and verbindung.meldungen_unterdrueckt,
                 text="SuppressMessagesForAutomation ist aktiv (in PSV aktivieren)",
-            ),
-            Voraussetzung(
-                name="git_hash",
-                erfuellt=build.git_hash is not None,
-                text=(
-                    f"Git-Hash {build.git_hash[:12]}"
-                    + (" (mit Änderungen)" if build.git_dirty else "")
-                    if build.git_hash
-                    else f"Git-Hash unbekannt: {build.grund}"
-                ),
             ),
             Voraussetzung(
                 name="messdaten_wurzel",
@@ -1684,7 +1679,6 @@ class Sitzung:
             and wurzel.is_dir()
             and os.access(wurzel, os.W_OK | os.X_OK)
         )
-        build = self._build
         sperre = self._bsperre
         sperre_ok = not self._sperre_pflicht(ziel) or (sperre is not None and sperre.haelt)
         nachweis = self._gueltige_freigabe()
@@ -1694,9 +1688,6 @@ class Sitzung:
             verbunden=verbindung is not None and not stand.geraet_verloren,
             gestoppt=verbindung is not None and verbindung.zustand is GeraeteZustand.GESTOPPT,
             meldungen_unterdrueckt=verbindung is not None and verbindung.meldungen_unterdrueckt,
-            git_hash=build.git_hash,
-            git_dirty=build.git_dirty,
-            git_grund=build.grund,
             wurzel_ok=wurzel_ok,
             wurzel_text=(
                 f"Messdaten-Wurzel beschreibbar: {wurzel}"
@@ -1708,7 +1699,6 @@ class Sitzung:
             sperre_gehalten=sperre_ok,
             probe_aktiv=stand.probe_aktiv,
             ruhe=stand.durchgang in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET),
-            trockenlauf_ok=self._trockenlauf_gueltig(stand),
         )
 
     def skript_voraussetzungen(self) -> tuple[Voraussetzung, ...]:
@@ -1895,7 +1885,7 @@ class Sitzung:
     def probe_start(self, auftrag: AnregungsAuftrag) -> int:
         """Befehl: Probe-Anregung starten (nur über die Zustandsmaschine, alle Sperren).
 
-        Ob der Start gesperrt ist (Amplitudengrenze, ``git_dirty``, Betriebssperre, Messpunkt,
+        Ob der Start gesperrt ist (Amplitudengrenze, Betriebssperre, Messpunkt,
         Laser, Einstellungen), steht danach in :attr:`Zustandsbild.probe` (Phase ``gesperrt``,
         ``code``, ``meldung``); es geschieht dann nichts am Gerät.
 

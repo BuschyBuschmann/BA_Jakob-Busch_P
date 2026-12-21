@@ -114,7 +114,6 @@ _BEDINGUNGEN = (
     ("messpunkt", "Messpunkt gewählt", "kein Messpunkt gewählt"),
     ("verbindung", "Gerät verbunden", "nicht mit einem verwendbaren Gerät verbunden"),
     ("ruhe", "Keine Messung oder Anregung aktiv", "keine Ruhe"),
-    ("git", "Software-Stand sauber", "Softwarestand"),
     ("sperre", "Betriebssperre gehalten", "Betriebssperre nicht gehalten"),
     ("amplitude", "Amplitudengrenze festgelegt", "Amplitudengrenze"),
     ("laser", "Laserregeln freigegeben", "Laserprüfung"),
@@ -127,10 +126,6 @@ def _grund_klartext(schluessel: str, grund: str) -> str:
         return "Amplitudengrenze nicht festgelegt (O16)"
     if schluessel == "laser":
         return "Laserregeln nicht freigegeben"
-    if schluessel == "git":
-        if "unbekannt" in grund:
-            return "Software-Stand unbekannt"
-        return "Software-Stand mit Änderungen"
     return grund
 
 

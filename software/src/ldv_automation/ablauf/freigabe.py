@@ -164,12 +164,6 @@ class FreigabeLage:
         PSV beim Verbinden im Zustand gestoppt.
     meldungen_unterdrueckt : bool
         ``SuppressMessagesForAutomation`` ist aktiv.
-    git_hash : str or None
-        Commit-Hash der Software; ``None``: unbekannt.
-    git_dirty : bool or None
-        ``True``: lokale Änderungen; ``None``: unbekannt. Nur ``False`` erfüllt die Bedingung.
-    git_grund : str or None
-        Warum der Git-Hash fehlt (nur Text).
     wurzel_ok : bool
         Messdaten-Ordner gesetzt, geeignet und beschreibbar.
     wurzel_text : str
@@ -180,8 +174,6 @@ class FreigabeLage:
         Eine Probe-Anregung läuft.
     ruhe : bool
         Kein Durchgang aktiv (``BEREIT`` oder ``BEENDET``).
-    trockenlauf_ok : bool
-        Der Trockenlauf der unveränderten ersten Messung ist gelungen.
     """
 
     freigabe_vorhanden: bool
@@ -189,36 +181,19 @@ class FreigabeLage:
     verbunden: bool
     gestoppt: bool
     meldungen_unterdrueckt: bool
-    git_hash: str | None
-    git_dirty: bool | None
-    git_grund: str | None
     wurzel_ok: bool
     wurzel_text: str
     sperre_gehalten: bool
     probe_aktiv: bool
     ruhe: bool
-    trockenlauf_ok: bool
-
-
-def _git_text(lage: FreigabeLage) -> str:
-    if lage.git_hash is None:
-        return f"Git-Hash unbekannt: {lage.git_grund}"
-    return f"Git-Hash {lage.git_hash[:12]} bekannt"
-
-
-def _sauber_text(lage: FreigabeLage) -> str:
-    if lage.git_dirty is False:
-        return "Software ohne lokale Änderungen (git_dirty = false)"
-    if lage.git_dirty is True:
-        return "Software mit lokalen Änderungen (git_dirty = true): Messen aus dem Skript gesperrt"
-    return "Ob die Software lokal geändert ist, ist unbekannt (git_dirty nicht ermittelt): gesperrt"
 
 
 def pruefe_freigabe(lage: FreigabeLage) -> tuple[Bedingung, ...]:
     """Bewertet die Freischaltbedingungen des Skriptwegs, jede einzeln mit Text.
 
-    Alle Bedingungen müssen erfüllt sein. ``git_dirty`` ``None`` (unbekannt) und ``True`` sperren
-    (fail-closed). Die Funktion hat keine Nebenwirkung und liest nur ``lage``.
+    Alle Bedingungen müssen erfüllt sein. Der Git-Stand (``git_hash``, ``git_dirty``) und ein
+    Trockenlauf der ersten Messung sind keine Bedingungen mehr (SPERR-UMB-1); der Git-Stand steht
+    nur als Hinweis im Messprotokoll. Die Funktion hat keine Nebenwirkung und liest nur ``lage``.
 
     Returns
     -------
@@ -261,16 +236,6 @@ def pruefe_freigabe(lage: FreigabeLage) -> tuple[Bedingung, ...]:
             text="SuppressMessagesForAutomation ist aktiv (in PSV aktivieren)",
         ),
         Bedingung(
-            name="git_hash",
-            erfuellt=lage.git_hash is not None,
-            text=_git_text(lage),
-        ),
-        Bedingung(
-            name="git_sauber",
-            erfuellt=lage.git_dirty is False,
-            text=_sauber_text(lage),
-        ),
-        Bedingung(
             name="messdaten_wurzel",
             erfuellt=lage.wurzel_ok,
             text=lage.wurzel_text,
@@ -297,11 +262,6 @@ def pruefe_freigabe(lage: FreigabeLage) -> tuple[Bedingung, ...]:
             name="kein_durchgang",
             erfuellt=lage.ruhe,
             text="Kein Durchgang aktiv" if lage.ruhe else "Ein Durchgang ist aktiv",
-        ),
-        Bedingung(
-            name="trockenlauf",
-            erfuellt=lage.trockenlauf_ok,
-            text="Trockenlauf des ersten Eintrags in dieser Sitzung ohne Abweichung",
         ),
     )
 

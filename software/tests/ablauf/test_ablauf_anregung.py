@@ -15,7 +15,6 @@ from ldv_automation.ablauf.anregung import (
     CODE_AUFTRAG,
     CODE_FEHLERZUSTAND,
     CODE_GENERATOR_AN,
-    CODE_GIT_DIRTY,
     CODE_LASER,
     CODE_PUNKT_LASER,
     CODE_SPERRE,
@@ -70,7 +69,6 @@ class _Aufbau:
             self.sim,
             uhr=self.uhr,
             amplitude_max_v=kw.get("grenze", GRENZE_V),  # type: ignore[arg-type]
-            git_dirty=kw.get("git_dirty", False),  # type: ignore[arg-type]
             sperre_gehalten=kw.get("sperre", lambda: True),  # type: ignore[arg-type]
             punkt_laser_pruefung=kw.get("punkt", _punkt_ok),  # type: ignore[arg-type]
             alarm=self.alarme.append,
@@ -155,9 +153,12 @@ def test_ohne_amplitudengrenze_gesperrt() -> None:
     _gesperrt(_Aufbau(grenze=None), CODE_AMPLITUDE_MAX)
 
 
-@pytest.mark.parametrize("dirty", [True, None])
-def test_git_dirty_oder_unbekannt_sperrt(dirty: bool | None) -> None:
-    _gesperrt(_Aufbau(git_dirty=dirty), CODE_GIT_DIRTY)
+def test_git_stand_ist_keine_sperre_mehr() -> None:
+    """SPERR-UMB-1 (S-04): Die Zustandsmaschine kennt keinen Git-Stand (kein Parameter)."""
+    with pytest.raises(TypeError):
+        Anregung(  # type: ignore[call-arg]
+            Simulator(Testuhr().monotonic), uhr=Testuhr(), amplitude_max_v=1.0, git_dirty=True
+        )
 
 
 def test_betriebssperre_nicht_gehalten_sperrt() -> None:
@@ -358,11 +359,11 @@ def test_ohne_start_bleibt_generator_unberuehrt_im_leerlauf() -> None:
 def test_konstruktor_prueft_schnittstelle_und_fristen() -> None:
     uhr = Testuhr()
     with pytest.raises(TypeError):
-        Anregung(object(), uhr=uhr, amplitude_max_v=1.0, git_dirty=False)  # type: ignore[arg-type]
+        Anregung(object(), uhr=uhr, amplitude_max_v=1.0)  # type: ignore[arg-type]
     sim = Simulator(uhr.monotonic)
     for kw in ({"stop_frist_s": 0.0}, {"poll_s": float("nan")}, {"start_frist_s": -1.0}):
         with pytest.raises(ValueError):
-            Anregung(sim, uhr=uhr, amplitude_max_v=1.0, git_dirty=False, **kw)  # type: ignore[arg-type]
+            Anregung(sim, uhr=uhr, amplitude_max_v=1.0, **kw)  # type: ignore[arg-type]
 
 
 # --- Rücklesen weicht ab -----------------------------
@@ -401,7 +402,6 @@ def test_ruecklesen_abweichung_startet_nicht_und_generator_bleibt_aus(
         sim,
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
-        git_dirty=False,
         sperre_gehalten=lambda: True,
         punkt_laser_pruefung=_punkt_ok,
     )
@@ -423,7 +423,6 @@ def test_ruecklesen_summe_ueber_grenze_am_istwert_blockiert_einschalten() -> Non
         sim,
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
-        git_dirty=False,
         sperre_gehalten=lambda: True,
         punkt_laser_pruefung=_punkt_ok,
     )
@@ -505,7 +504,6 @@ def _aufbau_mit_haken(drehbuch: tuple[DrehbuchEreignis, ...]) -> tuple[_Aufbau, 
         a.sim,
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
-        git_dirty=False,
         sperre_gehalten=lambda: True,
         punkt_laser_pruefung=_punkt_ok,
         alarm=a.alarme.append,
@@ -577,7 +575,6 @@ def _mit_sim(sim: Simulator, uhr: Testuhr) -> _Aufbau:
         sim,
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
-        git_dirty=False,
         sperre_gehalten=lambda: True,
         punkt_laser_pruefung=_punkt_ok,
         alarm=a.alarme.append,

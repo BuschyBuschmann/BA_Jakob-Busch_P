@@ -1201,11 +1201,6 @@ _VORAUSSETZUNG_ZEILEN: tuple[tuple[str, tuple[str, ...], str], ...] = (
         "In der PSV „SuppressMessagesForAutomation“ aktivieren und neu verbinden.",
     ),
     (
-        "Git-Hash bekannt",
-        ("git_hash",),
-        "Programm aus dem Repository oder mit Build-Info-Datei starten.",
-    ),
-    (
         "Messdaten-Ordner gesetzt und beschreibbar",
         ("messdaten_wurzel",),
         "In den Einstellungen setzen.",

@@ -23,7 +23,6 @@ from ldv_automation.skript import (
     DurchgangFehlgeschlagen,
     EntscheidungNoetig,
     FehlerPolitik,
-    FreigabeAbgelehnt,
     MessenGesperrt,
     PausenPolitik,
     Politik,
@@ -46,6 +45,7 @@ def _huelle(
     build: BuildInfo = SAUBER,
     echt: bool = True,
     betriebsart: Betriebsart = Betriebsart.TROCKENLAUF,
+    messen_start: bool = False,
     **sim: object,
 ) -> tuple[SkriptSitzung, Sitzung, Fabrik]:
     uhr = Testuhr()
@@ -53,6 +53,7 @@ def _huelle(
     sitzung = Sitzung(
         geraete_fabrik=fabrik,
         betriebsart=betriebsart,
+        messen_start=messen_start,
         uhr=uhr,
         build_info=build,
         messdaten_wurzel=messdaten(tmp_path),
@@ -117,26 +118,100 @@ def test_freigabe_muss_eine_skript_freigabe_sein(tmp_path: Path) -> None:
     assert _scans(fabrik) == 0
 
 
-def test_ohne_trockenlauf_abgelehnt_und_freigabe_bleibt_nicht_liegen(tmp_path: Path) -> None:
+def test_ohne_trockenlauf_messen_mit_freigabe_moeglich(tmp_path: Path) -> None:
+    """SPERR-UMB-1 (S-06): Trockenlauf ist keine Pflicht mehr; die Freigabe bleibt es."""
     huelle, sitzung, fabrik = _huelle(tmp_path)
     with huelle as s:
         s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
-        with pytest.raises(FreigabeAbgelehnt, match="Trockenlauf"):
-            s.messen(freigabe=FREIGABE)
-        assert sitzung.betriebsart is Betriebsart.TROCKENLAUF
-        assert not _frei(sitzung)  # nicht liegen geblieben
-    assert _scans(fabrik) == 0
+        bericht = s.messen(freigabe=FREIGABE)
+        assert _art(sitzung) is Betriebsart.MESSEN
+        assert not _frei(sitzung)  # verbraucht
+    assert bericht.vollstaendig and _scans(fabrik) == 1
+    feld = bericht.lese_messprotokolle()[0]["skript_freigabe"]
+    assert isinstance(feld, dict) and feld["trockenlauf_durchgang_id"] is None
 
 
 @pytest.mark.parametrize("build", [DRECKIG, UNBEKANNT], ids=["git_dirty", "git_unbekannt"])
-def test_unsaubere_software_sperrt_messen(tmp_path: Path, build: BuildInfo) -> None:
-    huelle, sitzung, fabrik = _huelle(tmp_path, build=build)
+def test_unsauberer_git_stand_sperrt_messen_nicht_und_steht_im_protokoll(
+    tmp_path: Path, build: BuildInfo
+) -> None:
+    """SPERR-UMB-1 (S-04): ``git_dirty`` True/None ist nur ein Hinweis im Messprotokoll."""
+    huelle, _, fabrik = _huelle(tmp_path, build=build)
     with huelle as s:
         _vorbereitet(s, tmp_path)
-        with pytest.raises(FreigabeAbgelehnt, match="git"):
-            s.messen(freigabe=FREIGABE)
-        assert sitzung.betriebsart is Betriebsart.TROCKENLAUF
+        bericht = s.messen(freigabe=FREIGABE)
+    assert bericht.vollstaendig and _scans(fabrik) == 1
+    protokoll = bericht.lese_messprotokolle()[0]
+    assert protokoll["git_dirty"] is build.git_dirty
+    assert "git_dirty" in " ".join(protokoll["einschraenkungen"])  # type: ignore[arg-type]
+
+
+def test_direkter_start_in_messen_ohne_freigabe_misst_nicht(tmp_path: Path) -> None:
+    """SPERR-UMB-1 (S-06): Start in MESSEN ersetzt die Freigabe nicht (Messen bleibt gesperrt)."""
+    huelle, sitzung, fabrik = _huelle(tmp_path, betriebsart=Betriebsart.MESSEN, messen_start=True)
+    assert sitzung.betriebsart is Betriebsart.MESSEN
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
+        with pytest.raises(MessenGesperrt, match="freigabe"):
+            s.messen()
+        with pytest.raises(MessenGesperrt):
+            s.starte_messung()
         assert not _frei(sitzung)
+    assert _scans(fabrik) == 0
+
+
+def test_direkter_start_in_messen_mit_freigabe_misst_ohne_trockenlauf(tmp_path: Path) -> None:
+    huelle, sitzung, fabrik = _huelle(tmp_path, betriebsart=Betriebsart.MESSEN, messen_start=True)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
+        bericht = s.messen(freigabe=FREIGABE)
+        assert _art(sitzung) is Betriebsart.MESSEN
+    assert bericht.vollstaendig and _scans(fabrik) == 1
+    assert len(fabrik.erzeugt) == 1  # kein Wechsel: von Anfang an in MESSEN
+
+
+def test_direkter_start_in_messen_behaelt_zeitlimit_und_freigabepruefung(tmp_path: Path) -> None:
+    huelle, sitzung, fabrik = _huelle(tmp_path, betriebsart=Betriebsart.MESSEN, messen_start=True)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=None)
+        with pytest.raises(MessenGesperrt, match="zeitlimit_s"):
+            s.messen(freigabe=FREIGABE)
+        assert not _frei(sitzung)
+    assert _scans(fabrik) == 0
+
+
+def test_oeffne_messen_nur_mit_psv(tmp_path: Path) -> None:
+    from ldv_automation import skript
+
+    with pytest.raises(ValueError, match="nur bei psv=True"):
+        skript.oeffne(
+            messdaten=messdaten(tmp_path),
+            betriebsart=Betriebsart.MESSEN,
+            sperrdatei=sperrdatei(tmp_path),
+        )
+
+
+def test_oeffne_psv_messen_baut_sitzung_in_messen_mit_freigabepflicht(tmp_path: Path) -> None:
+    """``oeffne(psv=True, betriebsart=MESSEN)`` (Fabrik ersetzt: unter Linux keine PSV)."""
+    from ldv_automation import skript
+
+    uhr = Testuhr()
+    fabrik = Fabrik(uhr)
+    with mock.patch.object(skript, "erzeuge_fabrik", return_value=fabrik):
+        huelle = skript.oeffne(
+            messdaten=messdaten(tmp_path),
+            psv=True,
+            betriebsart=Betriebsart.MESSEN,
+            synchron=True,
+            uhr=uhr,
+            skript_pfad=skript_datei(tmp_path),
+            sperrdatei=sperrdatei(tmp_path),
+        )
+    assert huelle.sitzung.betriebsart is Betriebsart.MESSEN
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
+        with pytest.raises(MessenGesperrt):
+            s.messen()
     assert _scans(fabrik) == 0
 
 

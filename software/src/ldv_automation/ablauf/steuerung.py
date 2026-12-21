@@ -1075,7 +1075,6 @@ class Steuerung:
                 and self._aktiv is None
                 and not self._probe.aktiv
             ),
-            git_dirty=self._build.git_dirty,
             betriebssperre_gehalten=sperre_ok,
             amplitude_max_v=self._konf.generator_amplitude_max_v,
             laserpruefung_vorhanden=haken.punkt_laser_pruefung is not None,
@@ -1085,7 +1084,7 @@ class Steuerung:
         """Befehl: Probe-Anregung starten (nur über die Zustandsmaschine :class:`Anregung`).
 
         Läuft im Geräte-Thread; das Ergebnis steht in :attr:`AblaufStand.probe` und im Ereignis
-        ``probe``. Jede Sperre (:func:`probe_moeglich`, Amplitudengrenze, ``git_dirty``,
+        ``probe``. Jede Sperre (:func:`probe_moeglich`, Amplitudengrenze,
         Betriebssperre, Messpunkt/Laser) lehnt ohne Geräteaufruf ab (Phase ``gesperrt``).
 
         Returns
@@ -1679,7 +1678,6 @@ class Steuerung:
                 anfrage=befehl.anfrage,
                 messpunkt=messpunkt,
                 amplitude_max_v=self._konf.generator_amplitude_max_v,
-                git_dirty=self._build.git_dirty,
                 haken=self._probe_haken,
             )
         except ZeitlimitFehler as fehler:
@@ -2861,7 +2859,6 @@ class Steuerung:
             verbunden = (
                 verbindung is not None and self._geraet is not None and not self._geraet_verloren
             )
-            trockenlauf = self._trockenlauf_messung
             ruhe = self._zustand is DurchgangZustand.BEREIT
             probe_aktiv = self._probe.aktiv
         erste = next((e for e in self._ws.eintraege() if isinstance(e, Messung)), None)
@@ -2891,9 +2888,6 @@ class Steuerung:
             verbunden=verbunden,
             gestoppt=verbindung is not None and verbindung.zustand is GeraeteZustand.GESTOPPT,
             meldungen_unterdrueckt=verbindung is not None and verbindung.meldungen_unterdrueckt,
-            git_hash=self._build.git_hash,
-            git_dirty=self._build.git_dirty,
-            git_grund=self._build.grund,
             wurzel_ok=wurzel_ok,
             wurzel_text=(
                 f"Messdaten-Wurzel beschreibbar: {wurzel}"
@@ -2905,11 +2899,6 @@ class Steuerung:
             sperre_gehalten=sperre_ok,
             probe_aktiv=probe_aktiv,
             ruhe=ruhe,
-            trockenlauf_ok=(
-                trockenlauf is not None
-                and erste_def is not None
-                and messung_definition(trockenlauf) == erste_def
-            ),
         )
 
     def _baue_freigabefeld(self, auftrag: DurchgangsAuftrag) -> dict[str, object] | None:
@@ -3393,6 +3382,8 @@ class Steuerung:
         einschraenkungen = [EINSCHRAENKUNG_VOLLSTAENDIGKEIT]
         if self._build.git_dirty:
             einschraenkungen.append("Softwarestand mit nicht eingecheckten Änderungen (git_dirty)")
+        elif self._build.git_dirty is None:
+            einschraenkungen.append("Softwarestand unbekannt (git_dirty nicht ermittelt)")
         daten: dict[str, object] = {
             "schema_version": SCHEMA_VERSION,
             "messung_id": str(m.id),

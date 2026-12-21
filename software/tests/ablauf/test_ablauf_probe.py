@@ -148,7 +148,6 @@ def _voraussetzungen(**kw: object) -> ProbeVoraussetzungen:
         "messpunkt_gesetzt": True,
         "verbunden": True,
         "ruhe": True,
-        "git_dirty": False,
         "betriebssperre_gehalten": True,
         "amplitude_max_v": GRENZE_V,
         "laserpruefung_vorhanden": True,
@@ -178,10 +177,10 @@ def test_probe_moeglich_jede_bedingung_einzeln_sperrt(feld: str) -> None:
     assert not ergebnis.moeglich and len(ergebnis.gruende) == 1
 
 
-@pytest.mark.parametrize("git_dirty", [True, None])
-def test_probe_moeglich_git_dirty_und_unbekannt_sperren(git_dirty: bool | None) -> None:
-    ergebnis = probe_moeglich(_voraussetzungen(git_dirty=git_dirty))
-    assert not ergebnis.moeglich and "git_dirty" in ergebnis.text
+def test_probe_moeglich_kennt_keinen_git_stand() -> None:
+    """SPERR-UMB-1 (S-04): Der Git-Stand ist keine Ausgrau-Bedingung mehr."""
+    with pytest.raises(TypeError):
+        _voraussetzungen(git_dirty=True)
 
 
 @pytest.mark.parametrize("grenze", [None, 0.0, -1.0, float("nan"), float("inf"), True])
@@ -194,17 +193,26 @@ def test_probe_moeglich_wahrheitstabelle_gegen_unabhaengiges_orakel() -> None:
     bools = ("einstellungen_gesetzt", "messpunkt_gesetzt", "verbunden", "ruhe",
              "betriebssperre_gehalten", "laserpruefung_vorhanden")  # fmt: skip
     for werte in itertools.product((False, True), repeat=len(bools)):
-        for dirty in (False, True, None):
-            for grenze in (None, 0.0, 2.0):
-                kw = dict(zip(bools, werte, strict=True))
-                erwartet = all(werte) and dirty is False and grenze == 2.0
-                ergebnis = probe_moeglich(
-                    _voraussetzungen(git_dirty=dirty, amplitude_max_v=grenze, **kw)
-                )
-                assert ergebnis.moeglich is erwartet, (kw, dirty, grenze)
-                # jede verletzte Bedingung steht als eigener Grund da
-                verletzt = sum(1 for w in werte if not w) + (dirty is not False) + (grenze != 2.0)
-                assert len(ergebnis.gruende) == verletzt
+        for grenze in (None, 0.0, 2.0):
+            kw = dict(zip(bools, werte, strict=True))
+            erwartet = all(werte) and grenze == 2.0
+            ergebnis = probe_moeglich(_voraussetzungen(amplitude_max_v=grenze, **kw))
+            assert ergebnis.moeglich is erwartet, (kw, grenze)
+            # jede verletzte Bedingung steht als eigener Grund da
+            verletzt = sum(1 for w in werte if not w) + (grenze != 2.0)
+            assert len(ergebnis.gruende) == verletzt
+
+
+@pytest.mark.parametrize("build", [DIRTY, UNBEKANNT], ids=["lokal_geaendert", "unbekannt"])
+def test_probe_laeuft_trotz_unbekanntem_oder_geaendertem_git_stand(
+    tmp_path: Path, build: BuildInfo
+) -> None:
+    """SPERR-UMB-1 (S-04): ``git_dirty`` True oder None sperrt die Probe nicht mehr."""
+    a = _bereit(tmp_path, build=build)
+    assert a.steuerung.probe_moeglich().moeglich
+    _start(a)
+    status = _probe(a)
+    assert status.phase != PHASE_GESPERRT, status
 
 
 # --- Normalpfad -----------------------------------------------------------------------------
@@ -326,8 +334,6 @@ def test_zustandsmaschine_sperrt_auch_wenn_probe_moeglich_umgangen_wird(
         ("laserhaken", {"haken": _haken(laser=False)}),
         ("betriebssperre", {"haken": _haken(sperre=False)}),
         ("betriebssperre_ohne_haken", {"haken": _haken(sperre=None)}),
-        ("git_dirty", {"build": DIRTY}),
-        ("git_unbekannt", {"build": UNBEKANNT}),
         ("amplitudengrenze", {"grenze": None}),
     ],
 )
@@ -714,7 +720,6 @@ def test_probelauf_hat_keine_eigene_ausgabe_ohne_zustandsmaschine(tmp_path: Path
         anfrage=1,
         messpunkt=1,
         amplitude_max_v=None,
-        git_dirty=False,
         haken=_haken(),
     )
     assert status.phase == PHASE_GESPERRT and status.code == CODE_AMPLITUDE_MAX
