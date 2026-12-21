@@ -3,7 +3,7 @@
 title: 'Skriptanbindung am Messrechner: Funktionen und Wirkung in der PSV'
 ---
 
-**Stand:** 17. Dezember 2026. Gegenüber der Fassung vom 10. Dezember 2026 sind neu: Dateiname je Messung, Benachrichtigung in Skript und Oberfläche, Warnung bei mehreren PSV-Prozessen und das Messen aus dem Skript ohne Person samt Freigabe. Die Tabelle „Stand je Funktion“, „Fehler und Pausenpunkte“, „Häufige Meldungen“, „Protokoll“ und „Geplant“ sind angepasst. Alle neuen Funktionen wurden nur gegen den Simulator oder eine Attrappe getestet; am Gerät ist davon nichts bestätigt.
+**Stand:** 21. Dezember 2026. Gegenüber der Fassung vom 10. Dezember 2026 sind neu: Dateiname je Messung, Benachrichtigung in Skript und Oberfläche, Warnung bei mehreren PSV-Prozessen, das Messen aus dem Skript ohne Person samt Freigabe und der Abgleich der Frequenzachse nach jedem Scan (R-024). Die Tabelle „Stand je Funktion“, „Fehler und Pausenpunkte“, „Häufige Meldungen“, „Protokoll“ und „Geplant“ sind angepasst. Alle neuen Funktionen wurden nur gegen den Simulator oder eine Attrappe getestet; am Gerät ist davon nichts bestätigt. Sicherheitsrahmen unverändert: Anregung ist gesperrt (die Amplitudengrenze `generator_amplitude_max_v` ist ohne Wert), Laser und Messpunkt setzt die Software nie.
 
 # Wozu und Grenzen
 
@@ -17,11 +17,11 @@ Voraussetzungen: PSV läuft im Erfassungsmodus (das Skript startet sie nicht), `
 
 # Stand je Funktion
 
-Bedeutung der Angaben: **umgesetzt (Simulator getestet)** heißt, die Funktion ist im Code vorhanden und gegen den Simulator oder eine Attrappe der PSV-Schnittstelle getestet, am Gerät aber nicht geprüft. **am Gerät bestätigt** heißt, der Verfasser hat sie am Messrechner bestätigt. **geplant** heißt, sie steht im Gesamtplan Software und ist nicht umgesetzt. **gesperrt bis …** heißt, sie ist umgesetzt, aber bewusst gesperrt, bis die genannte Voraussetzung erfüllt ist. Quellen: Gesamtplan Software, Nachverfolgungsmatrix und To-do-Liste (Stand 10. Dezember 2026).
+Bedeutung der Angaben: **umgesetzt (Simulator getestet)** heißt, die Funktion ist im Code vorhanden und gegen den Simulator oder eine Attrappe der PSV-Schnittstelle getestet, am Gerät aber nicht geprüft. **am Gerät bestätigt** heißt, der Verfasser hat sie am Messrechner bestätigt. **geplant** heißt, sie steht im Gesamtplan Software und ist nicht umgesetzt. **gesperrt bis …** heißt, sie ist umgesetzt, aber bewusst gesperrt, bis die genannte Voraussetzung erfüllt ist. Quellen: Gesamtplan Software, Nachverfolgungsmatrix, Laborbuch und To-do-Liste (Stand 21. Dezember 2026).
 
 | Funktion | Stand | Bemerkung |
 |---|---|---|
-| Skript: Warteschlange, Trockenlauf, Nur lesen, Betriebssperre (R-080); Bandbreite als PSV-Stufe mit Von/Bis (R-011) | am Gerät bestätigt (03.12.) | Das Messen aus dem Skript kam danach dazu (R-081 unten) und ist am Gerät nicht bestätigt. |
+| Skript: Warteschlange, Trockenlauf, Nur lesen, Betriebssperre (R-080); Bandbreite als PSV-Stufe mit Von/Bis (R-011) | am Gerät bestätigt (03.12.): Trockenlauf aus dem Skript, Betriebssperre, Bandbreite mit Von/Bis | Nur lesen lief am 03.12. über die Oberfläche, nicht aus dem Skript (Nachverfolgungsmatrix R-080). Das Messen aus dem Skript kam danach dazu (R-081 unten) und ist am Gerät nicht bestätigt. |
 | Alle PSV-Messeinstellungen im Skript setzen und lesen: `setze_einstellungen`, 78 Einträge in 9 Reitern (R-090) | umgesetzt (Simulator getestet) | Generatorfelder sind nicht setzbar. Gerätetests M0 (nur lesen) und M7 (Schreiben am Messrechner) stehen aus. |
 | Reiter „Einstellungen“ in der Oberfläche (R-090, Design-Brief UI-1 bis UI-17) | umgesetzt (Simulator getestet) | Oberflächentests ohne Bildschirm; Design-Abnahme mit Auflagen, Auflagen umgesetzt. Sichtprüfung am Gerät und bei Systemschrift 125 % steht aus. |
 | Einstellungen zurücklesen, `.set` laden und speichern (M4b; R-090, R-091) | umgesetzt (Simulator getestet) | Nur gegen Simulator und COM-Attrappe. Gerätetests M4b (Punkte 3.1 bis 3.5, u. a. `Settings.Save` per COM, Lesen bei offenem Einstellungsdialog) stehen aus. Als eigene Skriptaufrufe ist das nicht enthalten. |
@@ -30,7 +30,9 @@ Bedeutung der Angaben: **umgesetzt (Simulator getestet)** heißt, die Funktion i
 | Generator-Sicherheitszustandsmaschine (M8, R-092) | umgesetzt (Simulator getestet) | Phasen AUS, VORBEREITET, AUSGABE, STOPPEND, FEHLER; gehärteter Stoppweg mit Zurücklesen „Generator aus“. Review mit Korrekturen, Re-Review ohne offene Befunde. |
 | Probe-Anregung aus dem Skript: `with s.probe(...)` (M9, R-092) | umgesetzt (Simulator getestet); gesperrt bis Amplitudengrenze (O16) und Laserregeln festgelegt sind | Hardwaretest V7 (M11) steht aus. Die Probe ist keine Messung und erzeugt keine `.svd`-Datei. |
 | Probe-Anregung per Knopf: Anregungsleiste am Rand des Reiters „Einstellungen“ (M10, UI-18 bis UI-30) | umgesetzt (Simulator getestet; Commit c06fbfc, Review und Design-Abnahme erledigt); gesperrt bis O16 und Laserregeln; am Gerät unbestätigt | Die Leiste zeigt nur das Ergebnis von `probe_moeglich()` samt Gründen und kann den Start höchstens zusätzlich sperren. Einheit und Kanalreihenfolge der Aussteuerungsanzeige sind am Gerät unbestätigt. |
-| Messen aus dem Skript ohne Person (R-081): `messen(freigabe=SkriptFreigabe(...))`, Pflicht-Zeitlimit, Standardpolitik, Generatorprüfung vor jedem Scan | umgesetzt (Simulator getestet); am Gerät nicht bestätigt, nichts davon als bestanden | Ohne Freigabe `MessenGesperrt`. Gemessen wird aus dem Skript nur mit Generator aus; Anregung, Laser und Probe bleiben dort gesperrt. Prüfanleitung `pruefanleitung_skript_messen.md` liegt vor. Einsatz am Gerät nie ohne Entscheidung des Verfassers. |
+| Messen aus dem Skript ohne Person (R-081, Pakete A5-1 und A5-2): `messen(freigabe=SkriptFreigabe(...))`, Freigabe gilt für einen Durchgang (Einmalverbrauch), Pflicht-Zeitlimit an jeder wartenden Messung, Trockenlauf der ersten Messung, Standardpolitik, Generatorprüfung vor jedem Scan | umgesetzt (Simulator, COM-Attrappe getestet); am Gerät nicht bestätigt, nichts davon als bestanden (Gerätetest C7 offen) | Ohne Freigabe `MessenGesperrt`. Gemessen wird aus dem Skript nur mit Generator aus; Anregung, Laser und Probe bleiben dort gesperrt (A5-3 zurückgestellt). Prüfanleitung `pruefanleitung_skript_messen.md` (Schritte 1 bis 9 am Gerät nicht ausgeführt) liegt vor. Einsatz am Gerät nie ohne Entscheidung des Verfassers. |
+| Abgleich der Frequenzachse nach jedem Scan (R-024, Paket A8; Commit 8497183): Linienzahl und Δf der Messdatei gegen die Einstellung | umgesetzt (Simulator, Fake-Leser und Beispieldatei getestet); am Gerät offen | Rein informativ, ändert nie Status oder Ablauf; nur nach einem echten, erfolgreichen Scan, nie im Trockenlauf. Im Simulator entsteht keine `.svd`: dort stets „Achse nicht prüfbar“ (erwartet). Prüfanleitung `software/docs/achsenabgleich.md` (Schritte 0 bis 5, am Gerät nicht ausgeführt); Einheit von `SampleResolution` am Gerät unbestätigt. Siehe „Abgleich der Frequenzachse“. |
+| Nachweis-`.set` je Messung (R-020, Paket A7): Konfigurationsschlüssel `einstellungen_sichern` | umgesetzt (Simulator getestet); `Settings.Save` am Gerät unbestätigt | Standard der Messrechner-Konfiguration: an. |
 | Fehlerverhalten (R-019): Kästchen „bei Fehler überspringen“, Skript-Politik `UEBERSPRINGEN` | umgesetzt (Simulator getestet) | Review mit Auflagen. Am Gerät nicht bestätigt. |
 | Benachrichtigung nach jeder Messung per E-Mail über das angemeldete Outlook (R-025), Skript und Oberfläche | umgesetzt (Attrappe getestet); am Gerät unbestätigt | Auch Fehlerfälle lösen aus. Zustellfehler halten die Messung nie an (Annahme). Der echte Outlook-Versand wird gesondert am Messrechner getestet (Gerätetest C8, Prüfpunkte BN1 bis BN11). |
 | Benachrichtigungsdialog und Chip in der Statuszeile | umgesetzt (offscreen getestet); Sichtprüfung und Symbole am Messrechner offen | Review mit Auflagen, Design-Abnahme mit Auflagen, MINOR behoben. |
@@ -41,16 +43,17 @@ Bedeutung der Angaben: **umgesetzt (Simulator getestet)** heißt, die Funktion i
 
 # Funktionen und Wirkung in der PSV
 
-Quelle der PSV-Angaben: `skript.py`, `sitzung.py`, `ablauf/steuerung.py` und `geraet/com/adapter.py`. Das Skript ruft nie COM direkt auf, alles läuft über die Ablaufsteuerung. Betriebsarten gegen die PSV: Nur lesen (keine Schreibzugriffe), Trockenlauf (Einstellungen setzen, kein Scan), Messen (gesperrt).
+Quelle der PSV-Angaben: `skript.py`, `sitzung.py`, `ablauf/steuerung.py` und `geraet/com/adapter.py`. Das Skript ruft nie COM direkt auf, alles läuft über die Ablaufsteuerung. Betriebsarten gegen die PSV: Nur lesen (keine Schreibzugriffe), Trockenlauf (Einstellungen setzen, kein Scan), Messen (aus dem Skript nur mit Freigabe, am Gerät nicht bestätigt).
 
 ## Sitzung
 
 | Python-Aufruf | Was es tut | Was in PSV passiert |
 |---|---|---|
-| `oeffne(*, messdaten, simulator=None, psv=False, betriebsart=None, konfig=None, synchron=False)` | baut die Sitzung für ein `with`; `messdaten` ist Pflicht, `psv=True` wählt die echte PSV; bei `psv=True` ist `betriebsart` Pflicht (ohne Angabe `ValueError`), ohne `psv` gilt `SIMULATOR` | nichts, noch keine Verbindung |
+| `oeffne(*, messdaten, simulator=None, psv=False, betriebsart=None, konfig=None, synchron=False)` | baut die Sitzung für ein `with`; `messdaten` ist Pflicht, `psv=True` wählt die echte PSV; bei `psv=True` ist `betriebsart` Pflicht (ohne Angabe `ValueError`), ohne `psv` gilt `SIMULATOR`. Weitere Schlüsselwörter `uhr`, `skript_pfad`, `sperrdatei` sind Testhilfen. Eingebaut sind die Prüfung auf mehrere PSV-Prozesse, die Benachrichtigung nach Konfiguration und der Abgleich der Frequenzachse | nichts, noch keine Verbindung |
 | `with ...` (Eintritt) | startet Hintergrund-Threads, verbindet in der Anfangsbetriebsart | mit `betriebsart=SIMULATOR` (Standard nur ohne `psv`) nichts, es verbindet der Simulator. Mit `Betriebsart.NUR_LESEN` oder `TROCKENLAUF` (Import: `from ldv_automation.sitzung import Betriebsart`): Sperre nehmen, Prozessprüfung auf PSV, COM-Objekt `AcquisitionInstance`, `GetApplication(False)`, dann nur lesen: Version, Modus, `SuppressMessagesForAutomation`, `Acquisition.State`, Hardware-Infos, `AvailableBandwidths` (Stufenliste). Keine Änderung. |
 | `with ...` (Austritt) | bricht einen laufenden Durchgang ab, trennt, gibt die Sperre frei | gibt die COM-Verbindung frei, PSV bleibt offen, es wird nichts gestoppt. Gelingt das nicht, bleibt die Sperre verwaist (siehe Meldungen). |
 | `s.parameter` | Katalog der änderbaren Parameter (siehe unten) | nichts |
+| `ldv_automation.skript.an(sitzung, ...)` | hüllt eine vorhandene Sitzung ein; reine Testhilfe, Skripte nehmen `oeffne` | nichts |
 
 ## Warteschlange (nur im Programm)
 
@@ -91,9 +94,9 @@ Ablauf je Messung im Trockenlauf (Steuerung, Adapter):
 3. Nur wenn die Messung Parameter hat: FFT-Werte über `FftAcqPropertiesValidator` setzen, in dieser Reihenfolge `Bandwidth` (nur eine Stufe aus `AvailableBandwidths`), `Lines`, bei gesetzter Bandbreite zusätzlich `StartFrequency = 0` und `EndFrequency = Bandbreite`, dann den Validator zurückschreiben. Mittelung direkt über `AverageProperties.Type` und `.Count`.
 4. Die Parameter zurücklesen und mit dem Soll vergleichen, Von und Bis prüfen. Abweichung ist ein Fehler der Messung.
 5. Einstellungsstand und Abgleich (`Infos.Alignments`) nur lesen und ins Protokoll schreiben.
-6. Kein `ScanFileName`, kein `ScanEx`, kein `Stop`. Die Messung gilt als fertig. Eine Kopie der Einstellungen (`Settings.Save`) entsteht nur, wenn die Konfiguration `einstellungen_sichern` setzt; im Standard ist das aus.
+6. Kein `ScanFileName`, kein `ScanEx`, kein `Stop`. Die Messung gilt als fertig. Eine Kopie der Einstellungen (`Settings.Save`, Nachweis-`.set`, R-020) entsteht, wenn die Konfiguration `einstellungen_sichern` setzt; im Standard der Messrechner-Konfiguration ist das an (nur der Standardwert der Ablaufsteuerung ohne Konfiguration ist aus). `Settings.Save` ist am Gerät unbestätigt.
 
-Beim echten Messen kommt der Scan dazu (Abschnitt „Messen ohne Person“); der obige Ablauf gilt für den Trockenlauf. In Nur lesen lehnt der Adapter `Settings.Load` und das Setzen von Parametern ab (Fehler „erlaubt keine Schreibzugriffe“). Ein Trockenlauf aus dem Skript wechselt deshalb selbst in Trockenlauf.
+Beim echten Messen kommt der Scan dazu (Abschnitt „Messen ohne Person“); nach einem erfolgreich beendeten Scan folgt der Abgleich der Frequenzachse (Abschnitt „Abgleich der Frequenzachse“). Der obige Ablauf gilt für den Trockenlauf. In Nur lesen lehnt der Adapter `Settings.Load` und das Setzen von Parametern ab (Fehler „erlaubt keine Schreibzugriffe“). Ein Trockenlauf aus dem Skript wechselt deshalb selbst in Trockenlauf.
 
 ## Eingriffe am Durchgang
 
@@ -105,6 +108,7 @@ Beim echten Messen kommt der Scan dazu (Abschnitt „Messen ohne Person“); der
 | `d.wiederhole()`, `d.ueberspringe()` | Antwort auf einen Messfehler | Wiederholen: Ablauf der Messung beginnt neu (State, Load, Parameter). Überspringen: nichts. |
 | `d.brich_ab()` | Durchgang abbrechen | `Stop` geht nur an einen eigenen Scan. Im Trockenlauf gibt es keinen, also nichts. |
 | `d.zustand`, `d.bild`, `d.offener_fehler`, `d.offener_pausenpunkt` | Zustand abfragen | nichts |
+| `DurchgangBericht`: `ergebnis`, `ordner`, `zusammenfassung`, `messprotokolle`, `messdateien`, `bild`, `vollstaendig`, `lese_messprotokolle()` | Ergebnis des Durchgangs; `messprotokolle`, `messdateien` und `lese_messprotokolle()` stehen in Messreihenfolge (Startzeit), nicht alphabetisch; `vollstaendig` ist nur wahr, wenn mindestens eine Messung fertig wurde und nichts fehlschlug oder übersprungen wurde | nichts |
 | `Politik(fehler, max_wiederholungen, pausenpunkt)` | legt fest, wie `warte` ohne Person antwortet | nichts |
 | `python -m ldv_automation sperre` | zeigt die Betriebssperre | nichts (liest die Sperrdatei im Benutzerordner) |
 | `python -m ldv_automation sperre --aufheben` | hebt eine **verwaiste** Sperre auf, nie eine lebende | nichts, es gibt keinen COM-Zugriff. Vorher PSV prüfen. |
@@ -141,6 +145,7 @@ Die Probe-Anregung schaltet den Generator für die Dauer eines `with`-Blocks ein
 | `s.waehle_messpunkt(nummer)` | wählt den Messpunkt der Probe (ab 1); nur die Auswahl der Software | nichts. Die Software schreibt keinen Messpunkt ins Gerät und schaltet keinen Laser. |
 | `s.probe_moeglich()` | liefert `moeglich` und alle Gründe (`.gruende`, `.text`) | nichts, kein Geräteaufruf |
 | `with s.probe(amplitude_v, offset_v=0.0) as status:` | Probe für die Dauer des Blocks; Ende, Ausnahme und Strg+C stoppen sie | Generator ein, danach Stopp mit Zurücklesen „Generator aus“. Gesperrt (`ProbeGesperrt`, Gerät unberührt), solange eine Bedingung unten verletzt ist. |
+| `s.probe_start(amplitude_v, *, offset_v=0.0, signalform=None, einschwingzeit_s=None, von_hz=None, bis_hz=None, timeout_s=60.0)`, `s.probe_stopp()` | Start und Stopp ohne `with` (`probe` benutzt beide); dieselben Sperren, Stopp ist idempotent | wie `with s.probe`; gesperrt, solange die Amplitudengrenze fehlt |
 | `s.probe_status` | Phase und Aussteuerung live | liest die Aussteuerung (`GetSignalAmplitudes`), nur lesend |
 
 Gesperrt (`ProbeGesperrt`), wenn eines zutrifft: keine Amplitudengrenze konfiguriert (O16 offen); Amplitude plus Betrag des Offsets über der Grenze; Software-Stand mit Änderungen oder unbekannt (`git_dirty`); Betriebssperre nicht gehalten; Einstellungen nicht gesetzt; kein Messpunkt; keine Laserprüfung oder Laserprüfung lehnt den Punkt ab (Laserregeln offen); Durchgang aktiv.
@@ -168,18 +173,18 @@ with oeffne(messdaten=Path("D:/Messdaten"), psv=True,
 |---|---|
 | `SkriptFreigabe(aufbau_geprueft=True, bemerkung=None)` | Ausdrückliche Erklärung des Skripts, dass Prüfling, Lagerung, Anregung und Laser geprüft sind. Die Verantwortung trägt, wer das Skript schreibt und startet. `aufbau_geprueft` hat keinen Standardwert, gültig ist nur `True`. Die `bemerkung` (höchstens 500 Zeichen) steht im Protokoll. Es gibt keinen Konfigurationsschalter und keine Abfrage an der Konsole. |
 | Gültigkeit der Freigabe | Sie gilt für einen Durchgang. Sie erlischt am Durchgangsende, beim Laden oder Zurücksetzen der Warteschlange und bei jeder Änderung der ersten Messung. Jeder Aufruf von `messen` braucht eine neue. |
-| Zeitlimit | Jede wartende Messung braucht `zeitlimit_s`. Das Standard-Zeitlimit zählt hier nicht. Fehlt es, kommt `MessenGesperrt`. |
+| Zeitlimit | Jede wartende Messung braucht `zeitlimit_s`. Das Standard-Zeitlimit zählt hier nicht. Fehlt es, kommt `MessenGesperrt`. Die Steuerung prüft es je Messung noch einmal (auch bei nachträglich geänderten Einträgen) und verweigert sonst den Scan (Abbruch). |
 | Trockenlauf | Die unveränderte erste Messung muss in dieser Sitzung trocken gelaufen sein. Für die übrigen Messungen greifen nur die Prüfungen je Messung. |
 | Freischaltbedingungen | Verbindung, Gerät gestoppt, `SuppressMessagesForAutomation`, Git-Stand bekannt und sauber (`git_dirty = False`; unbekannt sperrt), Messdaten-Ordner geeignet und beschreibbar, Betriebssperre gehalten, keine Probe, kein Durchgang. Fehlt eine, wirft `FreigabeAbgelehnt` mit jeder fehlenden Bedingung im Text, und die Freigabe wird entzogen. |
-| Generatorprüfung | Vor jedem Scan liest die Steuerung den Generatorstand. Nur „aus“ erlaubt den Scan, weil `ScanEx` einen in der `.set` aktiven Generator selbst starten würde. Aktiv, `GeneratorsOn`, mehr als ein Generator oder nicht lesbar: verweigert, Durchgang abgebrochen. |
+| Generatorprüfung | Vor jedem Scan liest die Steuerung den Generatorstand. Nur „aus“ erlaubt den Scan, weil `ScanEx` einen in der `.set` aktiven Generator selbst starten würde. Aktiv, `GeneratorsOn`, mehr als ein Generator oder nicht lesbar: verweigert, Durchgang abgebrochen. Der Offset des Generators ist nicht lesbar (O16); `generator_amplitude_max_v` hat in keiner Konfiguration einen Wert, eine Anregung aus dem Skript gibt es nicht. |
 | Betriebsart | Wechsel von Trockenlauf nach Messen unter der gehaltenen Betriebssperre (erneutes Verbinden). Bis dahin ist an der PSV nichts verändert. |
 | Prüfung an zwei Stellen | Sitzung und Steuerung prüfen unabhängig, die Steuerung im Geräte-Thread kurz vor dem Start ein zweites Mal. Lehnt sie ab, ist die Freigabe trotzdem verbraucht; das Skript erfährt es über `SkriptFehler("Start verworfen: …")` und das Ereignis `befehl_verworfen`. |
 
-**Politik beim Messen.** Ohne eigene `politik` gilt `STANDARD_POLITIK_MESSEN`: bei einem Fehler abbrechen, nie mit belegtem Gerät stehen bleiben; am Pausenpunkt anhalten. `FehlerPolitik.WIEDERHOLEN` ist wählbar, aber höchstens zweimal je Messung (ein größerer Wert wirft schon beim Anlegen der `Politik` einen `ValueError`) und nur bei den Fehlerarten `geraet`, `zeitlimit` und `keine_datei`. Die Sicherheitsarten (`geraet_unklar`, `geraet_nicht_bereit`, `verweigert`, `abweichung`, `abgleich`) werden nie wiederholt, dann bricht der Durchgang ab. Nach der Obergrenze folgt Abbruch, `DurchgangFehlgeschlagen` und eine Benachrichtigung. Bei `geraet_unklar` bleibt die Betriebssperre verwaist; dann zuerst die PSV am Gerät prüfen.
+**Politik beim Messen.** Ohne eigene `politik` gilt `STANDARD_POLITIK_MESSEN`: bei einem Fehler abbrechen, nie mit belegtem Gerät stehen bleiben; am Pausenpunkt anhalten. `FehlerPolitik.WIEDERHOLEN` ist wählbar, aber höchstens zweimal je Messung (ein größerer Wert wirft schon beim Anlegen der `Politik` einen `ValueError`) und nur bei den Fehlerarten `geraet`, `zeitlimit` und `keine_datei`. Die Sicherheitsarten (`geraet_unklar`, `geraet_nicht_bereit`, `verweigert`, `abweichung`, `abgleich`) werden nie wiederholt, dann bricht der Durchgang ab. Nach der Obergrenze folgt Abbruch, `DurchgangFehlgeschlagen` und eine Benachrichtigung. Bei `UEBERSPRINGEN` und `ANHALTEN` wartet der Durchgang dagegen auf eine Entscheidung (`EntscheidungNoetig`); das Gerät bleibt belegt, bis das Skript `bestaetige()` oder `brich_ab()` wählt oder das `with` verlässt (dann wird der Durchgang abgebrochen). Am Pausenpunkt gilt `ANHALTEN`, solange das Skript nicht selbst bestätigt oder `PausenPolitik.BESTAETIGEN` setzt. Die Wiederholungszählung hängt an der Messung; wer eine Messung entfernt und neu anlegt, beginnt bei null. Bei `geraet_unklar` bleibt die Betriebssperre verwaist; dann zuerst die PSV am Gerät prüfen.
 
-**Probelauf im Simulator.** Mit `freigabe=...` gilt die Standardpolitik auch dort, und dasselbe Skript lässt sich vorher durchspielen. Die Generatorprüfung und die nachträglichen Änderungen prüft der Simulator nicht; sie greifen nur am echten Gerät.
+**Probelauf im Simulator.** Mit `freigabe=...` gelten die Standardpolitik und die Zeitlimit-Pflicht auch dort; die Freigabe selbst wird dort nicht gebraucht und nicht verbraucht. So lässt sich dasselbe Skript vorher durchspielen. Die Generatorprüfung und die nachträglichen Änderungen prüft der Simulator nicht; sie greifen nur am echten Gerät.
 
-**Grenzen.** Die Freigabe schützt vor Versehen, nicht vor Absicht. Wer `s.sitzung` anspricht oder den Quelltext ändert, umgeht sie. Ohne gelesenen sauberen Git-Stand am Messrechner ist jede Skript-Messung gesperrt, das ist gewollt. Ob die Laserregeln auch für den Scan selbst gelten, ist offen; deshalb vor dem ersten Test am Gerät die Freigabe des Aufbaus durch die Verantwortlichen einholen.
+**Grenzen.** Die Freigabe schützt vor Versehen, nicht vor Absicht. Wer `s.sitzung` anspricht oder den Quelltext ändert, umgeht sie. Messungen nach dem Trockenlauf der ersten Messung sind nicht trocken gelaufen; für sie greifen nur die Prüfungen je Messung. Ohne gelesenen sauberen Git-Stand am Messrechner ist jede Skript-Messung gesperrt, das ist gewollt. Ob die Laserregeln auch für den Scan selbst gelten, ist offen; deshalb vor dem ersten Test am Gerät die Freigabe des Aufbaus durch die Verantwortlichen einholen.
 
 # Benachrichtigung (neu, R-025)
 
@@ -204,6 +209,18 @@ In der Oberfläche gibt es in der Statuszeile einen Chip (Symbol und Wort, Vollt
 # Warnung bei mehreren PSV-Prozessen (neu, R-002)
 
 Vor dem Start eines Durchgangs zählt die Software die Prozesse mit dem Bildnamen der PSV (Konfiguration `psv_prozessname`, Standard `PSV.exe`). Laufen mehr als einer, erscheint eine Warnung mit allen Prozess-IDs, und die IDs stehen im Messprotokoll (Feld `psv_prozesse`). Es ist nur eine Warnung, der Start bleibt möglich. Läuft gar keiner mit diesem Namen, kommt ein milder Hinweis, den Prozessnamen zu prüfen. Kann die Liste nicht gelesen werden, steht das so da und nicht „0 Prozesse“. Die Prüfung gilt nur für die echte PSV, im Simulator entfällt sie. Sie liest mit dem Windows-Werkzeug `tasklist` und greift nicht auf die PSV zu. **Am Messrechner nicht bestätigt:** Ob der Prozess dort `PSV.exe` heißt und `tasklist` unter dem erwarteten Pfad läuft, ist offen. Sichtprüfung der Warnzeile bei 125 % Systemschrift steht aus.
+
+# Abgleich der Frequenzachse (neu, R-024)
+
+Nach jedem Scan, der von selbst endet (Messungsstatus `fertig`), liest die Software den FFT-Kopf der Messdatei (`.svd`) und vergleicht ihn mit dem Einstellungsstand, der vor dem Scan gelesen wurde. Die Linienzahl muss exakt übereinstimmen, die Frequenzauflösung Δf relativ innerhalb `achse_rtol` (Standard 1e-6, `AblaufKonfiguration.achse_rtol`; in der Konfigurationsdatei des Messrechners nicht einstellbar). Die Bandbreite der Datei wird nur mitprotokolliert. Der Abgleich ist rein informativ: Er ändert nie den Status einer Messung oder den Ablauf, und jede Ausnahme beim Lesen der Datei wird zu „nicht prüfbar“. Ein eigener Skriptaufruf dafür existiert nicht; er läuft bei jeder Skript-Messung (`messen(freigabe=...)`) und in der Oberfläche automatisch.
+
+| Ergebnis | Meldung (Ereignis) | Bedeutung |
+|---|---|---|
+| `geprueft` | „Achse geprüft“ (`achse_geprueft`) | Linienzahl und Δf stimmen |
+| `abweichung` | „Achse weicht von der Einstellung ab: …“ (`achse_warnung`, in der Oberfläche mit „Warnung:“) | Soll, Datei und relative Abweichung stehen im Text |
+| `nicht_pruefbar` | „Achse nicht prüfbar: <Grund>“ (`achse_hinweis`, ohne „Warnung:“) | z. B. Soll oder Datei nicht lesbar, Startfrequenz ungleich 0 (Zoom-FFT) |
+
+Das Skript sieht das Ergebnis über das Ereignis (`bei_ereignis`) und im Messprotokoll im optionalen Feld `achsenabgleich` (`status`, `vermerk`, `soll`, `ist`, `abweichung_rel`, `toleranz_rel`, `hinweis`; `DurchgangBericht.lese_messprotokolle()`). Kein Abgleich (Feld und Ereignisse fehlen) gibt es im Trockenlauf, bei Fehler, Abbruch oder fehlender Messdatei. Im Simulator entsteht keine `.svd`; dort lautet das Ergebnis immer „nicht prüfbar (Messdatei nicht lesbar)“. Das ist erwartet und kein Befund. Als Soll dient Bandbreite durch Linienzahl; der PSV-Wert `SampleResolution` wird nur mitgeschrieben, nicht beurteilt, weil seine Einheit am Gerät unbestätigt ist. **Am Gerät nicht bestätigt:** Prüfanleitung `software/docs/achsenabgleich.md` (Schritte 0 bis 5), insbesondere ob eine echte `.svd` nach dem Scanende lesbar ist und wie sich der Fall „Abweichung“ am echten Gerät verhält.
 
 # Minimalbeispiel
 
@@ -290,6 +307,8 @@ Rückrufe: `warte(bei_pausenpunkt=..., bei_fehler=...)` ruft sie vor der Politik
 | `Start nicht möglich: keine wartende Messung` | Warteschlange leer, nur Pausenpunkte oder alles abgearbeitet | Messung anlegen oder `s.zuruecksetzen()` |
 | `Messdaten-Ordner ungeeignet: Ordner existiert nicht` | Ordner fehlt | Ordner anlegen |
 | `EinstellungenFehlgeschlagen` (`status="abgelehnt"` u. a.) | Einstellungen nicht oder nur teilweise gesetzt: Durchgang läuft, Gerät nicht „gestoppt“ oder Ist weicht vom Soll ab | Durchgang abwarten, Messung stoppen, dann neu setzen; `e.ergebnis` ansehen |
+| `Achse nicht prüfbar: …` (Ereignis `achse_hinweis`, keine Ausnahme) | Abgleich der Frequenzachse nicht möglich, Messung bleibt gültig | Im Simulator erwartet (keine `.svd`); am Gerät Datei, Startfrequenz und Meldungstext prüfen |
+| `Achse weicht von der Einstellung ab: …` (Ereignis `achse_warnung`, keine Ausnahme) | Linienzahl oder Δf der Datei weichen von der Einstellung ab | Meldung wörtlich notieren, Einstellung und Datei prüfen; die Messung wird nicht angehalten |
 | `ProbeGesperrt` | Probe-Anregung gesperrt, Gerät unberührt; `e.code` und `e.status` nennen den Grund | Grund aus `s.probe_moeglich().text` beheben. Ohne Amplitudengrenze (O16) und Laserregeln bleibt jede Anregung gesperrt. |
 
 Nach Ende des Skripts verbindet sich die Oberfläche nicht von selbst. Dort „Verbinden“ drücken.
@@ -298,18 +317,17 @@ Nach Ende des Skripts verbindet sich die Oberfläche nicht von selbst. Dort „V
 
 Der Durchgangsordner (`bericht.ordner`, unter dem Messdaten-Ordner) enthält je Messung eine `*.protokoll.json`. Ein Skriptlauf trägt dort `quelle: "skript"` und unter `skript` Pfad und `sha256` der Skriptdatei; bei der Oberfläche steht `quelle: "oberflaeche"`. Dieselben Angaben stehen im Ereignis `durchgang_start`.
 
-Das Messprotokoll hat jetzt Schema 4 (Schema 2 und 3 bleiben lesbar). Neu sind das optionale Feld `einstellungen` (zuletzt gesetzte Einstellungen mit Soll und Ist; maßgeblich ist `einstellungen_ist`), `einstellungsdatei` mit `quelle` (`set` oder `neu`; bei einer Messung ohne `.set` ohne Pfad und SHA-256) und `anregung` (Proben der Verbindung). Dazu kommen optional `psv_prozesse` (Prozessname und PIDs, nur echte PSV) und `skript_freigabe` (Erklärung, Bemerkung, Git-Hash und -Stand, Durchgang des Trockenlaufs, Wiederholungsgrenze; nur bei echter Messung aus dem Skript). `schema_version` bleibt 4.
+Das Messprotokoll hat jetzt Schema 4 (Schema 2 und 3 bleiben lesbar). Neu sind das optionale Feld `einstellungen` (zuletzt gesetzte Einstellungen mit Soll und Ist; maßgeblich ist `einstellungen_ist`), `einstellungsdatei` mit `quelle` (`set` oder `neu`; bei einer Messung ohne `.set` ohne Pfad und SHA-256) und `anregung` (Proben der Verbindung). Dazu kommen optional `psv_prozesse` (Prozessname und PIDs, nur echte PSV), `skript_freigabe` (Erklärung, Bemerkung, Git-Hash und -Stand, Durchgang des Trockenlaufs, Wiederholungsgrenze; nur bei echter Messung aus dem Skript) und `achsenabgleich` (Ergebnis des Achsenabgleichs, R-024; nur nach einem erfolgreichen echten Scan). `schema_version` bleibt 4.
 
-# Geplant (Gesamtplan Software, Stand 16. Dezember 2026)
+# Geplant (Gesamtplan Software, Stand 17. Dezember 2026)
 
-Nichts in diesem Abschnitt ist umgesetzt, solange es nicht in „Stand je Funktion“ so steht. Der Gesamtplan enthält keine Kalenderdaten; Aufwände sind nicht geschätzt. Seit dem 10. Dezember sind die Pakete A3 (Integration), A4 (Fehlerverhalten), A5 (Messen ohne Person), A6 (Benachrichtigung), A7 (kleine Befunde) sowie R-002 und R-026 umgesetzt, alle nur gegen Simulator oder Attrappe. Offen sind:
+Nichts in diesem Abschnitt ist umgesetzt, solange es nicht in „Stand je Funktion“ so steht. Der Gesamtplan enthält keine Kalenderdaten; Aufwände sind nicht geschätzt. Seit dem 10. Dezember sind die Pakete A3 (Integration), A4 (Fehlerverhalten), A5 (Messen ohne Person), A6 (Benachrichtigung), A7 (kleine Befunde), A8 (R-024 Achsenabgleich) sowie R-002 und R-026 umgesetzt, alle nur gegen Simulator oder Attrappe. Offen sind:
 
 | Paket | Inhalt | Voraussetzung |
 |---|---|---|
 | A5-3 Anregung aus dem Skript | Generator und Laser beim Messen aus dem Skript; bisher gesperrt | O16 und Laserregeln |
 | W2 Webex | Webex als zweiter Benachrichtigungskanal | Klärung durch den Verfasser |
-| R-024 (B3b) | Frequenzachse der Messdatei gegen die Einstellung prüfen, Warnung im Protokoll | – |
-| Gerätetests (nur mit dem Verfasser am Messrechner) | C1 Lesecheck M0 (klärt den Vibrometerweg), C2 Skript-Wettlauf FL1 bis FL4, C3 M4b-Punkte 3.1 bis 3.5, C4 M7 Schreiben am Messrechner, C5 Sichtprüfung der Einstellungsseite, C6 Probe-Anregung am Gerät (M11), C7 echte Messungen einschließlich Messen aus dem Skript (R-081), C8 Outlook-Versand | C6 erst nach O16 und Laserregeln: kleinste Amplitude, Shaker getrennt. Kein Test gilt als bestanden, bevor der Verfasser ihn bestätigt hat. |
+| Gerätetests (nur mit dem Verfasser am Messrechner) | C1 Lesecheck M0 (klärt den Vibrometerweg), C2 Skript-Wettlauf FL1 bis FL4, C3 M4b-Punkte 3.1 bis 3.5, C4 M7 Schreiben am Messrechner, C5 Sichtprüfung der Einstellungsseite, C6 Probe-Anregung am Gerät (M11), C7 echte Messungen einschließlich Messen aus dem Skript (R-081), C8 Outlook-Versand, Prüfliste Block E (R-024 Achsenabgleich, `achsenabgleich.md`) | C6 erst nach O16 und Laserregeln: kleinste Amplitude, Shaker getrennt. Kein Test gilt als bestanden, bevor der Verfasser ihn bestätigt hat. |
 | Abschluss | Gesamtregression, Nachverfolgungsmatrix nachziehen, Thesis-Kapitel, Software-Freeze mit sauberem Git-Stand | – |
 
 Offene Entscheidungen von außen:
