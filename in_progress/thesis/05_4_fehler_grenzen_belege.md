@@ -30,3 +30,11 @@ Text: `05_4_fehler_grenzen.tex`. Pfade relativ zu `in_progress/`. Nichts kompili
 - Schlusssatz auf Stand der Tabelle beschränkt (behoben: COM, Bandbreite, Von/Bis; offen: UI-38, Verbinden, Einstellungsdialog, Achsenabgleich nach Scan).
 - Präsens durchgängig, Termine im Präsens (KONVENTIONEN.md).
 - Nachzug `\xrefoffen` in 04_1:196, 04_4:72, 04_2:426 durch `\ref` (dort nicht geändert).
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 5.4.1 ist Vollfassung des Achsenfehlers; aus 4.3.3 und 5.1.3 übernommen: Entdeckung beim Vergleich mit File Access und PSV-Export, unberührte dimensionslose Größen, „plausibles“ Satzfeld, seitherige Prüfung.
+- 5.4.2 ist Vollfassung des Bandbreitenbefunds.
+- 5.4.4: Beispiel `CDispatch` nur noch in 5.1.1.

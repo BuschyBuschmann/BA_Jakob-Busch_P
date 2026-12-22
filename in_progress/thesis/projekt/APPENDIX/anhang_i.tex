@@ -1,0 +1,227 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
+% Anhang I „Entwurfsentscheidungen“ (Paket K1b, 2026-12-22): Tabellen aus Abschnitt 3.5 und Alternativen aus den
+% Abschnitten 4.2 bis 4.5 (Wortlaut bis auf Überleitungen unverändert); Registertabelle aus den Kopfzeilen der ADRs
+% in in_progress/entscheidungen/. Belegstellen: ../../anhang_i_belege.md.
+\chapter{Entwurfsentscheidungen}
+\label{app:entscheidungen}
+
+Dieser Anhang stellt die Entwurfsentscheidungen mit ihren Alternativen zusammen.
+Jede Entscheidung ist als Architecture Decision Record (ADR) mit laufender Nummer festgehalten; Tabelle~\ref{tab:ent-register} listet sie auf.
+
+\section{Geräteanbindung}
+\label{sec:ent-geraet}
+Der Verfasser hat für diese Entscheidungen jeweils die Empfehlung der Entwurfsabwägung übernommen und keine eigene Begründung festgehalten; die Tabelle nennt daher die in der Abwägung aufgeführten Vor- und Nachteile.
+
+  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
+  \caption{Entscheidungen zur Geräteanbindung}
+  \label{tab:konzept-geraet} \\
+    \toprule
+    Gegenstand & gewählt & verworfen & Abwägung \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Gegenstand & gewählt & verworfen & Abwägung \\
+    \midrule
+    \endhead
+    COM-Bibliothek & pywin32 (\texttt{win32com.client}) & comtypes, pythonnet & pywin32 ist auf dem Messrechner freigegeben und in den Beispielen des Herstellers genannt; Nachteil: nur Windows. comtypes und pythonnet verlangen zusätzliche, nicht freigegebene Installationen \\
+    Bindung & Late Binding mit eigenen Aufzählungskonstanten & Early Binding (makepy) & Late Binding ist im Simulator testbar und schreibt keine Typbibliothek; Nachteil: keine Ereignisse, entgegen der Empfehlung des Herstellers. Early Binding schreibt Dateien und ist ungeprüft \\
+    Schutz der PSV-Aufrufe & eigener Whitelist-Proxy im Hauptpaket mit Standard „verboten“, Wertprüfung und Messfreigabe-Sperre & nur Adaptermethoden; Proxy des Erkundungswerkzeugs importieren & erfüllt die Konvention, Zugriffe nur über eine Whitelist zu führen; das Konzept liegt doppelt vor (Werkzeug und Paket), dafür sind Werkzeug und Paket nicht gekoppelt \\
+    Nebenläufigkeit & ein COM-Geräte-Thread (STA); COM-Objekte verlassen ihn nie & eigener Prozess & einfach und ausreichend; Nachteil: ein Hänger ist nur über einen Wächter erkennbar. Ein eigener Prozess wäre robuster, braucht aber Interprozesskommunikation \\
+    Ebene des Simulators & Simulator auf Ebene der Geräteschnittstelle im Paket; COM-Fake nur in den Tests & COM-Objektmodell nachbauen & schnell, prüft Verhalten statt Objektgraph; Nachteil: prüft den Adapter nicht selbst, dafür dient der COM-Fake \\
+    Ablage der Messläufe & Ordner je Durchgang, JSON-Protokoll je Messung, anhängendes JSONL-Ereignisprotokoll (vorläufig) & eine Protokolldatei; HDF5 & Standardbibliothek, lesbar, je Messdatei eindeutig; Nachteil: viele Dateien. Eine Protokolldatei macht Überschreiben und Anhängen heikler; HDF5 ist eine zusätzliche Abhängigkeit \\
+    \bottomrule
+  \end{longtable}
+
+\section{Datenweg, Auswertung und Darstellung}
+\label{sec:ent-auswertung}
+
+\paragraph{Datenweg.}
+Tabelle~\ref{tab:daten-alternativen} vergleicht die Alternativen für den Weg der Messdaten in die Auswertung (Abschnitt~\ref{sec:daten-weg}).
+\begin{table}[H]
+  \centering
+  \caption{Alternativen für den Datenweg der Auswertung.}
+  \label{tab:daten-alternativen}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.26\textwidth}XX}
+    \toprule
+    Alternative & Vorteile & Nachteile \\
+    \midrule
+    A: eigener Leser als Hauptweg, File Access als Gegenprobe am Messrechner
+      & läuft auf jedem Betriebssystem, auch in der Testumgebung; am Messrechner gegen PSV bestätigt
+      & Dateiformat nicht dokumentiert; neue PSV-Versionen können den Leser brechen \\
+    B: File Access als Hauptweg
+      & offizieller, dokumentierter Weg
+      & nur unter Windows mit Polytec-Installation; Auswertung ohne Messrechner nicht testbar; Ersatzobjekte für die COM-Schnittstelle nötig \\
+    C: beide Wege gleichberechtigt mit automatischem Abgleich
+      & größte Sicherheit
+      & doppelter Pflegeaufwand \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Bibliothek, Ladestrategie und Zeichenschicht.}
+Tabelle~\ref{tab:konzept-auswertung} fasst die drei Entscheidungen zu Auswertung und Darstellung zusammen.
+\begin{table}[H]
+  \centering
+  \small
+  \caption{Entscheidungen zu Auswertung und Darstellung}
+  \label{tab:konzept-auswertung}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Gegenstand & gewählt & verworfen & Begründung \\
+    \midrule
+    Plot-Bibliothek & \texttt{matplotlib} mit \texttt{Figure} und \texttt{FigureCanvasQTAgg}, ohne \texttt{pyplot}; Plotfläche hinter schmaler Schnittstelle & pyqtgraph; Hybrid (pyqtgraph live, \texttt{matplotlib} für die Thesis) & eine Zeichenfunktion für Oberfläche und Thesis (PDF, SVG); Schwingform auf unregelmäßigem Netz mit Farbleiste verfügbar; Messungen offscreen unter Linux: \SIrange{42}{52}{\milli\second} bei ein bis drei Kurven, etwa \SI{400}{\milli\second} bei 100 Kurven, ausreichend für die erste Ausbaustufe; pyqtgraph ist schneller und bleibt Rückfallweg hinter derselben Schnittstelle \\
+    Ladestrategie & \texttt{multiprocessing.Process} mit Pipe im spawn-Kontext, Teile höchstens \SI{4}{\mebi\byte}, zweistufig (erst Datei lesen, dann Prüfungen rechnen), Abbruch per \texttt{terminate} & blockierend im Hauptprozess; \texttt{ProcessPoolExecutor}; \texttt{QThread} & Die Prüfungen brauchen \SIrange{8}{13}{\second}; blockierendes Laden friert die Oberfläche ein. Der Prozessansatz ist abbrechbar (\SI{2}{\milli\second}), die längste Abfrage dauert \SIrange{20}{56}{\milli\second}; Windows-Verhalten ist erst am Messrechner belegbar \\
+    Zeichenschicht & Schicht \texttt{darstellung} ohne Qt und ohne \texttt{pyplot}, Stil als Parameter, Arbeitsbild aus neuer Figure & Zeichnen direkt in den Widgets; Stempel auf der Bildschirmfigur & eine Quelle für Oberfläche und Thesis, ohne Qt testbar, kein globaler Zustand; Nachteil: zusätzliche Schicht und durchgereichter Stil \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Die Zeitangaben stammen aus Messungen im Linux-Container an der Beispieldatei mit 135 Punkten und 1600 Linien; auf dem Messrechner sind sie nicht wiederholt.
+Ein Versuch mit einem Prozesspool scheitert, weil sich ein laufender Auftrag nicht abbrechen lässt und das Senden eine Lücke von \SI{983}{\milli\second} erzeugt.
+Alternativen zu matplotlib sind pyqtgraph und eine Hybridlösung.
+pyqtgraph ist fünf- bis zehnmal schneller und etwa \SI{2}{\mega\byte} groß, braucht aber einen Eigenbau für das Netz der Schwingform und doppelte Abbildungen für die Thesis; die Hybridlösung verdoppelt den Code und erzeugt abweichende Darstellungen.
+matplotlib braucht \SIrange{42}{52}{\milli\second} bei einer bis drei Kurven und etwa \SI{400}{\milli\second} bei 100 Kurven und belegt etwa \SI{19}{\mega\byte}; das Tempo reicht für die erste Ausbaustufe.
+Das Windows-Verhalten (Tempo, HiDPI, Schrift) ist am Messrechner noch zu prüfen.
+
+\paragraph{Darstellung der Phase.}
+In der ersten Umsetzung der Schwingform zeigen Pfeile mit der Länge proportional zu $\lvert\hat v\rvert$ in Schwarz die Phase; \SI{49}{\percent} der Pfeile sind kürzer als der Markerradius, und auf der Farbskala \texttt{twilight} ist der Pfeil bei $0^\circ$ nicht sichtbar.
+Die Fachabnahme stuft das als schwerwiegenden Befund (MAJOR) ein, und die Ansicht bleibt zunächst nicht freigegeben.
+Die Entscheidung ADR-025 ersetzt diese Darstellung durch die in Abschnitt~\ref{sec:ausw-phase} beschriebene.
+Der Pfeil liegt unter dem Marker.
+
+\paragraph{Technik der Animation.}
+Alternativen waren \texttt{pyqtgraph.opengl} und PyVista.
+\texttt{pyqtgraph.opengl} braucht etwa \SI{2,8}{\milli\second} je Bild und \SI{5}{\mega\byte} zusätzlich, verlangt aber OpenGL ab Version 2.1, deren Verfügbarkeit über Windows-Remotedesktop unklar ist, und eine zweite Zeichenfunktion für die Thesis.
+PyVista braucht zusätzlich etwa \SI{86}{\mega\byte} und OpenGL 3.2, das über Remotedesktop stark gefährdet ist.
+Für \texttt{mplot3d} sprechen das geringste Risiko über Remotedesktop, keine neue Abhängigkeit und dieselbe Zeichenfunktion für Oberfläche und Thesis-Standbild (Vektor-PDF).
+Dem stehen \SIrange{40}{55}{\milli\second} je Bild im Container, ein selbst zu bauender Mausrad-Zoom und eine selbst zu bauende Tastatursteuerung gegenüber.
+Ist die Darstellung am Messrechner zu langsam, greift eine festgelegte Rückfallreihenfolge, die eine OpenGL-Bibliothek erst zuletzt vorsieht.
+
+\section{Skript-Schnittstelle, Achsenleser und Freigabe}
+\label{sec:ent-skript}
+
+Tabelle~\ref{tab:konzept-skript} nennt die Alternativen der Schnittstelle und der Betriebssperre.
+\begin{table}[H]
+  \centering
+  \caption{Entscheidungen zur Skript-Schnittstelle und zur Betriebssperre}
+  \label{tab:konzept-skript}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Gegenstand & gewählt & verworfen & Begründung \\
+    \midrule
+    Schnittstelle & dünne Hülle über der Sitzung; Skripte laufen eigenständig, die Oberfläche ist nicht beteiligt & Sitzung direkt als öffentliche Schnittstelle; eigener Befehlsinterpreter & ein einziger Ablauf hält Skript- und Oberflächendurchgang gleich (Gleichheitstest gegen den Simulator); Anwender nutzen Python; die Prüfungen der Sitzung bleiben ohne Kopie wirksam. Der direkte Zugriff auf die Sitzung umgeht Sperren und Kennzeichnung und gilt als nicht unterstützt \\
+    Betriebssperre & Dateisperre des Betriebssystems je Windows-Benutzer, nur bei Verbindung mit der echten PSV; fail-closed bei fremder, verwaister oder unklarer Sperre & Sperrdatei mit Prozesskennung; benannter Mutex; lokaler Socket; Sperre im Messdaten-Ordner & endet mit dem Prozess, verhindert stilles Übernehmen, macht den Halter sichtbar. Der Windows-Zweig ist unter Linux nicht testbar und am Messrechner zu prüfen \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Achsenleser im Zusammenbau.}
+Die Regel, dass der Ablauf die Auswertung nicht importiert, soll die Schichtung zwischen Messablauf und Auswertung schützen.
+Im Zusammenbau sind genau zwei Importe erlaubt, \texttt{auswertung.svd\_lesen} und \texttt{ablauf.achsenabgleich}; der Test der Importrichtung ist entsprechend angepasst (ADR-049, Entwurf, nicht gesichtet).
+Verworfen sind ein zweiter Kopfleser unter dem Protokollpaket (zwei Stellen mit dem Layout-Wissen), ein Direktimport (verletzt die Regel) und das vollständige Lesen der Datei (\SI{0,18}{\second} je Scan, scheitert an jeder Nebenabweichung).
+
+\paragraph{Freigabe der Messung ohne Person.}
+Ein Schalter in der Konfigurationsdatei mit Ablaufdatum, ein Trockenlauf aller Messungen mit gesperrter Warteschlange und eine einmalige Freischaltung durch eine Person an der Konsole sind verworfen: Der Schalter widerspricht dem Rahmen „jeder mit Zugang darf“, die Konsolenfreigabe verlangt eine Person und damit gerade das, was R-081 ausschließt.
+% K2: aus der entfallenen Tabelle tab:konzept-sicherheit (3.5.5) übernommen.
+Zur Fehlerstrategie sind das Wiederholen ohne Unterscheidung der Fehlerart, eine unbegrenzte Wiederholung und der Standard „anhalten“ verworfen, der das Gerät ohne Person belegt hielte.
+Zur Generator-Sperre sind eine Prüfung nur in der Oberfläche und das Warten des gesamten Pakets auf die Amplitudengrenze verworfen.
+
+\section{Oberfläche}
+\label{sec:ent-oberflaeche}
+
+Tabelle~\ref{tab:ui-alternativen} stellt die Alternativen der Oberflächentechnologie gegenüber.
+\begin{table}[H]
+  \centering
+  \caption{Alternativen der Oberflächentechnologie (Entscheidung vom 26.~Oktober 2026).}
+  \label{tab:ui-alternativen}
+  \begin{tabularx}{\textwidth}{lXX}
+    \toprule
+    Alternative & Vorteile & Nachteile \\
+    \midrule
+    PySide6 (Qt) & beste Eignung für die Warteschlange (Model/View), Brücke zwischen Threads per Signal erprobt, matplotlib einbettbar, offline installierbar & Lernkurve, etwa \SI{84}{\mega\byte}, Systembibliotheken für Tests im Container \\
+    NiceGUI & schnell gebaut, Tests ohne Bildschirm & Browser am Messrechner nötig, viele Web-Abhängigkeiten \\
+    Tkinter & Standardbibliothek, kein Installationsrisiko & veraltet, kein Drag-and-drop, schwach für die Auswertung \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ein Fehler der neuesten PySide6-Version erzwingt am 27.~Oktober 2026 eine Korrektur der Entscheidung.
+Unter Python~3.11 senkt \texttt{pyside6-essentials==6.12.0} bei jedem Qt-Aufruf ohne Rückgabewert den Referenzzähler von \texttt{None}; nach einigen tausend Aufrufen bricht der Interpreter mit \texttt{none\_dealloc} ab.
+Eine Messreihe mit je 100 Aufrufen von \texttt{setText} ergibt für Version 6.12.0 den Wert $-100$ und für die Versionen 6.11.3, 6.11.0, 6.10.2 und 6.9.3 den Wert~0; bei \num{100000} Aufrufen stürzt 6.12.0 ab.
+Der Verfasser entscheidet sich für \texttt{pyside6-\allowbreak essentials==\allowbreak 6.11.3}.
+Ein Regressionstest (\texttt{test\_pyside\_\allowbreak verliert\_\allowbreak keine\_\allowbreak referenzen\_\allowbreak auf\_none}) bewacht den Fehler, und jede neue PySide6-Version muss ihn bestehen.
+Das Verhalten des Windows-Pakets am Messrechner ist zum Zeitpunkt der Entscheidung ungeprüft; ein Ergebnis der Prüfung ist in den gesichteten Unterlagen nicht belegt und bleibt offen \belegfehlt{Ergebnis der Prüfung des Windows-Wheels 6.11.3 am Messrechner (offener Punkt im Laborbuch vom 27.~Oktober 2026; Folgeeintrag nicht gesichtet)}.
+
+\section{Register der Entscheidungen}
+\label{sec:ent-register}
+
+Tabelle~\ref{tab:ent-register} nennt Titel, Datum und Status aller Entscheidungen; die Nummer ADR-038 ist nicht vergeben.
+Bei den Entscheidungen mit dem Zusatz \glqq Wortlaut nicht gesichtet\grqq{} hat der Verfasser die Entscheidung getroffen, den schriftlichen Wortlaut aber noch nicht geprüft.
+Der Status \glqq angenommen\grqq{} sagt nichts über eine Bestätigung am Gerät aus.
+
+  \begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.50\textwidth}l>{\raggedright\arraybackslash}p{0.20\textwidth}@{}}
+  \caption{Entwurfsentscheidungen (Kopfzeilen der ADRs, Stand 22.~Dezember 2026)}
+  \label{tab:ent-register} \\
+    \toprule
+    Nummer & Gegenstand & Datum & Status \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Nummer & Gegenstand & Datum & Status \\
+    \midrule
+    \endhead
+    ADR-001 & GUI-Technologie & 26.\,10.\,2026 & angenommen \\
+    ADR-002 & COM-Bibliothek & 26.\,10.\,2026 & angenommen \\
+    ADR-003 & Binding & 26.\,10.\,2026 & angenommen \\
+    ADR-004 & Scanende und Fortschritt & 26.\,10.\,2026 & angenommen \\
+    ADR-005 & Parameter setzen & 26.\,10.\,2026 & angenommen \\
+    ADR-006 & Datenweg für die Auswertung (vorläufig) & 26.\,10.\,2026 & ersetzt durch ADR-020 \\
+    ADR-007 & Whitelist im Produktiv-Adapter & 26.\,10.\,2026 & angenommen \\
+    ADR-008 & Nebenläufigkeit & 26.\,10.\,2026 & angenommen \\
+    ADR-009 & Ebene des Simulators & 26.\,10.\,2026 & angenommen \\
+    ADR-010 & Meldungen der PSV-Software & 26.\,10.\,2026 & angenommen \\
+    ADR-011 & Ablage und Formate (vorläufig, O5) & 26.\,10.\,2026 & angenommen \\
+    ADR-012 & Git-Hash auf dem Messrechner & 26.\,10.\,2026 & angenommen \\
+    ADR-013 & Build-Info per Build-Hook & 27.\,10.\,2026 & angenommen \\
+    ADR-014 & Konfigurationsdatei für den Messrechner & 27.\,10.\,2026 & angenommen \\
+    ADR-015 & Bindung gelesenen Gerätewissens an seine Herkunft & 27.\,10.\,2026 & angenommen \\
+    ADR-016 & Abbildung der Betriebsart in der Kompositionswurzel & 27.\,10.\,2026 & angenommen \\
+    ADR-017 & Modenfit mit NumPy statt scipy & 30.\,10.\,2026 & angenommen \\
+    ADR-018 & Eigener Exportweg für Stufe 2 der Auswertung & 30.\,10.\,2026 & angenommen \\
+    ADR-019 & Kennzeichen \texttt{moden\_\allowbreak vertauscht} im Mehr-Moden-Fit & 30.\,10.\,2026 & angenommen \\
+    ADR-020 & Datenweg für die Auswertung – eigener .svd-Leser als Hauptweg & 3.\,11.\,2026 & angenommen \\
+    ADR-021 & Plot-Bibliothek der Auswertungsoberfläche & 3.\,11.\,2026 & angenommen \\
+    ADR-022 & Ladestrategie der Auswertungsoberfläche (eigener Prozess) & 5.\,11.\,2026 & angenommen \\
+    ADR-023 & \texttt{.svd}-Leser im Hauptpaket (Nachtrag zu ADR-020) & 5.\,11.\,2026 & angenommen \\
+    ADR-024 & Zeichenschicht \texttt{darstellung/} für Oberfläche und Thesis (Nachtrag zu ADR-021) & 5.\,11.\,2026 & angenommen \\
+    ADR-025 & Darstellung der Phase in der Schwingform & 5.\,11.\,2026 & angenommen \\
+    ADR-026 & Platzierung der Spitzen- und Bändertabelle in Ansicht 3 & 5.\,11.\,2026 & angenommen \\
+    ADR-027 & Abbildungsskript für Thesis-Abbildungen – Ort der Logik und Git-Regel & 6.\,11.\,2026 & angenommen \\
+    ADR-028 & Achsenbereiche, mehrere Messungen und Ansicht \glqq Diagramm\grqq{} & 9.\,11.\,2026 & angenommen \\
+    ADR-029 & Technik der 3D-Animation der Betriebsschwingform & 9.\,11.\,2026 & angenommen \\
+    ADR-030 & Abgleich lesen und prüfen (R-003a/b) & 13.\,11.\,2026 & angenommen \\
+    ADR-031 & Bandbreite nur als PSV-Stufe, Von/Bis mitsetzen, Rückprobe fail-closed & 26.\,11.\,2026 & angenommen \\
+    ADR-032 & Skript-Schnittstelle als Hülle über \texttt{Sitzung} & 2.\,12.\,2026 & angenommen \\
+    ADR-033 & Gegenseitige Betriebssperre zwischen Skript und Oberfläche & 2.\,12.\,2026 & angenommen \\
+    ADR-034 & Einstellungskatalog statt Erweiterung des \texttt{Editor} & 4.\,12.\,2026 & mit dem Plan freigegeben \\
+    ADR-035 & Anregungsfenster und Zustandsmaschine (fail-closed ohne Amplitudengrenze) & 4.\,12.\,2026 & mit dem Plan freigegeben \\
+    ADR-036 & Optionale .set-Datei und Protokoll-Schema 4 & 4.\,12.\,2026 & mit dem Plan freigegeben \\
+    ADR-037 & Phasenwechsel vor \texttt{GeneratorsOn=True} und Amplitudengrenze ohne Standardwert & 11.\,12.\,2026 & angenommen \\
+    ADR-039 & Nachweis-.set standardmäßig sichern & 10.\,12.\,2026 & angenommen \\
+    ADR-040 & Benachrichtigung: Ereignis aus der Steuerung, Worker je Kanal, Adressbuch nur lokal & 11.\,12.\,2026 & angenommen \\
+    ADR-041 & Vergleichsjob in \texttt{auswertung/jobs.py} statt über die \texttt{sitzung}-Fassade & 11.\,12.\,2026 & angenommen \\
+    ADR-042 & Freischaltmodell für echte Messungen aus dem Skript (Freigabe-Objekt je Messreihe) & 16.\,12.\,2026 & angenommen; Wortlaut nicht gesichtet \\
+    ADR-043 & Fehlerstrategie bei unbeaufsichtigter Skript-Messung & 16.\,12.\,2026 & angenommen; Wortlaut nicht gesichtet \\
+    ADR-044 & Generator-Sperre je Messung, fail-closed, nur \glqq aus\grqq{} & 16.\,12.\,2026 & angenommen; Wortlaut nicht gesichtet \\
+    ADR-045 & Tangentialachsen des lokalen Koordinatensystems und Variante E (ein KS für alle Punkte) & 16.\,12.\,2026 & angenommen \\
+    ADR-046 & Anbindung des lokalen KS als optionaler Parameter \texttt{ks} statt transformierter \texttt{Messdaten} & 16.\,12.\,2026 & angenommen \\
+    ADR-047 & Zeitdaten-Massenlinie: Randfall L = 0 liefert NaN, PSV-Vergleich nur als Zahlen ohne Bestanden-Feld & 16.\,12.\,2026 & angenommen \\
+    ADR-048 & GUI lokales KS (G1): gemeinsame Stufe-2-Annahmen, KS-Punkt = Punkt der Punktliste, kein stiller Rückfall & 16.\,12.\,2026 & angenommen; Wortlaut nicht gesichtet \\
+    ADR-049 & Importerlaubnis für den Achsenleser im Zusammenbau (Injektion des Dateilesers) & 17.\,12.\,2026 & angenommen; Wortlaut nicht gesichtet \\
+    ADR-050 & Soll-Größe und Toleranz des Achsenabgleichs ($\Delta f$ aus Bandbreite/Linien, relative Toleranz $10^{-6}$) & 17.\,12.\,2026 & angenommen; Wortlaut nicht gesichtet \\
+    ADR-051 & Anregung im Messweg des Skripts, Pflichtgrenze je Freigabe, feste Obergrenze \SI{10}{\volt} & 21.\,12.\,2026 & angenommen \\
+    ADR-052 & Sperren-Umbau der Skriptanbindung (S-04 Git-Stand, S-06 Direktstart in MESSEN) & 21.\,12.\,2026 & angenommen \\
+    ADR-053 & Betriebsartwechsel durch \texttt{lade\_\allowbreak set\_\allowbreak datei} (NUR\_\allowbreak LESEN nach TROCKENLAUF, Sitzung bleibt dort) & 21.\,12.\,2026 & angenommen \\
+    \bottomrule
+  \end{longtable}

@@ -1,0 +1,22 @@
+# Belege zu Anhang H „Grafische Benutzeroberfläche“ (Paket K1b, Stand 2026-12-22)
+
+Text: `in_progress/thesis/projekt/APPENDIX/anhang_h.tex`. Pfade relativ zu `in_progress/`. Der Inhalt stammt aus den Abschnitten 4.4 und 4.5 (Stand vor K1b) und ist bis auf Überleitungen wörtlich übernommen. Die Belegzeilen stehen weiter in den Belegdateien dieser Abschnitte (Ordner `thesis/`) und sind für diesen Anhang nicht neu geprüft; Abschnittsnummern dort beziehen sich auf den Stand vor K1b.
+`\belegfehlt` im Anhang: 2.
+
+| Abschnitt | ausgelagert aus | Tabellen, Abbildungen | Belegdatei | Stelle dort |
+|---|---|---|---|---|
+| H.1 Schichten und Hauptfenster | 4.5.1, 4.5.2 | – | `04_5_benutzeroberflaeche_belege.md` | gesamte Datei |
+| H.2 Reiter „Messen“ | 4.5.2, 4.5.5 | – | `04_5_benutzeroberflaeche_belege.md` | gesamte Datei |
+| H.3 Reiter „Einstellungen“ | 4.5.3, 4.5.4 | `fig:ui-einstellungen` (Platzhalter) | `04_5_benutzeroberflaeche_belege.md` | gesamte Datei |
+| H.4 Reiter „Auswerten“ | 4.5.6, 4.4.4 bis 4.4.7 | `tab:ausw-kennwerte` | `04_4_auswertung_darstellung_belege.md`, `04_5_benutzeroberflaeche_belege.md` | 4.4.4, 4.4.5, 4.4.5a, 4.4.5b; 4.5 gesamte Datei |
+| H.5 Zeichenschicht und Abbildungen | 4.4.8 | `fig:ausw-ansichten` (Platzhalter) | `04_4_auswertung_darstellung_belege.md` | 4.4.6 |
+| H.6 Anforderungen der Design-Briefe | 4.5.7 | – | `04_5_benutzeroberflaeche_belege.md` | gesamte Datei |
+
+## Nicht belegt
+
+Bestätigung der Prüfpunkte BN1 bis BN11 am Messrechner; Messung der Kontrastverhältnisse. Dazu zwei `\todo` an den Platzhalterabbildungen.
+
+## Korrektur K3-KORR (2026-12-22)
+
+- Kanalpaar zu 111 Spitzen: Vib X/Ref1 (Plan `planung/plaene/2026-11-03_P-AUSW_umsetzungsplan.md`, Ansicht 3). Nachgerechnet am 2026-12-22 mit `werte_aus` an der Beispieldatei: Vib X/Ref1 111, Vib Z/Ref1 114 (davon 67 `aufloesungsbegrenzt`); kein anderes Paar hat 111. Die Zuordnung der MAC-Matrix 111×111 zu Vib X/Ref1 ist daraus erschlossen, das Laborbuch 2026-12-16_b1 nennt das Paar nicht.
+- Überleitungssätze in H.1, H.3.1 und zur Animation: Inhalt aus 4.4 und 4.5 sowie `darstellung/achsen.py` (Docstring).

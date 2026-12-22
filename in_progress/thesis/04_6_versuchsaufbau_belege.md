@@ -45,3 +45,14 @@ Text: `04_6_versuchsaufbau.tex`. Pfade relativ zu `in_progress/`. LB = Laborbuch
 - 3D-Abgleich: Index 0 (1,07·10⁻¹⁰ m), Index 1 (1,499 mm), Index 2 (1,527 mm), Soll 1,5 mm; LB 2026-11-23, Test 2. Hinweis für 05_3 (nicht geändert): Dort „drei 3D-Abgleiche“ ebenfalls mit Index 0 ergänzen oder erklären (Index 0 ≈ 0, Frage an Daniel offen).
 - T4 bis T6 (und R, A, B) bei erstem Auftreten erklärt. `\belegfehlt`-Stellen bleiben (8). „nach Angaben des Verfassers“ ist als „Wiedergabe durch den Verfasser“ gekennzeichnet; Quelle Antworten 4.12.
 - Nachzug TH-NACHZUG-1 (2026-12-22): Satz zur Sperre der Anregung auf die Probe-Anregung begrenzt; Skript-Anregung verlangt Pflichtgrenze höchstens 10 V (ADR-051).
+
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang F.9, G.10. Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 4.6.1 ist Vollfassung der Betreuervorgaben vom 4.12.2026 (früher `sec:erprobung-vorgaben` in 5.3, Label entfallen; Verweise in 5.5, 6 und Anhang B umgestellt). Zwei `\belegfehlt` (Wiedergabe der Antworten, Datenblatt PCB) aus 5.3 übernommen.
+- 4.6.4: Termine nur noch Verweis auf 5.3.

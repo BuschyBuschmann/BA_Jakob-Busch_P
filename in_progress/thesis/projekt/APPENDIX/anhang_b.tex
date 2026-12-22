@@ -1,5 +1,222 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Anhang B „Lastenheft“. Quelle: in_progress/anforderungen/lastenheft.md (Nachverfolgung: nachverfolgung.md).
+% K1a (2026-12-22): Tabellen und Erläuterungen aus Abschnitt 3.4 hierher verschoben, Wortlaut bis auf
+% Überleitungen unverändert. Belegstellen: ../../03_4_anforderungen_belege.md.
+% Der vollständige Wortlaut des Lastenhefts ist nicht übernommen.
 \chapter{Lastenheft}
 \label{app:lastenheft}
-% Quelle: in_progress/anforderungen/lastenheft.md (Nachverfolgung: nachverfolgung.md). Inhalt nicht uebernommen.
-Dieser Anhang enth\"alt das Lastenheft mit den nummerierten Anforderungen (Muss/Soll/Kann, Quelle, Akzeptanzkriterium), auf das Abschnitt~\ref{sec:anforderungen} verweist.
-\xrefoffen{Anhang B: Anforderungstabelle aus \texttt{in\_progress/anforderungen/lastenheft.md} \"ubernehmen}
+
+Dieser Anhang fasst das Lastenheft zusammen, auf das Abschnitt~\ref{sec:anforderungen} verweist; der vollständige Wortlaut ist nicht wiedergegeben.
+
+\section{Quellen der Anforderungen}
+\label{sec:anf-quellenliste}
+
+Tabelle~\ref{tab:anf-quellen} listet die Quellen in zeitlicher Reihenfolge.
+
+\begin{table}[H]
+  \centering
+  \caption{Quellen der Anforderungen}
+  \label{tab:anf-quellen}
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Quelle und Datum & Beitrag zum Lastenheft \\
+    \midrule
+    Ausschreibung & Ansteuerung über COM, Auswertung und Visualisierung der Messdaten \\
+    Erwartungsmanagement, 23.\,10.\,2026 & Antworten des Verfassers zu Rahmen und Umfang \\
+    Entscheidung des Verfassers, 26.\,10.\,2026 & Warteschlange, Oberfläche, Auswertung, Python~3.11 \\
+    Termin am Messrechner, 2.\,11.\,2026 & Ergänzungen zu Frequenzachse, Dämpfung, Zeitdaten, Massenlinie, Prozesswarnung und Spektrumanzeige \\
+    Betreuertermin, 9.\,11.\,2026 & zehn Vorgaben: Abgleich, Fernzugriff, Benachrichtigung, Vergleich, Plots, Koordinatentransformation, Animation, PSV-Visualisierung, Achsenausschnitte, Recherche zu weiteren Auswerteverfahren \\
+    Nachbesprechung mit den Betreuern, 23.\,11.\,2026 & drei Vorgaben: Steuerung aus Python-Skripten, Messung aus dem Skript ohne Person, automatischer Bericht \\
+    Gespräch mit einem Betreuer, 3.\,12.\,2026 & sechs Vorgaben: Abgleich ohne Priorität, Messeinstellungen, Probe-Anregung, zuerst Vergleich, danach lokales Koordinatensystem, danach recherchierte Ergänzungen \\
+    Entscheidungen des Verfassers, 3.\,12.\,2026 & Prioritäten und Rahmen (u.\,a. Verhalten bei Fehlern, Benachrichtigung, Dateiname) \\
+    Entscheidungen des Verfassers, 16.\,12.\,2026 & Vorher/Nachher-Vergleich, Qualitäts- und Konsistenzmaße, Starrkörperanalyse, UFF-Export \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Die Vorgaben vom 9.~November 2026 stuft der Verfasser insgesamt als Muss ein; die später aufgenommenen Vorgaben erhalten ihre Priorität einzeln (Abschnitt~\ref{sec:anf-verlauf}).
+Die Antworten der Betreuer vom 4.~Dezember 2026 zu Anregungspegel, Vorher/Nachher-Vergleich und Lagerung führen zu keiner eigenen Anforderung; sie stehen in Abschnitt~\ref{sec:aufbau-pruefling}.
+Die Frage nach dem Vorher/Nachher-Vergleich beantwortet der Verfasser am 16.~Dezember 2026 (Abschnitt~\ref{sec:anf-verlauf}).
+
+\section{Übersicht nach Themengruppe und Priorität}
+\label{sec:anf-themengruppen}
+
+Tabelle~\ref{tab:anf-uebersicht} zählt die Anforderungen je Themengruppe.
+Das Lastenheft enthält 55 gültige Anforderungen; die übergeordnete Sammelanforderung zum Abgleich und die gestrichene Anforderung zum KI-Assistenten sind dabei nicht mitgezählt.
+Die Tabelle erfasst 54 davon.
+Die Anforderung zur weitergehenden Auswertung (R-054) ist gestuft: Ihr Umfang wird am Entscheidungspunkt nach der Machbarkeitsphase festgelegt; der Vergleich von Messungen ist daraus als Muss herausgelöst.
+Sie steht daher in keiner der drei Spalten.
+
+\begin{table}[H]
+  \centering
+  \caption{Anforderungen nach Themengruppe und Priorität (Stand Lastenheft 16.\,12.\,2026)}
+  \label{tab:anf-uebersicht}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xrrr@{}}
+    \toprule
+    Themengruppe & Muss & Soll & Kann \\
+    \midrule
+    Gerätesteuerung über COM, Abgleich lesen und prüfen & 3 & 1 & 1 \\
+    Mess-Warteschlange & 10 & 0 & 0 \\
+    Steuerung aus Python-Skripten & 2 & 0 & 0 \\
+    Messeinstellungen und Probe-Anregung & 3 & 0 & 0 \\
+    Datenhaltung und Dokumentation & 5 & 2 & 0 \\
+    Oberfläche & 2 & 1 & 0 \\
+    Auswertung & 12 & 0 & 9 \\
+    Qualität und Rahmen & 3 & 0 & 0 \\
+    \midrule
+    Summe & 40 & 4 & 10 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Muss-Anforderungen}
+\label{sec:anf-muss}
+
+Tabelle~\ref{tab:anf-muss} fasst die 40 Muss-Anforderungen zu Gruppen zusammen und nennt das jeweilige Prüfkriterium in Kurzform.
+Die Gruppen folgen dem Ablauf einer Messkampagne: Gerät ansteuern, Messungen planen und ausführen, Daten festhalten, auswerten, darstellen.
+
+  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.11\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}@{}}
+  \caption{Muss-Anforderungen (zusammengefasst)}
+  \label{tab:anf-muss} \\
+    \toprule
+    Kennung & Anforderung & Prüfkriterium (Kurzform) & Quelle \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Kennung & Anforderung & Prüfkriterium (Kurzform) & Quelle \\
+    \midrule
+    \endhead
+    R-001 & Messung über COM: Verbindung, Einstellungen, Scan, Fortschritt, Speichern
+      & Am Messrechner liegt die Messdatei nach einer Messung mit vorgegebener Einstellung am vorgegebenen Pfad; derselbe Ablauf läuft gegen den Simulator
+      & Ausschreibung, Verfasser \\
+    R-003a, R-003b & Abgleich lesen, protokollieren und gegen konfigurierbare Grenzen prüfen (aus, warnen, verweigern)
+      & Das Protokoll enthält die gelesenen Werte bzw.\ „nicht lesbar“ mit Grund; im Modus verweigern startet bei ungültigem Abgleich kein Scan
+      & Betreuer 9.\,11. \\
+    R-010 bis R-016 & Messung als Einstellungsdatei mit optional geänderten Parametern; Warteschlange anlegen, einfügen, entfernen, bearbeiten, umsortieren, auch im laufenden Durchgang
+      & Änderungen an wartenden Messungen werden im selben Durchgang wirksam; die laufende Messung bleibt unbeeinflusst
+      & Verfasser \\
+    R-017, R-018 & Pausenpunkte; Durchgang pausieren, fortsetzen, abbrechen
+      & Ohne Bestätigung startet nach einem Pausenpunkt keine weitere Messung; der Zustand jeder Messung ist im Protokoll nachvollziehbar
+      & Verfasser \\
+    R-019 & Verhalten bei Fehlern per Kästchen „bei Fehler überspringen“
+      & Ohne Haken pausiert der Durchgang und der Nutzer wird benachrichtigt; mit Haken startet die nächste Messung und der Nutzer wird benachrichtigt
+      & Verfasser 3.\,12. \\
+    R-080 & Steuerung aus eigenen Python-Skripten (Warteschlange anlegen, Werte ändern, Trockenlauf und Messung starten)
+      & Ein Skript legt gegen den Simulator eine Warteschlange an, ändert einen Wert und startet einen Trockenlauf
+      & Betreuer 23.\,11. \\
+    R-081 & Echte Messung aus dem Skript ohne Eingabe durch eine Person
+      & Ein Skript startet am Messrechner eine Messung ohne Startdialog; das Protokoll vermerkt den Start aus dem Skript; die Freigabe gilt je Warteschlange
+      & Betreuer 23.\,11., Verfasser 3.\,12. \\
+    R-090, R-091 & Alle Messeinstellungen der Datenerfassung in Oberfläche und Skript; Messung auf Basis einer Einstellungsdatei oder komplett neu
+      & Jede Einstellung der Reiter hat ein Feld und einen Parameter; der Wert wird gesetzt, zurückgelesen und protokolliert
+      & Betreuer 3.\,12., Verfasser \\
+    R-092 & Probe-Anregung: Shaker mit aktuellen Einstellungen am gewählten Punkt starten, ohne Messdatei
+      & Der Button ist ausgegraut, solange Einstellungen oder Messpunkt fehlen; es entsteht keine Messdatei
+      & Betreuer 3.\,12., Verfasser \\
+    R-020, R-023 & Messprotokoll je Messung mit Einstellungen, geänderten Parametern, Softwareversionen, Zeitstempel, Status, Dateipfad, Frequenzauflösung, Maximalfrequenz, Linienzahl und Blockdauer
+      & Zu jeder Messung existiert ein eindeutig zuordenbares Protokoll mit allen genannten Angaben
+      & Verfasser, Messrechner 2.\,11. \\
+    R-022, R-024 & Messdaten nach Python übernehmen; Frequenzachse nach jedem Scan mit der Einstellung abgleichen
+      & Spektren liegen mit Frequenzachse und Einheiten vor; bei Abweichung steht eine Warnung im Protokoll
+      & Ausschreibung, Messrechner 2.\,11. \\
+    R-025 & Benachrichtigung per E-Mail bei fertiger Messung, abgeschlossenem Durchgang, Fehler, Abbruch und Pausenpunkt
+      & In jedem Fall geht eine E-Mail mit Messungsname, Ereignis und Uhrzeit heraus
+      & Betreuer 9.\,11., Verfasser 3.\,12. \\
+    R-030, R-031 & Oberfläche zur Bedienung der Warteschlange mit Status je Messung und Fortschritt
+      & Alle Warteschlangenfunktionen sind ohne Skript oder Kommandozeile bedienbar; Statuswechsel und Scanfortschritt sind sichtbar
+      & Verfasser \\
+    R-050 bis R-053, R-055 & Spektren, Übertragungsfunktionen (H1, H2), Kohärenz, Betriebsschwingform, Spitzensuche mit Dämpfungsschätzung und Bandwerte
+      & Werte stimmen mit PSV bzw.\ mit analytischen Referenzfällen überein; jede Dämpfungsangabe nennt Bandgrenzen und Methode
+      & Ausschreibung, Verfasser, Messrechner 2.\,11. \\
+    R-058, R-059, R-073, R-075, R-076 & Vergleich mit bis zu vier gleichzeitig geöffneten Messdateien (Kennwerttabelle und MAC mit höchstens drei Messungen); eigene Diagramme; einstellbare Achsenausschnitte; Kennwerttabelle; Schwingformvergleich mit MAC
+      & Dieselbe Ansicht erscheint für alle geöffneten Messungen nebeneinander oder überlagert und eindeutig beschriftet
+      & Betreuer 9.\,11. und 3.\,12. \\
+    R-070, R-071 & Lokales Koordinatensystem am gewählten Messpunkt (z-Achse als Flächennormale); animierte Schwingform
+      & Am gewählten Punkt erscheinen die Komponenten im lokalen System; die Animation entspricht der dargestellten Phase
+      & Betreuer 9.\,11. und 3.\,12. \\
+    R-060 bis R-062 & Python~3.11; Test ohne Messgerät gegen einen Simulator; Standard-Prüfung bestanden
+      & Alle Funktionen außer dem Gerätezugriff laufen in automatisierten Tests gegen den Simulator; Stil, Typprüfung und Tests mit mindestens \SI{90}{\percent} Abdeckung laufen fehlerfrei
+      & Verfasser \\
+    \bottomrule
+  \end{longtable}
+
+Für die Anforderungen zur Dämpfung gilt eine Zusatzregel: Jede Dämpfungsangabe nennt die untere und die obere Bandgrenze in Hz und die verwendete Methode, etwa die $-3$-dB-Breite oder den Modenfit.
+Das Lastenheft leitet sie aus dem Termin am Messrechner am 2.~November 2026 ab; die Auswertung behandelt Abschnitt~\ref{sec:ausw-spitzen}.
+
+\section{Soll- und Kann-Anforderungen}
+\label{sec:anf-soll-kann}
+
+Tabelle~\ref{tab:anf-soll-kann} nennt die vier Soll- und die zehn Kann-Anforderungen mit ihrem Umsetzungsstand.
+Die Spalte Stand trennt Simulator oder Datei von der Bestätigung am Gerät.
+
+\begin{table}[H]
+  \centering
+  \caption{Soll- und Kann-Anforderungen mit Stand der Umsetzung}
+  \label{tab:anf-soll-kann}
+  \begin{tabularx}{\textwidth}{@{}lp{0.10\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
+    \toprule
+    Priorität & Kennung & Anforderung & Stand \\
+    \midrule
+    Soll & R-002 & Warnung vor dem Start, wenn mehr als ein PSV-Prozess läuft; Prozesskennungen im Protokoll & umgesetzt; am Gerät nicht bestätigt \\
+    Soll & R-021 & Warteschlange als Datei speichern und wieder laden & getestet ohne Oberfläche \\
+    Soll & R-026 & frei wählbarer Dateiname, Standard mit Datum, nie überschreiben & umgesetzt und im Simulator getestet; am Gerät nicht bestätigt \\
+    Soll & R-032 & Auswertungsoberfläche zeigt nach dem Öffnen direkt das Spektrum mit Parameterzeile & getestet an Datei, offscreen; am Messrechner offen \\
+    Kann & R-003c & 2D- und 3D-Abgleich in PSV auslösen & zurückgestellt (Abgleich ohne Priorität, 3.\,12.\,2026) \\
+    Kann & R-056 & Spektren und H1 aus gespeicherten Zeitdaten unabhängig von PSV berechnen & Rechenkern umgesetzt; Leser für Zeitdaten offen \\
+    Kann & R-057 & Plausibilitätsprüfung: Masse aus der Massenlinie gegen gewogene Masse & Rechenkern umgesetzt; Eingabe der Masse in der Oberfläche und Gegenprobe offen \\
+    Kann & R-072 & Visualisierungen der PSV-Software nachbilden, soweit sinnvoll & eingeschränkt (3.\,12.\,2026), offen \\
+    Kann & R-074 & automatischer Bericht als Jupyter-Notebook & offen \\
+    Kann & R-077 & Gegenprobe der Dämpfung mit einer externen Modalanalyse-Bibliothek & offen \\
+    Kann & R-078 & Vorher/Nachher-Vergleich mit Normwerten als Bezug, ohne Urteil & offen \\
+    Kann & R-079 & Qualitäts- und Konsistenzmaße (Kohärenzkarte, Antriebspunkte, AutoMAC, Phasenkollinearität) & offen \\
+    Kann & R-082 & Starrkörperanalyse und Lagerungsgüte, nur berichtet & offen \\
+    Kann & R-083 & UFF-Export für Fremdsoftware zur Modalanalyse & offen \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Änderungen im Verlauf}
+\label{sec:anf-verlauf}
+
+Tabelle~\ref{tab:anf-aenderungen} zeigt die Änderungen, soweit sie Priorität, Umfang oder Gültigkeit betreffen.
+
+\begin{table}[H]
+  \centering
+  \caption{Änderungen am Lastenheft im Verlauf der Arbeit}
+  \label{tab:anf-aenderungen}
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Datum & Änderung \\
+    \midrule
+    26.\,10.\,2026 & Erstfassung \\
+    3.\,11.\,2026 & Ergänzungen aus dem Termin am Messrechner: Prozesswarnung, Frequenzachse, Dämpfungsangaben, Spektrumanzeige, Zeitdaten, Massenlinie \\
+    9.\,11.\,2026 & Abgleich, Benachrichtigung, Vergleich, Plots, lokales Koordinatensystem, Animation, Achsenausschnitte als Muss; der Abgleich wird in Lesen, Prüfen und Auslösen geteilt \\
+    23.\,11.\,2026 & Skriptsteuerung und Messung ohne Person als Muss, automatischer Bericht als Kann \\
+    3.\,12.\,2026 & Messeinstellungen, Probe-Anregung, Kennwerttabelle, MAC als Muss; Dateiname als Soll; Abgleich auslösen und PSV-Visualisierung auf Kann; KI-Assistent gestrichen \\
+    16.\,12.\,2026 & Vorher/Nachher-Vergleich, Qualitätsmaße, Starrkörperanalyse und UFF-Export als Kann \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Zuordnung zu Umsetzung und Prüfung}
+\label{sec:anf-zuordnung}
+
+Tabelle~\ref{tab:anf-zuordnung} ordnet die Themengruppen den Abschnitten zu, in denen Umsetzung, Prüfung und Stand am Gerät behandelt werden.
+
+\begin{table}[H]
+  \centering
+  \caption{Zuordnung der Themengruppen zu den Kapiteln der Arbeit}
+  \label{tab:anf-zuordnung}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xl@{}}
+    \toprule
+    Themengruppe & Abschnitt \\
+    \midrule
+    Gerätesteuerung, Warteschlange, Skript, Probe-Anregung & \ref{sec:ansteuerung-warteschlange} \\
+    Messeinstellungen und Oberfläche & \ref{sec:benutzeroberflaeche} \\
+    Datenhaltung (Messprotokoll, Frequenzachse, Benachrichtigung) & \ref{sec:ansteuerung-warteschlange} \\
+    Übernahme der Messdaten & \ref{sec:datenuebernahme} \\
+    Auswertung und Darstellung & \ref{sec:auswertung-darstellung} \\
+    Qualität und Rahmen (Python, Simulator, Prüfungen) & \ref{sec:softwarekonzept}, \ref{sec:verifikation-software} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

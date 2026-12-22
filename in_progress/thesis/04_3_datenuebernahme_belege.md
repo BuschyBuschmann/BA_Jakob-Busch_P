@@ -113,3 +113,14 @@ Befunde 1, 3, 6–12, 14–17 umgesetzt; Befund 2 (Theory Manual 6.4) war in K1 
 ## Änderungen OPUS-D (2026-12-18)
 
 Präsens, Zahlen eins bis zwölf im Fließtext ausgeschrieben, Einheiten über siunitx. Jensen-Prüfung als ≤-Bedingung (W2 2.4: AP/ABS² ≥ 1). Datum 23.11.2026 der Ladezeiten in den Fließtext übernommen (LB 2026-11-23 W1/W2). Details in `analyse_opus/OPUS-D_befunde.md`.
+
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang F.3 bis F.6, I.2; Gl. `eq:w-rbw` ersetzt durch `eq:sv-wrbw` (Anhang D.1.3). Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 4.3.1 ist Vollfassung der Entscheidung ADR-020; Vergleichswerte und Bedeutung des Labels in 5.2.1.
+- 4.3.3: Achsenfehler vollständig in 5.4.1.

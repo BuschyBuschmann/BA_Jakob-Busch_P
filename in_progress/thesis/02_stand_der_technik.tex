@@ -1,4 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Kapitel 2 „Stand der Technik“, Abschnitte 2.1 bis 2.4 (Paket TH-23-R1), Stand 2026-12-18
 %
 % Verwendete Unterlagen (Details und Belegstellen: 02_stand_der_technik_belege.md):
@@ -75,8 +76,7 @@ Zur Vertiefung der LDV und ihrer Fehlerquellen sei auf die Übersichtsarbeiten \
 % stützen keine Aussage dieser Arbeit.
 \belegfehlt{Stand der Technik der Scanning- und 3D-LDV aus begutachteter Literatur (Rothberg 2017; Castellini 2006; Rothberg und Tirabassi 2012): Volltexte fehlen, Bibliothekszugang der RWTH erforderlich}
 
-Das 3D-Scanning-Vibrometer, das diese Arbeit ansteuert, kombiniert drei Scanköpfe.
-Für die Umrechnung der in Strahlrichtung gemessenen Komponenten in die Raumrichtungen x, y und z muss die Software die Positionen der drei Köpfe im Objektsystem kennen; deshalb braucht der 3D-Modus der Polytec-Software zwingend eine Geometrie \cite[Abschn.~14.1, S.~14-1]{polytec2015theory}.
+Das 3D-Scanning-Vibrometer, das diese Arbeit ansteuert, kombiniert drei Scanköpfe; die Umrechnung in die Raumrichtungen x, y und z erklärt Abschnitt~\ref{sec:mp-3d}.
 Ein gemeinsames Koordinatensystem erlaubt außerdem, Messungen aus mehreren Positionen zu kombinieren \cite[S.~14-1]{polytec2015theory}.
 Das Gerät dieser Arbeit ist ein Polytec PSV QTec 3D (PSV: Polytec Scanning Vibrometer); seine Angaben stehen in der Kurzbetriebsanleitung \cite{polytec2023qtec3d}.
 \belegfehlt{Aufbau und technische Daten des PSV QTec 3D (Scanköpfe, Frontend, Wellenlänge des Messlasers): Kurzbetriebsanleitung ist nur über Metadaten geprüft; Gegenlesen der Stellen nötig}
@@ -112,14 +112,12 @@ Die Peak-Anpassung des Band-Cursors liefert die \SI{-3}{\decibel}-Breite, den G�
 \section{Automatisierung von Messabläufen über Softwareschnittstellen}
 \label{sec:sdt-automatisierung}
 
-Der Hersteller stellt die Fernsteuerung der PSV-Software über das Component Object Model (COM) von Windows bereit.
-Eine Herstellerpräsentation beschreibt als Ziel ein Programm, das die PSV-Software per COM fernsteuert, und zeigt an einem Beispiel in C\# den Start eines Scans und das Warten auf sein Ende \cite[Folien~2, 12]{polytec2025com}.
-Einstiegspunkte sind die Objekte \texttt{PresentationInstance} und \texttt{AcquisitionInstance} \cite[Folie~9]{polytec2025com}.
-Das Programm läuft lokal auf dem PSV-Rechner; für den Zugriff von einem anderen Rechner nennt die Präsentation DCOM (Distributed COM) \cite[Folie~13]{polytec2025com}.
+% K2: Einstiegsobjekte, Ablauf, DCOM, Python-Beispiel und Sharing Violation stehen vollständig in Abschnitt 4.1.
+Der Hersteller stellt die Fernsteuerung der PSV-Software über das Component Object Model (COM) von Windows bereit \cite[Folie~2]{polytec2025com}.
+Sein Beispiel zeigt den Start eines einzelnen Scans und das Warten auf dessen Ende \cite[Folie~12]{polytec2025com}.
 Das Objektmodell, die Bindung an die Typbibliothek und der Zugriff auf Schnittstellen sind im Basic Engine Manual beschrieben \cite{polytecbem}.
-Zum Lesen von Messdateien stellt der Hersteller Polytec File Access bereit, ebenfalls über COM; die Dokumentation enthält ein Python-Beispiel und beschreibt eine Freigabeverletzung (Sharing Violation) beim gleichzeitigen Öffnen einer Datei \cite{polytecpfa}.
-Beispiele für Matlab und Excel liegen als Schulungsunterlage vor \cite{polytec2021fileaccessmatlab}.
-Die Analyse der Schnittstelle und ihre Bewertung für diese Arbeit stehen in Abschnitt~\ref{sec:com-analyse}.
+Messdateien lassen sich mit Polytec File Access lesen, ebenfalls über COM \cite{polytecpfa}; Beispiele für Matlab und Excel liegen als Schulungsunterlage vor \cite{polytec2021fileaccessmatlab}.
+Einstiegsobjekte, vorgesehener Ablauf und Grenzen der Schnittstelle sowie ihre Bewertung für diese Arbeit sind Gegenstand von Abschnitt~\ref{sec:com-analyse}.
 
 Ein frei verfügbares Python-Paket zur Steuerung von Polytec-Vibrometern existiert \cite{imecpolytec}; sein Funktionsumfang ist nicht geprüft.
 Skriptgesteuerte Experimentsteuerungen in Python gibt es auch in anderen Fachgebieten, etwa \cite{starkey2013labscript,weber2021pymodaq}; ausgewertet sind diese Arbeiten hier nicht.
@@ -129,8 +127,8 @@ Skriptgesteuerte Experimentsteuerungen in Python gibt es auch in anderen Fachgeb
 \label{sec:sdt-handlungsbedarf}
 
 % OPUS-B: Quellenangabe „Exposé“ aus dem Fließtext in den Kommentar verschoben (Angaben des Verfassers
-% im Exposé, Abschnitt Motivation). Hinweis: Das Label sec:motivation existiert inzwischen in 01_einleitung.tex.
-Der Handlungsbedarf beruht vor allem auf den Angaben des Verfassers zum heutigen Ablauf am Institut (Abschnitt~\xrefoffen{1.1 Motivation}); er ist keine aus der Literatur belegte Lücke.
+% im Exposé, Abschnitt Motivation).
+Der Handlungsbedarf beruht vor allem auf den Angaben des Verfassers zum heutigen Ablauf am Institut (Abschnitt~\ref{sec:motivation}); er ist keine aus der Literatur belegte Lücke.
 Die Abschnitte~\ref{sec:sdt-strukturtests} bis~\ref{sec:sdt-automatisierung} liefern dafür nur Teilbefunde.
 Die Normen verlangen eine Resonanzsuche vor und nach Tests; daraus folgt nach Einschätzung des Verfassers der Bedarf, zwei Messungen vergleichbar auszuwerten.
 Die Herstellerunterlagen zeigen die COM-Schnittstelle und ihre Möglichkeiten, aber kein Beispiel für Messreihen.

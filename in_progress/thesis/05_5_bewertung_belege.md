@@ -39,3 +39,15 @@ Beides ist Methode, kein Ergebnis; der Verfasser muss es bestätigen oder änder
 - Satz zu „getestet (Simulator)“ an die Tabellenwortlaute („nur Simulator“, „im Simulator getestet“) angepasst.
 - 05_3 (nicht geändert): „Drei 3D-Abgleiche“ vgl. Hinweis in `04_6_versuchsaufbau_belege.md`.
 - Nachzug TH-NACHZUG-1 (2026-12-22): Grenzentabelle Zeilen „Messen am Gerät“ und „Anregung und Laser“ an ADR-051 und Sperren-Inventar angepasst (Probe im Code gesperrt; Anregung im Messweg Simulator, am Gerät nicht erprobt).
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- `tab:bew-grenzen` auf Grenze, Stand und Verweis gekürzt (Zeilen vollständig, Label unverändert).
+- Dopplung zu „nur Simulator“ und offenen Betreuerfragen gebündelt.
+
+## Korrektur K3-KORR (2026-12-22)
+
+- Einstellungen von PSV: Linienzahl 800 und Mittelung Magnitude 10 „in PSV wie gesetzt“ (LB 2026-11-23, Test 1, Trockenlauf über die Oberfläche); Bandbreite, Von, Bis und Mittelung 5 Soll = Ist (LB 2026-12-03, Trockenlauf über das Skript). Einstellungsseite R-090/R-091: am Gerät nichts bestätigt (Matrix).
+- Fazit: vier fehlschlagende Darstellungstests ergänzt (LB 2026-12-21_a5-3, „Verifikation“; `TODO.md`).

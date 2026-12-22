@@ -189,3 +189,20 @@ Text: `in_progress/thesis/04_4_auswertung_darstellung.tex`. Pfade relativ zu `in
 
 6. **Offen (Befund 4 des Gutachtens):** Volltexte fehlen für Bendat/Piersol (Zufallsfehler), Ewins/Maia (Kurvenanpassung), Allemang (hermitesche MAC-Form, 1/N, Missbrauchsfälle); Stellen bleiben als \belegfehlt bzw. eigene Herleitung gekennzeichnet. Zusätzlich neu: Quelle für W_RBW/Effektivwert.
 7. **d_max/d_min:** Benennung folgt dem Code (`auslenkung_*`), Einheit m/s; im Text erläutert.
+
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang F.7, F.8, G.7, H.4, H.5, I.2; `eq:spektrum-skalierung`, `eq:zufallsfehler`, `eq:parabel` und `tab:ausw-diskretisierung` ersetzt durch `eq:sv-spektrum`, `eq:sv-zufall`, `eq:ods-parabel` und `tab:ods-diskret` (Anhang D). Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- `tab:ausw-groessen`, `eq:h1h2` und `eq:schwingform-3d` entfallen; Vollfassung in 3.2 (`eq:sv-leistungen`, `eq:sv-frf`) und 3.3.1.
+- 4.4.3: Definitionen, Diskretisierungsfehler (5,21 %) und Nachbarmoden (52 %) in 3.3.2; Fit-Genauigkeit (1,35 %, 4,2 %, +106 %) in Anhang D (`sec:fg-fit`).
+- 4.4.2: Abweichung der Punktmittel (9,3e-7) in 5.2.1.
+- 4.4.7: Bildzeiten und UI-38 in 5.3.3; `\belegfehlt` zur Wiederholung der Sichtprüfung dorthin verschoben.
+
+## Korrektur K3-KORR (2026-12-22)
+
+- 67 von 114 Spitzen: Kanalpaar Vib Z/Ref1 (LB 2026-10-30_w5-auswertung-stufe1; Test `test_aw_stufe2.py::test_befunde_beispieldatei`, korrigierte Achse).

@@ -42,3 +42,9 @@ Text: `in_progress/thesis/03_1_messprinzip.tex`. Pfade relativ zu `in_progress/`
 - e ist als Einheitsvektor vom Messpunkt zum Vibrometer definiert (Vorzeichen Δf = +2(v·e)/λ bei Bewegung zum Vibrometer hin, Folie 20).
 - Tab. 3.1 (Konditionszahlen): Skript nicht im Repository, im Text als Nachrechnung ohne Skript benannt; `\todo` entfällt.
 - `\belegfehlt` im Text: vorher 3, nachher 4.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 3.1: Geometriepflicht des 3D-Modus aus 2.2 aufgenommen (Theory Manual, Abschn. 14.1, S. 14-1).

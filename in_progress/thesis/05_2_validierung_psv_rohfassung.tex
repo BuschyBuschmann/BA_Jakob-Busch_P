@@ -1,4 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 5.2 „Validierung gegen PSV“ (aus Paket T-4.4 herausgelöst, Korrektur T-4.4-K), Stand 2026-12-17
 %
 % Verwendete Unterlagen (Details: 04_4_auswertung_darstellung_belege.md):
@@ -27,7 +28,9 @@ PSV dient als Vergleichswert, nicht als Wahrheit: Die absolute Kalibrierung der 
 \subsection{Datenweg: Spektren, Punktmittel, Übertragungsfunktion und Bandwerte}
 \label{sec:val-datenweg}
 
-Gegen das Golden File am Punkt mit Label 132 stimmt das kohärente Spektrum $\mathrm{CPH}$ bitgleich überein, und $H_1$ des Golden Files gleicht $\mathrm{CP}/\mathrm{AP}_\mathrm{Ref1}$ aus dem eigenen Leser mit einer relativen Abweichung von höchstens $\num{5,8e-8}$ (Annahme M1, Tabelle~\ref{tab:ausw-annahmen}).
+Gegen das Golden File am Punkt mit Label 132 stimmt das kohärente Spektrum $\mathrm{CPH}$ der Geschwindigkeit in $x$-, $y$- und $z$-Richtung bitgleich überein, und $H_1$ des Golden Files gleicht $\mathrm{CP}/\mathrm{AP}_\mathrm{Ref1}$ aus dem eigenen Leser mit einer relativen Abweichung von höchstens $\num{5,8e-8}$ (Annahme M1, Tabelle~\ref{tab:ausw-annahmen}).
+Das Label ist die Kennzahl, unter der die Geometrie der Datei den Punkt führt.
+Der Vergleich erfolgt nach der Korrektur der Frequenzachse vom 2.~November 2026 (Abschnitt~\ref{sec:fehler-achse}); die Achse der Datei stimmt exakt mit dem PSV-Export überein.
 Die Betragsmittel von $\lvert H_1\rvert$ reproduzieren die gespeicherten PSV-Punktmittel mit höchstens $\num{9,3e-7}$.
 Beide Angaben schließen einander nicht aus: \glqq Bitgleich\grqq{} gilt für ausgelesene Größen, die der Leser unverändert übernimmt; die kleinen Abweichungen gelten für Größen, die die Software selbst berechnet (Division, Mittelung über Punkte).
 Die Abweichung von höchstens $\num{5,8e-8}$ ist durch die float32-Rundung der Datei erklärt (relativ etwa $\num{6e-8}$); für $\num{9,3e-7}$ ist die Ursache nicht gesondert nachgewiesen.
@@ -41,7 +44,7 @@ Unter Annahme M10 (Band einschließlich beider Grenzlinien), die am Messrechner 
 \label{sec:val-spitzen}
 
 Ein Vergleich der Dämpfung des Modenfits mit der Peak-Anpassung von PSV steht aus; er wird an weiteren Messungen am Messrechner geprüft.
-Toleranzen für Spitzen und Modenfit sind nicht am Gerät geprüft (Annahme M11).
+Toleranzen für Spitzen und Modenfit sind nicht am Gerät geprüft; für den Modenfit ist keine Toleranz festgelegt (Annahme M11).
 Alle Vergleiche dieses Abschnitts beruhen auf einer Datei und einem Punkt (Label 132); eine Streuung über Punkte, Dateien oder Wiederholungen ist nicht untersucht.
 
 \subsection{Prüfstand der Auswertefunktionen}
@@ -62,7 +65,7 @@ Tabelle~\ref{tab:ausw-stand} fasst den Stand der Unterlagen vom 17.~Dezember 202
     Spitzen, $-3$-dB-Breite & Referenzfälle & Vergleich mit PSV steht aus; Toleranzen nicht am Gerät geprüft \\
     Modenfit & Referenzfälle & Vergleich der Dämpfung mit der Peak-Anpassung von PSV steht aus; keine Toleranz festgelegt \\
     Schwingform, Phase & Referenzfälle & absolute Phase hängt an M8 (offen) \\
-    Lokales System & Kern \texttt{lokal\_ks} mit Tests RF-L1 bis RF-L8; Fachgrundlage freigegeben & nicht am Gerät bestätigt (Annahme M12); Anbindung an die Oberfläche in Arbeit \\
+    Lokales System & Kern \texttt{lokal\_ks} mit Tests RF-L1 bis RF-L8; Fachgrundlage freigegeben & nicht am Gerät bestätigt (Annahme M12); Anbindung an die Oberfläche umgesetzt, nur offscreen geprüft \\
     Zeitdaten, Massenlinie & Referenzfälle (nur Rechenkern) & PSV-Gegenprobe offen; nicht am Gerät bestätigt \\
     Kennwerte und MAC & Referenzfälle (synthetisch) & keine reale zweite Messdatei; nichts am Gerät bestätigt \\
     \bottomrule

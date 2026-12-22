@@ -48,3 +48,22 @@ Stand 2026-12-18. Pfade relativ zu `in_progress/`. ADR = `entscheidungen/`, LH =
 
 - Meta-Formulierungen „Entscheidungsunterlagen“ und „Architekturplan“ im Text umformuliert (Sachverhalt unverändert: Verfasser übernahm jeweils die Empfehlung der Entwurfsabwägung, ADR ohne eigene Begründung; Wortlaut der ADR-042 bis -044, -049 ungesichtet). `\todo` dazu bleibt.
 - Kapitelverweis auf Kapitel 4 per `\ref{chap:umsetzung}`.
+
+## Kürzung K1a (2026-12-22)
+
+Nur eindeutige Doppelungen zu Kapitel 4 gekürzt, nichts in den Anhang verschoben:
+- `tab:konzept-achsenleser` (Alternativen für den Achsenleser) entfällt; die Alternativen mit Gründen und die Lesezeiten stehen in 4.2.5 (`sec:ansteuerung-achse`), die gewählte Lösung bleibt in 3.5.2 im Text.
+- `tab:konzept-sicherheit`, Zeile Freischaltung: Liste der Startbedingungen durch Verweis auf 4.2.7 (`sec:ansteuerung-ohne-person`, zehn Bedingungen) ersetzt.
+- Satz zum Werkzeugskript mit eigener Zeichenlogik entfällt; 4.4.8 (`sec:ausw-zeichenschicht`) nennt den Sachverhalt mit Skriptnamen und Stand der Migration.
+
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang I.1 bis I.3. Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- `tab:konzept-sicherheit` entfällt: Festlegungen vollständig in 4.2.7, verworfene Alternativen jetzt in Anhang I.3 (`sec:ent-skript`). Die Tabelle schrieb, Sicherheitsfehler brächen den Durchgang ab; die genauere Fassung in 4.2.7 bleibt (bei „Überspringen“ und „Anhalten“ wartet der Durchgang).
+- 3.5.6: Prüfkette, Abdeckung, Marker und Hardwaretest-Regel vollständig in 5.1.1 und 5.1.5; hier bleibt die Folge für die Architektur.
+- Importregeln bleiben hier (3.5.2) vollständig.

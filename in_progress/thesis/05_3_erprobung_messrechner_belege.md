@@ -32,4 +32,16 @@ Text: `05_3_erprobung_messrechner.tex`. Pfade relativ zu `in_progress/`. LB = La
 - Doppelung mit 05_1 `sec:verif-geraet`: per `\ref` verwiesen; Tabellen bleiben als Einzelergebnisse.
 - Betreuervorgaben (Abschnitt „Betreuervorgaben“): Zuordnung zu 3.4 mit Verfasser klären.
 - Tempus: Berichte über Termine stehen im Präsens (KONVENTIONEN.md „durchgängig Präsens, auch in der Durchführung“).
-- Nachzug TH-NACHZUG-1 (2026-12-22): Gerätestand ergänzt um Direktstart in MESSEN, Anregung im Messweg und `lade_set_datei` (nicht am Gerät bestätigt; ADR-051, ADR-052, ADR-053; NV R-080, R-081); Betreuervorgaben: Probe im Code gesperrt, Skript-Anregung mit Pflichtgrenze (ADR-051). Historische Testzeile „Messen freischalten ohne Verbindung bzw. Trockenlauf gesperrt“ (Test 3 am 3.12.) unverändert: beschreibt das Ergebnis des damaligen Termins, die Trockenlauf-Voraussetzung entfällt seit ADR-052.
+- Nachzug TH-NACHZUG-1 (2026-12-22): Gerätestand ergänzt um Direktstart in MESSEN, Anregung im Messweg und `lade_set_datei` (nicht am Gerät bestätigt; ADR-051, ADR-052, ADR-053; NV R-080, R-081); Betreuervorgaben: Probe im Code gesperrt, Skript-Anregung mit Pflichtgrenze (ADR-051). Historische Testzeile „Messen freischalten ohne Verbindung bzw. Trockenlauf gesperrt“ (Test 3 am 23.11.; Laborbuch 2026-11-23) unverändert: beschreibt das Ergebnis des damaligen Termins, die Trockenlauf-Voraussetzung entfällt seit ADR-052.
+
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang G.9. Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 5.3.5 ist Vollfassung des Gerätestands; aus 4.2.8 und 5.1.5 übernommen: R-IDs, R-003 (Auslösen offen), Anzeige im Hinweisband, R-024, R-025, Einheit einzelner COM-Größen, Stand der Prüfanleitungen.
+- 5.3.3 ist Vollfassung zu Bildzeiten und UI-38.
+- Betreuervorgaben nach 4.6.1 verschoben.

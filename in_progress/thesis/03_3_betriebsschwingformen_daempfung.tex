@@ -1,4 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 3.3 „Betriebsschwingformen und Dämpfungsschätzung“ (Paket TH-23-R1), Stand 2026-12-18
 %
 % Verwendete Unterlagen (Details und Belegstellen: 03_3_betriebsschwingformen_daempfung_belege.md):
@@ -16,12 +17,14 @@
 \providecommand{\todo}[1]{\textbf{[TODO: #1]}}
 \providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
 \providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+% K1a (2026-12-22): gekürzt; Ausgelagertes steht in projekt/APPENDIX/anhang_d.tex (Anhang D), Labels sind mitgenommen.
 
 \section{Betriebsschwingformen und Dämpfungsschätzung}
 \label{sec:ods-daempfung}
 
 Gegenstand dieses Abschnitts sind die Betriebsschwingform, die Suche nach Spitzen im Frequenzgang und die Schätzung der Dämpfung aus der \SI{-3}{\decibel}-Breite sowie mit einem parametrischen Anpassungsverfahren, jeweils mit ihren Grenzen.
 Eine vollständige Modalanalyse ist nicht Teil der Arbeit; die Betrachtung beschränkt sich auf einzelne Spitzen und kleine Gruppen von Spitzen.
+Herleitungen und Tabellen zu den Verfahrensgrenzen stehen in Anhang~\ref{sec:fg-daempfung}.
 
 \subsection{Betriebsschwingform}
 \label{sec:ods-schwingform}
@@ -31,7 +34,7 @@ Sie ist keine Eigenform: Sie enthält neben der Antwort der Struktur den Einflus
 \belegfehlt{Allgemeine Definition der Betriebsschwingform aus der Fachliteratur: Schwarz und Richardson 1999 (als unsicher geführt) und Ewins 2000 nicht gelesen; das Theory Manual definiert den Begriff nicht}
 
 Für eine gewählte Frequenz $f_\mathrm{wahl}$ ist die Linie $k^{\ast} = \arg\min_k \lvert f_k - f_\mathrm{wahl}\rvert$ maßgeblich; bei Gleichstand gilt die kleinere Linie.
-Die komplexe Amplitude an Punkt $p$ und Komponente $j$ ist das kohärente Spektrum $\hat{v}_{pj} = \mathrm{CPH}_{pj,k^{\ast}}$ in \si{\metre\per\second} mit dem Spitzenwert als Betrag; alternativ der Frequenzgang $\hat{v}_{pj} = H_{1,pc,k^{\ast}}$ in $(\si{\metre\per\second})/\si{\newton}$.
+Die komplexe Amplitude an Punkt $p$ und Komponente $j$ ist das kohärente Spektrum $\hat{v}_{pj} = \mathrm{CPH}_{pj,k^{\ast}}$ in \si{\metre\per\second} mit dem Spitzenwert als Betrag; alternativ der Frequenzgang $\hat{v}_{pj} = H_{1,pj,k^{\ast}}$ in $(\si{\metre\per\second})/\si{\newton}$, was sich bei von Punkt zu Punkt schwankender Anregung empfiehlt.
 In beiden Fällen bezieht sich die Phase auf die Referenz.
 $H_1$ ist für die Betriebsschwingform günstig, weil bei Scanmessungen meist das Vibrometerrauschen überwiegt (Abschnitt~\ref{sec:sv-frf}).
 Der Momentanwert für die Animation mit $\theta = \omega t \in [0, 2\pi)$ ist
@@ -42,111 +45,35 @@ Der Momentanwert für die Animation mit $\theta = \omega t \in [0, 2\pi)$ ist
 Ohne Referenz oder Trigger ist die Phase nicht definiert (Abschnitt~\ref{sec:sv-mittelung}); dann liegt nur der Betrag $\sqrt{\mathrm{AP}_{pj}}$ vor, und es entsteht keine Animation mit Vorzeichen.
 
 Für die drei Komponenten $j \in \{X,Y,Z\}$ eines Punktes sei $S_1 = \sum_j \lvert\hat{v}_j\rvert^{2}$ und $S_2 = \sum_j \hat{v}_j^{2}$.
-Aus Gl.~\eqref{eq:ods-momentan} folgt für den Betrag des Momentanvektors
-\begin{equation}
-  \lvert\vec{u}(\theta)\rvert^{2} = \sum_j \big(\mathrm{Re}\{\hat{v}_j e^{\mathrm{i}\theta}\}\big)^{2} = \tfrac{1}{2}\,S_1 + \tfrac{1}{2}\,\mathrm{Re}\big\{e^{\mathrm{i}2\theta}\,S_2\big\} .
-  \label{eq:ods-betrag}
-\end{equation}
-Sein Maximum über $\theta$ ist $\sqrt{(S_1 + \lvert S_2\rvert)/2}$, sein Minimum $\sqrt{(S_1 - \lvert S_2\rvert)/2}$.
-Es gilt $\sqrt{(S_1 - \lvert S_2\rvert)/2} \le \sqrt{(S_1 + \lvert S_2\rvert)/2} \le \sqrt{S_1}$; die Gleichheit der beiden letzten Größen gilt bei gleichphasigen Komponenten, das heißt bei linearer Bahn.
-Im Allgemeinen ist die Spitze der Bahn des Punktes also kleiner als $\sqrt{S_1}$.
-Die 3D-Darstellung der Software kodiert die Farbe nach $A = \sqrt{A_x^2 + A_y^2 + A_z^2}$ (dort Gl.~14.1) mit den in den Koordinatenrichtungen des Objektsystems gemessenen Komponenten $A_x$, $A_y$, $A_z$; alle dargestellten Werte sind positiv, und für 3D-Daten gibt es keine Phasenanzeige \cite[Abschn.~14.5, S.~14-8]{polytec2015theory}.
-Ob $A_x$ bis $A_z$ Amplituden oder Momentanwerte sind, nennt das Handbuch nicht; die Arbeit setzt $A$ daher nicht mit $\sqrt{S_1}$ gleich.
-Die verformte Geometrie zeigt die Software nur skaliert und nicht in realer Größe \cite[S.~14-8]{polytec2015theory}.
-% OPUS-B: Ungleichungskette vor die Aussage zu sqrt(S_1) gezogen und diese auf „im Allgemeinen“
-% präzisiert (vorher „ist also nicht sqrt(S_1)“, was der Gleichheit bei linearer Bahn widersprach).
+Der Betrag des Momentanvektors erreicht über $\theta$ das Maximum $d_\mathrm{max} = \sqrt{(S_1 + \lvert S_2\rvert)/2}$ und das Minimum $d_\mathrm{min} = \sqrt{(S_1 - \lvert S_2\rvert)/2}$, die Halbachsen der Bahnellipse.
+Mit dem 3D-Betrag $\hat v_\mathrm{3D} = \sqrt{S_1}$ gilt $d_\mathrm{min}\le d_\mathrm{max}\le \hat v_\mathrm{3D}$ (Herleitung und Vergleich mit der 3D-Darstellung der PSV-Software in Anhang~\ref{sec:fg-momentan}).
 Das globale Vorzeichen der Schwingform hängt von den Vorzeichen der Kanäle ab; die Form selbst nicht.
 
-\subsection{Suche nach Spitzen}
+\subsection{Spitzensuche, Halbwertsbreite und Dämpfungsgrad}
 \label{sec:ods-spitzen}
+\label{sec:ods-daempfung-3db}
 
 Die Suche arbeitet auf dem Betrag $y_k = \lvert H_{1,k}\rvert$ eines Punktes oder eines Punktmittels.
 Eine Linie $k$ ist Kandidat für eine Spitze, wenn $y_k > y_{k-1}$ und $y_k \ge y_{k+1}$ gilt und die Spitze gegenüber ihrer Umgebung ausreichend hervortritt (Prominenz).
 Die Parameter der Auswahl sind einstellbar und betreffen nur die Auswahl, nicht die Kennwerte (Abschnitt~\ref{sec:ausw-spitzen}).
-Frequenz und Höhe der Spitze zwischen den Linien schätzt eine Parabel durch die Linie $k$ und ihre beiden Nachbarn:
-\begin{equation}
-  \delta = \frac{1}{2}\,\frac{y_{k-1}-y_{k+1}}{y_{k-1}-2y_k+y_{k+1}}, \qquad
-  f_\mathrm{sp} = f_k + \delta\,\Delta f, \qquad
-  \hat{y} = y_k - \tfrac{1}{4}\,(y_{k-1}-y_{k+1})\,\delta .
-  \label{eq:ods-parabel}
-\end{equation}
-Ist der Nenner nicht negativ, gilt $\delta = 0$ und $\hat{y} = y_k$.
-
-Die Rasterung begrenzt die Genauigkeit.
-Für die Mobilität eines Einmassenschwingers, dessen Resonanz in zufälliger Lage zum Raster liegt, zeigt Tabelle~\ref{tab:ods-diskret} den Fehler von Spitzenfrequenz und Breite $B$ in Abhängigkeit von $B/\Delta f$.
-Die Werte sind eine Nachrechnung der Fachgrundlage (50 Lagen der Resonanz); ein Skript dazu liegt nicht im Repository.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Diskretisierungsfehler der Spitzenfrequenz $f_\mathrm{sp}$ und der Breite $B$ in Abhängigkeit von $B/\Delta f$ (Einmassenschwinger, Mobilität, Nachrechnung der Fachgrundlage).}
-  \label{tab:ods-diskret}
-  \begin{tabular}{@{}rrr@{}}
-    \toprule
-    $B/\Delta f$ & größter Fehler von $f_\mathrm{sp}$ in $\Delta f$ & Fehler von $B$ (kleinster bis größter) \\
-    \midrule
-    \num{0,64} & \num{0,2012} & \SI{+31,64}{\percent} bis \SI{+177,53}{\percent} \\
-    \num{1,0}  & \num{0,1633} & \SI{+5,96}{\percent} bis \SI{+88,23}{\percent} \\
-    \num{2,0}  & \num{0,0877} & \SI{+0,04}{\percent} bis \SI{+18,31}{\percent} \\
-    \num{3,0}  & \num{0,0508} & \SI{+2,56}{\percent} bis \SI{+5,21}{\percent} \\
-    \num{6,0}  & \num{0,0160} & \SI{+0,01}{\percent} bis \SI{+1,11}{\percent} \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-Ab $B \ge 3\Delta f$ beträgt der Fehler von $B$ höchstens \SI{5,21}{\percent}; darunter ist die Breite stark verzerrt.
-Spitzen mit $B/\Delta f < 3$ erhalten deshalb das Kennzeichen \texttt{aufloesungsbegrenzt}.
-Bei einem Modenabstand von $0{,}5\,B$ erscheinen zwei Moden als eine einzige Spitze, und die Breite ist nach einem Referenzfall der Fachgrundlage um \SI{52}{\percent} zu groß.
-Das ist eine Grenze des Verfahrens.
-
-\subsection{Halbwertsbreite und Dämpfungsgrad}
-\label{sec:ods-daempfung-3db}
-
-Die Halbwertsbreite einer Spitze steht in einem festen Zusammenhang mit der Dämpfung.
-Die Mobilität eines Einmassenschwingers der Masse $m$, der Steifigkeit $k_\mathrm{s}$ und der Dämpfung $c$ ist $Y = \mathrm{i}\omega/(k_\mathrm{s} - m\omega^{2} + \mathrm{i}c\omega)$, und es gilt
-\begin{equation}
-  \lvert Y\rvert^{-2} = c^{2} + \Big(\frac{k_\mathrm{s}}{\omega} - m\omega\Big)^{2} .
-  \label{eq:ods-mobilitaet}
-\end{equation}
-Das Maximum liegt bei $\omega_n = \sqrt{k_\mathrm{s}/m}$ mit $\lvert Y\rvert_\mathrm{max} = 1/c$.
-Der Abfall um \SI{3}{\decibel} entspricht dem Betrag $\lvert Y\rvert_\mathrm{max}/\sqrt{2}$, also $(k_\mathrm{s}/\omega - m\omega)^2 = c^2$ und damit $m\omega^{2} \pm c\omega - k_\mathrm{s} = 0$.
-Die positiven Lösungen $\omega_1$ und $\omega_2$ erfüllen
-\begin{equation}
-  \omega_2 - \omega_1 = \frac{c}{m} = 2\zeta\omega_n, \qquad \omega_1\omega_2 = \omega_n^{2} ,
-  \label{eq:ods-breite}
-\end{equation}
-und zwar für jedes $\zeta$ exakt (Herleitung nach der Fachgrundlage).
-% OPUS-B: „eigene Herleitung nach der Fachgrundlage“ war in sich widersprüchlich; Herkunft: FG-02 3.9.
-Für die Mobilität sind damit $f_\mathrm{sp} = f_n$ und $B = 2\zeta f_n$ exakt; Fehler entstehen nur aus Diskretisierung, Nachbarmoden, Rauschen und Leckage.
-Daraus folgen
+Frequenz $f_\mathrm{sp}$ und Höhe $\hat{y}$ der Spitze zwischen den Linien schätzt eine Parabel durch die Linie $k$ und ihre beiden Nachbarn (Gl.~\eqref{eq:ods-parabel}).
+Aus der Halbwertsbreite $B$ folgen Gütefaktor und Dämpfungsgrad
 \begin{equation}
   B = f_r - f_l, \qquad Q = \frac{f_\mathrm{sp}}{B}, \qquad \zeta = \frac{B}{2f_\mathrm{sp}} ,
   \label{eq:ods-zeta}
 \end{equation}
 wobei $f_l$ und $f_r$ die Frequenzen sind, bei denen $y$ unter $\hat{y}/\sqrt{2}$ fällt, linear zwischen den Linien interpoliert.
-Die Software PSV definiert dieselben Größen: Die „Dämpfung (\SI{-3}{\decibel})“ des Band-Cursors ist die volle Breite der angepassten Kurve bei \SI{3}{\decibel} unter dem Maximum, der Gütefaktor ist $Q = f_\mathrm{max}/\text{Dämpfung}$ (Gl.~9.1), der Dämpfungsgrad ist $\zeta = \text{Dämpfung}/(2f_\mathrm{max})$ (Gl.~9.2), und Letzterer gilt nur für kleine Dämpfungen \cite[S.~9-10 f.]{polytec2022psvhandbuch}.
+Für die Mobilität eines Einmassenschwingers mit der Eigenfrequenz $f_n$ sind $f_\mathrm{sp} = f_n$ und $B = 2\zeta f_n$ exakt; Fehler entstehen nur aus Diskretisierung, Nachbarmoden, Rauschen und Leckage (Herleitung in Anhang~\ref{sec:fg-halbwert}).
+Für Rezeptanz und Akzeleranz gilt die Beziehung nur näherungsweise.
+Die Spitzensuche läuft deshalb immer auf dem Frequenzgang in der gemessenen Form, also der Mobilität.
+
+Die Software PSV definiert dieselben Größen, bestimmt sie aber aus einer Peak-Anpassung nach der Methode der kleinsten Quadrate: Die „Dämpfung (\SI{-3}{\decibel})“ des Band-Cursors ist die volle Breite der angepassten Kurve bei \SI{3}{\decibel} unter dem Maximum, der Gütefaktor ist $Q = f_\mathrm{max}/\text{Dämpfung}$ (Gl.~9.1), der Dämpfungsgrad ist $\zeta = \text{Dämpfung}/(2f_\mathrm{max})$ (Gl.~9.2), und Letzterer gilt nur für kleine Dämpfungen \cite[S.~9-10 f.]{polytec2022psvhandbuch}.
 Der Ausdruck „Dämpfung“ der Software bezeichnet also eine Breite in \si{\hertz} und nicht den Dämpfungsgrad; im Softwarepaket heißt die Größe zur Abgrenzung \texttt{breite\_3db\_hz}.
 
-Für Rezeptanz und Akzeleranz gilt die Beziehung nur näherungsweise.
-Tabelle~\ref{tab:ods-frfarten} zeigt die Breiten für einen Einmassenschwinger mit $f_n = \SI{100}{\hertz}$ (Nachrechnung der Fachgrundlage).
-
-\begin{table}[htbp]
-  \centering
-  \caption{Halbwertsbreite für Mobilität, Rezeptanz und Akzeleranz eines Einmassenschwingers mit $f_n = \SI{100}{\hertz}$; $2\zeta f_n$ ist die exakte Mobilitätsbreite.}
-  \label{tab:ods-frfarten}
-  \begin{tabular}{@{}lrrr@{}}
-    \toprule
-    $\zeta$ & Mobilität in \si{\hertz} & Rezeptanz in \si{\hertz} & Akzeleranz in \si{\hertz} \\
-    \midrule
-    \num{0,01} & \num{2,000}  & \num{2,0002} & \num{2,001} \\
-    \num{0,05} & \num{10,000} & \num{10,025} & \num{10,127} \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-Die Spitzensuche läuft deshalb immer auf dem Frequenzgang in der gemessenen Form, also der Mobilität.
-Die Halbwertsbreite setzt außerdem getrennte Spitzen voraus.
-Nach den Referenzfällen der Fachgrundlage weicht die Breite bei einem Modenabstand von $3B$ um höchstens \SI{0,5}{\percent} (unterer Mode) bzw.\ \SI{+0,5}{\percent} (oberer Mode) ab, bei $1{,}5B$ um \SI{+2,4}{\percent} bzw.\ \SI{+3,5}{\percent}.
-Weitere Voraussetzungen sind genügend Linien ($B \ge 3\Delta f$) und eine im Messfenster abgeklungene Antwort.
+Das Verfahren setzt genügend Linien, getrennte Spitzen und eine im Messfenster abgeklungene Antwort voraus.
+Ab $B \ge 3\Delta f$ beträgt der Fehler von $B$ höchstens \SI{5,21}{\percent}; darunter ist die Breite stark verzerrt (Tabelle~\ref{tab:ods-diskret}).
+Spitzen mit $B/\Delta f < 3$ kennzeichnet die Auswertung deshalb (Abschnitt~\ref{sec:ausw-kennzeichen}).
+Bei einem Modenabstand von $0{,}5\,B$ erscheinen zwei Moden als eine einzige Spitze, und die Breite ist nach einem Referenzfall der Fachgrundlage um \SI{52}{\percent} zu groß.
 Leckage erkennt das Verfahren nicht.
 \belegfehlt{Halbwertsbreiten-Methode und ihre Gültigkeit (kleine Dämpfung, getrennte Moden) aus der Fachliteratur (Ewins 2000; Maia und Silva 1997): Volltexte fehlen; belegt ist nur die Definition der PSV-Software}
 
@@ -165,25 +92,12 @@ Für den Einmassenschwinger ist $R = 1/m$.
 Für feste $f_r$ und $\zeta_r$ sind $R_r$ und $C$ linear; sie folgen aus einem komplexen Kleinste-Quadrate-Problem.
 Die nichtlinearen Parameter $f_r$ und $\ln\zeta_r$ bestimmt das Levenberg-Marquardt-Verfahren, indem es die Residuenquadratsumme minimiert (Variablenprojektion).
 Ist die Modellform exakt, liefert der Fit $\zeta$ auch bei $B/\Delta f = 0{,}64$ exakt (Referenzfall der Fachgrundlage).
-Bei Impulsanregung bleiben die Pole trotz abgeschnittener Antwort exakt: Auf den Linien $\omega_k = 2\pi k/T$ gilt für einen Pol $p$ mit $a = e^{p\Delta t}$
-\begin{equation}
-  \sum_{n=0}^{N-1} a^{n} e^{-\mathrm{i}\omega_k n\Delta t} = \frac{1 - e^{pT}}{1 - a\,e^{-\mathrm{i}\omega_k\Delta t}} ,
-  \label{eq:ods-abschnitt}
-\end{equation}
-die Abschneidung wirkt also nur als konstanter Faktor $1 - e^{pT}$ auf die Modalkonstante.
-
 Das Gütemaß ist $\rho = \lVert H - \hat{H}\rVert_2 / \lVert H\rVert_2$ über die Linien des Fitbands; ein Wert über \num{0,10} kennzeichnet, dass das Modell nicht zu den Daten passt.
-Der Fit gilt unter folgenden Grenzen:
-\begin{itemize}
-  \item Das System ist linear, die Dämpfung ist schwach ($\zeta < \num{0,2}$), und das Fitband enthält nur die Moden der Gruppe.
-  \item Mit Rauschen wächst die Unsicherheit: Bei \SI{1}{\percent} Rauschen bezogen auf den Spitzenwert und $B/\Delta f = \num{0,64}$ beträgt sie $\sigma_\zeta/\zeta = \SI{1,35}{\percent}$, bei \SI{3}{\percent} Rauschen \SI{4,2}{\percent}.
-  \item Bei einer Burst-Anregung mit Rechteckfenster beträgt der Fehler von $\zeta$ höchstens \SI{2,4}{\percent}, solange am Blockende noch höchstens \num{0,67} der Hüllkurve verbleiben; für das Hann-Fenster auf transienten Daten ist die Modellform nicht geprüft.
-  \item Ein Maßstabsfehler der Frequenzachse skaliert $f_r$ und $B_\mathrm{fit}$, lässt $\zeta$ und $\rho$ aber unverändert.
-\end{itemize}
+
+Der Fit gilt für ein lineares System mit schwacher Dämpfung ($\zeta < \num{0,2}$) und ein Fitband, das nur die Moden der Gruppe enthält; für das Hann-Fenster auf transienten Daten ist die Modellform nicht geprüft.
 Moden, die die Spitzensuche nicht als getrennte Spitzen findet, erkennt auch der Fit nicht; $\rho$ zeigt einen solchen Fall nur, wenn das Modell merklich abweicht.
-Für eng liegende Moden ist ein gemeinsamer Fit nötig: In einem Referenzfall der Fachgrundlage weicht der Dämpfungsgrad eines Ein-Moden-Fits bei zwei Moden mit \SI{2}{\percent} Frequenzabstand um \SI{+106}{\percent} ab, der Zwei-Moden-Fit ist exakt.
-% OPUS-B: Bezugsgröße ergänzt; laut FG-03, Referenzfall RF-F3 (Tabelle Referenzfälle): zeta = 0,020565 statt 0,01 (+106 %).
-Die Umsetzung beschreibt Abschnitt~\ref{sec:ausw-modenfit}; ein Vergleich mit der Peak-Anpassung der Software steht aus (Abschnitt~\ref{sec:validierung-psv}).
+Den Einfluss von Rauschen, Burst-Anregung und eng liegenden Moden beziffert Anhang~\ref{sec:fg-fit}.
+Die Umsetzung beschreibt Abschnitt~\ref{sec:ausw-modenfit}, den ausstehenden Vergleich mit der Peak-Anpassung von PSV Abschnitt~\ref{sec:val-spitzen}.
 Weitere Verfahren der Modalparameterschätzung gehen über die Arbeit hinaus, siehe zur Vertiefung \cite{allemang1998unified,peeters2004polymax}.
 
 Aus diesen Grundlagen der Auswertung leitet Abschnitt~\ref{sec:anforderungen} die Anforderungen an das Softwarepaket ab.

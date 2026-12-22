@@ -1,4 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 3.5 „Softwarekonzept“ (Paket TH-3.45-R1), Stand 2026-12-18, Nachzug 2026-12-22 (ADR-051, ADR-052)
 %
 % Verwendete Unterlagen (Details und Belegstellen: 03_5_softwarekonzept_belege.md):
@@ -19,6 +20,9 @@
 \providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
 \providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
 
+% K1a (2026-12-22): nur eindeutige Doppelungen zu 4.2.5, 4.2.7 und 4.4.8 gekürzt (Tabelle der Achsenleser-
+% Alternativen, Liste der Startbedingungen, Hinweis zum Werkzeugskript).
+% K1b (2026-12-22): Entscheidungstabellen nach Anhang I ausgelagert (Wortlaut dort unverändert).
 \section{Softwarekonzept}
 \label{sec:softwarekonzept}
 
@@ -59,7 +63,7 @@ Tabelle~\ref{tab:konzept-grundsaetze} nennt sie mit ihrer Wirkung auf die Archit
 Das Paket gliedert sich in Schichten, deren Importrichtung festgelegt ist.
 Ein Test liest die Importe aller Module per Syntaxbaum und prüft sie gegen diese Regeln.
 Tabelle~\ref{tab:konzept-schichten} nennt je Schicht die Aufgabe und die Schichten, die sie importieren darf.
-Der Ablauf steuert ein Gerät, das ihm nur als Schnittstelle bekannt ist; Auswertung und Darstellung sind davon getrennt und laufen ohne Qt und ohne Gerät.
+Der Ablauf steuert ein Gerät, das ihm nur als Schnittstelle bekannt ist; Auswertung und Darstellung sind davon getrennt und laufen ohne Qt und ohne Gerät (zur Zeichenschicht Abschnitt~\ref{sec:ausw-zeichenschicht}).
 
 % OPUS-C: als longtable gesetzt, weil die vervollständigten Importlisten die Gleitumgebung sprengen.
   \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.43\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
@@ -94,7 +98,6 @@ Der Ablauf steuert ein Gerät, das ihm nur als Schnittstelle bekannt ist; Auswer
 \todo{Abbildung der Schichten und Importrichtungen als Skript-Abbildung ergänzen (Quelle: Importregeln des Tests); bis dahin ersetzt Tabelle~\ref{tab:konzept-schichten} die Abbildung.}
 
 Die Bibliothek für Windows-Automatisierung pywin32 darf nur in zwei Modulen vorkommen: im COM-Bindungsmodul des Geräts und im Modul des E-Mail-Kanals.
-Die Auswertung und die Darstellung sind Qt-frei; die Zeichenfunktionen bauen auf einer übergebenen Figure auf und setzen keinen globalen Zustand von \texttt{matplotlib}.
 Die Oberfläche bleibt damit eine dünne Schicht über einem Kern, der ohne Anzeige und ohne Gerät läuft.
 Die Wahl der Oberflächentechnologie und ihre Alternativen stehen in Abschnitt~\ref{sec:ui-technologie}.
 
@@ -103,24 +106,9 @@ Die Wahl der Oberflächentechnologie und ihre Alternativen stehen in Abschnitt~\
 
 Die Importregeln schützen die Trennung zwischen Messablauf und Auswertung: Der Ablauf darf die Auswertung nicht importieren.
 Der Abgleich der Frequenzachse nach jedem Scan (Abschnitt~\ref{sec:ansteuerung-achse}) braucht aber den Kopf der Messdatei, und der Lesebaustein dafür liegt in der Auswertung.
-Tabelle~\ref{tab:konzept-achsenleser} stellt die betrachteten Lösungen gegenüber.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Alternativen für den Zugriff des Ablaufs auf den Dateikopf}
-  \label{tab:konzept-achsenleser}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
-    \toprule
-    Alternative & Vorteil & Nachteil \\
-    \midrule
-    Injektion: Der Zusammenbau importiert den Kopfleser und reicht ihn als Aufrufbares an den Ablauf (gewählt) & Der Ablauf bleibt ohne Import der Auswertung; der Leser ist per Fake ersetzbar; eine Stelle kennt beide Schichten & Die Importregel wird für den Zusammenbau gelockert \\
-    Eigener minimaler Kopfleser unter \texttt{protokoll} & keine Lockerung der Regel & doppelt das Wissen über das Dateilayout; verworfen \\
-    Direktimport vom Ablauf in die Auswertung & einfach & verletzt die Importregel; verworfen \\
-    Vollständiges Lesen der Datei mit dem allgemeinen Leser & keine neue Funktion & \SI{0,18}{\second} je Scan statt \SI{0,3}{\milli\second} für den Kopf; scheitert an jeder Nebenabweichung der Datei; verworfen \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
+Gewählt ist die Injektion: Der Zusammenbau importiert den Kopfleser und reicht ihn als Aufrufbares an den Ablauf.
+Der Ablauf bleibt damit ohne Import der Auswertung, und der Leser ist per Fake ersetzbar; dafür wird die Importregel für den Zusammenbau gelockert.
+Die verworfenen Alternativen nennt Anhang~\ref{sec:ent-skript}.
 Der Zusammenbau darf deshalb genau zwei Module importieren: den Kopfleser der Auswertung und den Datentyp des Achsenabgleichs aus dem Ablauf.
 Die Erlaubnis ist im Importtest auf diese zwei Module begrenzt, nicht auf das Paket \texttt{auswertung}.
 Nach dem Umsetzungsbericht färbt eine Mutationsprobe, die einen Direktimport vom Ablauf in die Auswertung einbaut, den Importtest rot (Abschnitt~\ref{sec:verif-mutation}).
@@ -130,118 +118,40 @@ Die Anordnung ist nur im Simulator geprüft; der Leser an einer echten Messdatei
 \label{sec:konzept-geraet}
 
 Das Gerät wird über die COM-Schnittstelle der PSV-Software angesprochen (Abschnitt~\ref{sec:com-objektmodell}).
-Für die Anbindung sind mehrere Entscheidungen mit echten Alternativen getroffen; Tabelle~\ref{tab:konzept-geraet} stellt sie zusammen.
-Der Verfasser hat für diese Entscheidungen jeweils die Empfehlung der Entwurfsabwägung übernommen und keine eigene Begründung festgehalten; die Tabelle nennt daher die in der Abwägung aufgeführten Vor- und Nachteile.
-
-  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
-  \caption{Entscheidungen zur Geräteanbindung}
-  \label{tab:konzept-geraet} \\
-    \toprule
-    Gegenstand & gewählt & verworfen & Abwägung \\
-    \midrule
-    \endfirsthead
-    \toprule
-    Gegenstand & gewählt & verworfen & Abwägung \\
-    \midrule
-    \endhead
-    COM-Bibliothek & pywin32 (\texttt{win32com.client}) & comtypes, pythonnet & pywin32 ist auf dem Messrechner freigegeben und in den Beispielen des Herstellers genannt; Nachteil: nur Windows. comtypes und pythonnet verlangen zusätzliche, nicht freigegebene Installationen \\
-    Bindung & Late Binding mit eigenen Aufzählungskonstanten & Early Binding (makepy) & Late Binding ist im Simulator testbar und schreibt keine Typbibliothek; Nachteil: keine Ereignisse, entgegen der Empfehlung des Herstellers. Early Binding schreibt Dateien und ist ungeprüft \\
-    Schutz der PSV-Aufrufe & eigener Whitelist-Proxy im Hauptpaket mit Standard „verboten“, Wertprüfung und Messfreigabe-Sperre & nur Adaptermethoden; Proxy des Erkundungswerkzeugs importieren & erfüllt die Konvention, Zugriffe nur über eine Whitelist zu führen; das Konzept liegt doppelt vor (Werkzeug und Paket), dafür sind Werkzeug und Paket nicht gekoppelt \\
-    Nebenläufigkeit & ein COM-Geräte-Thread (STA); COM-Objekte verlassen ihn nie & eigener Prozess & einfach und ausreichend; Nachteil: ein Hänger ist nur über einen Wächter erkennbar. Ein eigener Prozess wäre robuster, braucht aber Interprozesskommunikation \\
-    Ebene des Simulators & Simulator auf Ebene der Geräteschnittstelle im Paket; COM-Fake nur in den Tests & COM-Objektmodell nachbauen & schnell, prüft Verhalten statt Objektgraph; Nachteil: prüft den Adapter nicht selbst, dafür dient der COM-Fake \\
-    Ablage der Messläufe & Ordner je Durchgang, JSON-Protokoll je Messung, anhängendes JSONL-Ereignisprotokoll (vorläufig) & eine Protokolldatei; HDF5 & Standardbibliothek, lesbar, je Messdatei eindeutig; Nachteil: viele Dateien. Eine Protokolldatei macht Überschreiben und Anhängen heikler; HDF5 ist eine zusätzliche Abhängigkeit \\
-    \bottomrule
-  \end{longtable}
+Für die Anbindung sind mehrere Entscheidungen mit echten Alternativen getroffen; Tabelle~\ref{tab:konzept-geraet} in Anhang~\ref{sec:ent-geraet} stellt sie mit Vor- und Nachteilen zusammen.
+Gewählt sind pywin32 mit Late Binding und eigenen Aufzählungskonstanten, ein eigener Whitelist-Proxy mit dem Standard \glqq verboten\grqq, ein einziger COM-Geräte-Thread, ein Simulator auf Ebene der Geräteschnittstelle und die Ablage in einem Ordner je Durchgang.
 
 Aus dem Zusammenspiel ergibt sich der Weg eines Aufrufs: Der Ablauf ruft eine Methode der Geräteschnittstelle auf, der COM-Adapter prüft sie gegen die Whitelist und die Betriebsart und reicht sie an PSV weiter.
 Die Betriebsarten und ihre Wirkung beschreibt Abschnitt~\ref{sec:ansteuerung-com}.
-Die Entscheidung zur Ablage ist als vorläufig gekennzeichnet, weil Benennung und Ablage der Messdateien zu diesem Zeitpunkt mit den Betreuern noch zu klären waren; die Benennung ist inzwischen festgelegt (R-026, Abschnitt~\ref{sec:anf-soll-kann}).
+Die Entscheidung zur Ablage ist als vorläufig gekennzeichnet, weil Benennung und Ablage der Messdateien zu diesem Zeitpunkt mit den Betreuern noch zu klären waren; die Benennung ist inzwischen festgelegt (R-026, Anhang~\ref{sec:anf-soll-kann}).
 
 \subsection{Auswertung und Darstellung}
 \label{sec:konzept-auswertung}
 
 Die Auswertung soll die Oberfläche beim Laden nicht einfrieren, und Oberfläche und Thesis sollen dieselben Zeichenfunktionen nutzen.
-Daraus folgen drei Entscheidungen, die Tabelle~\ref{tab:konzept-auswertung} zusammenfasst.
+Daraus folgen drei Entscheidungen: \texttt{matplotlib} ohne \texttt{pyplot} als Plot-Bibliothek, das Laden in einem eigenen, abbrechbaren Prozess und eine gemeinsame Zeichenschicht ohne Qt; Alternativen und Begründungen stehen in Tabelle~\ref{tab:konzept-auswertung} (Anhang~\ref{sec:ent-auswertung}).
 
-\begin{table}[htbp]
-  \centering
-  \caption{Entscheidungen zu Auswertung und Darstellung}
-  \label{tab:konzept-auswertung}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    Gegenstand & gewählt & verworfen & Begründung \\
-    \midrule
-    Plot-Bibliothek & \texttt{matplotlib} mit \texttt{Figure} und \texttt{FigureCanvasQTAgg}, ohne \texttt{pyplot}; Plotfläche hinter schmaler Schnittstelle & pyqtgraph; Hybrid (pyqtgraph live, \texttt{matplotlib} für die Thesis) & eine Zeichenfunktion für Oberfläche und Thesis (PDF, SVG); Schwingform auf unregelmäßigem Netz mit Farbleiste verfügbar; Messungen offscreen unter Linux: \SIrange{42}{52}{\milli\second} bei ein bis drei Kurven, etwa \SI{400}{\milli\second} bei 100 Kurven, ausreichend für die erste Ausbaustufe; pyqtgraph ist schneller und bleibt Rückfallweg hinter derselben Schnittstelle \\
-    Ladestrategie & \texttt{multiprocessing.Process} mit Pipe im spawn-Kontext, Teile höchstens \SI{4}{\mebi\byte}, zweistufig (erst Datei lesen, dann Prüfungen rechnen), Abbruch per \texttt{terminate} & blockierend im Hauptprozess; \texttt{ProcessPoolExecutor}; \texttt{QThread} & Die Prüfungen brauchen \SIrange{8}{13}{\second}; blockierendes Laden friert die Oberfläche ein. Der Prozessansatz ist abbrechbar (\SI{2}{\milli\second}), die längste Abfrage dauert \SIrange{20}{56}{\milli\second}; Windows-Verhalten ist erst am Messrechner belegbar \\
-    Zeichenschicht & Schicht \texttt{darstellung} ohne Qt und ohne \texttt{pyplot}, Stil als Parameter, Arbeitsbild aus neuer Figure & Zeichnen direkt in den Widgets; Stempel auf der Bildschirmfigur & eine Quelle für Oberfläche und Thesis, ohne Qt testbar, kein globaler Zustand; Nachteil: zusätzliche Schicht und durchgereichter Stil \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Die Zeitangaben stammen aus Messungen im Linux-Container an der Beispieldatei mit 135 Punkten und 1600 Linien; auf dem Messrechner sind sie nicht wiederholt.
-Die gemeinsame Zeichenfunktion verlangt, dass die Skripte der Thesis-Abbildungen dieselben Funktionen aufrufen wie die Oberfläche; laut Entscheidung vom 5.~November 2026 widerspricht ein Werkzeugskript mit eigener Zeichenlogik dieser Regel und ist zu migrieren; ob das Skript inzwischen migriert ist, bleibt ungeprüft.
 Die Darstellung der Ergebnisse beschreibt Abschnitt~\ref{sec:ausw-zeichenschicht}, die Auswertung Abschnitt~\ref{sec:auswertung-darstellung}.
 
 \subsection{Skript-Schnittstelle und Sicherheitsschicht}
 \label{sec:konzept-skript}
 
 Anwender steuern das Paket aus eigenen Python-Skripten.
-Die Schnittstelle ist eine dünne Hülle über der Sitzung, damit Skript und Oberfläche denselben Ablauf und dieselben Prüfungen nutzen.
-Die Hülle kennzeichnet jede Messung im Protokoll mit ihrer Herkunft (Oberfläche oder Skript, bei Skripten mit Pfad und Prüfsumme).
-Tabelle~\ref{tab:konzept-skript} nennt die Alternativen der Schnittstelle und der Betriebssperre, Tabelle~\ref{tab:konzept-sicherheit} die Schutzmaßnahmen für die Messung ohne Person.
-Den Ablauf beschreiben die Abschnitte~\ref{sec:ansteuerung-skript} und~\ref{sec:ansteuerung-ohne-person}.
+Die Schnittstelle ist eine dünne Hülle über der Sitzung, damit Skript und Oberfläche denselben Ablauf und dieselben Prüfungen nutzen (Abschnitt~\ref{sec:ansteuerung-skript}).
 
-\begin{table}[htbp]
-  \centering
-  \caption{Entscheidungen zur Skript-Schnittstelle und zur Betriebssperre}
-  \label{tab:konzept-skript}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}p{0.26\textwidth}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    Gegenstand & gewählt & verworfen & Begründung \\
-    \midrule
-    Schnittstelle & dünne Hülle über der Sitzung; Skripte laufen eigenständig, die Oberfläche ist nicht beteiligt & Sitzung direkt als öffentliche Schnittstelle; eigener Befehlsinterpreter & ein einziger Ablauf hält Skript- und Oberflächendurchgang gleich (Gleichheitstest gegen den Simulator); Anwender nutzen Python; die Prüfungen der Sitzung bleiben ohne Kopie wirksam. Der direkte Zugriff auf die Sitzung umgeht Sperren und Kennzeichnung und gilt als nicht unterstützt \\
-    Betriebssperre & Dateisperre des Betriebssystems je Windows-Benutzer, nur bei Verbindung mit der echten PSV; fail-closed bei fremder, verwaister oder unklarer Sperre & Sperrdatei mit Prozesskennung; benannter Mutex; lokaler Socket; Sperre im Messdaten-Ordner & endet mit dem Prozess, verhindert stilles Übernehmen, macht den Halter sichtbar. Der Windows-Zweig ist unter Linux nicht testbar und am Messrechner zu prüfen \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
+% K2: Tabelle tab:konzept-sicherheit entfällt; Festlegungen vollständig in 4.2.7 (sec:ansteuerung-ohne-person),
+% verworfene Alternativen in Anhang I.3 (sec:ent-skript).
 Bei der Messung aus dem Skript ohne anwesende Person entfällt die Bestätigung durch eine Person.
-An ihre Stelle treten die Maßnahmen in Tabelle~\ref{tab:konzept-sicherheit}; sie schränken das Risiko ein und schützen vor Versehen, nicht vor Absicht.
-Wer die Hülle umgeht und die Sitzung direkt anspricht, umgeht auch die Freigabe.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Sicherheitsschicht für Messungen aus dem Skript}
-  \label{tab:konzept-sicherheit}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
-    \toprule
-    Maßnahme & Festlegung & verworfene Alternative \\
-    \midrule
-    Freischaltung & Pflicht-Freigabeobjekt im Skript, das nur den Wert „Aufbau geprüft“ zulässt; es gilt für einen Durchgang und erlischt bei dessen Ende, beim Laden oder Zurücksetzen der Warteschlange und bei jeder Änderung der ersten Messung. Bedingungen vor dem Start (jede zweimal geprüft): Verbindung, Gerät gestoppt, Meldungsunterdrückung gesetzt, geeigneter Messdaten-Ordner, Betriebssperre gehalten, keine Probe, kein laufender Durchgang, erste Messung unverändert, Anregung durch die Freigabe gedeckt; der Git-Stand und ein Trockenlauf vorab sind keine Bedingungen (Git-Stand nur Hinweis im Messprotokoll, ADR-052) & Schalter in der Konfigurationsdatei mit Ablaufdatum; Trockenlauf aller Messungen mit gesperrter Warteschlange; einmalige Freischaltung durch eine Person an der Konsole \\
-    Fehlerstrategie & höchstens zwei Wiederholungen je Messung, nur bei Geräte-, Zeitlimit- und Dateifehlern; Sicherheitsfehler werden nie wiederholt und brechen den Durchgang ab; Zeitlimit je Messung ist Pflicht; Standard bei Fehler: abbrechen & Wiederholen ohne Unterscheidung der Fehlerart; unbegrenzte Wiederholung; Standard „anhalten“ (hielte das Gerät ohne Person belegt) \\
-    Generator-Sperre und Anregung & vor jedem Scan ohne erklärte Anregung frisch im Geräte-Thread gelesen; nur „Generator ausdrücklich nicht aktiv“ erlaubt den Scan; aktiv, unbekannt oder mehr als ein Generator verweigert die Messung. Anregung nur, wenn die Freigabe sie mit einer Pflichtgrenze ohne Standardwert (höchstens \SI{10}{\volt}) erklärt; Rücklesen vor dem Scan, Nachlauf auf jedem Austrittspfad (ADR-051) & Prüfung nur in der Oberfläche; Warten des gesamten Pakets auf die Amplitudengrenze \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Die Messung aus dem Skript ist damit mit und ohne Anregung möglich; eine Anregung setzt die ausdrückliche Erklärung und die Pflichtgrenze in der Freigabe voraus.
-Die Wirkung der Maßnahmen am Gerät ist nicht bestätigt: Der Gerätewechsel vom Trockenlauf zum Messen unter gehaltener Sperre, die Zweitprüfung, der Aufräumpfad nach erschöpften Wiederholungen, der Direktstart in \texttt{MESSEN} und die Anregung im Messweg sind nur im Simulator getestet; der Gerätetest dazu ist offen (Abschnitt~\ref{sec:erprobung-geraetestand}).
-Der Verfasser wertet die schnelle, direkte Messbarkeit höher als die Vorprüfung: Der Git-Stand sperrt weder Skript noch Oberfläche; er steht nur als Hinweis im Messprotokoll, sodass ein unbekannter oder lokal geänderter Softwarestand bei der Auswertung selbst zu beachten ist (ADR-052).
+An ihre Stelle treten drei Maßnahmen: ein Pflicht-Freigabeobjekt mit zehn Bedingungen vor dem Start, eine Fehlerstrategie, die Sicherheitsfehler nie wiederholt, und eine Generator-Sperre vor jedem Scan, von der nur eine ausdrücklich erklärte Anregung mit Pflichtgrenze ohne Standardwert (höchstens \SI{10}{\volt}) ausnimmt.
+Sie schränken das Risiko ein und schützen vor Versehen, nicht vor Absicht.
+Festlegungen, Grenzen und den Stand am Gerät beschreibt Abschnitt~\ref{sec:ansteuerung-ohne-person}; Anhang~\ref{sec:ent-skript} nennt die verworfenen Alternativen zu Schnittstelle, Betriebssperre und Schutzmaßnahmen.
 
 \subsection{Teststrategie mit Simulator}
 \label{sec:konzept-tests}
 
-Die Architektur ist so angelegt, dass alles außer dem Gerätezugriff ohne Vibrometer prüfbar ist.
-Der Simulator erfüllt dieselbe Geräteschnittstelle wie der COM-Adapter und liefert Verhalten statt eines nachgebauten Objektgraphen.
-Der COM-Adapter selbst wird gegen einen COM-Fake geprüft, der nur im Testverzeichnis liegt.
-Jede Auswertefunktion wird gegen einen analytischen Referenzfall aus den Fachgrundlagen getestet; die Toleranzen stehen in den Tests explizit und mit Begründung.
-
-Vor jeder Rückmeldung läuft dieselbe Prüfkette aus Lint und Formatprüfung mit \texttt{ruff}, statischer Typprüfung mit \texttt{mypy~-{}-strict} und \texttt{pytest} mit Abdeckung; die Mindestabdeckung beträgt \SI{90}{\percent}.
-Nur dünner Code direkt am Gerät und am Bildschirm ist von der Abdeckung ausgenommen, jeweils mit Begründung an der Stelle.
-Tests, die Hardware oder die Oberfläche brauchen, tragen einen Marker und laufen nicht im Standardlauf.
+Die Architektur ist so angelegt, dass alles außer dem Gerätezugriff ohne Vibrometer prüfbar ist: Der Ablauf läuft gegen den Simulator, der COM-Adapter gegen einen COM-Fake und die Auswertung gegen analytische Referenzfälle.
 Daraus folgt eine Grenze des Konzepts: Der Standardlauf belegt, dass der Code der Festlegung entspricht und gegen den Simulator funktioniert, nicht, dass das Gerät sich so verhält.
-Hardwaretests gelten erst als bestanden, wenn der Verfasser sie am Messrechner bestätigt hat; bisher ist das nur für Lesen, Trockenlauf und die Skriptanbindung ohne Messung geschehen (Abschnitt~\ref{sec:erprobung-geraetestand}).
-Die Teststrategie im Einzelnen, die Referenzfälle und die Testläufe stehen in Abschnitt~\ref{sec:verifikation-software}.
+Prüfkette, Mindestabdeckung und Testläufe sind Gegenstand von Abschnitt~\ref{sec:verifikation-software}.
 
 Das Konzept setzt damit die Anforderungen aus Abschnitt~\ref{sec:anforderungen} in eine geschichtete Architektur um, deren Gerätezugriff austauschbar ist und deren Sicherheitsgrenzen vor jedem Scan geprüft werden.
 Die folgenden Kapitel zeigen, wie die einzelnen Schichten umgesetzt sind und was davon am Gerät geprüft ist.

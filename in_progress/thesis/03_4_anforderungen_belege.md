@@ -45,3 +45,16 @@ Zeile 1 R-001 · 2 R-003a/b · 3 R-011–R-016 · 4 R-017, R-018 · 5 R-019 · 6
 - Prüfkriterium R-025: Zusatz „ein Zustellfehler hält die Messung nicht an“ entfernt. Er steht nicht im Lastenheft R-025 (Akzeptanzkriterium dort: E-Mail mit Messungsname, Ereignis, Uhrzeit), sondern in KONVENTIONEN.md (Zeile „Benachrichtigungen blockieren nie“) und im Entwurfsgrundsatz in 03_5.
 - Kapitelverweise per `\ref{chap:umsetzung}` und `\ref{chap:analyse}`.
 - Hinweis zu 04_2/04_4 (nicht geändert): Dort stehen R-IDs, UI-38, M8, M11 ohne Erklärung bei erstem Auftreten; Erklärung in 05_5 und Schluss ergänzt, in 04_x durch den Autor von Kapitel 4 nachzuziehen.
+
+## Kürzung K1a (2026-12-22)
+
+- Nach Anhang B (`projekt/APPENDIX/anhang_b.tex`) verschoben: `tab:anf-quellen`, `tab:anf-uebersicht`, `tab:anf-muss`, `tab:anf-soll-kann`, `tab:anf-aenderungen`, `tab:anf-zuordnung` mit den zugehörigen Erläuterungen (R-054, Priorität der Vorgaben vom 9.11., Antworten vom 4.12., Zusatzregel zur Dämpfung). Die Belegzeilen oben gelten dafür weiter.
+- Neu im Hauptteil: `tab:anf-praegend` (R-001, R-010, R-020, R-022, R-024, R-055, R-061, R-081). Anforderungstexte: LH, Spalte Anforderung (verkürzt). Die Auswahl als „prägend“ ist ein Vorschlag aus K1a, vom Verfasser zu bestätigen; die Spalte „Niederschlag im Paket“ verweist nur auf die Abschnitte, die es beschreiben.
+- Der vollständige Wortlaut des Lastenhefts fehlt in Anhang B weiterhin (`\xrefoffen` bleibt).
+- Offen (nicht geändert): `tab:anf-muss` nennt zu R-058 „bis zu drei Messungen“; das Lastenheft ist am 2026-12-21 auf bis zu vier gleichzeitig geöffnete Messdateien präzisiert (Vergleichsansicht 6 höchstens drei).
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- Sperrgrund der Probe-Anregung nur noch Verweis auf 4.2.6 (`sec:ansteuerung-probe`), 10-V-Pflichtgrenze auf 4.2.7.

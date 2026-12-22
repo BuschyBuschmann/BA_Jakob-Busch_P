@@ -1,4 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 5.5 „Bewertung“ (Paket TH-46-55-R1), Stand 2026-12-18 – nur Rahmen und Methode, keine Ergebnisse
 %
 % Verwendete Unterlagen (Details und Belegstellen: 05_5_bewertung_belege.md):
@@ -25,7 +26,6 @@ Dieser Abschnitt bewertet das Softwarepaket nach drei Gesichtspunkten: Reproduzi
 Für die Reproduzierbarkeit und den Zeitaufwand liegen bislang keine Messergebnisse vor, weil keine echte Messreihe mit dem Vibrometer durchgeführt wurde (Abschnitt~\ref{sec:erprobung-geraetestand}).
 Der Abschnitt legt deshalb fest, was gemessen werden soll und woran das Ergebnis zu beurteilen ist, und benennt die Stellen für die Ergebnisse.
 Die Grenzen des Pakets sind dagegen aus dem erreichten Stand belegt.
-Kennungen der Form R-nnn bezeichnen Anforderungen des Lastenhefts (Abschnitt~\ref{sec:anforderungen}, Anhang~\ref{app:lastenheft}).
 
 \subsection{Reproduzierbarkeit}
 \label{sec:bewertung-reproduzierbarkeit}
@@ -44,7 +44,7 @@ Die Problemstellung nennt die Reproduzierbarkeit und die Dokumentation der verwe
     \midrule
     Messprotokoll je Messversuch (R-020) & Einstellungen von PSV, geänderte Parameter, Versionen von PSV und Paket, Zeitstempel, Status, Pfad der Messdatei & im Simulator getestet; am Gerät nur für Trockenläufe vorhanden \\
     Frequenzachse im Protokoll (R-023) & $\Delta f$, Bandbreite, Linienzahl, Blockdauer & im Simulator getestet; am Gerät offen \\
-    Einstellungen mit Soll, Ist und Status (R-090, R-091) & Zurücklesen jeder gesetzten Einstellung; Abweichung ist ein Fehler & nur Simulator und COM-Fake; am Gerät ist nur die Bandbreite mit Von und Bis bestätigt (R-011) \\
+    Einstellungen mit Soll, Ist und Status (R-090, R-091) & Zurücklesen jeder gesetzten Einstellung; Abweichung ist ein Fehler & nur Simulator und COM-Fake; aus der Einstellungsseite am Gerät nichts bestätigt, über Warteschlange und Skript im Trockenlauf Bandbreite mit Von und Bis, Linienzahl und Mittelung (R-011) \\
     Softwareversion (Git-Hash) & Messdaten und Exporte tragen den Git-Hash; jeder ausgelieferte Stand erhält eine neue Versionsnummer & Regel der Projektkonventionen; Exporte mit SHA-256 der Datendatei \\
     Konfigurationsdatei & wird vollständig ins Messprotokoll übernommen & Regel der Projektkonventionen \\
     Rohdaten & werden nie überschrieben; Rohdateien werden nur lesend geöffnet & Regel der Projektkonventionen \\
@@ -59,7 +59,7 @@ Dieser Nachweis steht aus.
 Als Methode wird vorgeschlagen, dieselbe Warteschlange an demselben Aufbau mehrfach auszuführen und die Ergebnisse der Läufe zu vergleichen.
 Zu vergleichen sind die Frequenzen und die Dämpfungen der erkannten Moden sowie die Kohärenz; die Standardabweichung über mehrere Messungen wird mit $\mathrm{ddof}=1$ gerechnet, wie es die Projektkonventionen festlegen.
 Dämpfungsangaben nennen dabei Bandgrenzen und Methode.
-Die Betreuer weisen darauf hin, dass sich die Linearität eines einzelnen Tests über die Kohärenz bestimmen lässt; eine Pegelreihe ist erwünscht, aber nicht festgelegt (Abschnitt~\ref{sec:aufbau-pruefling}).
+Die Aussagen der Betreuer zu Linearität und Pegelreihe stehen in Abschnitt~\ref{sec:aufbau-pruefling}.
 Der Versuchsplan für die Prüfdateien enthält Kriterien für die Plausibilität der automatisch erzeugten Messungen; er ist nicht durchgeführt (Abschnitt~\ref{sec:aufbau-durchfuehrung}).
 Eine Wiederholungsmessung zur Streuung ist seit dem ersten Termin am Messrechner am 2.~November 2026 vorgeschlagen; sie hängt an der Freigabe der Anregung durch die Betreuer.
 
@@ -80,8 +80,6 @@ Die Einrichtung, die Geometrie und die Ausrichtung bleiben in PSV und gehören i
 Ein möglicher Zeitgewinn betrifft deshalb nur die Ausführung der Reihe.
 
 Dieser Vergleich ist nicht durchgeführt; es liegen weder Zeiten der manuellen noch der automatischen Reihe vor.
-Die Messung am Gerät mit Scan und Anregung ist an keinem der drei Termine am Messrechner Teil der Erprobung (Abschnitt~\ref{sec:erprobung-messrechner}).
-Die Messung aus dem Skript ohne Person ist nur im Simulator getestet und am Gerät offen.
 \autoref{tab:bew-zeit} legt den Rahmen für die Messung fest.
 
 \begin{table}[t]
@@ -129,23 +127,22 @@ Die Grenzen folgen aus dem erreichten Stand der Erprobung (Abschnitt~\ref{sec:er
     Bereich & Grenze und Stand \\
     \midrule
     \endhead
-    Messen am Gerät & Eine echte Messung mit Scan und Anregung ist am Gerät nicht bestätigt; die Schritte T4 bis T6 des Versuchsplans (Messungen über die Warteschlange, Abschnitt~\ref{sec:aufbau-durchfuehrung}) sind nicht durchgeführt. Die Messung aus dem Skript ohne Person (R-081), auch mit Anregung im Messweg (A5-3), ist nur im Simulator getestet, am Gerät offen. \\
-    Anregung und Laser & Der Generator und die Probe-Anregung (R-092) sind nur gegen Simulator und COM-Fake getestet und am Gerät nicht bestätigt. Die Probe-Anregung bleibt im Code gesperrt, weil die beschlossene Freigabe mit Pflichtgrenze nicht umgesetzt ist (Grenze ohne Wert, Laserprüfung nicht eingebunden); die Anregung im Messweg des Skripts verlangt eine Pflichtgrenze (höchstens \SI{10}{\volt}) und ist am Gerät nicht erprobt. Im Weg über die Oberfläche warnt die Software bei aktivem Generator nur; nach Entscheidung des Verfassers bleibt es bei dieser Warnung (S-33). \\
-    Einstellungen von PSV & Das Lesen und Setzen aller Einstellungen (R-090, R-091) ist nur gegen Simulator und COM-Fake getestet; am Gerät ist die Bandbreite mit Von und Bis bestätigt. Der Einstellungsdialog von PSV sperrt die Datenerfassung, wenn er geöffnet ist; die Software hat dafür keine Abhilfe. \\
-    Protokoll und Abgleich & Das Nachweis-\texttt{.set} (\texttt{Settings.Save}) und der Achsenabgleich nach dem Scan sind am Gerät unbestätigt; der Simulator erzeugt keine \texttt{.svd}-Datei. \\
-    Oberfläche & Die Oberfläche ist am Gerät teilweise bestätigt (Nur lesen, Trockenlauf, Freischaltung); die Animation erfüllt den Prüfpunkt UI-38 nicht (flüssige und lesbare Bedienung der Animation, auch über Remotedesktop; Abschnitt~\ref{sec:ausw-animation}), das Verbinden der Oberfläche nach Skriptende ist offen. \\
-    Auswertung & Ein Vergleich der Dämpfung des Modenfits mit der Peak-Anpassung von PSV steht aus; eine Toleranz ist nicht festgelegt (Annahme M11, Tabelle~\ref{tab:ausw-annahmen}). Die Polarität von Ref1 und Ref2 ist nicht geklärt (Annahme M8: gleiches Vorzeichen beider Referenzkanäle, Tabelle~\ref{tab:ausw-annahmen}). Eine PCA-Auswertung steht nicht zur Verfügung, weil die Lizenz am Messrechner die Option nicht enthält (Abschnitt~\ref{sec:grenzen-psv}). \\
+    Messen am Gerät & Eine echte Messung mit Scan und Anregung ist am Gerät nicht bestätigt, auch nicht aus dem Skript ohne Person (R-081); die Schritte T4 bis T6 des Versuchsplans sind nicht durchgeführt (Abschnitte~\ref{sec:erprobung-geraetestand} und~\ref{sec:aufbau-durchfuehrung}). \\
+    Anregung und Laser & Generator, Probe-Anregung (R-092) und Anregung im Messweg sind am Gerät nicht bestätigt. Die Probe-Anregung bleibt im Code gesperrt (Abschnitt~\ref{sec:ansteuerung-probe}); der Messweg des Skripts verlangt eine Pflichtgrenze (höchstens \SI{10}{\volt}). Im Weg über die Oberfläche warnt die Software bei aktivem Generator nur (Abschnitt~\ref{sec:ansteuerung-ohne-person}). \\
+    Einstellungen von PSV & Aus der Einstellungsseite (R-090, R-091) ist am Gerät nichts bestätigt, sie ist nur gegen Simulator und COM-Fake geprüft. Über Warteschlange und Skript sind im Trockenlauf Bandbreite mit Von und Bis, Linienzahl und Mittelung bestätigt. Ein geöffneter Einstellungsdialog sperrt die Datenerfassung in PSV; die Software hat dafür keine Abhilfe (Abschnitt~\ref{sec:fehler-psv}). \\
+    Protokoll und Abgleich & Das Nachweis-\texttt{.set} und der Achsenabgleich nach dem Scan sind am Gerät unbestätigt (Abschnitt~\ref{sec:erprobung-geraetestand}). \\
+    Oberfläche & Am Gerät teilweise bestätigt; der Prüfpunkt UI-38 zur Animation ist nicht bestanden (Abschnitt~\ref{sec:erprobung-termin2}), das Verbinden nach Skriptende ist offen (Abschnitt~\ref{sec:fehler-psv}). \\
+    Auswertung & Offen sind der Dämpfungsvergleich mit der Peak-Anpassung von PSV (Abschnitt~\ref{sec:val-spitzen}) und die Polarität von Ref1 und Ref2 (Abschnitt~\ref{sec:unsicherheiten}); eine PCA-Auswertung steht nicht zur Verfügung (Abschnitt~\ref{sec:grenzen-psv}). \\
     Messunsicherheit & Die Unsicherheit von Vibrometer, Kraftsensor und Lagerung ist nicht quantifiziert. \\
     Aufbau und Übertragbarkeit & Daten liegen nur für einen Prüfling in frei hängender Lagerung vor. Die Software setzt keine Lagerung voraus; für andere Lagerungen oder Prüflinge ist sie nicht erprobt. \\
     Umfang der Arbeit & Einrichtung, Geometrie und Ausrichtung bleiben in PSV; eine vollständige Modalanalyse und die Ansteuerung weiterer Hardware sind nicht Teil der Arbeit. \\
     \bottomrule
   \end{longtable}
 
-Simulator und COM-Fake prüfen die Logik der Software, nicht das Verhalten des Geräts; Aussagen zum Zusammenspiel mit dem Gerät stützen sich nur auf Lesemodus und Trockenläufe.
 Wo in den Tabellen dieses Abschnitts \glqq nur Simulator\grqq{} oder \glqq im Simulator getestet\grqq{} steht, ist die Funktion nicht als am Gerät funktionsfähig nachgewiesen.
-An die Betreuer gerichtet und nicht beantwortet sind unter anderem die Amplitudengrenzen der Anregung, die Laserregeln, die Prüflingsmasse und die Bewertung der Abgleichswerte (Abschnitte~\ref{sec:erprobung-termin2} und~\ref{sec:erprobung-vorgaben}).
+Unbeantwortete Fragen an die Betreuer nennen die Abschnitte~\ref{sec:fehler-psv} und~\ref{sec:aufbau-pruefling}.
 
 \belegfehlt{Anforderungswert für die Reaktionszeit der Oberfläche als Maßstab für den Prüfpunkt UI-38 und die gemessenen Animationszeiten}
 
-Insgesamt ist das Paket als Software verifiziert und in Lese- und Trockenlaufbetrieb am Gerät erprobt (Abschnitte~\ref{sec:verifikation-software} und~\ref{sec:erprobung-messrechner}).
+Insgesamt ist das Paket als Software bis auf vier seit dem 22.~Dezember 2026 fehlschlagende Darstellungstests ungeklärter Ursache (Abschnitt~\ref{sec:verif-laeufe}) verifiziert und im Lese- und Trockenlaufbetrieb am Gerät erprobt (Abschnitte~\ref{sec:verifikation-software} und~\ref{sec:erprobung-messrechner}).
 Der Nachweis an einer echten Messreihe, der Wiederholbarkeit und Zeitaufwand beantworten würde, steht aus.

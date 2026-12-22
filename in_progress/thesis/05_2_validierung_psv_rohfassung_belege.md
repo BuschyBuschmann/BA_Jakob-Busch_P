@@ -36,3 +36,9 @@ Einleitung (V&V, Gerätestand, PSV als Vergleichswert); Datenweg (Reichweite der
 
 ## K2 (2026-12-17)
 Befunde 1-8 umgesetzt: Z.45 umformuliert (auch 05_4), H1-Behauptung gestrichen und Golden-File-Definition in 04_3 angeglichen (04_1:192 stimmt bereits: Vergleichsdatei), Ort getrennt, Kürzel per Verweis auf tab:ausw-annahmen, Tabellenzeile Zeitdaten/Massenlinie, Bandwerte in Datenweg, Datum 17.12. Nicht kompiliert.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 5.2.1 ist Vollfassung des Vergleichs mit dem Golden File (x, y, z bitgleich, Bedeutung des Labels, Zeitpunkt nach der Achskorrektur). 5.2.2 führt den offenen Vergleich des Modenfits mit der Peak-Anpassung (M11).

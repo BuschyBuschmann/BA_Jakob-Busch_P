@@ -1,0 +1,269 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
+% Anhang E „COM-Schnittstelle“ (Paket K1b, 2026-12-22): aus den Abschnitten 4.1 und 4.2 ausgelagert, Wortlaut
+% bis auf Überleitungen unverändert. Belegstellen: ../../anhang_e_belege.md.
+% Unterlagen: siehe Kopfkommentare von 04_1_com_schnittstelle.tex und 04_2_ansteuerung_warteschlange.tex.
+\chapter{COM-Schnittstelle}
+\label{app:com}
+
+Dieser Anhang enthält die Tabellen und Einzelheiten zu den Abschnitten~\ref{sec:com-analyse} und~\ref{sec:ansteuerung-warteschlange}.
+Der Stand am Gerät ist derselbe wie dort: Bestätigt sind nur das Lesen, die Trockenläufe und die Skriptanbindung ohne Messung.
+
+\section{Objektmodell}
+\label{sec:app-com-objekte}
+Eine Typbibliothek beschreibt die Objekte, Methoden und Aufzählungswerte eines COM-Servers.
+Tabelle~\ref{tab:com-objekte} nennt die für das Softwarepaket relevanten Objekte.
+
+\begin{table}[H]
+  \centering
+  \caption{Für das Softwarepaket relevante Objekte der PSV-Schnittstelle (Zusammenstellung des Verfassers aus der Basic-Engine-Dokumentation; die Mitglieder sind nicht am Gerät einzeln geprüft). ProgID bezeichnet den programmatischen Namen, unter dem ein COM-Objekt in der Registry steht.}
+  \label{tab:com-objekte}
+  \begin{tabularx}{\textwidth}{llX}
+    \toprule
+    Objekt (ProgID) & Zugriff & Aufgabe \\
+    \midrule
+    \texttt{PSV.AcquisitionInstance} & Einstieg & liefert über \texttt{GetApplication} die laufende Anwendung; \texttt{IsRunning} zeigt, ob eine Instanz läuft \\
+    \texttt{PSV.PresentationInstance} & Einstieg & Instanz im Auswertebetrieb \\
+    \texttt{Application} & von \texttt{GetApplication} & Version, Modus, Dokumente, Einstellungen, Erfassung; Meldungsunterdrückung \texttt{SuppressMessagesForAutomation} \\
+    \texttt{Acquisition} & von \texttt{Application} & Zustand, Scan (\texttt{ScanEx}), Stopp, Dateiname des Scans, aktive Messeinstellungen \\
+    \texttt{Settings} & von \texttt{Application} & Laden und Speichern von Einstellungsdateien (\texttt{.set}) \\
+    \texttt{ActiveProperties} & von \texttt{Acquisition} & Messeinstellungen in Gruppen (Allgemein, Mittelung, FFT, Kanäle, Vibrometer, Generator, Trigger) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\belegfehlt{Zeilen der Tabelle (Mitglieder und Zuordnung der Objekte) sind in der Basic-Engine-Hilfe (CHM) noch nicht je Themendatei gegengelesen; belegt sind bisher nur \texttt{AcquisitionInstance} und die Einstiegsobjekte aus Folie~9}
+
+Die Herstellerfolien zeigen ein Beispiel in C\# \cite{polytec2025com}; die handschriftliche Betreuernotiz zum Python-Zugriff auf Folie~2 ist eine persönliche Mitteilung und keine Aussage von Polytec.
+Als Nachteil von \texttt{pywin32} nennt die Entscheidung ADR-002, dass die Bibliothek nur unter Windows läuft.
+
+\section{Bindung, Meldungen und Schnittstellenversionen}
+\label{sec:app-com-bindung}
+Meldungen der PSV-Software unterdrückt das Paket über \texttt{SuppressMessagesForAutomation}.
+ADR-010 sieht Ereignisse mit konservativer Antwort als Experiment (\texttt{--ereignisse}) vor; im Stand des Codes ist die Antwort auf Meldungsereignisse nicht freigegeben (Zugriffsrichtlinie \texttt{richtlinie.py}, Freigabe S10, Abschnitt~\ref{sec:app-com-betriebsarten}).
+Unabhängig von der Meldungsunterdrückung scheitern am 23.~November 2026 drei Schreibversuche mit der Meldung, die Einstellungen der Datenerfassung seien gesperrt, solange der Einstellungsdialog in PSV geöffnet ist (Terminprotokoll 23.\,11., Test~1).
+
+Der Prüfpunkt der Erkundung zum Abgleich der eigenen Konstanten mit der Typbibliothek am 23.~November 2026 meldet, dass keine Konstanten der Typbibliothek verfügbar sind; die Ursache ist nicht geprüft, der Vergleich ist nicht möglich (Erkundungsprotokoll 23.\,11., Prüfpunkt P1-4).
+Die am Gerät gelesenen Werte sind mit den dokumentierten Aufzählungen verträglich (Modus~1 für die FFT-Erfassung, Zustand~0 für \glqq gestoppt\grqq); ein Nachweis ist das nicht.
+
+Eine weitere Eigenheit betrifft die Schnittstellenversionen.
+Liefert eine Methode oder Eigenschaft eine ältere Schnittstellenversion, ist ein Cast auf die Standardschnittstelle empfohlen (Abschnitt~\ref{sec:com-bindung}).
+Nach der Analyse des Verfassers betrifft das \texttt{GetApplication} (Schnittstelle \texttt{IApplication5}), den Exporter, der nur die neuere Schnittstelle bietet, und die Parameter einer Signalform des Generators \belegfehlt{Zuordnung der Fälle (\texttt{IApplication5}, Exporter, \texttt{IWaveform}) ist nur in der Analyse I5 belegt und in der CHM nicht je Themendatei gegengelesen}.
+Am Gerät stützt das eine Beobachtung vom 2.~November 2026: Die Parameter der Generator-Wellenform lassen sich per dynamischem Aufruf nicht lesen (Erkundungsprotokoll 2.\,11.).
+Dass der fehlende Cast die Ursache ist und ein Cast das Lesen ermöglicht, bleibt eine Deutung, die am Gerät nicht geprüft ist.
+Der Typ der Signalform ist am 23.~November 2026 dagegen lesbar (Messprotokoll des Trockenlaufs, Feld \texttt{signalform\_typ}).
+Für das Setzen einer Signalform erzeugt das Softwarepaket das Objekt über \texttt{Dispatch} mit einer ProgID, die die Zugriffsrichtlinie zulässt.
+Ob diese Erzeugung aus Python am Gerät funktioniert, ist nicht getestet.
+
+\section{Nicht lesbare Felder}
+\label{sec:app-com-felder}
+Der Adapter liest jeden Wert einzeln; ein COM-Fehler bei einem Feld setzt nur dieses Feld auf \texttt{None} und hält den Grund fest (Code \texttt{adapter.py}, Methode \texttt{lies\_abgleich}, Docstring).
+Tabelle~\ref{tab:com-felder} stellt die am Gerät auffälligen Felder zusammen.
+
+  \begin{longtable}{>{\raggedright\arraybackslash}p{0.25\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}}
+  \caption{Am Gerät beobachtete nicht lesbare oder nicht ermittelte Felder (PSV 10.4.0.1).}
+  \label{tab:com-felder} \\
+    \toprule
+    Feld & Beobachtung & Quelle \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Feld & Beobachtung & Quelle \\
+    \midrule
+    \endhead
+    Name der Erfassungskarte, Name des Generators (File Access) & Beide liefern einen COM-Fehler (\texttt{0x80004001}); die Felder \texttt{AcqBoardFirmwareVersion} und \texttt{FrontEndFirmwareVersion} sind lesbar & Erkundungsprotokolle 2.\,11. und 23.\,11. \\
+    Parameter der Generator-Wellenform & per dynamischem Aufruf nicht lesbar; der Typ ist lesbar & Erkundungsprotokoll 2.\,11.; Messprotokoll 23.\,11. \\
+    Eingangsbereich des Vibrometerkanals & Lesen liefert die Meldung \glqq Der Kanal unterstützt keinen Eingangsbereich.\grqq & Messprotokoll des Trockenlaufs vom 23.\,11. (Feld \texttt{k0.\allowbreak eingangsbereich\_\allowbreak v\_\_\allowbreak fehler}) \\
+    Kanaleigenschaft \glqq Inv.\grqq{} der Oberfläche & bei Ref1 angehakt; eine zugehörige COM-Eigenschaft ist nicht ermittelt; gelesen werden nur Einheit und Faktor des Kanals, ein Zusammenhang ist eine Einschätzung & Terminprotokoll 23.\,11., Schritt B3 \\
+    Kanal \glqq Ref1 $\vert$ Kraft\grqq{} (Datei) & keine Real- und Imaginärdarstellung; der Kanal \glqq Ref2 \& Ref1\grqq{} mit dem Signal H1 ist über diesen Namen nicht lesbar & Erkundungsprotokoll 2.\,11. \\
+    \bottomrule
+  \end{longtable}
+
+Die erste Zeile betrifft Polytec File Access und nicht die PSV-Schnittstelle; sie steht hier, weil beide Zugriffswege am Gerät dieselbe Art von Lücke zeigen.
+Bei den Feldern ohne ermittelte Eigenschaft ist offen, ob die Eigenschaft fehlt oder nur nicht gefunden ist.
+
+\section{Beobachtungen zu Polytec File Access}
+\label{sec:app-com-fileaccess}
+Für eine in PSV geöffnete Datei ist eine Fehlermeldung mit dem Hinweis \glqq Datei in PSV geöffnet?\grqq{} als Erweiterung der Software vorgemerkt.
+
+Am 23.~November 2026 lässt sich eine Kopie der Beispieldatei auch ohne angeschlossene Messköpfe über File Access öffnen; die Datei enthält zwei Domänen und zwölf Kanäle, und \texttt{GetData} liefert 1600 Werte (Terminprotokoll 23.\,11.).
+Der Betrieb von File Access unabhängig von der Erfassung ist damit am Gerät beobachtet.
+Die Vergleichsdatei \texttt{golden\_punkt1\_label132.csv} (Abschnitt~\ref{sec:val-datenweg}) enthält sechs Signale (Vib X, Y und Z, Ref2 sowie $H_1$ für Vib X und Vib Z mit Ref1) für diesen einen Messpunkt.
+
+\section{Bewertung der Schnittstelle}
+\label{sec:app-com-bewertung}
+
+Tabelle~\ref{tab:com-bewertung} fasst die Befunde aus Abschnitt~\ref{sec:com-analyse} mit ihrem Stand zusammen.
+\begin{table}[H]
+  \centering
+  \caption{Bewertung der PSV-Schnittstelle für die Automatisierung. Stand \glqq Gerät\grqq{} bedeutet: am Messrechner beobachtet; \glqq Dokumentation\grqq{} bedeutet: nur aus Herstellerunterlagen, am Gerät nicht geprüft.}
+  \label{tab:com-bewertung}
+  \begin{tabularx}{\textwidth}{lXl}
+    \toprule
+    Thema & Befund und Folge für das Softwarepaket & Stand \\
+    \midrule
+    Registrierung & bei parallelen Versionen anfangs nicht eingetragen; spätere Verbindung möglich; Hinweis in der Fehlermeldung & Gerät (Hinweis ungeprüft) \\
+    Start- und Desktop-Modus & Verbindung nur im Erfassungsbetrieb möglich; Desktop-Betrieb nicht erprobt & Dokumentation \\
+    Hardware & Verbindung nach Anschluss der Messköpfe und Neustart beobachtet; Anschluss beim Start ist eine Deutung & Gerät \\
+    Bindung & Late Binding mit eigenen Konstanten; Abgleich der Konstanten fehlt & Gerät (teilweise) \\
+    Schnittstellenversionen & Cast vermutet für Signalformparameter und Exporter & Dokumentation \\
+    Einzelne Felder & nicht lesbar, Lesezugriff gesamt unbeeinträchtigt; Fehler je Feld festgehalten & Gerät \\
+    Schreiben von Einstellungen & Wert wird nicht immer übernommen; Zurücklesen bei Bandbreite, Von und Bis Pflicht & Gerät \\
+    File Access & ohne PSV-Registrierung nutzbar; eigener Leser als Hauptweg & Gerät \\
+    Datei in PSV geöffnet & Zugriffskonflikt laut Dokumentation & Dokumentation \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Betriebsarten und Schreibfreigaben}
+\label{sec:app-com-betriebsarten}
+Die Software begrenzt ihre Schreibzugriffe auf die PSV über vier Betriebsarten (Abschnitt~\ref{sec:ansteuerung-com}).
+Tabelle~\ref{tab:ansteuerung-betriebsarten} nennt diese Betriebsarten nach dem Stand des Codes (Zugriffsrichtlinie \texttt{geraet/\allowbreak com/\allowbreak richtlinie.py}, Adapter \texttt{geraet/\allowbreak com/\allowbreak adapter.py}); die Zuordnung ist aus dem Quelltext gelesen, nicht ausgeführt.
+Die Zugriffsrichtlinie nummeriert ihre Freigaben mit S1 bis S21.
+Der ursprüngliche Architekturentwurf vom 26.~Oktober 2026 sieht die Schreibfreigaben S1 bis S9 vor; die Freigaben S11 bis S17 (Messeinstellungen, R-090) und S18 bis S21 (Anregung, R-092) kommen später hinzu.
+% Beleg: Plan P2 (Architektur Prototyp), Abschnitt 6
+S10 (Antwort auf Meldungsereignisse) ist nicht freigegeben.
+
+  \begin{longtable}{>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}}
+  \caption{Betriebsarten der Software und ihre COM-Schreibzugriffe (Stand des Codes; S$n$ bezeichnet die Freigaben der Zugriffsrichtlinie; ursprünglicher Entwurf im Architekturentwurf vom 26.~Oktober 2026).}
+  \label{tab:ansteuerung-betriebsarten} \\
+    \toprule
+    Betriebsart & Erlaubt & COM-Schreibzugriffe \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Betriebsart & Erlaubt & COM-Schreibzugriffe \\
+    \midrule
+    \endhead
+    \texttt{SIMULATOR} & alles gegen den Simulator & keine (betrifft den COM-Adapter nicht) \\
+    \texttt{NUR\_LESEN} & Verbinden, Version, Zustand, Hardware und Einstellungen lesen & keine; S1 mit Start der PSV nur mit eigenem Schalter \\
+    \texttt{TROCKENLAUF} & zusätzlich je Eintrag Laden, Setzen, Zurücklesen und Protokoll mit Status \texttt{trockenlauf} & S2 bis S5, S9, S11 bis S17; kein S6 bis S8, kein S18 bis S20 \\
+    \texttt{MESSEN} & voller Ablauf & S2 bis S9 und S11 bis S17; S6 bis S8 nur mit Messfreigabe; S18 bis S20 nur im Anregungsfenster \\
+    \bottomrule
+  \end{longtable}
+
+Die lesende Freigabe S21 (Laser, Messpunkt, Aussteuerung) gehört zu keiner Schreibzuordnung der Tabelle.
+Am Gerät bestätigt ist nur der Teil, den Abschnitt~\ref{sec:erprobung-geraetestand} nennt.
+Die Zugriffsrichtlinie unterscheidet S18 (Generatorparameter, nur in \texttt{VORBEREITET}), S19 (\texttt{GeneratorsOn}), S20 (Dauermessung, nur in \texttt{AUSGABE}) und die rein lesende S21 (Laser, Messpunkt, Aussteuerung).
+
+Die für das Laden der Einstellungsdatei freigegebenen Ladegruppen umfassen Acquisition, Abgleich und APS, ausgeschlossen sind Kamera und Windows-Gruppe (\texttt{geraet/com/richtlinie.py}); dass der Spiegel beim Laden stillsteht, bleibt damit eine Annahme.
+
+\section{Zustände, Messablauf und Messprotokoll}
+\label{sec:app-com-ablauf}
+
+Tabelle~\ref{tab:ansteuerung-zustaende} nennt die neun Zustände eines Durchgangs.
+\begin{table}[H]
+  \centering
+  \caption{Zustände eines Durchgangs (Aufzählung \texttt{DurchgangZustand} in \texttt{ablauf/steuerung.py}).}
+  \label{tab:ansteuerung-zustaende}
+  \begin{tabularx}{\textwidth}{lX}
+    \toprule
+    Zustand & Bedeutung \\
+    \midrule
+    \texttt{bereit} & kein Durchgang aktiv \\
+    \texttt{laeuft} & Messungen werden abgearbeitet \\
+    \texttt{pause\_angefordert} & Pause nach der laufenden Messung angefordert \\
+    \texttt{pausiert} & keine weitere Messung startet, bis fortgesetzt wird \\
+    \texttt{wartet\_auf\_bestaetigung} & Pausenpunkt erreicht (R-017) \\
+    \texttt{wartet\_auf\_entscheidung} & Fehler wartet auf die Entscheidung des Nutzers (R-019) \\
+    \texttt{abbruch\_laeuft} & laufender Scan wird gestoppt \\
+    \texttt{geraet\_unklar} & Zustand des Geräts nicht mehr sicher bekannt \\
+    \texttt{beendet} & Durchgang abgeschlossen \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Wie sich ein Pausenpunkt in einem zweiten Durchgang verhält, ist beim Abschluss der ersten Umsetzungsstufe nicht spezifiziert.
+% Beleg: Laborbuch 2026-10-26_u1-kern-domaene, offene Punkte
+
+Der Messablauf besteht aus folgenden Schritten:
+\begin{enumerate}
+  \item[M1] Vorprüfung ohne COM: Einstellungsdatei vorhanden, Zielpfad im Messdatenordner und noch nicht belegt, Parameter im Katalogbereich.
+  \item[M2] Erneute Prüfung, dass das Gerät gestoppt ist; eine fremde Messung wird nie angefasst.
+  \item[M3] Laden der Einstellungsdatei.
+  \item[M4] Setzen der Parameter (Bandbreite, Linien, Mittelung), atomar über den Validator der FFT-Eigenschaften, soweit vorhanden.
+  \item[M5] Zurücklesen aller gesetzten Werte und des Modus; eine Abweichung zwischen Soll und Ist ist ein Fehler vor dem Scan. Ganzzahlen werden exakt, Gleitkommazahlen mit der relativen Toleranz \num{e-9} verglichen, weil die Toleranz nur Darstellungsunterschiede abfangen soll.
+  \item[M6] Optional Sichern der Einstellungen als \texttt{.einstellungen.set} im Durchgangsordner (Standard an, ADR-039).
+  \item[M7] Prüfung der Messfreigabe; ohne sie verweigert der COM-Adapter den Scan.
+  \item[M8] Setzen und Zurücklesen des Dateinamens, danach Start des Scans.
+  \item[M9] Abfrage des Zustands im Takt von \SI{0,5}{\second} bis zum Scanende, mit Zeitlimit.
+  \item[M10] Bei Abbruch oder Zeitlimit Stoppen, nur wenn die eigene Sitzung den Scan gestartet hat; kommt der Zustand nicht innerhalb der Frist auf \texttt{gestoppt}, folgt \texttt{geraet\_unklar}.
+  \item[M11] Prüfung, dass die Zieldatei existiert; zusätzlich wird ihr Hashwert gebildet; scheitert das, gilt die Messung deshalb nicht als fehlerhaft.
+  \item[M12] Schreiben des Messprotokolls, immer, auch bei Fehler und Abbruch (R-020).
+\end{enumerate}
+Die Standardwerte der Fristen stehen in \texttt{konfig.py}: Stoppfrist \SI{10}{\second}, Warnschwelle für Aufrufe \SI{5}{\second}, Grenze für einen einzelnen Aufruf \SI{60}{\second} und Zeitlimit je Messung \SI{600}{\second}.
+Der Takt von \SI{0,5}{\second} steht in \texttt{ablauf/steuerung.py}, die relative Toleranz \num{e-9} in \texttt{domaene/parameter.py}.
+Dauert ein einzelner Geräteaufruf länger als die Aufrufgrenze und kehrt dann zurück, führt das ebenfalls zu \texttt{geraet\_unklar} (Entscheidung des Verfassers vom 27.~Oktober 2026); beim Scanstart gilt stattdessen das Zeitlimit der Messung, weil der Aufruf möglicherweise bis zum Scanende blockiert.
+Das Skript begrenzt Wiederholungen auf zwei (\texttt{ablauf/freigabe.py}) und verlangt ein Zeitlimit für Skript-Messungen (\texttt{skript.py}); für den Achsenabgleich gilt eine relative Toleranz von \num{e-6} (\texttt{ablauf/achsenabgleich.py}).
+% Beleg zur Aufrufgrenze: Laborbuch 2026-10-26_u2-ablauf-simulator, Nachtrag K-U2b vom 2026-10-27
+
+Das Messprotokoll führt neben den Angaben aus Abschnitt~\ref{sec:ansteuerung-warteschlange-ablauf} $\Delta f$, Bandbreite, Linienzahl und Blockdauer (R-023; ab Version~2 des Protokollschemas).
+Neue Schemaversionen ergänzen nur Felder: Version~3 nimmt die Herkunft der Messung auf (Oberfläche oder Skript, mit Pfad und Prüfsumme des Skripts), Version~4 die Einstellungen mit Soll, Ist und Status je Feld sowie die Angaben zur Probe-Anregung (ADR-036); Protokolle früherer Versionen bleiben lesbar.
+Die Fehlerentscheidung des Nutzers kommt erst nach dem Protokoll und steht deshalb im Ereignisprotokoll; im Messprotokoll steht „ausstehend“.
+
+\section{Fehlerarten und Benachrichtigung}
+\label{sec:app-com-fehler}
+Die Liste der immer anhaltenden Fehlerarten (Abschnitt~\ref{sec:ansteuerung-fehler}) ist als Vorschlag für die Projektkonventionen formuliert, vom Verfasser aber nicht bestätigt.
+Ob ein Fehler in der Setup-Phase einen halb geladenen PSV-Zustand hinterlässt, der die Folgemessung beeinflusst, ist nicht geklärt.
+
+Die Benachrichtigung geht auf einen Wunsch des Betreuers vom 9.~November 2026 zurück; die Entscheidung des Verfassers vom 3.~Dezember 2026 präzisiert ihn: E-Mail über ein eigenes Konto des Messrechners, zusätzlich Webex, wenn möglich.
+Die Standardfrist des Versands von \SI{30}{\second} (Bereich \SI{1}{\second} bis \SI{300}{\second}) ist nicht durch Messung belegt.
+Adressen stehen nur in einer lokalen Datei auf dem Messrechner; das Protokoll enthält nur Kanäle, Empfängernamen und Prüfsummen.
+Die Meldungen der Software sprechen von „an Outlook übergeben“, nicht von „zugestellt“.
+Eine Probe-Anregung löst keine Nachricht aus; das ist eine bekannte Einschränkung.
+
+\section{Skript-Schnittstelle}
+\label{sec:app-com-skript}
+Mit \texttt{lade\_\allowbreak set\_\allowbreak datei} lädt ein Skript eine Einstellungsdatei (\texttt{.set}) über das Gerät und liefert die per COM zurückgelesenen Parameter als Ergebnis (\texttt{print(r.text())} zeigt sie); in der Betriebsart \texttt{NUR\_LESEN} wechselt der Aufruf selbst nach \texttt{TROCKENLAUF}, und die Sitzung bleibt dort (R-080, ADR-053).
+Damit entfällt in dieser Sitzung die Schreibsperre von \texttt{NUR\_LESEN}.
+Der Wechsel erfolgt nur bei bekanntem Zustand „gestoppt“ (Stand beim Verbinden), ohne laufenden Durchgang und ohne Probe; sonst verweigert der Aufruf.
+Das Laden ersetzt Messpunkte und 3D-Abgleich in der PSV.
+Der Aufruf ist im Simulator und mit Attrappen getestet und am Gerät nicht bestätigt.
+% Beleg: ADR-053; software/docs/skript.md Abschnitt 9b; Laborbuch 2026-12-21_set-datei-laden-und-sperren
+
+Die Betriebssperre greift nur bei einer Verbindung mit der echten PSV; Simulator-Verbindungen nehmen sie nicht.
+Aufgehoben wird sie nur gezielt über einen eigenen Befehl, nie bei lebender Sperre und nicht aus Skripten.
+
+\section{Abgleich der Frequenzachse}
+\label{sec:app-com-achse}
+Der Abgleich nach Abschnitt~\ref{sec:ansteuerung-achse} ist umgesetzt mit Commit 8497183.
+% Beleg: Paket A8, Laborbuch 2026-12-17_a8-r024-achsenabgleich
+Für die Beispieldatei dauert das Lesen des FFT-Kopfs größenordnungsmäßig \SI{0,3}{\milli\second}, das vollständige Lesen \SI{0,18}{\second}.
+Tabelle~\ref{tab:ansteuerung-achse} zeigt, was verglichen wird.
+
+\begin{table}[H]
+  \centering
+  \caption{Größen des Achsenabgleichs (R-024; \texttt{software/docs/achsenabgleich.md}).}
+  \label{tab:ansteuerung-achse}
+  \begin{tabularx}{\textwidth}{llX}
+    \toprule
+    Größe & Soll aus der Einstellung & Urteil \\
+    \midrule
+    Linienzahl & Linienzahl der Einstellung & exakt gleich \\
+    $\Delta f$ & Bandbreite/Linien & relativ, Toleranz \num{e-6} (konfigurierbar) \\
+    Bandbreite & nur Information & kein Urteil \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Als Soll dient nicht der COM-Wert \texttt{SampleResolution}, weil dessen Einheit am Gerät nicht bestätigt ist; er wird nur protokolliert (ADR-050, Entwurf, nicht gesichtet).
+Die Toleranz liegt in der Größenordnung der vorhandenen Achsenprüfung der Auswertung.
+
+Der Abgleich kennt drei Ergebnisse:
+\begin{itemize}
+  \item \texttt{geprueft}: Vermerk „Achse geprüft“ im Messprotokoll und in der Protokollzone der Oberfläche;
+  \item \texttt{abweichung}: Warnung mit Soll, Datei und relativer Abweichung;
+  \item \texttt{nicht\_pruefbar}: Vermerk mit Grund, etwa nicht lesbare Datei, Startfrequenz ungleich null (Zoom-FFT) oder nicht endliche Abweichung; dieser Fall erscheint ohne Präfix „Warnung“, damit er echte Warnungen nicht überdeckt (Entscheidung des Verfassers).
+\end{itemize}
+Kein Abgleich findet bei Trockenlauf, Fehler, Abbruch und fehlender Messdatei statt.
+Das Ergebnis steht im optionalen Protokollfeld \texttt{achsenabgleich}; das Schema bleibt~4.
+
+Zu den Abweichungen von der Planung gehört, dass ohne eingesetzten Leser gar kein Abgleich stattfindet; beide Einstiege der Software (Oberfläche und Skript) setzen den Leser, und je ein Test sichert das ab.
+
+\section{Phasenwechsel vor dem Einschalten des Generators}
+\label{sec:app-com-phase}
+Die Phase wechselt auf \texttt{AUSGABE}, bevor \texttt{GeneratorsOn} auf wahr geschrieben wird (ADR-037).
+Der Grund liegt in einem Befund des Reviews: Bei der früheren Reihenfolge lässt ein gescheiterter Schreibaufruf oder ein unterbrochenes Warten den Generator eingeschaltet, ohne dass \texttt{FEHLER} oder ein Alarm folgen, weil das Fenster danach geschlossen wird.
+Mit dem früheren Phasenwechsel bleibt das Fenster offen, bis das Abschalten bestätigt ist, und jeder Fehlerpfad läuft durch den Stoppweg.
+Die Richtlinie lässt das Einschalten daher in \texttt{AUSGABE} zu, aber nur mit konfigurierter Grenze und freigegebenen Parametern.
+Ob PSV den Generator schon beim Schreiben der Parameter einschaltet, ist unbelegt; die Annahme „unbekannt gleich an“ ist die sichere.

@@ -51,3 +51,16 @@ Text: `in_progress/thesis/03_3_betriebsschwingformen_daempfung.tex`. Pfade relat
 - `\belegfehlt` im Text: vorher 2, nachher 2.
 
 - Dämpfungsvergleich entfernt 2026-12-21 (Nutzerentscheidung): Abschnitt 3.3, Satz zum Vergleich mit der Peak-Anpassung, jetzt als offener Punkt; wird am Messrechner neu geprüft.
+
+## Kürzung K1a (2026-12-22)
+
+- Nach Anhang D.2 (`projekt/APPENDIX/anhang_d.tex`, Belege in `anhang_d_belege.md`) verschoben: `eq:ods-betrag` mit Vergleich zur 3D-Darstellung der PSV-Software, `eq:ods-parabel`, `tab:ods-diskret`, `eq:ods-mobilitaet`, `eq:ods-breite`, `tab:ods-frfarten`, Zahlen zum Modenabstand (3B, 1,5B), `eq:ods-abschnitt`, Liste der Fitgrenzen, Referenzfall zum Ein-Moden-Fit.
+- Im Hauptteil: `eq:ods-momentan`, `eq:ods-zeta`, `eq:ods-modell`, Definition von S₁ und S₂ (Verweis aus 4.4) und PSV-Definition der Dämpfung (Verweis aus 2). Unterabschnitte 3.3.2/3.3.3 zusammengelegt; alle bisherigen Labels bestehen weiter.
+- `\belegfehlt`: 2 im Hauptteil, unverändert.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 3.3 ist Vollfassung für Linienwahl, komplexe Amplitude, 3D-Kennwerte (d_max, d_min, v_3D), Spitzensuche und PSV-Definition der Dämpfung; aus 4.4 übernommen: Empfehlung von H1 bei schwankender Anregung, Ungleichung der Kennwerte, Methode der kleinsten Quadrate (PSV-Handbuch S. 9-10 f.).
+- Index `H_{1,pc}` zu `H_{1,pj}` berichtigt (Komponentenindex j wie im selben Satz).

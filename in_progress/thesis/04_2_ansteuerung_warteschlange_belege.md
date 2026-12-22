@@ -138,3 +138,15 @@ Präsens, Kürzel aus dem Fließtext in `% Beleg:`-Kommentare verschoben (Plan P
 - Verzicht auf Vorprüfung (Git-Sperre, Pflicht-Trockenlauf): ADR-052 Begründung („schnelle, direkte Messbarkeit höher als die zusätzliche Vorprüfung“) und Konsequenzen („keine erzwungene Vorprüfung“); „Fehler zeigen sich erst im Scan“ nach Gutachterhinweis.
 - Generatorwarnung Oberfläche: ADR-052 hält Dialog und Warnung fest; Entscheidung S-33 („Bisherige Warnung bleibt“) und Lücke S-49 im Sperren-Inventar; „unbekannt“ mit roter Warnzeile ohne Trockenlauf nach ADR-052.
 
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang E.6 bis E.11, F.2, G.4 bis G.6, I.3. Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- Absatz „Stand am Gerät“ (4.2.1) und 4.2.8: Vollfassung in 5.3.5 (`sec:erprobung-geraetestand`), Einzelstände in `tab:ansteuerung-stand` (Anhang G.6).
+- Regel zur Bandbreite (ADR-031) bleibt hier vollständig, der Befund steht in 5.4.2.
+- Einzelheiten vom 3.12. (`schema_version` 3, `quelle` `skript`, verwaiste Sperre nach hartem Beenden) in `tab:erprobung-03-12` (Anhang G.9).
+- 4.2.6: die sieben Bedingungen von `probe_moeglich` aus 4.5.4 übernommen. 4.2.7: nur im Simulator geprüfte Punkte und Hinweis zum unbekannten Softwarestand aus 3.5.5 übernommen.

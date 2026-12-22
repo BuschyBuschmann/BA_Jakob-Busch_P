@@ -8,7 +8,7 @@ Text: `06_schluss.tex` (6.1 Zusammenfassung, 6.2 Ausblick). Nichts kompiliert, n
 | Aufbau des Pakets, Warteschlange, Leser, Auswertung, Oberfläche | `thesis/03_5`, `04_2` bis `04_5` |
 | Am Gerät bestätigt: Verbinden, Lesen, Abgleich lesen, Bandbreite Von/Bis (3.12.), Trockenläufe, Skriptanbindung, Nur lesen | `thesis/05_3_erprobung_messrechner.tex` (Gerätestand); Matrix R-001, R-003a/b, R-010, R-011 |
 | Oberfläche teilweise bestätigt; UI-38 nicht erfüllt | `thesis/05_5_bewertung.tex` Tab. `tab:bew-grenzen`; Matrix R-058 |
-| 5082 Tests, ein Test übersprungen (laut Laborbuch 17.12., kein neuer Lauf) | `thesis/05_1_verifikation_software.tex` Tab. `tab:verif-laeufe` |
+| 5232 Tests bestanden, ein Test übersprungen (voller Lauf 21.12., vor NACHB-1); vier Darstellungstests am 22.12. fehlgeschlagen, Ursache ungeklärt, vermutet Umgebung (K3-KORR; vorher: 5082, 17.12.) | LB 2026-12-21_a5-3-anregung-im-messweg „Verifikation“; `TODO.md` („4 Tests rot“); `05_1` Tab. `tab:verif-laeufe` |
 | Datenweg gegen PSV; Modenfit ζ 5 bis 9 % über PSV (+8,8 %, +5,0 %), beide Spitzen auflösungsbegrenzt | `thesis/05_2_validierung_psv_rohfassung.tex`; `05_5` Tab. Grenzen | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | Fehler der Frequenzachse (Δf 1,5625 Hz statt 0,625 Hz) | `thesis/05_4_fehler_grenzen.tex` (`sec:fehler-achse`) |
 | Keine echte Messung; T4 bis T6, Skript-Messung (R-081), R-024 am Gerät offen; Zeitvergleich ohne Ergebnisse | `thesis/05_3` (Gerätestand), `05_5` (Zeitaufwand); Matrix R-023, R-024, R-081 |
@@ -30,3 +30,9 @@ Text: `06_schluss.tex` (6.1 Zusammenfassung, 6.2 Ausblick). Nichts kompiliert, n
 - Kausalaussage „Der Grund ist …“ ersetzt: Anregung gesperrt bis zur Klärung der Laserregeln und des Amplitudenlimits; keine Aussage, dass deswegen keine Messung erfolgte (LB 2026-12-03: „nicht möglich an diesem Tag“; ADR-044 erlaubt Messungen aus dem Skript ohne Anregung).
 - Tabelle „Auswertung gegen PSV“: Vergleichsdatei, Stand „PSV-Anzeige offen“.
 - Captions ohne interne Unterlagen; R-IDs mit Verweis auf Anhang Lastenheft; UI-38, T4 bis T6, A5-3 (Teilschritt der Skript-Messung ohne Person, LB 2026-12-17_a5-skript-messen-ohne-person) und R-040 in Worten erklärt.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- Nur Verweisziel `sec:erprobung-vorgaben` durch `sec:aufbau-pruefling` ersetzt.

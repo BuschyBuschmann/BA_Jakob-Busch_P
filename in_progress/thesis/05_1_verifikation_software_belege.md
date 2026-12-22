@@ -110,3 +110,14 @@ Jede Zeile ist ein eigener Stand; die Zahlen sind nicht gemischt.
 - A5-3, Teilläufe (22.12.2026, in Abschnitten ohne GUI-Marker, wegen zweier Container-Neustarts): Abdeckung 93 %; vier Darstellungstests rot (`tests/darstellung/test_dar_layout.py::test_ansicht3_layout_kriterien`, vier Parametrisierungen; Testname bewusst nicht im Text). Schlagen auch auf dem Stand 719bbe2 fehl, am 21.12. noch grün, Ursache vermutlich Umgebung, nicht geklärt (TODO.md).
 - Tabelle hat sieben Zeilen (U2, K-ACHSE, BW-9, A4, A8, A5-3 voll, A5-3 Teil); je ein übersprungener Test in A8 und A5-3 (voll).
 
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang G.1 bis G.4. Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 5.1.1 ist Vollfassung der Teststrategie.
+- 5.1.2: Achsenfehler in 5.4.1. 5.1.5: Ergebnisse der Termine in 5.3, Bandbreitenbefund in 5.4.2; die Regel zur Bestätigung von Hardwaretests bleibt.
+- 5.1.7: Grenzen nur noch als Verweis auf 5.1.1, 5.1.3, 5.1.4 (Labels `sec:verif-simulator`, `sec:verif-laeufe`, `sec:verif-mutation`).

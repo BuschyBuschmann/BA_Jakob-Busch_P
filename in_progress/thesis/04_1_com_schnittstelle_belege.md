@@ -131,3 +131,15 @@ Text: `in_progress/thesis/04_1_com_schnittstelle.tex`. Pfade relativ zu `in_prog
 ## Änderungen OPUS-D (2026-12-18)
 
 Sprach- und Formkorrektur ohne neue Aussagen; Details in `analyse_opus/OPUS-D_befunde.md`. Inhaltlich: 4000-Hz-Ablehnung vom 23.11. in 4.1.4 ergänzt (Beleg wie Tabelle 4.1.4, ADR-031 Kontext); „relativ“ bei $H_1 \le 5{,}8\cdot10^{-8}$ (E7b M1); ADR beim ersten Auftreten erklärt (Vorlage `entscheidungen/_vorlage.md`); Desktop-Aussage als Dokumentationsaussage gekennzeichnet.
+
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang E.1 bis E.5, F.1, F.2. Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- Bandbreitenbefund: Verweis auf 5.4.2; hier bleibt die Folgerung für die Schnittstelle (ADR-031 ohne allgemeine Rücklese-Pflicht).
+- ADR-020: Gründe in 4.3.1, Vergleichswerte in 5.2.1, Achsenfehler in 5.4.1.
+- T1 mit 318 Zugriffen in 5.3.3 und Anhang G.9.

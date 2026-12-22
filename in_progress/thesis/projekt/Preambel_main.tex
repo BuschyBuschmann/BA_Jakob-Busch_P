@@ -136,6 +136,18 @@
 % included earlier...
 % Kompatibilitaetsgruenden ganz zum Schluss einbinden
 
+
+%--------------------------
+% 			G L E I T O B J E K T E   ( K 1 a )
+%--------------------------
+% Gelockerte Platzierung: mehr Gleitobjekte neben Text, reine Gleitobjektseiten nur bei hoher Fuellung.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{6}
 %
 %--------------------------
 % 			L O A D		G L O S S A R Y		/		 B I B L I O G R A P H Y
@@ -235,15 +247,17 @@
 % 			CONTENT
 %--------------------------
 \mainmatter
+% K0: ab hier beginnen Kapitel auf der naechsten Seite (rechts oder links), keine Leerseiten.
+\KOMAoptions{open=any}
 \pagestyle{scrheadings}	% Koma-script Kopf-/Fusszeile , Definition s.o.
 % Here you add chapters. Those are in the directory CHAPTERS_CONTENT.
 % Numbers are only for sorting purpose in the directory.
-\include{CHAPTERS_CONTENT/01_einleitung}		\cleardoublepage
-\include{CHAPTERS_CONTENT/02_stand_der_technik}	\cleardoublepage
-\include{CHAPTERS_CONTENT/03_methodik}		\cleardoublepage
-\include{CHAPTERS_CONTENT/04_umsetzung}		\cleardoublepage
-\include{CHAPTERS_CONTENT/05_analyse}		\cleardoublepage
-\include{CHAPTERS_CONTENT/06_schluss}		\cleardoublepage
+\include{CHAPTERS_CONTENT/01_einleitung}		\clearpage
+\include{CHAPTERS_CONTENT/02_stand_der_technik}	\clearpage
+\include{CHAPTERS_CONTENT/03_methodik}		\clearpage
+\include{CHAPTERS_CONTENT/04_umsetzung}		\clearpage
+\include{CHAPTERS_CONTENT/05_analyse}		\clearpage
+\include{CHAPTERS_CONTENT/06_schluss}		\clearpage
 %
 %--------------------------
 % 			BIBLIOGRAPHY
@@ -251,17 +265,24 @@
 \addcontentsline{toc}{chapter}{Literaturverzeichnis}% add literature to  table of contents.
 % BITTE AUSKOMMENTIEREN FUER DIE ARBEIT
 % NUR ZU ANSCHAUUNGSZWECKEN IN DEM BEISPIEL
-\printbibliography \cleardoublepage
+\printbibliography \clearpage
 %
 %--------------------------
 % 			APPENDIX
 %--------------------------
 \appendix
+\raggedbottom % K1a: keine gestreckten Seiten vor grossen Tabellen im Anhang
 \pagestyle{scrheadings}	% Koma-script Kopf-/Fusszeile , Definition s.o.
-\include{APPENDIX/anhang_a}\cleardoublepage
-\include{APPENDIX/anhang_b}\cleardoublepage
-\include{APPENDIX/anhang_c}\cleardoublepage
-%	\include{APPENDIX/appendix_matlab}			\cleardoublepage
+\include{APPENDIX/anhang_a}\clearpage
+\include{APPENDIX/anhang_b}\clearpage
+\include{APPENDIX/anhang_c}\clearpage
+\include{APPENDIX/anhang_d}\clearpage
+\include{APPENDIX/anhang_e}\clearpage
+\include{APPENDIX/anhang_f}\clearpage
+\include{APPENDIX/anhang_g}\clearpage
+\include{APPENDIX/anhang_h}\clearpage
+\include{APPENDIX/anhang_i}\clearpage
+%	\include{APPENDIX/appendix_matlab}			\clearpage
 %
 \end{document}
 %

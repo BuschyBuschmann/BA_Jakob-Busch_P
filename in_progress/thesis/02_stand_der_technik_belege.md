@@ -47,3 +47,10 @@ Text: `in_progress/thesis/02_stand_der_technik.tex` (Abschnitte 2.1 bis 2.4). Pf
 - Versionstrennung: Handbücher PSV (Erfassung/Auswertung) = Software 10.1; Theory Manual = Software 9.1. Tab. 2.2 (Funktionsliste) stützt sich auf I2 und die 10.1-Handbücher, nicht gegengelesen.
 - Abkürzungen: PSV, FFT, RMS, UFF, DCOM, MAC (bei Gebrauch eingeführt; Eintrag im Abkürzungsverzeichnis durch Projektdatei).
 - `\belegfehlt` im Text: vorher 7, nachher 7 (Zeilen mit `\belegfehlt{` am Zeilenanfang).
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 2.2: Umrechnung in x, y, z und Geometriepflicht vollständig in 3.1 (`sec:mp-3d`), Zitat dorthin übernommen.
+- 2.3: Einstiegsobjekte, DCOM, Python-Beispiele und Sharing Violation vollständig in 4.1; hier nur Fernsteuerung per COM, Beispiel eines Scans, File Access, Matlab/Excel. Kein bibkey entfällt.

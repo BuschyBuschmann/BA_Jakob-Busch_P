@@ -1,4 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 3.1 „Messprinzip des 3D-Laser-Doppler-Vibrometers“ (Paket TH-23-R1), Stand 2026-12-18
 % Dieser Abschnitt ist in der Gliederung als [neu] und [offen] geführt (Frage G2 an den Betreuer):
 % Alternative ist, das Messprinzip nur in Abschnitt 2.2 zu belassen und 3.1 zu streichen.
@@ -19,6 +20,7 @@
 % Kapiteleinleitung Kapitel 3 (steht unter der Kapitelüberschrift, vor Abschnitt 3.1)
 Dieses Kapitel legt die Grundlagen, die Anforderungen und das Konzept des Softwarepakets fest, soweit sie über das Wissen eines Ingenieurs der Strukturmechanik hinausgehen.
 Es beginnt mit dem Messprinzip des Vibrometers, behandelt die Signalverarbeitung und die Dämpfungsschätzung und endet mit den Anforderungen und dem Softwarekonzept.
+Herleitungen und Tabellen zur Signalverarbeitung und Dämpfungsschätzung stehen in Anhang~\ref{app:fachgrundlagen}, die Anforderungstabellen in Anhang~\ref{app:lastenheft}.
 
 \section{Messprinzip des 3D-Laser-Doppler-Vibrometers}
 \label{sec:messprinzip}
@@ -59,7 +61,7 @@ Die Quadratursignale legen damit die Richtung der Bewegung fest, die ein einfach
 
 Ein einzelner Scankopf liefert nur die Komponente in Strahlrichtung.
 Das 3D-Vibrometer richtet drei Strahlen aus unterschiedlichen Richtungen auf denselben Messpunkt.
-Die Software rechnet die in Strahlrichtung gemessenen Komponenten mit den Positionen der Scanköpfe im Objektsystem in die Komponenten $x$, $y$ und $z$ um \cite[Abschn.~14.1, S.~14-1]{polytec2015theory}.
+Die Software rechnet die in Strahlrichtung gemessenen Komponenten mit den Positionen der Scanköpfe im Objektsystem in die Komponenten $x$, $y$ und $z$ um; weil sie diese Positionen kennen muss, braucht der 3D-Modus der Polytec-Software zwingend eine Geometrie \cite[Abschn.~14.1, S.~14-1]{polytec2015theory}.
 Wie der Hersteller die Umrechnung intern bildet, ist in den gelesenen Unterlagen nicht dokumentiert.
 
 Unter welchen Bedingungen die Umrechnung gelingt, lässt sich an einem linearen Modell zeigen.
@@ -96,7 +98,7 @@ Dabei haben die drei Köpfe unkorreliertes Rauschen mit gleicher Standardabweich
 \end{table}
 
 Orthogonale Strahlen ($\vartheta \approx \SI{54,7}{\degree}$) verstärken das Rauschen am geringsten.
-Der reale Aufbau weicht von der Idealanordnung ab; die Tabelle zeigt deshalb nur die Größenordnung und gilt nicht für den Aufbau der Erprobung (Abschnitt~\xrefoffen{4.6 Versuchsaufbau}).
+Der reale Aufbau weicht von der Idealanordnung ab; die Tabelle zeigt deshalb nur die Größenordnung und gilt nicht für den Aufbau der Erprobung (Abschnitt~\ref{sec:versuchsaufbau}).
 Die Werte der Tabelle sind eine Nachrechnung; ein Skript dazu liegt nicht im Repository.
 
 Die Qualität der Zerlegung hängt zusätzlich vom Abgleich der Köpfe zum Objektsystem ab.

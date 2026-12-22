@@ -51,3 +51,17 @@ Text: `in_progress/thesis/03_2_signalverarbeitung.tex`. Pfade relativ zu `in_pro
 - „Hanning“ vereinheitlicht zu „Hann“ (Tab. 3.2 vermerkt die Herstellerbezeichnung „Hanning“).
 - PSV und FFT beim ersten Gebrauch in diesem Abschnitt eingeführt.
 - `\belegfehlt` im Text: vorher 4, nachher 4.
+
+## Kürzung K1a (2026-12-22)
+
+- Nach Anhang D.1 (`projekt/APPENDIX/anhang_d.tex`, Belege in `anhang_d_belege.md`) verschoben: Rechenvorschrift des Spektrums (`eq:sv-spektrum`), Einheiten und Herstellerdefinition des Kreuzspektrums, `tab:sv-datei`, `eq:sv-wrbw`, `tab:sv-fenster`, Band-Effektivwert, `eq:sv-rauschmodell`, `eq:sv-umrechnung`, `eq:sv-zufall` mit Monte-Carlo-Prüfung.
+- Im Hauptteil: `eq:sv-leistungen`, `eq:sv-achse`, `eq:sv-frf`. Unterabschnitte 3.2.1/3.2.2, 3.2.3/3.2.4 und 3.2.5/3.2.6 zusammengelegt; alle bisherigen Labels bestehen weiter.
+- `\belegfehlt`: 1 im Hauptteil (Standardherleitung H1/H2/Kohärenz), 3 in Anhang D; Summe unverändert 4.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- 3.2.1 ist Vollfassung der Dateigrößen: ABS, CPH und Einheiten aus `tab:ausw-groessen` (4.4.1, entfallen) übernommen (FG-02 2.2, 3.1).
+- Frequenzachsenfehler nur noch Verweis auf 5.4.1 (`sec:fehler-achse`).
+- Gültigkeit der Zufallsfehlerformeln aus 4.4.2 ergänzt (kleines n_d, Leckage, Auflösungsbias, Nichtlinearität; FG-02).

@@ -1,4 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 4.6 „Versuchsaufbau und Durchführung der Strukturtests“ (Paket TH-46-55-R1), Stand 2026-12-18
 %
 % Verwendete Unterlagen (Details und Belegstellen: 04_6_versuchsaufbau_belege.md):
@@ -17,6 +18,8 @@
 \providecommand{\todo}[1]{\textbf{[TODO: #1]}}
 \providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
 \providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang F (Gerätestand) und G (Prüfungen) ausgelagert (Wortlaut dort unverändert); offene
+% Abschnittsverweise auf vorhandene Labels aufgelöst.
 
 \section{Versuchsaufbau und Durchführung der Strukturtests}
 \label{sec:versuchsaufbau}
@@ -32,43 +35,24 @@ Er nennt Prüfling, Lagerung, Anregung, Messgitter und Messparameter in Tabellen
 Der Prüfling ist ein Blech, das frei an zwei Seilen hängt und unten weder Tisch noch Unterlage berührt.
 Der Verfasser hält den Aufbau am ersten Termin am Messrechner am 2.~November 2026 fest (Fotos: \xrefoffen{Abbildung Versuchsaufbau, Foto vom 2.\,11.\,2026}).
 Die Anregung erfolgt mit einem TMS Mini SmartShaker mit eingebautem Verstärker.
-Zwischen Shaker und Blech sitzt ein Impedanzkopf PCB~288D01 (Seriennummer 3853), der Kraft und Beschleunigung am Anregungspunkt misst.
+Zwischen Shaker und Blech sitzt ein richtig montierter Impedanzkopf PCB~288D01 (Seriennummer 3853), der Kraft und Beschleunigung am Anregungspunkt misst.
 Drei Scanköpfe des Vibrometers erfassen die Oberfläche; daraus entsteht an jedem Messpunkt ein dreidimensionaler Geschwindigkeitsvektor.
-\autoref{tab:aufbau-komponenten} stellt die Komponenten und die belegten Angaben zusammen.
+\autoref{tab:aufbau-komponenten} in Anhang~\ref{sec:app-geraet-aufbau} stellt die Komponenten und die belegten Angaben zusammen; Material, Maße und Masse des Blechs sowie das Datenblatt des Impedanzkopfs liegen nicht vor.
+\belegfehlt{Datenblatt des Impedanzkopfs PCB 288D01 und Typschild des Shakers liegen nicht vor; Empfindlichkeiten (40,31\,N/V, 97,85\,(m/s²)/V) sind nur als Laborbucheintrag belegt}
 
-\begin{table}[t]
-  \centering
-  % Quelle (aus der Bildunterschrift verschoben, OPUS-C): Laborbuch vom 2.11.2026 und 23.11.2026, Versuchsdokumentation
-  \caption{Komponenten des Versuchsaufbaus und belegte Angaben (\glqq nicht belegt\grqq{} kennzeichnet fehlende Angaben)}
-  \label{tab:aufbau-komponenten}
-  \begin{tabular}{p{0.20\textwidth}p{0.72\textwidth}}
-    \toprule
-    Komponente & Angabe \\
-    \midrule
-    Prüfling & Blech; Material, Dicke, Maße und Masse nicht belegt \\
-    Lagerung & frei hängend an zwei Seilen, keine Berührung der Unterseite; Seilmaterial, Befestigungspunkte und Länge nicht belegt \\
-    Anregung & TMS Mini SmartShaker mit eingebautem Verstärker; Typschild nur teilweise lesbar \\
-    Kraft- und Beschleunigungsmessung & Impedanzkopf PCB~288D01, Seriennummer 3853, richtig montiert; Kraft auf Ref1, Beschleunigung auf Ref2; die beobachtete relative Polarität von Ref1 und Ref2 ist invertiert, offen ist, welcher Kanal gedreht ist (Annahme M8, Tabelle~\ref{tab:ausw-annahmen} und Abschnitt~\ref{sec:unsicherheiten}); im Test-\texttt{.set} vom 23.\,11.\,2026 ist \glqq Inv.\grqq{} bei Ref1 angehakt, dort ist Ref1 allerdings als Beschleunigung eingetragen \\
-    Vibrometer & drei Scanköpfe; laut Programmausgabe vom 23.\,11.\,2026 Köpfe PSV-I-680, PSV-I-690 und PSV-I-690 \\
-    Messsoftware & PSV~10.4.0.1 mit Lizenz für die Automatisierung und der Option Zeitdaten \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\belegfehlt{Datenblatt des Impedanzkopfs PCB 288D01 (Empfindlichkeiten, Vorzeichenkonvention, Masse) und Typschild des Mini SmartShakers liegen nicht vor; die Angaben zu Impedanzkopf und Shaker stützen sich nur auf das Laborbuch und Fotos}
-\belegfehlt{Material, Dicke, Maße und Masse des Blechs: Die Wägung und Vermessung (Punkt E1 des Ablaufplans) ist nicht durchgeführt; die Prüflingsmasse ist auch von den Betreuern nicht beantwortet}
-\belegfehlt{Gleichheit des Aufbaus vom 2.\,11.\,2026 mit dem Aufbau der Beispielmessung vom 12.\,10.\,2026: Der Versuchsplan nimmt \glqq frei hängend wie bei der Beispielmessung\grqq{} an und verlangt, Änderungen zu notieren; eine Bestätigung liegt nicht vor}
-
-Die Betreuer legen die Lagerung nicht fest: Sie richtet sich nach den abzubildenden Randbedingungen, und Aufhängung, ein- oder mehrseitige Einspannung sowie Aufstellen oder Auflegen kommen vor (Wiedergabe durch den Verfasser, Antworten vom 4.~Dezember 2026).
-Die Software setzt deshalb keine bestimmte Lagerung voraus.
+% K2: Betreuervorgaben aus 5.3 (früher sec:erprobung-vorgaben) hier zusammengeführt.
+Die Vorgaben der Betreuer zu Lagerung und Anregungspegel stammen aus ihren Antworten vom 4.~Dezember 2026, wie sie der Verfasser wiedergibt.
+\belegfehlt{Die Antworten sind nur als Wiedergabe des Verfassers belegt, nicht gegengeprüft (schriftlicher Beleg oder Terminprotokoll des Betreuers)}
+Die Lagerung richtet sich nach den abzubildenden Randbedingungen (Aufhängung, ein- oder mehrseitige Einspannung, Aufstellen oder Auflegen); ein festes Kriterium gibt es nicht, die Software setzt daher keine bestimmte Lagerung voraus.
 Die frei hängende Lagerung ist der einzige Aufbau, an dem die Arbeit Messdaten verwendet; ihr Einfluss auf die Moden ist nicht untersucht (Abschnitt~\ref{sec:unsicherheiten}).
 
 Die Anregung wird über den Generator von PSV gespeist.
 Die Beispielmessung vom 12.~Oktober 2026 verwendet den Generator mit einer Amplitude von \SI{0,02}{\volt}; die Signalform und die Burst-Parameter sind über die Dateischnittstelle nicht lesbar.
-\belegfehlt{Signalform und Burst-Parameter des Generators in der Beispielmessung (laut Versuchsplan vor Ort im Generator-Dialog abzulesen, kein Ergebnis dokumentiert)}
-Zum Anregungspegel gilt die Aussage der Betreuer: Ein höherer Pegel als für ein klares Signal nötig bringt bis auf Ausnahmen keinen Nutzen, und die Linearität eines einzelnen Tests lässt sich über die Kohärenz bestimmen; eine Pegelreihe ist erwünscht, aber nicht festgelegt (Wiedergabe durch den Verfasser).
-Die Amplitudengrenzen für Probe-Anregung und Messungen aus dem Skript sind nicht beantwortet.
-Die Probe-Anregung bleibt in der Software gesperrt, weil die beschlossene Freigabe mit Pflichtgrenze nicht umgesetzt ist (Grenze ohne Wert, Laserprüfung nicht eingebunden); eine Anregung im Skript verlangt vom Anwender eine Pflichtgrenze in der Freigabe, höchstens \SI{10}{\volt} (Abschnitt~\ref{sec:erprobung-vorgaben}).
+Ein höherer Pegel als für ein klares Signal nötig bringt nach Aussage der Betreuer bis auf Ausnahmen keinen Nutzen.
+Eine Linearitätsprüfung über den Anregungspegel ist nicht unbedingt nötig; die Linearität eines einzelnen Tests lässt sich über die Kohärenz bestimmen.
+Eine Pegelreihe wäre mit geringem Aufwand möglich und erwünscht; Zahl der Pegel, Bereich und Wiederholung sind nicht festgelegt.
+Amplitudengrenzen der Anregung, Laserregeln und die Prüflingsmasse sind nicht beantwortet.
+Die Probe-Anregung bleibt im Code gesperrt (Abschnitt~\ref{sec:ansteuerung-probe}); die Anregung aus dem Skript verlangt eine vom Anwender gesetzte Pflichtgrenze, höchstens \SI{10}{\volt} (Abschnitt~\ref{sec:ansteuerung-ohne-person}).
 Laserschutz und Shakerbetrieb richten sich nach den Vorgaben des Instituts; der Versuchsplan ersetzt sie nicht.
 
 \subsection{Messgitter und Koordinatensystem}
@@ -76,102 +60,26 @@ Laserschutz und Shakerbetrieb richten sich nach den Vorgaben des Instituts; der 
 
 Die Messpunkte liegen in PSV im Geometrie-Koordinatensystem, das aus dem 3D-Abgleich der drei Scanköpfe folgt.
 Einrichtung, Geometrie und Ausrichtung bleiben in PSV; die Software ändert sie nicht.
-Die Beispieldatei vom 12.~Oktober 2026 enthält 135 Messpunkte; für die geplanten Prüfdateien ist ein Raster mit neun Punkten vorgesehen (\autoref{tab:aufbau-gitter}).
-
-\begin{table}[t]
-  \centering
-  % Quelle (aus der Bildunterschrift verschoben, OPUS-C): Versuchsplan vom 6.11.2026; Laborbuch vom 2.11.2026
-  \caption{Messgitter der Beispielmessung und des geplanten Prüfdateien-Versuchs}
-  \label{tab:aufbau-gitter}
-  \begin{tabular}{p{0.28\textwidth}p{0.64\textwidth}}
-    \toprule
-    Größe & Angabe \\
-    \midrule
-    Beispielmessung (Datei \texttt{20261012\_ref\_Mitte.svd}) & 135 Messpunkte; Bezugspunkt Label~132 bei $(0{,}19089;\ 0{,}42602;\ -0{,}23125)\,\si{\metre}$ \\
-    Geplantes Raster & $3 \times 3$ (neun Punkte), gleich für alle Prüfdateien und Warteschlangen-Messungen; Teilraster der Beispielmessung mit den Labels 132, 133, 134, 161, 162, 163, 190, 191 und 192, soweit PSV es zulässt \\
-    Punktabstand im Teilraster & etwa \SI{69,2}{\milli\metre} (Label $+1$) und \SIrange{48}{50}{\milli\metre} (Label $+29$), aus der Beispieldatei abgeleitet \\
-    Koordinatensystem & Geometrie-Koordinatensystem aus dem 3D-Abgleich; die $z$-Achse zeigt nach der PSV-Ansicht zu den Scanköpfen (plausibel, nicht formal geprüft); Abstand zu den Köpfen \SI{2,82}{\metre} \\
-    Abgleich der Scanköpfe & drei 3D-Abgleiche (Index~0 bis~2) gelesen; Qualität Index~0 \SI{1,07e-10}{\metre}, Index~1 \SI{1,499}{\milli\metre}, Index~2 \SI{1,527}{\milli\metre} (Soll \SI{1,5}{\milli\metre}) \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-Die Labels gelten je Scan; die tatsächlichen Koordinaten stehen im Messprotokoll.
-Der Abgleich ist am Gerät gelesen und ausgewertet (Abschnitt~\ref{sec:erprobung-termin2}); die Bewertung der Abweichung von \SI{1,527}{\milli\metre} ist als Frage an die Betreuer offen.
-\belegfehlt{Tatsächliche Punktkoordinaten und Labels des $3 \times 3$-Rasters: Der Versuch ist nicht durchgeführt, das Raster ist nur geplant}
+Die Beispieldatei vom 12.~Oktober 2026 enthält 135 Messpunkte; für die geplanten Prüfdateien ist ein Raster mit neun Punkten vorgesehen (\autoref{tab:aufbau-gitter} in Anhang~\ref{sec:app-geraet-aufbau}).
+Der Abgleich ist am Gerät gelesen und ausgewertet; die Bedeutung der gelesenen Abweichungen ist als Frage an die Betreuer offen (Abschnitt~\ref{sec:fehler-psv}).
 
 \subsection{Messparameter}
 \label{sec:aufbau-parameter}
 
 Die Parameter der Beispielmessung gelten als Ausgangsstand.
 Der Versuchsplan sieht vor, deren Einstellungsdatei als Kopie zu laden, auf das $3 \times 3$-Raster zu reduzieren und unter neuem Namen zu speichern; das Original bleibt unverändert.
-\autoref{tab:aufbau-parameter} nennt die Parameter mit Einheit.
-Die Werte stammen aus der Beispieldatei und der Einstellungsdatei, die der Verfasser mit eigenen Werkzeugen nur lesend ausgewertet hat.
-
-\begin{table}[t]
-  \centering
-  % Quelle (aus der Bildunterschrift verschoben, OPUS-C): Laborbuch vom 2.11.2026; Versuchsplan vom 6.11.2026
-  \caption{Messparameter der Beispielmessung vom 12.\,10.\,2026, ausgelesen am 2.\,11.\,2026}
-  \label{tab:aufbau-parameter}
-  \begin{tabular}{p{0.34\textwidth}p{0.58\textwidth}}
-    \toprule
-    Parameter & Wert \\
-    \midrule
-    Messmodus & FFT \\
-    Bandbreite, Linienzahl & \SI{1000}{\hertz}, 1600 \\
-    Abtastfrequenz $f_\mathrm{s}$, Abtastwerte je Block & \SI{2500}{\hertz}, 4000 \\
-    Linienabstand $\Delta f$, Blockdauer & \SI{0,625}{\hertz}, \SI{1,6}{\second} \\
-    Überlappung & \SI{0}{\percent} \\
-    Fensterfunktion & Rechteck \\
-    Mittelung & komplex, sieben Mittelungen \\
-    Signal Enhancement & am Vibrometer eingeschaltet \\
-    Trigger, Zeitdaten & Trigger aus, Zeitdaten werden nicht gespeichert \\
-    Generator & aktiv, \SI{0,02}{\volt} \\
-    Kanal Vib 3D & \SI{0,05}{(\metre\per\second)\per\volt}, Messbereich \SI{50}{\milli\metre\per\second} \\
-    Kanal Ref1 (Kraft) & \SI{40,31}{\newton\per\volt}, IEPE \\
-    Kanal Ref2 (Beschleunigung) & \SI{97,85}{(\metre\per\second\squared)\per\volt}, IEPE \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-Der Linienabstand folgt mit der Zahl $N$ der Abtastwerte je Block aus $\Delta f = f_\mathrm{s}/N = \SI{2500}{\hertz}/4000 = \SI{0,625}{\hertz}$.
-Die Software liest die Frequenzachse der Datei erst nach der Korrektur eines Fehlers richtig (Abschnitt~\ref{sec:fehler-achse}).
-Bandbreiten wählt die Software nur aus den von PSV gemeldeten Stufen; Von und Bis werden mitgesetzt und zurückgelesen (Abschnitt~\ref{sec:erprobung-termin3}).
-\belegfehlt{Kanalwerte Vib 3D (Empfindlichkeit, Messbereich): im Versuchsplan aus der Faktenliste des Verfassers übernommen, die Faktenliste selbst ist in dieser Rohfassung nicht gegengeprüft}
-\belegfehlt{Anzahl der in die Mittelung eingehenden Blöcke bei eingeschaltetem Signal Enhancement: Die Datei meldet je Punkt 7 bis 25 erfasste Blöcke; ob nur sieben gemittelt werden, ist offen}
+Die Beispielmessung hat eine Bandbreite von \SI{1000}{\hertz} mit 1600 Linien ($\Delta f = \SI{0,625}{\hertz}$, Blockdauer \SI{1,6}{\second}), ein Rechteckfenster und sieben komplexe Mittelungen; \autoref{tab:aufbau-parameter} in Anhang~\ref{sec:app-geraet-aufbau} nennt alle Parameter mit Einheit.
+Welche Bandbreiten die Software zulässt, regelt Abschnitt~\ref{sec:ansteuerung-com}.
 
 \subsection{Durchführung}
 \label{sec:aufbau-durchfuehrung}
 
 Die Durchführung folgt dem Versuchsplan für die Prüfdateien und die Messung über die Warteschlange.
 Die Schritte R, A und B sind drei Prüfdateien, die direkt in PSV entstehen; T4 bis T6 sind drei Tests, die Messungen über die Warteschlange der Software ausführen.
-\autoref{tab:aufbau-ablauf} nennt die Schritte und ihren Stand.
+\autoref{tab:aufbau-ablauf} in Anhang~\ref{sec:app-pr-plan} nennt die Schritte im Einzelnen.
 
-\begin{table}[t]
-  \centering
-  % Quelle (aus der Bildunterschrift verschoben, OPUS-C): Versuchsplan vom 6.11.2026; Laborbuch vom 23.11.2026; Stand der Rohfassung 2026-12-18
-  \caption{Schritte der geplanten Strukturtests und ihr Stand}
-  \label{tab:aufbau-ablauf}
-  \begin{tabular}{p{0.12\textwidth}p{0.55\textwidth}p{0.25\textwidth}}
-    \toprule
-    Schritt & Inhalt & Stand \\
-    \midrule
-    R & Referenzmessung mit den Parametern der Tabelle~\ref{tab:aufbau-parameter} (Rechteckfenster, komplexe Mittelung, sieben Mittelungen) & nicht durchgeführt \\
-    A & wie R, nur Fenster Hanning auf allen aktiven Kanälen & nicht durchgeführt \\
-    B & wie R, nur Mittelung Betrag, zehn Mittelungen & nicht durchgeführt \\
-    T4 & eine Messung über die Warteschlange ohne Parameteränderung, Zeitlimit \SI{600}{\second} & nicht durchgeführt \\
-    T5 & Abbruch einer laufenden Messung & nicht durchgeführt \\
-    T6 & drei Messungen mit Pausenpunkt, Parameteränderung und einem Zeitlimit, das auslösen muss & nicht durchgeführt \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-Die Prüfdateien R, A und B entstehen direkt in PSV und werden nacheinander bei unverändertem Aufbau und Verstärker gemessen.
-Nach jeder Datei wird eine Kopie angelegt, die Einstellungen werden gelesen und die SHA-256-Prüfsumme der Rohdatei ins Protokoll übernommen; Rohdaten werden nicht überschrieben.
-Die Schritte T4 bis T6 laufen über die Warteschlange der Software und setzen voraus, dass die Anregung freigegeben ist.
-Der Termin am 9.~November 2026 fällt aus, weil der Messrechner nicht verfügbar ist; am 23.~November 2026 wird die Software nur im Lesemodus und im Trockenlauf erprobt (Abschnitt~\ref{sec:erprobung-termin2}), am 3.~Dezember 2026 ohne echte Messung (Abschnitt~\ref{sec:erprobung-termin3}).
-Eine Durchführung der Schritte R bis T6 ist nicht dokumentiert.
-Die Ergebnisse der Strukturtests sind deshalb nicht Teil dieser Arbeit; was am Gerät bestätigt ist, steht in Abschnitt~\ref{sec:erprobung-geraetestand}.
-\belegfehlt{Messdateien, Protokolle und Auswertung der Schritte R, A, B und T4 bis T6: nicht vorhanden, weil die Schritte nicht durchgeführt wurden}
+Die Schritte T4 bis T6 setzen voraus, dass die Anregung freigegeben ist.
+Eine Durchführung der Schritte R bis T6 ist nicht dokumentiert: Der Termin am 9.~November 2026 fällt aus, weil der Messrechner nicht verfügbar ist, und an den beiden folgenden Terminen wird die Software nur im Lesemodus und im Trockenlauf erprobt (Abschnitt~\ref{sec:erprobung-messrechner}).
+Die Ergebnisse der Strukturtests sind deshalb nicht Teil dieser Arbeit.
 
 Aufbau und Parameter der Strukturtests sind damit aus einer vorhandenen Messung und aus den Beobachtungen vom 2.~November 2026 belegt; die Messreihen selbst stehen aus.

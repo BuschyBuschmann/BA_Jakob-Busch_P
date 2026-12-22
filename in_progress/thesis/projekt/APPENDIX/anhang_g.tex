@@ -1,0 +1,361 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
+% Anhang G „Prüfanleitungen und Testliste“ (Paket K1b, 2026-12-22): aus den Abschnitten 4.2, 4.4 bis 4.6, 5.1 und 5.3
+% ausgelagert, Wortlaut bis auf Überleitungen unverändert. Belegstellen: ../../anhang_g_belege.md.
+% Unterlagen: siehe Kopfkommentare der genannten Abschnittsdateien.
+\chapter{Prüfanleitungen und Testliste}
+\label{app:pruefung}
+
+Dieser Anhang enthält die Regeln und Listen der Tests, die Testläufe und den Prüfstand je Bestandteil.
+Als am Gerät bestätigt gilt nur, was der Verfasser nach dem jeweiligen Termin so bestätigt hat.
+
+\section{Regeln der Teststrategie}
+\label{sec:app-pr-regeln}
+Weitere Regeln der Teststrategie sind verbindlich festgelegt:
+\begin{itemize}
+  \item Toleranzen (\texttt{rtol}, \texttt{atol}) stehen in Tests immer explizit und mit Begründung.
+  \item Zufall entsteht nur über einen übergebenen Seed bzw.\ einen \texttt{numpy.random.Generator}.
+  \item Ein Test erzwingt die Importrichtung der Schichten (Abschnitt~\ref{sec:konzept-schichten}): Er liest die Importe per Syntaxbaum und prüft sie gegen die Regeln, etwa dass \texttt{pywin32} nur im COM-Bindungsmodul und im Outlook-Modul vorkommt.
+  \item Jede Auswertefunktion wird gegen einen analytischen Referenzfall aus den Fachgrundlagen getestet (Abschnitt~\ref{sec:verif-referenz}).
+\end{itemize}
+
+\section{Referenzfälle und Testmodule}
+\label{sec:app-pr-referenz}
+
+Tabelle~\ref{tab:verif-module} ordnet die Fachgrundlagen den Testmodulen zu.
+\begin{table}[H]
+  \centering
+  \caption{Fachgrundlagen mit ihren Referenzfällen und die Testmodule unter \texttt{software/tests/auswertung/}, die sie umsetzen (Zuordnung nach den Kopfkommentaren der Testmodule). Die Kennungen RF-G, RF-M und RF-K sind nur zusammen mit der Fachgrundlage (FG) eindeutig, weil mehrere Fachgrundlagen dieselben Kürzel mit eigenem Umfang verwenden.}
+  \label{tab:verif-module}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}l>{\raggedright\arraybackslash}p{0.23\textwidth}l@{}}
+    \toprule
+    Gegenstand & FG & Referenzfälle & Testmodul \\
+    \midrule
+    Skalierung, Band-Effektivwert & FG-02 & RF-S1 bis S3, RF-B1 bis B9 & \texttt{test\_aw\_rf\_band} \\
+    $H_1$, $H_2$, Kohärenz, Zufallsfehler, Punktmittel & FG-02 & RF-H1 bis H8, RF-U1 bis U7, RF-G1 bis G4 & \texttt{test\_aw\_rf\_frf} \\
+    Spitzen, $-3$\,dB-Breite, Nachbarmoden & FG-02 & RF-P0 bis P5, RF-M1 bis M4 & \texttt{test\_aw\_rf\_spitzen} \\
+    Schwingform 3D, Umrechnung & FG-04 & RF-3D1 bis 3D7, RF-W1 bis W3 & \texttt{test\_aw\_rf\_schwingform} \\
+    Konvention, Phasensinn, Passivität & FG-02 & RF-K1 bis K4 & \texttt{test\_aw\_rf\_plausibilitaet} \\
+    Modenfit (Dämpfung) & FG-03 & RF-F1 bis F9 & \texttt{test\_aw\_rf\_b1} \\
+    Vergleich, Spitzenpaarung, Drift & FG-03 & RF-V1 bis V7 & \texttt{test\_aw\_rf\_b5} \\
+    Komponentenbezug, Normalen, Bahnellipse & FG-03 & RF-G1 bis G5 & \texttt{test\_aw\_rf\_b8} \\
+    Kennwerttabelle und MAC & FG-05 & RF-M1 bis M10, RF-K1 bis K8 & \texttt{test\_aw\_rf\_kennwerte} \\
+    Lokales Koordinatensystem & FG-06 & RF-L1 bis L8 & \texttt{test\_aw\_lokal\_ks} \\
+    Zeitdaten, Massenlinie & FG-07 & RF-Z1 bis Z4, RM1 bis RM6 & \texttt{test\_aw\_zeitdaten\_massenlinie} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Art der Sollwerte.}
+Die drei Arten von Sollwerten aus Abschnitt~\ref{sec:verif-referenz} haben folgende Toleranzen.
+Ein \emph{exakter} Sollwert folgt aus einer geschlossenen Form; die Toleranz deckt nur die Gleitkommarundung ab (\texttt{rtol} $10^{-12}$).
+Ein \emph{Algorithmus-Sollwert} folgt deterministisch aus der Vorschrift des Verfahrens, auch wenn dieses von der physikalischen Größe abweicht; er ist auf zehn gültige Stellen angegeben (\texttt{rtol} $10^{-9}$).
+Eine \emph{physikalische Wahrheit} dient dem Vergleich, wenn die Diskretisierung eine bekannte Abweichung erzeugt; dann gilt die Toleranz der Diskretisierungstabelle.
+Statistische Fälle (Monte-Carlo-Läufe) verwenden einen festen Seed und weiten die Toleranz begründet auf einen relativen Bereich; ein Beispiel ist die Standardabweichung von $\lvert\hat H_1\rvert/\lvert H\rvert$ bei $n_d = 25$ und $\gamma^2 = 0{,}9$ mit Formelwert 0,04714 und einer Toleranz von $\pm\SI{10}{\percent}$, weil die Formel eine Näherung erster Ordnung ist.
+
+\paragraph{Ausgewählte Fälle.}
+Tabelle~\ref{tab:verif-faelle} zeigt Fälle, die Eigenschaften der Auswertung stellvertretend prüfen.
+Die Sollwerte stammen unverändert aus den Fachgrundlagen.
+
+% K3-KORR: als longtable gesetzt (vorher Gleitumgebung [H], Seite davor fast leer); Inhalt unverändert.
+\begingroup
+  \small
+  \begin{longtable}{p{1.6cm}p{4.4cm}p{4.6cm}p{2.6cm}}
+  \caption{Ausgewählte Referenzfälle mit Sollwert und Toleranz. Eingänge sind synthetisch; Quelle jeweils die Fachgrundlage, Abschnitt \glqq Referenzfälle\grqq.}
+  \label{tab:verif-faelle} \\
+    \toprule
+    Fall & Eingang & Sollwert & Toleranz \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Fall & Eingang & Sollwert & Toleranz \\
+    \midrule
+    \endhead
+    RF-S1 & $x = 2\cos(2\pi\cdot\SI{100}{\hertz}\,t + \pi/3)$ m/s auf Linie 64 & $\hat X_{64} = 1 + 1{,}7320508076\,\mathrm{i}$ m/s & \texttt{rtol} $10^{-12}$ \\
+    RF-S2 & wie S1, Frequenz bei $64{,}5\,\Delta f$ (Ton zwischen zwei Linien) & größter Betrag 1,2752815250 (Rechteck, $-\SI{36,24}{\percent}$) bzw.\ 1,6976528729 (Hann, $-\SI{15,12}{\percent}$) & \texttt{rtol} $10^{-9}$ \\
+    RF-B1 & Band $64 \pm 3$ Linien, Rechteck und Hann & Effektivwert $2/\sqrt{2} = \SI{1,4142135624}{\meter\per\second}$ (Parseval) & \texttt{rtol} $10^{-12}$ \\
+    RF-H2 & $H = 0{,}8 + 0{,}3\mathrm{i}$, Rauschen $N_R = \SI{0,05}{\newton\squared}$ und $N_V = \SI{0,08}{(\meter\per\second)\squared}$ & $\gamma^2 = 0{,}8583186361$; $H_1 = 0{,}9523809524\,H$; $H_2 = 1{,}1095890411\,H$ & \texttt{rtol} $10^{-10}$ \\
+    RF-P1 & Einmassenschwinger \SI{100}{\hertz}, $\zeta = 0{,}01$, $\Delta f = \SI{0,25}{\hertz}$ & $f_\mathrm{sp} = \SI{100,000298644}{\hertz}$; $B = \SI{2,000591366}{\hertz}$; $\zeta = 0{,}010002927$ & \texttt{rtol} $10^{-9}$ \\
+    RF-P3 & \SI{100}{\hertz}, $\zeta = 0{,}005$, $\Delta f = \SI{1,5625}{\hertz}$ (Breite unterhalb von $\Delta f$) & $\zeta = 0{,}006582400$ (wahr: 0,005), Kennzeichen \texttt{aufloesungsbegrenzt} & \texttt{rtol} $10^{-9}$; Kennzeichen exakt \\
+    RF-M3 & zwei Moden bei \SI{100}{\hertz} und \SI{106}{\hertz} ($\zeta = 0{,}01$) & Kennzeichen \texttt{nachbarmode} nur an der oberen Spitze (Abstand \SI{6,28}{\hertz} $<$ $3B$ = \SI{6,40}{\hertz}) & exakt \\
+    RF-F1 & Modenfit am Einmassenschwinger, 17 Linien, Rasterlage 0 und 0,37 & $f_r = \SI{100}{\hertz}$, $\zeta = 0{,}005$ ohne Kennzeichen & $f_r$: \texttt{atol} \SI{e-7}{\hertz}; $\zeta$: \texttt{rtol} $10^{-6}$ \\
+    RF-V1 & MAC von $\phi_{11}$ mit $\phi_{11}$ bzw.\ mit $\phi_{21}$ bzw.\ mit $\phi_{11} + 0{,}5\,\phi_{21}$ & 1; 0; 0,8 & \texttt{atol} $10^{-12}$ \\
+    RF-M5 (FG-05) & $v = (1, \mathrm{i})/\sqrt{2}$: MAC$(v,v)$ und MAC$(v,\bar v)$ & 1 und 0; die transponierte (nicht hermitesche) Zählerform lieferte 0 für $(v,v)$ & \texttt{atol} $10^{-14}$ \\
+    RF-L1 (FG-06) & Normale $(0,0,1)$ & Drehmatrix $R = I$, $\hat v' = \hat v$ & exakt (\texttt{array\_equal}) \\
+    \bottomrule
+  \end{longtable}
+\endgroup
+
+\section{Dokumentierte Testläufe}
+\label{sec:app-pr-laeufe}
+
+Tabelle~\ref{tab:verif-laeufe} gibt sieben Stände \emph{laut Laborbuch} wieder; sie sind nicht als Messreihe lesbar (Abschnitt~\ref{sec:verif-laeufe}).
+\begin{table}[H]
+  \centering
+  \caption{Standardlauf, Abdeckung und Oberflächenlauf ausgewählter Stände \emph{laut Laborbuch}. Ein Strich bedeutet, dass der Eintrag keine Angabe enthält. Die letzte Spalte nennt, wer den Lauf ausgeführt bzw.\ gemeldet hat.}
+  \label{tab:verif-laeufe}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{p{3.3cm}lrrrp{2.5cm}}
+    \toprule
+    Stand (Eintrag) & Datum & Standardlauf & Abdeckung & Oberfläche & Quelle der Zahl \\
+    \midrule
+    Ablauf und Simulator (U2) & 26.10.2026 & \num{831} & \SI{97,46}{\percent} & -- & Re-Review RR-U2b \\
+    Frequenzachse (K-ACHSE) & 02.11.2026 & \num{1495} & \SI{98,48}{\percent} & -- & Orchestrator \\
+    Bandbreite (BW-9) & 26.11.2026 & \num{3115} & \SI{98,35}{\percent} & \num{667} & Reviewer \\
+    Fehler überspringen (A4) & 10.12.2026 & \num{4430} & \SI{95,46}{\percent} & \num{777} & Orchestrator \\
+    Achsenabgleich (A8) & 17.12.2026 & \num{5082} & mind.\ \SI{90}{\percent} & \num{900} & Umsetzungsbericht \\
+    A5-3, voller Lauf & 21.12.2026 & \num{5232} & \SI{93,26}{\percent} & -- & Umsetzungsbericht \\
+    A5-3, Teilläufe & 22.12.2026 & vier fehlgeschlagen & \SI{93}{\percent} & -- & Laborbuch \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Für die Zeile Achsenabgleich nennt das Laborbuch die Abdeckung nur als \glqq mindestens \SI{90}{\percent}\grqq; die Zahlen stammen aus den Umsetzungsberichten und sind laut Eintrag nicht neu ausgeführt.
+Der Lauf vom 17.~Dezember 2026 deckt A5-3, den Direktstart und \texttt{lade\_set\_datei} nicht ab.
+Die Zeilen A8 und A5-3 (voller Lauf) enthalten je einen übersprungenen Test; er prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
+Der volle Lauf vom 21.~Dezember 2026 liegt vor der letzten Nachbesserung (NACHB-1).
+Die Teilläufe vom 22.~Dezember 2026 (in Abschnitten, ohne Oberflächen-Marker) sind bis auf vier Darstellungstests grün.
+Diese vier schlagen auch auf dem Stand vor den Änderungen fehl, waren am 21.~Dezember 2026 aber noch grün; die Ursache ist ungeklärt, vermutlich liegt sie in der Umgebung.
+
+Das Laborbuch benennt auch Abweichungen von der Mindestabdeckung von \SI{90}{\percent}.
+Im Paket \glqq Einstellungen anwenden im Ablauf und Skript\grqq{} (M4, 8.\ Dezember 2026) und im vorangehenden Paket M0 bis M3 (4.\ Dezember 2026) liegt die Gesamtabdeckung im Lauf ohne Oberflächentests bei \SI{88,3}{\percent}.
+Ursache ist, dass die Oberflächentests in der Cloud-Umgebung (der Entwicklungsumgebung, in der der Code ohne Messrechner entsteht) ohne die Systembibliothek \texttt{libEGL} nicht laufen; die Mindestabdeckung gilt damit laut Laborbuch als \glqq formal nicht erreicht\grqq.
+Im Paket zur Vergleichsansicht (16.\ Dezember 2026) liegt der Standardlauf mit \SI{93,43}{\percent} über der Mindestabdeckung; nach den letzten Korrekturen gibt es jedoch nur gezielte Nachprüfungen und keinen erneuten Gesamtlauf.
+Zudem sind zwei Abweichungen zwischen Berichten nicht aufgeklärt: Für zwei Pakete vom 10.\ Dezember 2026 nennen die Einträge \SI{97,21}{\percent} bzw.\ \SI{95,43}{\percent} Abdeckung bei derselben Zahl von \num{4191} Tests; die Ursache ist laut Laborbuch nicht geprüft. Die \SI{97,21}{\percent} (M9) sind eine Angabe laut Auftrag und im Eintrag nicht neu ausgeführt; die \SI{95,43}{\percent} (M10) stammen aus dem Standardlauf des Pakets.
+Auch die Zeile A4 der Tabelle (\num{4430} Tests, \SI{95,46}{\percent}) steht am selben Tag neben \num{4191} Tests in den Einträgen M9 und M10; ob es sich um unterschiedliche Stände desselben Tages handelt, geht aus den Einträgen nicht hervor, und die Differenz gilt als nicht aufgeklärt.
+Ein weiterer Eintrag nennt einen Zwischenstand von \SI{98,03}{\percent}, den der Reviewer nicht nachvollziehen kann (er misst \SI{98,35}{\percent}).
+
+\section{Mutationsproben und Reviews}
+\label{sec:app-pr-mutation}
+Das Laborbuch führt folgende Proben:
+\begin{itemize}
+  \item Vergleich und Bezug von Schwingformen: Eine vertauschte Drehrichtung ($R$ statt $R^\mathsf{T}$, $D$ statt $D^\mathsf{T}$) wird von Tests erkannt (Eintrag vom 30.~Oktober 2026).
+  \item Zurücklesen und Einstellungsdateien (R-090, M4b): zwölf von 15 Mutanten werden erkannt (Angabe des Reviews, Eintrag vom 10.~Dezember 2026).
+  \item Generatorsicherheit (M8): Alle 14 Sicherheitsvorbedingungen werden erkannt, danach weitere Mutanten; die Ergebnisse liegen laut Eintrag nicht als Datei im Repository (Angabe laut Auftrag, Eintrag vom 11.~Dezember 2026).
+  \item Probe-Anregung (M9): Die Mutante \glqq Probe-Stopp in \texttt{\_aufraeumen} entfernt\grqq{} wird nicht erkannt; laut Auftrag ist das beabsichtigt, weil das Trennen die Anregung ohnehin stoppt (Defense in Depth). Ob danach ein Test ergänzt wurde, ist nicht belegt.
+  \item Achsenabgleich (A8-1): Von zwölf Mutationen lässt jede mindestens einen Test rot werden; dabei fällt eine Absicherung im Aufruf als toter Codezweig auf und wird entfernt (Eintrag vom 17.~Dezember 2026).
+\end{itemize}
+
+\paragraph{Probe-Anregung (R-092).}
+Das Review der Sicherheitsschicht ergibt einen blockierenden und zwei schwerwiegende Befunde, die behoben sind.
+% Beleg: Teilpakete M8 (Sicherheitsschicht), M9 (Probe-Logik), M10 (Anregungsleiste); Review M8: 1 BLOCKER, 2 MAJOR
+Laut Umsetzungsbericht erkennen die Tests alle 14 Mutationen der Sicherheitsvorbedingungen; in der Probe-Logik bleibt die Mutation „Probe-Stopp beim Aufräumen entfernt“ unerkannt, weil das Trennen der Verbindung die Anregung ohnehin stoppt.
+
+\paragraph{Messung ohne Person (R-081).}
+Umgesetzt sind Freigabe-Objekt, Generatorprüfung, Wiederholgrenze, Skriptfassade mit Pflicht-Zeitlimit und eine Prüfanleitung für den Messrechner (Commits 25f8e34 und eee52ca); der Sperren-Umbau (719bbe2), die Anregung im Messweg und \texttt{lade\_\allowbreak set\_\allowbreak datei} (7ad8d28) kommen am 21.~und 22.~Dezember 2026 hinzu, mit eigenen Abschnitten in der Prüfanleitung.
+Zwei KI-gestützte Reviews ergeben jeweils eine Freigabe mit Auflagen, deren Befunde laut Umsetzungsbericht umgesetzt sind; die Reviews zur Anregung im Messweg (A5-3) enden nach drei Korrekturrunden mit einer Freigabe (Laborbuch 2026-12-21).
+% Beleg: Laborbuch 2026-12-17_a5-skript-messen-ohne-person (Opus-Reviews A5-1 und A5-R2); KI-Einsatz im KI-Nutzungsregister
+
+\section{Achsenabgleich}
+\label{sec:app-pr-achse}
+Der Abgleich der Frequenzachse (R-024) ist durch Modultests mit Fake-Leser und durch einen Leser-Test an der Beispieldatei (1600 Linien, $\Delta f = \SI{0,625}{\hertz}$) abgedeckt.
+Laut Umsetzungsbericht werden zwölf Mutationen, also gezielt eingebaute Fehler, in den Code eingebracht; jede lässt mindestens einen Test fehlschlagen.
+Eine Prüfanleitung für den Messrechner (Schritte 0 bis 5) liegt vor und ist nicht ausgeführt.
+
+\section{Stand der Ansteuerung}
+\label{sec:app-pr-stand}
+
+Tabelle~\ref{tab:ansteuerung-stand} stellt je Anforderung zusammen, was nur im Simulator oder gegen den COM-Fake geprüft und was am Gerät bestätigt ist.
+  \begin{longtable}{>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}}
+  \caption{Stand der Anforderungen an die Ansteuerung (Nachverfolgungsmatrix, 22.~Dezember 2026).}
+  \label{tab:ansteuerung-stand} \\
+    \toprule
+    Anforderung & Stand & am Gerät \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Anforderung & Stand & am Gerät \\
+    \midrule
+    \endhead
+    R-001 Ansteuerung über COM & Nur lesen und Trockenlauf bestätigt (23.\,11.) & teilweise \\
+    R-003 Abgleich ausführen & nur lesen und prüfen umgesetzt; Auslösen (R-003c) offen & teilweise \\
+    R-003a, R-003b Abgleich lesen, prüfen & Lesen sowie Modi „warnen“ und „verweigern“ bestätigt (23.\,11.); Anzeige im Hinweisband nur getestet & ja (ohne Anzeige) \\
+    R-010 Warteschlange & Pausenpunkt im Trockenlauf bestätigt; Messen offen & teilweise \\
+    R-011 Messung aus \texttt{.set} und Parametern & Bandbreite als PSV-Stufe mit Von/Bis bestätigt (3.\,12.) & teilweise \\
+    R-012 bis R-017, R-021 & getestet (Domäne, Simulator, ohne Oberfläche) & nein \\
+    R-018, R-019 Abbruch, Fehlerverhalten & getestet (Simulator) & nein \\
+    R-020, R-023 Messprotokoll & getestet (Simulator); Nachweis-\texttt{.set} unbestätigt & nein \\
+    R-024 Achsenabgleich & getestet (Simulator, Fake-Leser) & nein \\
+    R-025 Benachrichtigung & umgesetzt und getestet (Logik, Attrappe); Outlook am Gerät unbestätigt, Webex zurückgestellt & nein \\
+    R-080 Skript-Schnittstelle & Trockenlauf und Sperre bestätigt (3.\,12.), Nur lesen über die Oberfläche; Messen über R-081 nur mit Freigabe-Objekt, am Gerät nicht erprobt; \texttt{lade\_\allowbreak set\_\allowbreak datei} im Simulator getestet & teilweise \\
+    R-081 Messung ohne Person & umgesetzt, getestet (Simulator), auch mit Anregung und Direktstart in \texttt{MESSEN}; Prüfanleitung nicht ausgeführt & nein \\
+    R-090, R-091 Einstellungen & umgesetzt (Simulator, COM-Fake) & nein \\
+    R-092 Probe-Anregung & umgesetzt (Simulator, COM-Fake); im Code gesperrt (Grenze ohne Wert, Laserprüfung nicht eingebunden) & nein \\
+    \bottomrule
+  \end{longtable}
+
+\section{Auswertung, Diagramme und Animation}
+\label{sec:app-pr-darstellung}
+\paragraph{Kennwerttabelle und MAC (R-075, R-076).}
+Fachabnahme und Review ergeben keine Befunde der Schwere BLOCKER oder MAJOR; die Nebenbefunde sind behoben.
+
+\paragraph{Achsen, mehrere Messungen und Diagramme (R-058, R-059, R-073).}
+Die Umsetzung läuft in drei Etappen (Achsen am 11.~November, mehrere Messungen am 14.~November, Diagramme am 18.~November 2026), jeweils mit Code-Review und Design-Abnahme.
+Die Reviews finden mehrere Mängel, die vor der Freigabe behoben sind.
+Der folgenreichste ist ein BLOCKER in der zweiten Etappe: Bei der Anordnung \glqq nebeneinander\grqq{} landen Kurven verschiedener Einheit zunächst auf einer Achse, weil die Einheitenregel nur für \glqq überlagert\grqq{} gilt.
+Ein vom Anwender fest eingestellter y-Bereich je Größe gilt auch für Teilbilder derselben Größe mit anderer Einheit; das ist eine Option ohne Kopplung der Achsen.
+Die Zeichenzeit liegt im Container bei \SIrange{90}{320}{\milli\second} je Bild (Linux, ohne Qt).
+Am Messrechner ist sie nicht gemessen.
+Der Prüfpunkt UI-38 verlangt, dass die Bedienung der Animation über Remotedesktop flüssig und lesbar ist; nach dem Protokoll des Termins vom 23.~November 2026 ist er nicht bestanden, und der Teil über Remotedesktop ist nicht geprüft.
+Beim Termin am Messrechner am 23.~November 2026 entfallen unter anderem die Prüfungen W3 bis W10, die Prüfung über Remotedesktop und die Prüfung zum Vergleich mehrerer Messungen.
+% Quellen: Prüfanleitung zur Animation (UI-38); Laborbuch 2026-11-23, Abschnitt „Nicht durchgeführt“ (W3 bis W10, Remotedesktop, Prüfanleitung AV).
+Tabelle~\ref{tab:ausw-ui-stand} fasst den Stand zusammen.
+
+\begin{table}[H]
+  \centering
+  \caption{Stand der Anforderungen R-058, R-059, R-071 und R-073. \glqq Getestet\grqq{} heißt automatisierte Tests im Container ohne Bildschirm; \glqq Gerät\grqq{} bezeichnet die Prüfung am Messrechner. Der Prüfpunkt UI-38 (Bedienung der Animation über Remotedesktop flüssig und lesbar) ist nicht bestanden, der Teil über Remotedesktop ist nicht geprüft.}
+  \label{tab:ausw-ui-stand}
+  % Bildzeiten am Messrechner = Messungen M1 bis M6 des Termins vom 23.11.2026 (nicht die Annahmen M1 bis M6).
+  \begin{tabularx}{\textwidth}{llXX}
+    \toprule
+    Anforderung & Inhalt & Umsetzung und Test & Gerät \\
+    \midrule
+    R-058 & Messungen vergleichen & umgesetzt, getestet & nicht geprüft \\
+    R-059 & eigene Diagramme & umgesetzt, getestet & nicht geprüft \\
+    R-071 & Animation & umgesetzt, getestet & Bildzeiten gemessen; lokale Sichtprüfung nicht bestanden; Remotedesktop offen \\
+    R-073 & Achsenbereiche, Skalierung & umgesetzt, getestet & nicht geprüft \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Referenzfälle der Animation (R-071).}
+Im Referenzfall $\hat v = \SI{1}{\milli\metre\per\second}$ bei \SI{100}{\hertz} ist $\hat d = -\mathrm{i}\cdot\SI{1,5915e-6}{\metre}$ (Vorgabe der Fachgrundlage; relative Toleranz im Test $10^{-12}$).
+% Referenzfälle RF-A1 bis RF-A14 (Laborbuch 2026-11-12_animation-rechenkern).
+Die 14 Referenzfälle der Animation decken unter anderem Einzelpunkt, Gegenphase, Phasenvorlauf, die Kreisbahn bei 3D-Komponenten, die Linienfrequenz, die Polaritätsumkehr und die Wirkung maskierter Punkte ab.
+Bei der Option Schnelle ist der Überhöhungsfaktor anders zu skalieren; die Fachgrundlage regelt das in einem Nachtrag, und ein früherer Fehler in dieser Skalierung (ein um $\omega$ falscher Faktor im Bild) ist in der Fachabnahme entdeckt und behoben.
+
+\paragraph{Messung der Bildzeiten am Messrechner.}
+Am 23.~November 2026 werden die Bildzeiten am Messrechner mit dem Messskript \texttt{animation\_messen.py} bestimmt (Software 0.2.0, lokal ausgeführt, Frequenz der animierten Linie \SI{105}{\hertz} laut Messprotokoll).
+Ein volles Bild braucht \SI{126}{\milli\second}, ein vereinfachtes \SI{98}{\milli\second}, ein Drehschritt \SI{277}{\milli\second}.
+Bei einem Soll von 5, 10 und 20 Bildern je Sekunde erreicht die Wiedergabe \num{5,0}, \num{9,9} und \num{10,0} Bilder je Sekunde; beim Soll von 20 meldet die Oberfläche \glqq langsam\grqq{} nicht.
+Der Phasenregler braucht \SI{128}{\milli\second} (Maximum \SI{1206}{\milli\second}); die Datenaufbereitung dauert kalt \SI{241}{\milli\second} und warm \SI{17}{\milli\second}.
+Die lokale Sichtprüfung der Animation am Messrechner ist nicht bestanden (Teilstand von UI-38; der Teil über Remotedesktop ist offen): Die Wiedergabe ruckelt leicht, Punktnummern überlappen die Marker, und x-Achsenticks überlappen die y-Beschriftung; der Kasten zu M12 und die Farbskala sind lesbar.
+Die Anpassungen (flüssigere Wiedergabe, Punktnummern, Achsenticks, Meldung \glqq langsam\grqq{} bei 20 Bildern je Sekunde) sind als offene Punkte festgehalten.
+Messwerte zur Bildzeit der Beschriftung (Punktlabels) und zum Blickwechsel liegen nur als Containerwerte vor, die als Richtwerte gelten; beim Blickwechsel mit \num{1500} Punkten sinkt die Zeit dort von \SI{869}{\milli\second} auf \SI{232}{\milli\second}.
+
+\section{Oberfläche}
+\label{sec:app-pr-ui}
+
+\paragraph{Reiter \glqq Einstellungen\grqq.}
+Die Seite ist gegen Attrappen und den Simulator geprüft.
+Eine Erweiterung vom 10.~Dezember 2026 setzt in der Sitzung das Zurücklesen der Geräteeinstellungen, das Laden und Speichern einer .set-Datei und den Dialogstatus um; die Oberfläche nutzt diese Funktionen ohne Änderung an \texttt{gui}.
+% Paket M4b, Commit b552b99 (Laborbuch 2026-12-10_R090-M4b-umsetzung).
+Das Review ergibt FREIGABE MIT AUFLAGEN mit sieben MINOR-Befunden.
+Der Dialogstatus ist der Stand des letzten Zugriffs und keine Live-Abfrage; das Speichern ist synchron mit begrenzter Wartefrist (bis \SI{60}{\second}), die Oberfläche kann dabei blockieren.
+Am Gerät offen sind fünf Prüfpunkte: \texttt{Settings.Save} per COM, Lesen bei offenem Einstellungsdialog, \texttt{Settings.Load} mit Lademaske bei fremder .set, der Messmodus nach dem Laden und die Dauer des Speicherns.
+% Prüfpunkte 3.1 bis 3.5 des Plans zu M4b.
+Bestätigt ist am Gerät nichts; die Darstellung bei einer Systemschrift von \SI{125}{\percent} und das Aussehen am Bildschirm sind nicht geprüft.
+
+\paragraph{Befunde der Abnahmen.}
+Erst die unabhängige Prüfung aus Design-Abnahme und Code-Review deckt mehrere Fehler auf: Beim Reiter \glqq Einstellungen\grqq{} findet das Review einen BLOCKER (Rundung beim Durchtabben) und zwei MAJOR-Befunde (die Editor-Schlüssel sind schreibbar; ein Schreibfehler beim Zurücklesen wird verschluckt), die inzwischen behoben sind; bei der Anregungsleiste findet die Design-Abnahme die bei \SI{1100}{\px} abgeschnittene Leiste (Abschnitt~\ref{sec:ui-anregung}).
+Die Design-Abnahme findet, dass die Leiste bei laufender Anregung und \SI{1100}{\px} Fensterbreite abgeschnitten ist (MAJOR); eine Korrektur behebt das.
+% Korrektur K-M10.
+
+\paragraph{Prüfstand.}
+Tabelle~\ref{tab:ui-stand} fasst zusammen, was geprüft ist.
+\glqq Offscreen\grqq{} bezeichnet automatisierte Tests im Container ohne Bildschirm und gegen den Simulator oder Attrappen; \glqq Gerät\grqq{} bezeichnet die Prüfung am Messrechner.
+
+  % Pakete je Zeile: U4; M6; M4b (Prüfpunkte 3.1 bis 3.5); M10 (Korrektur K-M10, Hardwaretest V7); B3c; A6-2 (BN1 bis BN11); B1; G1 (Korrektur K-G1).
+  \begin{longtable}{>{\raggedright\arraybackslash}p{0.22\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}}
+  \caption{Prüfstand der Oberfläche (Laborbücher bis 16.~Dezember 2026). \glqq Offscreen\grqq: automatisierte Tests, Review und Design-Abnahme ohne Bildschirm; \glqq Gerät\grqq: Messrechner.}
+  \label{tab:ui-stand} \\
+    \toprule
+    Bestandteil & Offscreen & Gerät \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Bestandteil & Offscreen & Gerät \\
+    \midrule
+    \endhead
+    Reiter \glqq Messen\grqq{} (Warteschlange, Editor, Startdialog) & umgesetzt; Review und Design-Abnahme & Nur lesen, Trockenlauf, Pausenpunkt und Freischaltung bis zum Startdialog am 23.\,11. am Gerät bestätigt; Messen offen \\
+    Reiter \glqq Einstellungen\grqq{} & gegen Attrappen und Simulator; Review nach Korrektur FREIGABE; Design-Abnahme mit Auflagen & nichts bestätigt; Sichtprüfung offen \\
+    Zurücklesen, .set laden und speichern, Dialogstatus & Sitzung ohne Änderung an \texttt{gui}; Review FREIGABE MIT AUFLAGEN, sieben MINOR & nichts bestätigt; fünf Prüfpunkte offen \\
+    Anregungsleiste & gegen Simulator; Review nur MINOR; Abnahme nach Korrektur & nichts bestätigt; Hardwaretest offen \\
+    Dateiname & Simulator; Review und Abnahme mit Auflagen, behoben & nichts bestätigt; NTFS und \texttt{MAX\_PATH} offen \\
+    Benachrichtigung & Attrappe; Review und Abnahme mit Auflagen, behoben & Outlook-Versand (elf Prüfpunkte) offen \\
+    Ansicht~6 Vergleich & Hintergrundjob getestet; kein erneuter Gesamtlauf nach letzter Korrektur & nichts bestätigt; Sichtprüfung bei \SI{125}{\percent} offen \\
+    Lokales KS & Review nur MINOR, Abnahme mit Auflagen; Korrektur umgesetzt & M12-Hardwaretest offen; Sichtprüfung offen \\
+    \bottomrule
+  \end{longtable}
+
+Testzahlen verschiedener Stände werden hier nicht zusammengeführt.
+Nach dem Bericht zur letzten Korrektur vom 16.~Dezember 2026 bestehen 900 Tests der Oberfläche offscreen; die Zahl ist für diesen Abschnitt nicht erneut ermittelt.
+% Umsetzungsbericht zu K-G1 (Laborbuch 2026-12-16_b2-g1-gui-lokales-ks).
+Ob Beschriftungen bei \SI{125}{\percent} Systemschrift abgeschnitten werden, ob die Anregungsleiste bei \SI{1100}{\px} Breite vollständig lesbar ist und wie die Symbole der Statuszeile am Messrechner erscheinen, ist deshalb nicht belegt.
+
+\section{Ergebnisse der Termine am Messrechner}
+\label{sec:app-pr-termine}
+
+Die Tabellen~\ref{tab:erprobung-23-11} und~\ref{tab:erprobung-03-12} geben die Ergebnisse der Termine aus Abschnitt~\ref{sec:erprobung-messrechner} wieder.
+% K0: als longtable gesetzt (vorher Gleitumgebung mit "Float too large"); Inhalt unveraendert.
+  \begin{longtable}{>{\raggedright\arraybackslash}p{0.20\textwidth}>{\raggedright\arraybackslash}p{0.50\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}}
+  \caption{Erprobung am 23.~November 2026 (Quelle: Laborbuch 23.\,11.; Bewertung durch den Verfasser)}
+  \label{tab:erprobung-23-11} \\
+    \toprule
+    Prüfung & Beobachtung & Bewertung \\
+    \midrule
+    \endfirsthead
+    \toprule
+    Prüfung & Beobachtung & Bewertung \\
+    \midrule
+    \endhead
+    Installation & Version 0.2.0 installiert, Selbsttest bestanden; Beispieldatei (Kopie) lädt: 135 Punkte, 1600 Linien, $\Delta f = \SI{0,625}{\hertz}$ & bestanden \\
+    Erkundung & Verbindung, Version 10.4.0.1, 153 Messpunkte, drei 3D-Abgleiche, \texttt{FftAcqPropertiesValidator} vorhanden & Programmausgabe \glqq alle Prüfpunkte ok\grqq; vom Verfasser nicht gesondert bewertet \\
+    Nur lesen (T1) & 318 Zugriffe, keine Verweigerung; Köpfe PSV-I-680/690/690, Generator aus & bestanden \\
+    Trockenlauf T2 & \SI{5600}{\hertz}: von PSV still nicht übernommen (zurückgelesen \SI{5000}{\hertz}); \SI{4000}{\hertz}: PSV meldet \glqq Ungültiger Wert\grqq; \SI{6250}{\hertz} mit Mittelung~5: durchgelaufen, \glqq Bis\grqq{} blieb bei \SI{5}{\kilo\hertz} & bestanden mit Befund \\
+    Test~1: Linien, Pausenpunkt, Mittelung & \num{800} Linien, Pausenpunkt hält an, Mittelungsart Magnitude mit Anzahl~10: in PSV wie gesetzt; drei Fehlversuche bei offenem Einstellungsdialog in PSV & bestanden \\
+    Test~2: Abgleich & 3D-Abgleich Index~1: \SI{1,499}{\milli\metre}, Index~2: \SI{1,527}{\milli\metre} (Soll \SI{1,5}{\milli\metre}); mit Testgrenze \SI{1,5}{\milli\metre}: \glqq warnen\grqq{} $\to$ Warnung, Durchgang läuft; \glqq verweigern\grqq{} $\to$ Eintrag abgelehnt, Durchgang angehalten & bestanden \\
+    Test~3: Freischaltung & \glqq Messen freischalten\grqq{} ohne Verbindung bzw.\ Trockenlauf gesperrt; Startdialog mit 153 Punkten; \glqq Messung starten\grqq{} ohne Eingabe von \texttt{MESSEN} grau; abgebrochen (Stand des Termins; die Pflicht zum Trockenlauf entfällt seit ADR-052) & bestanden \\
+    Animation, Sichtprüfung (M7; UI-38: Tempo und Lesbarkeit der Animation am Messrechner) & ruckelt leicht; Punktnummern überlappen Marker, Achsenticks überlappen Beschriftung & UI-38 nicht bestanden \\
+    Auswertung W1/W2 & Reiterwechsel beim Laden sofort, kein hängender Prozess & bestanden \\
+    \bottomrule
+  \end{longtable}
+
+\begin{table}[H]
+  \centering
+  \caption{Erprobung am 3.~Dezember 2026 (Quelle: Laborbuch 3.\,12.; Bewertung durch den Verfasser)}
+  \label{tab:erprobung-03-12}
+  \begin{tabular}{p{0.28\textwidth}p{0.52\textwidth}p{0.12\textwidth}}
+    \toprule
+    Prüfung & Beobachtung & Bewertung \\
+    \midrule
+    Stufenliste von PSV & lesbar, 38 Stufen von \SI{100}{\hertz} bis \SI{100}{\kilo\hertz}; \SI{6250}{\hertz} und \SI{4000}{\hertz} sind Stufen, \SI{5600}{\hertz} nicht & bestanden \\
+    \SI{6250}{\hertz}, Mittelung~5 & Soll gleich Ist für Bandbreite, Von (0), Bis (\SI{6250}{\hertz}) und Mittelungsanzahl; \glqq Bis\grqq{} bleibt nicht mehr bei \SI{5000}{\hertz} & bestanden \\
+    \SI{5600}{\hertz} & Start abgelehnt, nichts an PSV geschrieben & bestanden \\
+    \SI{4000}{\hertz} & Trockenlauf vollständig, Von~0 und Bis~\SI{4000}{\hertz} gesetzt; Ablehnung vom 23.\,11.\ tritt nicht mehr auf & bestanden \\
+    Betriebssperre zwischen Skript und Oberfläche & gegenseitige Sperre, Ablehnung der zweiten Seite, Erkennen und gezieltes Aufheben einer nach hartem Beenden verwaisten Sperre & bestanden \\
+    Trockenlauf aus dem Skript & vollständig, mit Protokoll (\texttt{schema\_version}~3, \texttt{quelle}~\texttt{skript}), Pausenpunkt per Eingabe, Abbruch nach Fehler mit Rückgabewert~1 & bestanden \\
+    Messen aus dem Skript & abgelehnt (\glqq nicht freigegeben\grqq), PSV startet nichts & bestanden \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Schritte der geplanten Strukturtests}
+\label{sec:app-pr-plan}
+
+\autoref{tab:aufbau-ablauf} nennt die Schritte aus Abschnitt~\ref{sec:aufbau-durchfuehrung} mit ihrem Stand.
+\begin{table}[H]
+  \centering
+  % Quelle (aus der Bildunterschrift verschoben, OPUS-C): Versuchsplan vom 6.11.2026; Laborbuch vom 23.11.2026; Stand der Rohfassung 2026-12-18
+  \caption{Schritte der geplanten Strukturtests und ihr Stand}
+  \label{tab:aufbau-ablauf}
+  \begin{tabular}{p{0.12\textwidth}p{0.55\textwidth}p{0.25\textwidth}}
+    \toprule
+    Schritt & Inhalt & Stand \\
+    \midrule
+    R & Referenzmessung mit den Parametern der Tabelle~\ref{tab:aufbau-parameter} (Rechteckfenster, komplexe Mittelung, sieben Mittelungen) & nicht durchgeführt \\
+    A & wie R, nur Fenster Hanning auf allen aktiven Kanälen & nicht durchgeführt \\
+    B & wie R, nur Mittelung Betrag, zehn Mittelungen & nicht durchgeführt \\
+    T4 & eine Messung über die Warteschlange ohne Parameteränderung, Zeitlimit \SI{600}{\second} & nicht durchgeführt \\
+    T5 & Abbruch einer laufenden Messung & nicht durchgeführt \\
+    T6 & drei Messungen mit Pausenpunkt, Parameteränderung und einem Zeitlimit, das auslösen muss & nicht durchgeführt \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Prüfdateien R, A und B entstehen direkt in PSV und werden nacheinander bei unverändertem Aufbau und Verstärker gemessen.
+Nach jeder Datei wird eine Kopie angelegt, die Einstellungen werden gelesen und die SHA-256-Prüfsumme der Rohdatei ins Protokoll übernommen; Rohdaten werden nicht überschrieben.
+\belegfehlt{Messdateien, Protokolle und Auswertung der Schritte R, A, B und T4 bis T6: nicht vorhanden, weil die Schritte nicht durchgeführt wurden}

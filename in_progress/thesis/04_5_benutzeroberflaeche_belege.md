@@ -43,3 +43,17 @@ Text: `in_progress/thesis/04_5_benutzeroberflaeche.tex`. Pfade relativ zu `in_pr
 
 ## LaTeX-Voraussetzung
 `\SI{…}{\px}` verlangt `\DeclareSIUnit{\px}{px}` in der Präambel; in `in_progress/thesis/` ist keine Deklaration vorhanden. Nicht in die Vorlage geschrieben.
+
+## Auslagerung (Paket K1b, 2026-12-22)
+
+Teile des Textes stehen jetzt in Anhang G.8, H.1 bis H.4, H.6, I.4. Zuordnung: `anhang_*_belege.md`. Die Belegzeilen oben gelten unverändert für Hauptteil und Anhang.
+
+## Zusammenlegung (Paket K2, 2026-12-22)
+
+Abschnittsnummern nach Stand K2.
+
+- Importregeln vollständig in 3.5.2; Bedingungen und Sperrgrund der Probe in 4.2.6 (hier kurz genannt); UI-38 in 5.3.3; Beschreibung der Ansichten in 4.4.
+
+## Korrektur K3-KORR (2026-12-22)
+
+- Reiter „Messen“ am Gerät: Nur lesen (T1), Trockenlauf (T2), Pausenpunkt (Test 1), Freischaltung bis zum Startdialog (Test 3, abgebrochen), LB 2026-11-23; Messen offen. `tab:ui-stand` (Anhang G) entsprechend geändert.
