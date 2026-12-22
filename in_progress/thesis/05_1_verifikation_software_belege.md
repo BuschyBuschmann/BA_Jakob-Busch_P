@@ -107,7 +107,7 @@ Jede Zeile ist ein eigener Stand; die Zahlen sind nicht gemischt.
 
 ## Nachtrag TH-KORR-2 (2026-12-22): Tabelle `tab:verif-laeufe`, Zeilen A5-3
 - A5-3, voller Lauf (21.12.2026): 5232 bestanden, 1 übersprungen, Abdeckung 93,26 %; liegt vor NACHB-1 (LB 2026-12-21_a5-3-anregung-im-messweg, „Verifikation“).
-- A5-3, Teilläufe (22.12.2026, in Abschnitten ohne GUI-Marker, wegen zweier Container-Neustarts): Abdeckung 93 %; vier Darstellungstests rot (`tests/darstellung/test_dar_layout.py::test_ansicht3_layout_kriterien`, vier Parametrisierungen; Testname bewusst nicht im Text). Schlagen auch auf dem Stand 719bbe2 fehl, am 21.12. noch grün, Ursache vermutlich Umgebung, nicht geklärt (TODO.md).
+- A5-3, Teilläufe (22.12.2026, in Abschnitten ohne GUI-Marker, wegen zweier Container-Neustarts): Abdeckung 93 %; vier Darstellungstests rot (`tests/darstellung/test_dar_layout.py::test_ansicht3_layout_kriterien`, vier Parametrisierungen; Testname bewusst nicht im Text). Schlagen auch auf dem Stand 719bbe2 fehl. Ursache geklärt (Analyse DAR-ROT-1, Fix DAR-ROT-2, 22.12.2026): `MATPLOTLIBRC=/etc/matplotlib` mit `text.hinting: no_hinting` verschiebt die Achsenhöhe (2,76 px gegen Soll ≤ 1,39 px), Test rief das Layout außerhalb von `rc_context(stil.rc())` auf; Fix nur in `test_dar_layout.py`, Toleranz unverändert, 33 Tests im Kurzlauf grün (mit und ohne MATPLOTLIBRC); voller Lauf nach dem Fix nicht wiederholt. Warum es am 21.12. noch grün war: nicht belegt, im Text nicht genannt.
 - Tabelle hat sieben Zeilen (U2, K-ACHSE, BW-9, A4, A8, A5-3 voll, A5-3 Teil); je ein übersprungener Test in A8 und A5-3 (voll).
 
 ## Auslagerung (Paket K1b, 2026-12-22)

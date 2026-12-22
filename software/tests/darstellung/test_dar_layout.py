@@ -15,6 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import dar_daten as dd
+import matplotlib
 import numpy as np
 import numpy.typing as npt
 import pytest
@@ -113,9 +114,14 @@ def _spitzen(datei: tuple[Messdaten, PaarCache], gewaehlt: int | None) -> Spitze
     )
 
 
-def _pruefe_ansicht3(z: Zeichnung, sd: SpitzenDaten, hoehe_min_pt: float = 12.0) -> None:
+def _pruefe_ansicht3(
+    z: Zeichnung, sd: SpitzenDaten, hoehe_min_pt: float = 12.0, stil: Plotstil = THESIS_STIL
+) -> None:
     fig = z.figure
-    fig.draw_without_rendering()
+    # Layoutlauf unter dem Stil-rc, wie ihn die Software selbst setzt: ein Rechner-rc
+    # (MATPLOTLIBRC, z. B. text.hinting: no_hinting) darf die Messung nicht verschieben.
+    with matplotlib.rc_context(stil.rc()):
+        fig.draw_without_rendering()
     k = _pt(fig)
     ax = z.achsen[0]
     kasten = z.texte[0]
@@ -205,7 +211,19 @@ def test_ansicht3_layout_kriterien(
         )
     else:
         z = zeichne_spitzen(neue_figure(stil, groesse), sd, SpitzenOptionen(), stil)
-    _pruefe_ansicht3(z, sd)
+    _pruefe_ansicht3(z, sd, stil=stil)
+
+
+def test_ansicht3_layout_unabhaengig_vom_rechner_rc(
+    datei_daten: tuple[Messdaten, PaarCache], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression DAR-ROT-2: Rechner-rc mit text.hinting=no_hinting verschob die Leitlinie um
+    ~2,8 px, weil der Test den Layoutlauf außerhalb von stil.rc() ausführte. Das Rechner-rc
+    wird hier unabhängig von der Umgebung erzwungen."""
+    monkeypatch.setitem(matplotlib.rcParams, "text.hinting", "no_hinting")
+    sd = _spitzen(datei_daten, 10)
+    z = zeichne_spitzen(neue_figure(THESIS_STIL, THESIS_3), sd, SpitzenOptionen(), THESIS_STIL)
+    _pruefe_ansicht3(z, sd, stil=THESIS_STIL)
 
 
 def test_ansicht3_y_skala_springt_nicht_beim_wechsel_der_spitze(

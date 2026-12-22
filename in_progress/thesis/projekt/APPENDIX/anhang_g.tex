@@ -118,7 +118,10 @@ Der Lauf vom 17.~Dezember 2026 deckt A5-3, den Direktstart und \texttt{lade\_set
 Die Zeilen A8 und A5-3 (voller Lauf) enthalten je einen übersprungenen Test; er prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
 Der volle Lauf vom 21.~Dezember 2026 liegt vor der letzten Nachbesserung (NACHB-1).
 Die Teilläufe vom 22.~Dezember 2026 (in Abschnitten, ohne Oberflächen-Marker) sind bis auf vier Darstellungstests grün.
-Diese vier schlagen auch auf dem Stand vor den Änderungen fehl, waren am 21.~Dezember 2026 aber noch grün; die Ursache ist ungeklärt, vermutlich liegt sie in der Umgebung.
+Diese vier schlugen auch auf dem Stand vor den Änderungen fehl.
+Als Ursache ist belegt (Analyse DAR-ROT-1): Auf dem Entwicklungsrechner setzt \texttt{MATPLOTLIBRC} eine Datei mit \texttt{text.hinting: no\_hinting}, und nur diese Einstellung verschiebt im Test die Achsenhöhe; der Test rief das Layout im Thesis-Zweig außerhalb des Stilkontexts auf.
+Behoben ist dies am 22.~Dezember 2026 nur in der Testdatei (Layoutlauf im Stilkontext, Toleranz unverändert, ein Regressionsfall mit \texttt{no\_hinting}); die \num{33} Tests der Datei laufen im Kurzlauf grün, mit und ohne die Umgebungsvariable.
+Ein voller Standardlauf nach der Änderung steht aus.
 
 Das Laborbuch benennt auch Abweichungen von der Mindestabdeckung von \SI{90}{\percent}.
 Im Paket \glqq Einstellungen anwenden im Ablauf und Skript\grqq{} (M4, 8.\ Dezember 2026) und im vorangehenden Paket M0 bis M3 (4.\ Dezember 2026) liegt die Gesamtabdeckung im Lauf ohne Oberflächentests bei \SI{88,3}{\percent}.

@@ -50,4 +50,4 @@ Abschnittsnummern nach Stand K2.
 ## Korrektur K3-KORR (2026-12-22)
 
 - Einstellungen von PSV: Linienzahl 800 und Mittelung Magnitude 10 „in PSV wie gesetzt“ (LB 2026-11-23, Test 1, Trockenlauf über die Oberfläche); Bandbreite, Von, Bis und Mittelung 5 Soll = Ist (LB 2026-12-03, Trockenlauf über das Skript). Einstellungsseite R-090/R-091: am Gerät nichts bestätigt (Matrix).
-- Fazit: vier fehlschlagende Darstellungstests ergänzt (LB 2026-12-21_a5-3, „Verifikation“; `TODO.md`).
+- Fazit: vier fehlschlagende Darstellungstests ergänzt (LB 2026-12-21_a5-3, „Verifikation“; `TODO.md`); 22.12. nachgeführt: Ursache geklärt und im Test behoben, voller Lauf nach dem Fix offen (Analyse DAR-ROT-1, Fix DAR-ROT-2).
