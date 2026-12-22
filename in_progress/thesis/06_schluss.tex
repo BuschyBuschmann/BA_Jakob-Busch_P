@@ -43,7 +43,7 @@ Die Spalte Stand nennt, was am Gerät bestätigt ist und was nicht.
     Anbindung an PSV & Verbinden, Lesen von Zustand und Einstellungen, Abgleich lesen und prüfen, Bandbreite als PSV-Stufe mit Von und Bis & am Gerät bestätigt (23.\,11. und 3.\,12.\,2026) \\
     Warteschlange und Skript & Warteschlange mit Pausenpunkt, Skriptanbindung mit Betriebssperre & Trockenlauf am Gerät bestätigt; Messen offen \\
     Auswertung gegen PSV & Spektren und $H_1$ an einem Messpunkt einer vorhandenen Datei stimmen mit den PSV-Werten der Vergleichsdatei überein; ein Vergleich der Dämpfung mit der Peak-Anpassung von PSV steht aus & an einer Datei geprüft; PSV-Anzeige offen; Dämpfungsvergleich offen \\
-    Verifikation & Standardlauf mit \num{5082} Tests (ein Test übersprungen), Auswertefunktionen gegen Referenzfälle aus den Fachgrundlagen (Lauf vom 17.\,12.\,2026) & ohne Gerät; kein neuer Lauf für diese Arbeit \\
+    Verifikation & Standardlauf mit \num{5082} Tests (ein Test übersprungen), Auswertefunktionen gegen Referenzfälle aus den Fachgrundlagen (Lauf vom 17.\,12.\,2026) & ohne Gerät \\
     Oberfläche & Bedienung von Warteschlange und Auswertung & teilweise am Gerät bestätigt (Nur lesen, Trockenlauf, Freischaltung); der Prüfpunkt UI-38 (flüssige und lesbare Animation) nicht erfüllt \\
     Fehlerbefund & Fehler der Frequenzachse am 2.\,11.\,2026 am Messrechner erkannt und korrigiert; von der Verifikation ohne Gerät nicht erkannt & behoben \\
     \bottomrule
@@ -62,7 +62,7 @@ Der Kern des Ziels, schnellere und reproduzierbare Strukturtests, ist damit nich
 Eine echte Messung mit Scan und Anregung am Vibrometer liegt nicht vor; die Schritte T4 bis T6 des Versuchsplans (Messungen über die Warteschlange, Abschnitt~\ref{sec:aufbau-durchfuehrung}) sind nicht durchgeführt, und die Messung aus dem Skript ohne anwesende Person ist nur im Simulator getestet.
 Die Wiederholbarkeit einer Messung am Gerät ist nicht gezeigt (Abschnitt~\ref{sec:bewertung-reproduzierbarkeit}).
 Der Zeitvergleich zwischen manueller und automatischer Messreihe ist nicht durchgeführt (Abschnitt~\ref{sec:bewertung-zeit}).
-Die Anregung bleibt gesperrt, bis Amplitudengrenzen und Laserregeln geklärt sind (Abschnitt~\ref{sec:erprobung-vorgaben}).
+Die Probe-Anregung bleibt im Code gesperrt; Antworten der Betreuer zu Amplitudengrenzen und Laserregeln liegen nicht vor (Abschnitt~\ref{sec:erprobung-vorgaben}).
 
 Weitere Grenzen betreffen die Auswertung und die Messunsicherheit.
 Die Polarität der Referenzkanäle Ref1 und Ref2 ist nicht geklärt, daher ist die absolute Phase der Schwingform offen.
@@ -86,8 +86,8 @@ Der Ausblick ordnet die offenen Punkte danach, ob sie die Aussage der Arbeit beg
     \toprule
     Punkt & Was offen ist \\
     \midrule
-    Anregung und Probe-Anregung (R-092; Anforderungen im Anhang~\ref{app:lastenheft}) & gesperrt, bis die Betreuer Amplitudengrenzen und Laserregeln festlegen; am Gerät nicht bestätigt \\
-    Messung aus dem Skript (R-081) & nur im Simulator getestet; Test am Gerät ohne anwesende Person offen; Anregung aus dem Skript zurückgestellt bis zur Festlegung der Grenzen \\
+    Anregung und Probe-Anregung (R-092; Anforderungen im Anhang~\ref{app:lastenheft}) & Probe-Anregung im Code gesperrt (Grenze ohne Wert, Laserprüfung nicht eingebunden); Anregung im Messweg im Simulator getestet, am Gerät nicht bestätigt \\
+    Messung aus dem Skript (R-081) & nur im Simulator getestet (auch Direktstart in \texttt{MESSEN} und Anregung im Messweg); Test am Gerät ohne anwesende Person offen \\
     Achsenabgleich nach dem Scan (R-024) & im Simulator getestet; am Gerät offen, weil bisher keine echte Messung vorliegt \\
     Oberfläche (Prüfpunkt UI-38) & Animation bei der Sichtprüfung nicht bestanden (Wiedergabe ruckelt leicht, Beschriftungen überlappen); Teil über Remotedesktop offen; Maßstab für die Reaktionszeit fehlt; Verbinden der Oberfläche nach Skriptende offen \\
     Wiederholbarkeit und Zeitaufwand & keine Messreihe am Gerät; Rahmen des Vergleichs liegt vor (Abschnitt~\ref{sec:bewertung-zeit}) \\
@@ -97,7 +97,7 @@ Der Ausblick ordnet die offenen Punkte danach, ob sie die Aussage der Arbeit beg
   \end{tabular}
 \end{table}
 
-Als nächster Schritt steht eine echte Messreihe am Messrechner an, sobald die Betreuer die Amplitudengrenzen und Laserregeln festlegen.
+Als nächster Schritt steht eine echte Messreihe am Messrechner an.
 Mit ihr lassen sich auch die Schritte T4 bis T6, die Messung aus dem Skript, der Achsenabgleich nach dem Scan und der Zeitvergleich durchführen.
 Dazu gehören Wiederholungsmessungen derselben Warteschlange, aus denen sich die Streuung von Frequenz, Dämpfung und Kohärenz ergibt.
 Akzeptanzgrenzen für diese Streuung haben die Betreuer bisher nicht genannt; sie sind vorher festzulegen.
@@ -112,7 +112,6 @@ Das Lastenheft führt Kann-Anforderungen, die nicht umgesetzt sind:
   \item Starrkörperanalyse und Bewertung der Lagerungsgüte (R-082),
   \item Export im UFF-Format für Fremdsoftware zur Modalanalyse (R-083).
 \end{itemize}
-Hinzu kommt die Anregung aus dem Skript (Teilschritt A5-3 der Skript-Messung ohne Person, Abschnitt~\ref{sec:ansteuerung-ohne-person}); sie ist bis zur Festlegung der Grenzen zurückgestellt.
 Für Zeitdaten (R-056) liegt der Rechenkern vor, der Leser fehlt.
 Die gestufte weitergehende Auswertung (R-054) lässt sich bis zur Modalanalyse ausbauen.
 Der KI-Assistent für Warteschlangen (R-040), der aus einer Beschreibung in Alltagssprache eine Warteschlange erstellen soll, ist gestrichen.

@@ -78,7 +78,7 @@ Nach dem Anschluss der Messköpfe und einem Neustart des Rechners laufen die Pr�
     Trockenlauf T2 & \SI{5600}{\hertz}: von PSV still nicht übernommen (zurückgelesen \SI{5000}{\hertz}); \SI{4000}{\hertz}: PSV meldet \glqq Ungültiger Wert\grqq; \SI{6250}{\hertz} mit Mittelung~5: durchgelaufen, \glqq Bis\grqq{} blieb bei \SI{5}{\kilo\hertz} & bestanden mit Befund \\
     Test~1: Linien, Pausenpunkt, Mittelung & \num{800} Linien, Pausenpunkt hält an, Mittelungsart Magnitude mit Anzahl~10: in PSV wie gesetzt; drei Fehlversuche bei offenem Einstellungsdialog in PSV & bestanden \\
     Test~2: Abgleich & 3D-Abgleich Index~1: \SI{1,499}{\milli\metre}, Index~2: \SI{1,527}{\milli\metre} (Soll \SI{1,5}{\milli\metre}); mit Testgrenze \SI{1,5}{\milli\metre}: \glqq warnen\grqq{} $\to$ Warnung, Durchgang läuft; \glqq verweigern\grqq{} $\to$ Eintrag abgelehnt, Durchgang angehalten & bestanden \\
-    Test~3: Freischaltung & \glqq Messen freischalten\grqq{} ohne Verbindung bzw.\ Trockenlauf gesperrt; Startdialog mit 153 Punkten; \glqq Messung starten\grqq{} ohne Eingabe von \texttt{MESSEN} grau; abgebrochen & bestanden \\
+    Test~3: Freischaltung & \glqq Messen freischalten\grqq{} ohne Verbindung bzw.\ Trockenlauf gesperrt; Startdialog mit 153 Punkten; \glqq Messung starten\grqq{} ohne Eingabe von \texttt{MESSEN} grau; abgebrochen (Stand des Termins; die Pflicht zum Trockenlauf entfällt seit ADR-052) & bestanden \\
     Animation, Sichtprüfung (M7; UI-38: Tempo und Lesbarkeit der Animation am Messrechner) & ruckelt leicht; Punktnummern überlappen Marker, Achsenticks überlappen Beschriftung & UI-38 nicht bestanden \\
     Auswertung W1/W2 & Reiterwechsel beim Laden sofort, kein hängender Prozess & bestanden \\
     \bottomrule
@@ -126,7 +126,7 @@ Die Bandbreite als PSV-Stufe mit Von und Bis ist am Gerät bestätigt (3.\,12.),
 % Prüfanleitung: software/docs/pruefanleitung_skript_messen.md, software/docs/skript.md
 Die Oberfläche ist teilweise bestätigt (Nur lesen, Trockenlauf, Freischaltung).
 
-Nicht am Gerät bestätigt sind die Messung aus dem Skript ohne Person (Simulator, am Gerät offen), die Anregung über den Generator, die Einstellungsseite und die Anregungsleiste (nur Attrappen und Simulator), der Abgleich der Frequenzachse nach dem Scan sowie das Nachweis-\texttt{.set} (die Funktion zum Speichern ist am Gerät unbestätigt).
+Nicht am Gerät bestätigt sind die Messung aus dem Skript ohne Person einschließlich Direktstart in \texttt{MESSEN} und Anregung im Messweg (Simulator, am Gerät offen), das Laden einer \texttt{.set} aus dem Skript (\texttt{lade\_set\_datei}) und der Betriebsartwechsel dabei, die Anregung über den Generator, die Einstellungsseite und die Anregungsleiste (nur Attrappen und Simulator), der Abgleich der Frequenzachse nach dem Scan sowie das Nachweis-\texttt{.set} (die Funktion zum Speichern ist am Gerät unbestätigt).
 Nicht durchgeführt sind die echten Messungen T4 bis T6, der Prüfdateien-Versuch, die Anregungsversuche und die Prüfung über Remotedesktop.
 Für den Prüfdateien-Versuch liegt ein Versuchsplan vor; eine Durchführung ist nicht dokumentiert.
 \belegfehlt{Ergebnisse einer echten Messung mit Scan und Anregung am Vibrometer; sie liegen nicht vor, und dieser Abschnitt behauptet keine}
@@ -137,7 +137,7 @@ Für den Prüfdateien-Versuch liegt ein Versuchsplan vor; eine Durchführung ist
 Nach den Antworten der Betreuer vom 4.~Dezember 2026, wie sie der Verfasser wiedergibt, ist eine Linearitätsprüfung über den Anregungspegel nicht unbedingt nötig; die Linearität eines einzelnen Tests lässt sich über die Kohärenz bestimmen.
 Eine Pegelreihe wäre mit geringem Aufwand möglich und erwünscht; Zahl der Pegel, Bereich und Wiederholung sind nicht festgelegt.
 Die Lagerung richtet sich nach den abzubildenden Randbedingungen (Aufhängung, ein- oder mehrseitige Einspannung, Aufstellen oder Auflegen); ein festes Kriterium gibt es nicht, die Software setzt daher keine bestimmte Lagerung voraus.
-Amplitudengrenzen der Anregung, Laserregeln und die Prüflingsmasse sind nicht beantwortet; die Probe-Anregung bleibt bis zur Klärung gesperrt.
+Amplitudengrenzen der Anregung, Laserregeln und die Prüflingsmasse sind nicht beantwortet; die Probe-Anregung bleibt im Code gesperrt, und die Anregung aus dem Skript verlangt eine vom Anwender gesetzte Pflichtgrenze.
 \belegfehlt{Die Antworten sind nur als Wiedergabe des Verfassers belegt, nicht gegengeprüft (schriftlicher Beleg oder Terminprotokoll des Betreuers)}
 
 Die Erprobung am Messrechner bestätigt damit die Anbindung an PSV im Lese- und Trockenlaufbetrieb; die Wirkung der Software in einer echten Messung ist nicht gezeigt.

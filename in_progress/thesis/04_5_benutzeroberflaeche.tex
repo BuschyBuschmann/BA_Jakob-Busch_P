@@ -181,10 +181,10 @@ Die Fachentscheidung, ob ein Start zulässig ist, trifft ausschließlich die Fun
 Die Sicherheitsschicht dahinter beschreibt Abschnitt~\xrefoffen{4.2 Sicherheitsschicht der Probe-Anregung}.
 
 Die Leiste listet jede Bedingung für den Start mit Häkchen oder Kreuz und bei einem Kreuz den Grund im Klartext.
-Der Brief nennt sieben Bedingungen: Gerät verbunden und gestoppt, Einstellungen übernommen, Messpunkt gewählt, Amplitude gesetzt und gegen die Grenze geprüft, Laserregeln erfüllt, Softwarestand ohne nicht eingecheckte Änderungen und keine Betriebssperre durch Skript oder Messung.
-Solange die Amplitudengrenze und die Laserregeln nicht festgelegt sind, bleibt der Start gesperrt, und die Leiste nennt diesen Grund.
-% Amplitudengrenze: offene Frage O16.
-Auch ein unsauberer oder unbekannter Softwarestand sperrt den Start.
+Die Fachlogik prüft sieben Bedingungen: Einstellungen übernommen, Messpunkt gewählt, Gerät verbunden, keine Messung oder Anregung aktiv, Betriebssperre gehalten, Amplitudengrenze festgelegt und Laserregeln freigegeben (\texttt{probe.py}, \texttt{gui/anregungsleiste.py}).
+Der Softwarestand ist seit dem 21.~Dezember 2026 keine Bedingung mehr (ADR-052).
+Der Start bleibt gesperrt, weil die beschlossene Freigabe mit Pflichtgrenze nicht umgesetzt ist (Grenze ohne Wert, Laserprüfung nicht eingebunden); die Leiste nennt diesen Grund.
+% Amplitudengrenze: offene Frage O16; Laserprüfung: Sperren-Inventar S-41, Entscheidung vom 21.12.2026 noch nicht im Code umgesetzt.
 
 Der Start verlangt eine bewusste Handlung.
 Die Wahl eines Messpunkts bewegt den Laser nicht; der Start-Knopf trägt die Beschriftung \glqq Anregung starten (Laser fährt, Laser an)\grqq, und über der Leiste steht ein Warnband.
@@ -201,7 +201,7 @@ Die Design-Abnahme findet, dass die Leiste bei laufender Anregung und \SI{1100}{
 % Korrektur K-M10.
 Die Amplitude für den Balken stammt aus \texttt{geraete\_stand.\allowbreak generator.\allowbreak amplitude\_v}, weil die Gesamtlesung keine Generatorfelder liefert; Einheit und Kanalreihenfolge am Gerät sind nicht bestätigt.
 Die Leiste ist nur gegen den Simulator getestet.
-Der Hardwaretest der Probe-Anregung steht aus, und der Start bleibt gesperrt, bis die Amplitudengrenze und die Laserregeln festgelegt sind.
+Der Hardwaretest der Probe-Anregung steht aus, und der Start bleibt im Code gesperrt, weil die beschlossene Freigabe mit Pflichtgrenze nicht umgesetzt ist (Grenze ohne Wert, Laserprüfung nicht eingebunden).
 % Hardwaretest V7.
 
 \subsection{Weitere Bedienelemente des Reiters \glqq Messen\grqq}

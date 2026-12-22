@@ -12,7 +12,7 @@ Text: `06_schluss.tex` (6.1 Zusammenfassung, 6.2 Ausblick). Nichts kompiliert, n
 | Datenweg gegen PSV; Modenfit ζ 5 bis 9 % über PSV (+8,8 %, +5,0 %), beide Spitzen auflösungsbegrenzt | `thesis/05_2_validierung_psv_rohfassung.tex`; `05_5` Tab. Grenzen | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | Fehler der Frequenzachse (Δf 1,5625 Hz statt 0,625 Hz) | `thesis/05_4_fehler_grenzen.tex` (`sec:fehler-achse`) |
 | Keine echte Messung; T4 bis T6, Skript-Messung (R-081), R-024 am Gerät offen; Zeitvergleich ohne Ergebnisse | `thesis/05_3` (Gerätestand), `05_5` (Zeitaufwand); Matrix R-023, R-024, R-081 |
-| Anregung gesperrt bis Amplitudengrenzen (O16) und Laserregeln; A5-3 zurückgestellt | `thesis/05_3` (Betreuervorgaben); Matrix R-081, R-092; Lastenheft O16 |
+| Probe-Anregung im Code gesperrt; Anregung im Messweg (A5-3) im Simulator getestet, am Gerät nicht bestätigt; Betreuerantworten zu Amplitudengrenzen und Laserregeln fehlen (Nachzug 2026-12-22; vorher: A5-3 zurückgestellt) | `thesis/05_3` (Betreuervorgaben); Matrix R-081, R-092 (Nachträge 2026-12-21/22); ADR-051; Lastenheft O16 |
 | Polarität Ref1/Ref2 offen (M8); Messunsicherheit, Lagerung nicht quantifiziert; nur ein Prüfling | `thesis/05_4_fehler_grenzen.tex` (`sec:unsicherheiten`); `05_5` Tab. Grenzen |
 | Kann-Anforderungen R-078, R-079, R-082, R-083 offen; R-056 Rechenkern umgesetzt, Leser offen; R-054 gestuft; R-040 gestrichen | `anforderungen/lastenheft.md`; `anforderungen/nachverfolgung.md` Spalte Stand |
 | Akzeptanzgrenzen für Streuung nicht genannt | `thesis/05_5_bewertung.tex` (`\belegfehlt` Akzeptanzgrenzen) |

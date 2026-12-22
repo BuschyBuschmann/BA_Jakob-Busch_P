@@ -1,5 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
-% Abschnitt 3.5 „Softwarekonzept“ (Paket TH-3.45-R1), Stand 2026-12-18
+% Abschnitt 3.5 „Softwarekonzept“ (Paket TH-3.45-R1), Stand 2026-12-18, Nachzug 2026-12-22 (ADR-051, ADR-052)
 %
 % Verwendete Unterlagen (Details und Belegstellen: 03_5_softwarekonzept_belege.md):
 %   KONVENTIONEN.md (Abschnitte Hardware, Verifikation, Code);
@@ -217,16 +217,16 @@ Wer die Hülle umgeht und die Sitzung direkt anspricht, umgeht auch die Freigabe
     \toprule
     Maßnahme & Festlegung & verworfene Alternative \\
     \midrule
-    Freischaltung & Pflicht-Freigabeobjekt im Skript, das nur den Wert „Aufbau geprüft“ zulässt; es gilt für einen Durchgang und erlischt bei dessen Ende, beim Laden oder Zurücksetzen der Warteschlange und bei jeder Änderung der ersten Messung. Bedingungen vor dem Start (jede zweimal geprüft): Verbindung, Gerät gestoppt, Meldungsunterdrückung gesetzt, Git-Stand bekannt und sauber, geeigneter Messdaten-Ordner, Betriebssperre gehalten, keine Probe, kein laufender Durchgang, Trockenlauf der ersten Messung & Schalter in der Konfigurationsdatei mit Ablaufdatum; Trockenlauf aller Messungen mit gesperrter Warteschlange; einmalige Freischaltung durch eine Person an der Konsole \\
+    Freischaltung & Pflicht-Freigabeobjekt im Skript, das nur den Wert „Aufbau geprüft“ zulässt; es gilt für einen Durchgang und erlischt bei dessen Ende, beim Laden oder Zurücksetzen der Warteschlange und bei jeder Änderung der ersten Messung. Bedingungen vor dem Start (jede zweimal geprüft): Verbindung, Gerät gestoppt, Meldungsunterdrückung gesetzt, geeigneter Messdaten-Ordner, Betriebssperre gehalten, keine Probe, kein laufender Durchgang, erste Messung unverändert, Anregung durch die Freigabe gedeckt; der Git-Stand und ein Trockenlauf vorab sind keine Bedingungen (Git-Stand nur Hinweis im Messprotokoll, ADR-052) & Schalter in der Konfigurationsdatei mit Ablaufdatum; Trockenlauf aller Messungen mit gesperrter Warteschlange; einmalige Freischaltung durch eine Person an der Konsole \\
     Fehlerstrategie & höchstens zwei Wiederholungen je Messung, nur bei Geräte-, Zeitlimit- und Dateifehlern; Sicherheitsfehler werden nie wiederholt und brechen den Durchgang ab; Zeitlimit je Messung ist Pflicht; Standard bei Fehler: abbrechen & Wiederholen ohne Unterscheidung der Fehlerart; unbegrenzte Wiederholung; Standard „anhalten“ (hielte das Gerät ohne Person belegt) \\
-    Generator-Sperre & vor jedem Scan frisch im Geräte-Thread gelesen; nur „Generator ausdrücklich nicht aktiv“ erlaubt den Scan; aktiv, unbekannt oder mehr als ein Generator verweigert die Messung & Anregung aus dem Skript mit Grenze und Rücklesen; Prüfung nur in der Oberfläche; Warten des gesamten Pakets auf die Amplitudengrenze \\
+    Generator-Sperre und Anregung & vor jedem Scan ohne erklärte Anregung frisch im Geräte-Thread gelesen; nur „Generator ausdrücklich nicht aktiv“ erlaubt den Scan; aktiv, unbekannt oder mehr als ein Generator verweigert die Messung. Anregung nur, wenn die Freigabe sie mit einer Pflichtgrenze ohne Standardwert (höchstens \SI{10}{\volt}) erklärt; Rücklesen vor dem Scan, Nachlauf auf jedem Austrittspfad (ADR-051) & Prüfung nur in der Oberfläche; Warten des gesamten Pakets auf die Amplitudengrenze \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Die Messung aus dem Skript ist damit zunächst nur ohne Anregung möglich; die Anregung aus dem Skript bleibt gesperrt, bis die Amplitudengrenzen und die Laserregeln geklärt sind.
-Die Wirkung der Maßnahmen am Gerät ist nicht bestätigt: Der Gerätewechsel vom Trockenlauf zum Messen unter gehaltener Sperre, die Zweitprüfung und der Aufräumpfad nach erschöpften Wiederholungen sind nur im Simulator getestet; der Gerätetest dazu ist offen (Abschnitt~\ref{sec:erprobung-geraetestand}).
-Bei unbekanntem Git-Stand am Messrechner sperrt die Software jede Messung aus dem Skript; das ist gewollt, aber am Gerät noch zu prüfen.
+Die Messung aus dem Skript ist damit mit und ohne Anregung möglich; eine Anregung setzt die ausdrückliche Erklärung und die Pflichtgrenze in der Freigabe voraus.
+Die Wirkung der Maßnahmen am Gerät ist nicht bestätigt: Der Gerätewechsel vom Trockenlauf zum Messen unter gehaltener Sperre, die Zweitprüfung, der Aufräumpfad nach erschöpften Wiederholungen, der Direktstart in \texttt{MESSEN} und die Anregung im Messweg sind nur im Simulator getestet; der Gerätetest dazu ist offen (Abschnitt~\ref{sec:erprobung-geraetestand}).
+Der Verfasser wertet die schnelle, direkte Messbarkeit höher als die Vorprüfung: Der Git-Stand sperrt weder Skript noch Oberfläche; er steht nur als Hinweis im Messprotokoll, sodass ein unbekannter oder lokal geänderter Softwarestand bei der Auswertung selbst zu beachten ist (ADR-052).
 
 \subsection{Teststrategie mit Simulator}
 \label{sec:konzept-tests}

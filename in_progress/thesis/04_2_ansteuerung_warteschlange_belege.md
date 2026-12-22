@@ -3,7 +3,7 @@
 Text: `in_progress/thesis/04_2_ansteuerung_warteschlange.tex`. Pfade relativ zu `in_progress/`. LB = `laborbuch/`, ADR = `entscheidungen/`, NV = `anforderungen/nachverfolgung.md`, LH = `anforderungen/lastenheft.md`. Kennzeichen: [Sim] nur Simulator/COM-Fake, [Gerät] am Gerät bestätigt (Bewertung des Verfassers im Laborbuch), [Entwurf] ADR vom Verfasser noch nicht gesichtet, [Code] Aufzählung im Code gelesen (nichts ausgeführt).
 Hinweis: Ein Laborbuch `2026-11-09_pruefdateien-warteschlange` gibt es nicht; vorhanden ist nur `versuche/2026-11-09_pruefdateien-warteschlange/versuchsplan.md`. Laut Laborbuch 2026-11-09 wurde dieser Versuch nicht durchgeführt (Messrechner nicht verfügbar); nicht verwendet.
 Korrektur TH-4.2-K1 (2026-12-17): Betriebsarten, Fristen, Laser/Messpunkt, ScanEx, ADR-Kennzeichnung, B3/R-025, Tabelle Gerätestand überarbeitet; Code gelesen, nichts ausgeführt.
-Nachführung DOK-A5-3 (2026-12-21): Der Sperren-Umbau (ADR-052: Git-Stand keine Bedingung mehr, Trockenlauf im Skript keine Pflicht, Direktstart in MESSEN) und A5-3 (ADR-051: Anregung im Messweg) überholen den Entwurfsstand ADR-042 bis ADR-044. Der Fließtext `04_2_ansteuerung_warteschlange.tex` wurde nicht geändert und beschreibt noch den alten Stand; maßgeblich ist bis zur Überarbeitung die Zeile „Stand nach Umbau“ in den Tabellen 4.2.6 und 4.2.7. Nichts davon ist am Gerät bestätigt; die Korrekturrunde zu A5-3 wartet auf das Re-Review.
+Nachführung DOK-A5-3 (2026-12-21): Der Sperren-Umbau (ADR-052: Git-Stand keine Bedingung mehr, Trockenlauf im Skript keine Pflicht, Direktstart in MESSEN) und A5-3 (ADR-051: Anregung im Messweg) überholen den Entwurfsstand ADR-042 bis ADR-044. Der Fließtext wurde im Paket TH-NACHZUG-1 (2026-12-22) an den Stand ADR-051 bis ADR-053 angepasst (siehe Abschnitt „Nachzug TH-NACHZUG-1“ am Ende). Nichts davon ist am Gerät bestätigt; die Reviews zu A5-3 sind abgeschlossen (Freigabe nach drei Korrekturrunden, Laborbuch 2026-12-21_a5-3-anregung-im-messweg).
 Korrektur TH-4.2-K2 (2026-12-17, nach Re-Gutachten G2): Spiegel-Aussage im Trockenlauf als Annahme gekennzeichnet (Ladegruppen `richtlinie.py` 84–97); „Handbuch ohne Aussage“ auf die gelesenen Abschnitte begrenzt; N6/R-025 an LH und ADR-040 angeglichen; Prüfanleitung zehn Schritte; Kopfkommentar ADR-016 entfernt, ADR-031 ergänzt; ADR-Status „angenommen“ bei nicht gesichtetem Wortlaut im Kopfkommentar erläutert.
 
 ## 4.2.1 Anbindung und Betriebsarten
@@ -74,19 +74,19 @@ Korrektur TH-4.2-K2 (2026-12-17, nach Re-Gutachten G2): Spiegel-Aussage im Trock
 | Stoppweg, Alarm, Betriebssperre, `git_dirty` (zum Zeitpunkt von ADR-035; `git_dirty` ist seit ADR-052 keine Bedingung mehr, der Probelauf prüft sieben statt acht Bedingungen) | ADR-035 Entscheidung 4 bis 7; ADR-052 |
 | Software setzt Laser und Messpunkt nicht (verweigert); Laserprüfung nur als injizierter Haken, ohne ihn gesperrt (Stand 2026-12-21: Entscheidung, dass die Laserprüfung entfällt, noch nicht im Code umgesetzt; die Probe bleibt im Code gesperrt) | Code `geraet/com/richtlinie.py` NIE_KATALOG (`SetLaserOn`, `SetSelectedMeasPoints`), `ablauf/probe.py` Kopf-Docstring [Code]; ADR-035 E6 nur als Plan (Korrektur TH-4.2-K1, Befund 1) |
 | S18 bis S21 | LB 2026-12-11_R092-M8 Ziel (mit Korrekturvermerk: S21 nur lesend) |
-| `probe_moeglich` acht Bedingungen | LB 2026-12-10_R092-M9 Ergebnis |
+| `probe_moeglich` sieben Bedingungen (früher acht mit Git-Stand; Nachzug 2026-12-22) | Code `ablauf/probe.py` `probe_moeglich` (sieben Gründe); Sperren-Inventar S-43; ADR-052; früher LB 2026-12-10_R092-M9 |
 | M8-Review: 1 BLOCKER, 2 MAJOR behoben; 14 von 14 Mutationen; M9-Mutation `_aufraeumen` unerkannt | LB M8, LB M9 (laut Umsetzungsbericht) |
-| Nur Simulator/COM-Fake, gesperrt bis O16 und Laserregeln | NV R-092; LH R-092; ADR-037 Konsequenzen |
+| Nur Simulator/COM-Fake; Probe im Code gesperrt (Grenze ohne Wert, Laserprüfung nicht eingebunden); Entscheidungen S-40/S-41 vom 2026-12-21 (Pflichtwert bis 10 V, Laserprüfung entfällt) nicht umgesetzt; feste Obergrenze 10 V an allen Stellen | NV R-092; LH R-092; ADR-037 Konsequenzen; ADR-051 Entscheidung „Obergrenze“; `planung/2026-12-21_sperren_entscheidungen.md` (S-40, S-41); `planung/2026-12-21_sperren_inventar.md` Z. 104–105 |
 
 ## 4.2.7 Skript-Messung ohne Person (R-081) [Entwurf ADR-042 bis ADR-044]
 
 | Aussage | Beleg |
 |---|---|
-| Rahmen N6 (je Warteschlange, erste Messung Trockenlauf, 2 Wiederholungen, änderbar, `git_dirty`, jeder darf); Stand nach Umbau: Trockenlauf und `git_dirty` sind im Skript keine Bedingung mehr (ADR-052), die Oberfläche verlangt den Trockenlauf der ersten Messung weiter | LH R-081; ADR-042 Kontext; ADR-052 |
+| Rahmen N6 (je Warteschlange, erste Messung Trockenlauf, 2 Wiederholungen, änderbar, `git_dirty`, jeder darf); Stand nach Umbau: Trockenlauf und `git_dirty` sind im Skript keine Bedingung mehr (ADR-052), auch in der Oberfläche ist der Trockenlauf seit 2026-12-21/22 keine Voraussetzung mehr (GUI-TL-1) | LH R-081; ADR-042 Kontext; ADR-052 |
 | Vier Varianten SK-3, Wahl V1 plus Teile V3, V2/V4 verworfen | ADR-042 |
 | Freigabe-Objekt (nur True, 500 Zeichen, ein Durchgang, erlischt) | ADR-042 Entscheidung |
 | Bedingungen, zweimal geprüft; je Messung Zieldatei, Zeitlimit, Generatorprüfung; Stand nach Umbau: neun Grundbedingungen (vorher zwölf) plus `anregung_gedeckt` (zehn Einträge in `ablauf/freigabe.py`) | ADR-042 Entscheidung; ADR-052; Code `ablauf/freigabe.py` `pruefe_freigabe` [Code] |
-| Anregung im Messweg: erklärte Anregung in `SkriptFreigabe` mit Pflichtgrenze (höchstens 10 V), Rücklesen vor dem Scan, Nachlauf auf jedem Austrittspfad; nur Simulator und COM-Fake, Re-Review der Korrekturrunde offen | ADR-051; `planung/2026-12-21_skript_funktionsliste.md` Abschnitt 6 [Code] |
+| Anregung im Messweg: erklärte Anregung in `SkriptFreigabe` mit Pflichtgrenze (höchstens 10 V), Rücklesen vor dem Scan, Nachlauf auf jedem Austrittspfad; nur Simulator und COM-Fake, Reviews abgeschlossen (Freigabe nach drei Korrekturrunden) | ADR-051; `planung/2026-12-21_skript_funktionsliste.md` Abschnitt 6 [Code] |
 | Generatorprüfung vor jedem Scan, Count = 0 verweigert (am Code nicht nachgeprüft) | ADR-044; LB A5 „Ergebnis“ |
 | Scan über die Oberfläche startet bei aktivem Funktionsgenerator die Signalausgabe | `polytec2022psvsoftware` S. 8-3 (Abschn. 8.3 Schritt 6; Prüfstand volltext teilweise, DE/EN übereinstimmend); **Übertragung auf COM `ScanEx` nicht belegt** (in den gelesenen Abschnitten des Handbuchs keine Aussage zu COM-Aufrufen; Volltext nur teilweise), im Text als konservative Annahme und `\belegfehlt` |
 | Wiederholungen max. 2, nur geraet/zeitlimit/keine_datei, Sicherheitsarten nie, Standardpolitik ABBRECHEN, Aufräumen; UEBERSPRINGEN/ANHALTEN wartet (Nutzer 2026-12-17 so belassen) | ADR-043; LB A5 Vorgehen 4 |
@@ -110,3 +110,31 @@ Tabelle im Text aus NV (R-001, R-003/R-003a/b, R-010 bis R-025, R-080, R-081, R-
 ## Änderungen OPUS-D (2026-12-18)
 
 Präsens, Kürzel aus dem Fließtext in `% Beleg:`-Kommentare verschoben (Plan P2, LB U1/U2/2026-12-03, PL-090, SK-3, C7, B1/B3, N6, O1, Pakete A8, M8–M10). Aufrufgrenze: Entscheidung vom 2026-10-27 (LB U2, Nachtrag K-U2b). Reviews A5: „ohne BLOCKER/MAJOR“ nur für A5-R2 (LB 2026-12-17). Modi „warnen“/„verweigern“ (LB 2026-11-23 Test 2). Hinweis der Oberfläche zum Trockenlauf: `gui/anzeige.py` (Betriebsart TROCKENLAUF). Details in `analyse_opus/OPUS-D_befunde.md`.
+## Nachzug TH-NACHZUG-1 (2026-12-22): Stand ADR-051 bis ADR-053, Commit 7ad8d28
+
+| Aussage im Text | Beleg |
+|---|---|
+| Trockenlauf vorab keine Pflicht mehr in Skript und Oberfläche, bleibt freiwillig (Abschnitt Betriebsarten, Rahmen R-081, Stand) | ADR-052 Entscheidung S-06 (Skript und Oberfläche); `planung/2026-12-21_sperren_entscheidungen.md` S-06 |
+| Git-Stand sperrt weder Skript noch Probe noch Oberfläche, nur Hinweis im Protokoll (Probe-Abschnitt, Bedingungen, Grenzen, 3.5) | ADR-052 Entscheidung S-04; Sperren-Inventar Z. 94, 100, 117 |
+| Zehn Freischaltbedingungen im Skriptweg: Freigabe vorhanden, erste Messung unverändert, Verbindung, Gerät gestoppt, Suppress, Messdaten-Ordner, Betriebssperre, keine Probe, kein Durchgang, `anregung_gedeckt` | `software/docs/skript.md` Abschnitt 13 Schritt 4; Sperren-Inventar S-03 |
+| Direktstart in `MESSEN` nur mit `psv=True`, an Skriptbetrieb gebunden, Bedingungen nur beim Start geprüft | ADR-052 Entscheidung S-06; `skript.md` Abschnitt 13 Schritt 3 |
+| Anregung im Messweg: `anregung_erlaubt`, Pflichtgrenze ohne Standardwert, höchstens 10 V (fest); `generator.*` je Messung; Grenze Amplitude + Betrag Offset auch am Istwert; Ablauf Load, Fenster, Schreiben von Active/Amplitude/Offset, Rücklesen, `ScanEx`; kein `GeneratorsOn`/`Start(Continuous)`; Nachlauf auf jedem Austrittspfad, sonst `GERAET_UNKLAR` und Alarm; `Active` bleibt `True` | ADR-051 Entscheidung; `skript.md` Abschnitt „Anregung im Messweg“ |
+| `ScanEx` startet aktiven Generator und schaltet ihn am Scanende ab: Annahme, am Gerät ungeprüft | ADR-051 Kontext und Konsequenzen; `skript.md` (Annahme [HB] 8-3) |
+| Reviews zu A5-3 enden nach drei Korrekturrunden mit Freigabe | LB 2026-12-21_a5-3-anregung-im-messweg „Vorgehen“ |
+| `lade_set_datei`: lädt `.set` über das Gerät, liefert per COM gelesene Parameter als Ergebnis (Aufruf gibt nichts selbst aus; `print(r.text())` zeigt sie); Wechsel nur bei bekanntem Zustand „gestoppt“, ohne Durchgang und ohne Probe, sonst Verweigerung; ersetzt Messpunkte und 3D-Abgleich in PSV; aus `NUR_LESEN` Wechsel nach `TROCKENLAUF`, Sitzung bleibt dort; Schreibsperre von `NUR_LESEN` entfällt für die Sitzung; Simulator/Attrappen, am Gerät nicht bestätigt; R-080 | ADR-053; `skript.md` Abschnitt 9b; NV R-080 (Nachtrag 2026-12-21/22) |
+| Commits 719bbe2 (Sperren-Umbau, Zwischenstand), 7ad8d28 (A5-3, Trockenlauf-Pflicht in der Oberfläche, `lade_set_datei`) | `git log` |
+| Tabelle Gerätestand: Stand 22.12.2026; Zeilen R-080, R-081, R-092 | NV R-080, R-081, R-092 (Nachträge 2026-12-21/22) |
+| Installationsart: `\todo` entfernt, weil für die Freischaltung ohne Bedeutung | Sperren-Inventar Z. 100 |
+| Nicht geändert: Zusammenfassung „5082 Tests“ (06_schluss, Stand 17.12.); der Text in 4.2 nennt keine Testläufe nach A5-3; Abschnitt 5.1 nennt sie (5232 bestanden, 1 übersprungen, 93,26 % vor NACHB-1; 22.12. Abschnitte, 93 %, vier Darstellungstests rot) | LB 2026-12-21_a5-3 „Verifikation“; TODO.md |
+
+
+## Nachtrag TH-KORR-1 (M4, 2026-12-22)
+- 10 V = Grenze der PSV-Software: Auskunft des Verfassers vom 2026-12-22 („Bei der Software liegt diese bei 10 V und somit für uns auch“; ohne Angabe, woher er sie kennt); ADR-051 nennt sie „Hardwaregrenze der PSV-Software“; Handbuchstelle offen, im Text `\belegfehlt`.
+- Messweg freigebbar, Probe gesperrt: Entscheidung des Verfassers; ADR-051, `planung/2026-12-21_sperren_entscheidungen.md` S-41 (Laserprüfung entfällt) und S-42 (Anregung im Messweg). Gegenseite (Fehler erst im Scan, O16 unbeantwortet) offen genannt. Keine Aussage zu Aufsicht oder Personen am Gerät.
+
+## Nachtrag TH-KORR-2 (2026-12-22)
+- Messweg/Probe: Unterschied ist der Umsetzungsstand, keine eigene Entscheidung. Messweg nutzbar mit Freigabe und Pflichtgrenze (ADR-051); für die Probe gilt nach S-40/S-41 dieselbe Regel (Pflichtgrenze bis 10 V, Laserprüfung entfällt), nicht umgesetzt (`planung/2026-12-21_sperren_entscheidungen.md`, Sperren-Inventar). O16 = Amplitudengrenzen (Lastenheft O16); Laserregeln sind davon getrennt.
+- Zusage „Der Verfasser holt diese Antworten vor der ersten Messung mit Anregung ein“: Nutzerbestätigung 2026-12-22 (Orchestrator-Nachricht zu TH-KORR-2); einmal in 4.2, Absatz „Anregung im Messweg“.
+- Verzicht auf Vorprüfung (Git-Sperre, Pflicht-Trockenlauf): ADR-052 Begründung („schnelle, direkte Messbarkeit höher als die zusätzliche Vorprüfung“) und Konsequenzen („keine erzwungene Vorprüfung“); „Fehler zeigen sich erst im Scan“ nach Gutachterhinweis.
+- Generatorwarnung Oberfläche: ADR-052 hält Dialog und Warnung fest; Entscheidung S-33 („Bisherige Warnung bleibt“) und Lücke S-49 im Sperren-Inventar; „unbekannt“ mit roter Warnzeile ohne Trockenlauf nach ADR-052.
+

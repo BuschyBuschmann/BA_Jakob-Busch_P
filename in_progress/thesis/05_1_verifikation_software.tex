@@ -149,8 +149,8 @@ Diese Erfahrung begründet, dass die Frequenzachse seither immer gegen die Achsd
 \label{sec:verif-laeufe}
 
 Das Laborbuch hält zu jedem abgeschlossenen Paket fest, welche Prüfungen mit welchem Ergebnis liefen.
-Tabelle~\ref{tab:verif-laeufe} gibt fünf dieser Stände wieder.
-Die Zahlen sind Angaben \emph{laut Laborbuch}; für diese Arbeit ist kein neuer Lauf ausgeführt.
+Tabelle~\ref{tab:verif-laeufe} gibt sieben dieser Stände wieder.
+Die Zahlen sind Angaben \emph{laut Laborbuch}; der Text wiederholt keinen Lauf.
 Die Zeilen stammen aus verschiedenen Läufen mit verschiedenem Umfang und teils verschiedenen Berichtenden und sind deshalb nicht als Messreihe lesbar.
 Insbesondere hängt die Abdeckung davon ab, welche Teile mitgemessen werden (Abschnitt~\ref{sec:verif-strategie}).
 
@@ -159,7 +159,8 @@ Insbesondere hängt die Abdeckung davon ab, welche Teile mitgemessen werden (Abs
   \caption{Standardlauf, Abdeckung und Oberflächenlauf ausgewählter Stände \emph{laut Laborbuch}. Ein Strich bedeutet, dass der Eintrag keine Angabe enthält. Die letzte Spalte nennt, wer den Lauf ausgeführt bzw.\ gemeldet hat.}
   \label{tab:verif-laeufe}
   \small
-  \begin{tabular}{llrrrl}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{p{3.3cm}lrrrp{2.5cm}}
     \toprule
     Stand (Eintrag) & Datum & Standardlauf & Abdeckung & Oberfläche & Quelle der Zahl \\
     \midrule
@@ -167,13 +168,19 @@ Insbesondere hängt die Abdeckung davon ab, welche Teile mitgemessen werden (Abs
     Frequenzachse (K-ACHSE) & 02.11.2026 & \num{1495} & \SI{98,48}{\percent} & -- & Orchestrator \\
     Bandbreite (BW-9) & 26.11.2026 & \num{3115} & \SI{98,35}{\percent} & \num{667} & Reviewer \\
     Fehler überspringen (A4) & 10.12.2026 & \num{4430} & \SI{95,46}{\percent} & \num{777} & Orchestrator \\
-    Achsenabgleich (A8) & 17.12.2026 & \num{5082}, einer übersprungen & mindestens \SI{90}{\percent} & \num{900} & Umsetzungsbericht \\
+    Achsenabgleich (A8) & 17.12.2026 & \num{5082} & mind.\ \SI{90}{\percent} & \num{900} & Umsetzungsbericht \\
+    A5-3, voller Lauf & 21.12.2026 & \num{5232} & \SI{93,26}{\percent} & -- & Umsetzungsbericht \\
+    A5-3, Teilläufe & 22.12.2026 & vier fehlgeschlagen & \SI{93}{\percent} & -- & Laborbuch \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 Für die Zeile Achsenabgleich nennt das Laborbuch die Abdeckung nur als \glqq mindestens \SI{90}{\percent}\grqq; die Zahlen stammen aus den Umsetzungsberichten und sind laut Eintrag nicht neu ausgeführt.
-Der übersprungene Test prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
+Der Lauf vom 17.~Dezember 2026 deckt A5-3, den Direktstart und \texttt{lade\_set\_datei} nicht ab.
+Die Zeilen A8 und A5-3 (voller Lauf) enthalten je einen übersprungenen Test; er prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
+Der volle Lauf vom 21.~Dezember 2026 liegt vor der letzten Nachbesserung (NACHB-1).
+Die Teilläufe vom 22.~Dezember 2026 (in Abschnitten, ohne Oberflächen-Marker) sind bis auf vier Darstellungstests grün.
+Diese vier schlagen auch auf dem Stand vor den Änderungen fehl, waren am 21.~Dezember 2026 aber noch grün; die Ursache ist ungeklärt, vermutlich liegt sie in der Umgebung.
 
 Das Laborbuch benennt auch Abweichungen von der Mindestabdeckung von \SI{90}{\percent}.
 Im Paket \glqq Einstellungen anwenden im Ablauf und Skript\grqq{} (M4, 8.\ Dezember 2026) und im vorangehenden Paket M0 bis M3 (4.\ Dezember 2026) liegt die Gesamtabdeckung im Lauf ohne Oberflächentests bei \SI{88,3}{\percent}.

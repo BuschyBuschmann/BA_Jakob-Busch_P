@@ -24,8 +24,8 @@ Stand 2026-12-18. Pfade relativ zu `in_progress/`. ADR = `entscheidungen/`, LH =
 | Fehlerstrategie (höchstens 2 Wiederholungen, Fehlerarten, Zeitlimit Pflicht, Standard Abbrechen) | ADR-043 [Entwurf] |
 | Generator-Sperre | ADR-044 [Entwurf] |
 | Schutz nur gegen Versehen; Umgehung über Sitzung | ADR-042 Konsequenzen; ADR-032 Konsequenzen |
-| Wirkung am Gerät nicht bestätigt (Gerätewechsel, Zweitprüfung, Aufräumpfad), Git-Stand unbekannt sperrt | ADR-042, ADR-043 Konsequenzen; NV R-081 („nur Simulator; am Gerät offen (C7)“) |
-| Anregung aus Skript gesperrt bis Amplitudengrenzen/Laserregeln | ADR-044; NV R-081, R-092; LH O16 |
+| Wirkung am Gerät nicht bestätigt (Gerätewechsel, Zweitprüfung, Aufräumpfad, Direktstart in MESSEN, Anregung im Messweg); Git-Stand sperrt nicht mehr, nur Hinweis im Protokoll (Nachzug 2026-12-22) | ADR-042, ADR-043 Konsequenzen; ADR-051, ADR-052; NV R-081 („nur Simulator; am Gerät offen (C7)“) |
+| Skriptmessung mit und ohne Anregung; Anregung nur mit erklärter Freigabe und Pflichtgrenze (höchstens 10 V); Freischaltbedingungen ohne Git-Stand und Trockenlauf (Nachzug 2026-12-22; vorher: gesperrt bis Amplitudengrenzen/Laserregeln) | ADR-051; ADR-052; `software/docs/skript.md` Abschnitt 13; ADR-044 (nur noch für Messungen ohne erklärte Anregung); NV R-081, R-092 |
 | Teststrategie, Prüfkette, 90 %, Marker | KONVENTIONEN.md (Standard-Prüfung, Hardware); thesis/05_1 (sec:verif-strategie, sec:verif-simulator) |
 | Bestätigt am Gerät: nur Lesen, Trockenlauf, Skriptanbindung ohne Messung | thesis/05_3 (sec:erprobung-geraetestand); NV |
 

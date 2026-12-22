@@ -32,3 +32,4 @@ Text: `05_3_erprobung_messrechner.tex`. Pfade relativ zu `in_progress/`. LB = La
 - Doppelung mit 05_1 `sec:verif-geraet`: per `\ref` verwiesen; Tabellen bleiben als Einzelergebnisse.
 - Betreuervorgaben (Abschnitt „Betreuervorgaben“): Zuordnung zu 3.4 mit Verfasser klären.
 - Tempus: Berichte über Termine stehen im Präsens (KONVENTIONEN.md „durchgängig Präsens, auch in der Durchführung“).
+- Nachzug TH-NACHZUG-1 (2026-12-22): Gerätestand ergänzt um Direktstart in MESSEN, Anregung im Messweg und `lade_set_datei` (nicht am Gerät bestätigt; ADR-051, ADR-052, ADR-053; NV R-080, R-081); Betreuervorgaben: Probe im Code gesperrt, Skript-Anregung mit Pflichtgrenze (ADR-051). Historische Testzeile „Messen freischalten ohne Verbindung bzw. Trockenlauf gesperrt“ (Test 3 am 3.12.) unverändert: beschreibt das Ergebnis des damaligen Termins, die Trockenlauf-Voraussetzung entfällt seit ADR-052.

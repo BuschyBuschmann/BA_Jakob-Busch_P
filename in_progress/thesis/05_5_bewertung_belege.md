@@ -38,3 +38,4 @@ Beides ist Methode, kein Ergebnis; der Verfasser muss es bestätigen oder änder
 - Captions ohne interne Unterlagen (Nachverfolgungsmatrix, Exposé, Laborbuch); Belege stehen hier: Matrix Spalte Stand R-020, R-023, R-024, R-081, R-090 bis R-092; Laborbuch 2.11., 23.11., 3.12., 4.12.2026.
 - Satz zu „getestet (Simulator)“ an die Tabellenwortlaute („nur Simulator“, „im Simulator getestet“) angepasst.
 - 05_3 (nicht geändert): „Drei 3D-Abgleiche“ vgl. Hinweis in `04_6_versuchsaufbau_belege.md`.
+- Nachzug TH-NACHZUG-1 (2026-12-22): Grenzentabelle Zeilen „Messen am Gerät“ und „Anregung und Laser“ an ADR-051 und Sperren-Inventar angepasst (Probe im Code gesperrt; Anregung im Messweg Simulator, am Gerät nicht erprobt).

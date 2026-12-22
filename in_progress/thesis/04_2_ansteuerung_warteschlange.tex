@@ -1,15 +1,17 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
-% Abschnitt 4.2 „Ansteuerung und Warteschlange“ (Paket TH-4.2), Stand 2026-12-17
+% Abschnitt 4.2 „Ansteuerung und Warteschlange“ (Paket TH-4.2), Stand 2026-12-17, Nachzug 2026-12-22 (Paket TH-NACHZUG-1: ADR-051 bis ADR-053)
 %
 % Verwendete Unterlagen (Details und Belegstellen: 04_2_ansteuerung_warteschlange_belege.md):
 %   Lastenheft R-001, R-003, R-010 bis R-025, R-080, R-081, R-090 bis R-092; Nachverfolgungsmatrix (Stand 2026-12-17);
 %   Plan P2 (Architektur Prototyp: Messablauf M1 bis M12, Betriebsarten);
 %   ADR-008, ADR-030, ADR-031, ADR-032, ADR-033, ADR-034, ADR-035, ADR-036, ADR-037, ADR-039, ADR-040;
+%   ADR-051 (Anregung im Messweg), ADR-052 (Sperren-Umbau), ADR-053 (lade_set_datei), Sperrenentscheidungen und -inventar 2026-12-21;
 %   ADR-042 bis ADR-044 und ADR-049, ADR-050 (Status „angenommen“ im ADR-Register; der ADR-Wortlaut ist ein Entwurf des Assistenzsystems, den der Verfasser nicht gesichtet hat; die Entscheidungen dahinter hat er getroffen; im Text so gekennzeichnet);
 %   Laborbuch 2026-10-26_u1-kern-domaene, 2026-10-26_u2-ablauf-simulator, 2026-11-09_betreuertermin-daniel,
 %   2026-11-23_messrechner-com-trockenlauf, 2026-12-03_messrechner-skript-bandbreite, 2026-12-10_A4-fehler-ueberspringen,
 %   2026-12-10_R092-M9-probe-anregung, 2026-12-11_R092-M8-generator-sicherheit, 2026-12-11_A6-1-benachrichtigung,
-%   2026-12-17_a5-skript-messen-ohne-person, 2026-12-17_a8-r024-achsenabgleich;
+%   2026-12-17_a5-skript-messen-ohne-person, 2026-12-17_a8-r024-achsenabgleich,
+%   2026-12-21_a5-3-anregung-im-messweg, 2026-12-21_set-datei-laden-und-sperren;
 %   software/docs/skript.md (Auszug), pruefanleitung_skript_messen.md, achsenabgleich.md;
 %   Code (nur gelesen): domaene/eintraege.py, ablauf/steuerung.py, ablauf/fehlerstrategie.py, geraet/com/richtlinie.py, geraet/com/adapter.py,
 %   ablauf/probe.py, konfig.py, ablauf/freigabe.py, ablauf/achsenabgleich.py, domaene/parameter.py, skript.py;
@@ -81,8 +83,9 @@ Die freigegebenen Ladegruppen umfassen Acquisition, Abgleich und APS, ausgeschlo
 Die lesende Freigabe S21 (Laser, Messpunkt, Aussteuerung) gehört zu keiner Schreibzuordnung der Tabelle.
 Am Gerät bestätigt ist nur der Teil, den der folgende Absatz „Stand am Gerät“ nennt.
 
-Die Betriebsart \texttt{MESSEN} wird je Sitzung freigeschaltet und setzt einen vorangegangenen Trockenlauf der Warteschlange voraus (Entscheidung des Verfassers vom 26.~Oktober 2026).
-% Beleg: Laborbuch 2026-10-26_u2-ablauf-simulator; Plan P2, Abschnitt 6
+Die Betriebsart \texttt{MESSEN} wird je Sitzung freigeschaltet.
+Den Trockenlauf der Warteschlange vorab verlangt die Entscheidung des Verfassers vom 26.~Oktober 2026 zunächst; seit dem Sperren-Umbau vom 21.~Dezember 2026 ist er in Skript und Oberfläche keine Pflicht mehr und bleibt freiwillig; der Verfasser wertet die schnelle, direkte Messbarkeit höher als die Vorprüfung (ADR-052).
+% Beleg: Laborbuch 2026-10-26_u2-ablauf-simulator; Plan P2, Abschnitt 6; ADR-052
 Der Wechsel vom Trockenlauf zum Messen läuft über den Befehl „Zurücksetzen“.
 In der Oberfläche ist der Startdialog ohne die Eingabe von \texttt{MESSEN} nicht bedienbar.
 
@@ -172,7 +175,7 @@ Dauert ein einzelner Geräteaufruf länger als die Aufrufgrenze und kehrt dann z
 Das Skript begrenzt Wiederholungen auf zwei (\texttt{ablauf/freigabe.py}) und verlangt ein Zeitlimit für Skript-Messungen (\texttt{skript.py}); für den Achsenabgleich gilt eine relative Toleranz von \num{e-6} (\texttt{ablauf/achsenabgleich.py}).
 % Beleg zur Aufrufgrenze: Laborbuch 2026-10-26_u2-ablauf-simulator, Nachtrag K-U2b vom 2026-10-27
 
-Im Code liegen zwischen M5 und M7 weitere Schritte, die der Plan nicht enthält: Der Abgleich der Ausrichtung wird nach dem Zurücklesen gelesen und vor der Messung geprüft (R-003a, R-003b); bei einer Skript-Messung mit Freigabe liest die Steuerung vor dem Scan den Generatorstand frisch und verweigert den Scan, wenn der Generator dabei nicht ausdrücklich als ausgeschaltet gelesen wird (Abschnitt~\ref{sec:ansteuerung-ohne-person}).
+Im Code liegen zwischen M5 und M7 weitere Schritte, die der Plan nicht enthält: Der Abgleich der Ausrichtung wird nach dem Zurücklesen gelesen und vor der Messung geprüft (R-003a, R-003b); bei einer Skript-Messung mit Freigabe und ohne erklärte Anregung liest die Steuerung vor dem Scan den Generatorstand frisch und verweigert den Scan, wenn der Generator dabei nicht ausdrücklich als ausgeschaltet gelesen wird (Abschnitt~\ref{sec:ansteuerung-ohne-person}); für eine Messung mit erklärter Anregung gilt der Absatz „Anregung im Messweg“.
 Nach M11 und vor M12 folgt nach einem Scan mit Status \texttt{fertig} der Abgleich der Frequenzachse (Abschnitt~\ref{sec:ansteuerung-achse}).
 
 \subsubsection{Messprotokoll}
@@ -232,6 +235,12 @@ Als Alternativen betrachtet die Entscheidung die Sitzung als direkte öffentlich
 Die Hülle vermeidet einen zweiten Ablauf, sodass alle Prüfungen der Sitzung gelten und Protokolle aus Skript und Oberfläche gleich aufgebaut sind; ein Gleichheitstest gegen den Simulator sichert das ab.
 Ein Skript kann Messungen und Pausenpunkte anlegen, Parameter ändern, Trockenlauf und Messung starten, eine Fehler- und Pausenpolitik vorab festlegen und am laufenden Durchgang eingreifen.
 Das Protokoll kennzeichnet die Herkunft mit \texttt{quelle} und \texttt{skript} (Pfad, Prüfsumme).
+Mit \texttt{lade\_\allowbreak set\_\allowbreak datei} lädt ein Skript eine Einstellungsdatei (\texttt{.set}) über das Gerät und liefert die per COM zurückgelesenen Parameter als Ergebnis (\texttt{print(r.text())} zeigt sie); in der Betriebsart \texttt{NUR\_LESEN} wechselt der Aufruf selbst nach \texttt{TROCKENLAUF}, und die Sitzung bleibt dort (R-080, ADR-053).
+Damit entfällt in dieser Sitzung die Schreibsperre von \texttt{NUR\_LESEN}.
+Der Wechsel erfolgt nur bei bekanntem Zustand „gestoppt“ (Stand beim Verbinden), ohne laufenden Durchgang und ohne Probe; sonst verweigert der Aufruf.
+Das Laden ersetzt Messpunkte und 3D-Abgleich in der PSV.
+Der Aufruf ist im Simulator und mit Attrappen getestet und am Gerät nicht bestätigt.
+% Beleg: ADR-053; software/docs/skript.md Abschnitt 9b; Laborbuch 2026-12-21_set-datei-laden-und-sperren
 Der Zugriff auf die umhüllte Sitzung ist kein unterstützter Weg, weil er die Sperren umgeht.
 
 Skript und Oberfläche sind getrennte Prozesse am selben Messrechner.
@@ -326,6 +335,7 @@ Die Zugriffsrichtlinie unterscheidet S18 (Generatorparameter, nur in \texttt{VOR
 Die Grenze ist ein Konfigurationswert ohne Vorgabe; sie bezieht sich auf die Summe aus Amplitude und Betrag des Offsets, jeweils am zurückgelesenen Istwert.
 Diese Auslegung ist die strengere und gilt, bis die Klärung von O16 anders entscheidet.
 Fehlt die Grenze oder ist sie ungültig, bleibt die Anregung gesperrt.
+An allen Stellen gilt zusätzlich eine feste Obergrenze von \SI{10}{\volt}, die nicht konfigurierbar ist (ADR-051).
 Ein ohne Grundlage festgelegter Standardwert widerspräche dem Sicherheitsrahmen (verworfene Alternative C in ADR-037).
 Abschlussimpedanz und Verstärker lassen sich per COM nicht lesen und werden im Protokoll vermerkt.
 
@@ -339,11 +349,10 @@ Ob PSV den Generator schon beim Schreiben der Parameter einschaltet, ist unbeleg
 \paragraph{Stoppweg und weitere Sperren.}
 Jeder Austritt (Normalende, Ausnahme, Abbruch, Zeitlimit, Tastaturunterbrechung) durchläuft einen gehärteten Stoppweg: Stopp, Warten auf den Zustand gestoppt mit Frist, \texttt{GeneratorsOn} auf falsch, Zurücklesen.
 Eine Abweichung ist ein lauter Fehler mit Alarmmeldung.
-Die Anregung hält die Betriebssperre wie eine Messung; bei lokal veränderter Software (\texttt{git\_dirty}) sind Skript und Oberflächen-Button gesperrt.
+Die Anregung hält die Betriebssperre wie eine Messung; der Git-Stand sperrt sie nicht (ADR-052).
 Die Software setzt weder Laser noch Messpunkt am Gerät: \texttt{SetLaserOn} und \texttt{SetSelectedMeasPoints} sind in der Zugriffsrichtlinie verweigert (\texttt{geraet/com/richtlinie.py}).
 Der Messpunkt der Probe ist nur die Auswahl in der Software; ob der Laser dort steht und eingeschaltet sein darf, entscheidet allein eine von außen eingesetzte Laserprüfung, ohne die die Anregung gesperrt bleibt (\texttt{ablauf/probe.py}).
-Die Laserregeln selbst sind offen.
-Die Funktion \texttt{probe\_moeglich} prüft acht Bedingungen, die den Button in der Oberfläche freigeben oder ausgrauen.
+Die Funktion \texttt{probe\_moeglich} prüft sieben Bedingungen, die den Button in der Oberfläche freigeben oder ausgrauen.
 
 \paragraph{Stand.}
 Die Sicherheitsschicht, die Probe-Logik mit Skript-Kontext und die Anregungsleiste der Oberfläche sind umgesetzt und durchlaufen jeweils ein Review.
@@ -351,14 +360,20 @@ Das Review der Sicherheitsschicht ergibt einen blockierenden und zwei schwerwieg
 % Beleg: Teilpakete M8 (Sicherheitsschicht), M9 (Probe-Logik), M10 (Anregungsleiste); Review M8: 1 BLOCKER, 2 MAJOR
 Laut Umsetzungsbericht erkennen die Tests alle 14 Mutationen der Sicherheitsvorbedingungen; in der Probe-Logik bleibt die Mutation „Probe-Stopp beim Aufräumen entfernt“ unerkannt, weil das Trennen der Verbindung die Anregung ohnehin stoppt.
 Alles ist nur gegen Simulator und COM-Fake getestet.
-Am Gerät ist nichts bestätigt; die Anregung bleibt im Produktivbetrieb gesperrt, bis O16 und die Laserregeln geklärt sind.
+Am Gerät ist nichts bestätigt.
+Die Probe-Anregung bleibt im Code gesperrt: Die Amplitudengrenze hat keinen Wert (O16), und die Laserprüfung ist in Skript und Oberfläche nicht eingebunden.
+Der Verfasser entscheidet am 21.~Dezember 2026, die Laserprüfung entfallen zu lassen und die Grenze als Pflichtwert bis höchstens \SI{10}{\volt} ohne Standardwert einzugeben; beides ist im Code nicht umgesetzt.
+Zu O16 und zu den Laserregeln liegt keine Antwort der Betreuer vor.
+% Beleg: Sperrenentscheidungen 2026-12-21 (S-40, S-41); Sperren-Inventar (Stand Code)
 
 \subsection{Skript-Messung ohne anwesende Person}
 \label{sec:ansteuerung-ohne-person}
 
 R-081 verlangt, dass ein Skript eine echte Messung ohne Startdialog und ohne anwesende Person starten kann, auch über Nacht.
 Vor der Umsetzung von R-081 lehnt die Skript-Schnittstelle jedes Messen ab (\texttt{MessenGesperrt}, Abschnitt~\ref{sec:ansteuerung-skript}).
-Der Rahmen stammt aus Entscheidungen des Verfassers vom 3.~Dezember 2026: Die Freigabe gilt je Warteschlange; nur die erste Messung läuft vorab im Trockenlauf; nach einem Fehler sind höchstens zwei Wiederholungen erlaubt; die Warteschlange bleibt während der Messung änderbar; bei \texttt{git\_dirty} ist gesperrt; jeder mit Zugang zum Messrechner darf Skripte nutzen.
+Der Rahmen stammt aus Entscheidungen des Verfassers vom 3.~Dezember 2026: Die Freigabe gilt je Warteschlange; nach einem Fehler sind höchstens zwei Wiederholungen erlaubt; die Warteschlange bleibt während der Messung änderbar; jeder mit Zugang zum Messrechner darf Skripte nutzen.
+Zwei weitere Festlegungen vom selben Tag, der Trockenlauf der ersten Messung vorab und die Sperre bei \texttt{git\_dirty}, hebt der Verfasser am 21.~Dezember 2026 auf (ADR-052).
+Er wertet die schnelle, direkte Messbarkeit höher als die Vorprüfung; Fehler zeigen sich dadurch erst im Scan.
 Ein Sicherheitskonzept vergleicht vier Varianten; gewählt ist ein Freigabe-Objekt im Skript, ergänzt um Teile strengerer Bedingungen, soweit der Rahmen sie zulässt (ADR-042 bis ADR-044; die Entscheidungen hat der Verfasser getroffen, der ADR-Wortlaut ist ein Entwurf und nicht gesichtet).
 % Beleg: Sicherheitskonzept SK-3
 \todo{Planfreigabe von A5 ist laut ADR-042 im Repo nicht gesondert protokolliert; mit dem Verfasser klären.}
@@ -371,18 +386,35 @@ Ein Konfigurationsschalter und eine Eingabe an der Konsole sind verworfen: Der S
 
 \paragraph{Bedingungen.}
 Jede Bedingung wird einzeln mit Text gemeldet und zweimal geprüft, sofort in der Sitzung und erneut im Geräte-Thread, um Änderungen zwischen Prüfung und Start zu erfassen.
-Verlangt sind: Verbindung, Gerät gestoppt, aktivierte Unterdrückung von Meldungsdialogen (\texttt{SuppressMessagesForAutomation}), bekannter Git-Hash bei \texttt{git\_dirty} falsch (ein unbekannter Stand sperrt), geeigneter Messdatenordner, gehaltene Betriebssperre, keine Probe, kein laufender Durchgang und der Trockenlauf der unveränderten ersten Messung.
+Verlangt sind zehn Bedingungen: Freigabe vorhanden, erste Messung unverändert, Verbindung, Gerät gestoppt, aktivierte Unterdrückung von Meldungsdialogen (\texttt{Suppress\allowbreak Messages\allowbreak For\allowbreak Automation}), geeigneter Messdatenordner, gehaltene Betriebssperre, keine Probe, kein laufender Durchgang und jede wartende Messung mit Anregung durch die Freigabe gedeckt.
 Je Messung kommen hinzu: eine neue Zieldatei, ein Pflicht-Zeitlimit und die Generatorprüfung.
+Der Git-Stand steht nur als Hinweis im Messprotokoll (ADR-052).
+Das Skript darf direkt in der Betriebsart \texttt{MESSEN} starten (nur mit \texttt{psv=True}, gebunden an den Skriptbetrieb); die Bedingungen werden dann nur beim Start des Durchgangs geprüft.
+% Beleg: ADR-052; software/docs/skript.md Abschnitt 13 (Freischaltbedingungen, zehn Einträge)
 
 \paragraph{Generatorprüfung vor jedem Scan.}
 Nach dem Handbuch der PSV-Software startet beim Scan über die Oberfläche die Signalausgabe, falls der Funktionsgenerator aktiv ist \cite[S.~8-3]{polytec2022psvsoftware}.
 Ob die COM-Methode \texttt{ScanEx} sich ebenso verhält, ist nicht belegt: In den gelesenen Abschnitten des Handbuchs, das nur teilweise im Volltext vorliegt, finden sich keine Aussagen zu COM-Aufrufen.
-Die Software nimmt es vorsorglich an und sperrt den Scan bei aktivem Generator, bis dies am Gerät oder durch Herstellerauskunft geklärt ist; vor dieser Änderung warnt nur die Oberfläche, während der Ablaufkern den Scan nicht sperrt.
-Die Software liest deshalb vor jedem Scan im Geräte-Thread frisch und lässt den Scan nur zu, wenn Generator~1 ausdrücklich nicht aktiv und \texttt{GeneratorsOn} nicht wahr ist und höchstens ein Generator existiert (ADR-044).
+Die Software nimmt es vorsorglich an und sperrt im Skriptweg (Skript-Messung mit Freigabe) den Scan bei aktivem Generator, bis dies am Gerät oder durch Herstellerauskunft geklärt ist; vor dieser Änderung warnt nur die Oberfläche, während der Ablaufkern den Scan nicht sperrt.
+Im Weg über die Oberfläche warnt die Software weiterhin nur; nach Entscheidung des Verfassers bleibt es bei der Warnung (S-33), und ohne Trockenlauf zeigt der Startdialog den Generator als „unbekannt“ mit roter Warnzeile (ADR-052).
+Die Software liest deshalb vor jedem Scan ohne erklärte Anregung im Geräte-Thread frisch und lässt den Scan nur zu, wenn Generator~1 ausdrücklich nicht aktiv und \texttt{GeneratorsOn} nicht wahr ist und höchstens ein Generator existiert (ADR-044).
 Ist der Zustand aktiv, unbekannt oder gibt es mehr als einen Generator, wird die Messung mit der Fehlerart \texttt{verweigert} abgelehnt, die immer anhält und nach der Politik zum Abbruch führt.
 Auch ein Aufbau ohne Generator (Anzahl null) wird verweigert, weil dann \texttt{aktiv} nicht als „aus“ gelesen ist; das Verhalten ist am Gerät noch zu bestätigen.
 \belegfehlt{Verhalten von \texttt{ScanEx} bei aktivem Generator (am Gerät oder per Herstellerauskunft zu klären); belegt ist nur die Aussage zum Scan über die Oberfläche.}
-Folge ist, dass R-081 zunächst nur ohne Anregung erfüllbar ist; die Anregung aus dem Skript ist als eigenes Paket zurückgestellt, bis O16 und die Laserregeln geklärt sind.
+
+\paragraph{Anregung im Messweg.}
+Eine Messung mit Anregung setzt voraus, dass die Freigabe sie ausdrücklich erklärt (\texttt{anregung\_\allowbreak erlaubt}) und eine Grenze in Volt angibt (\texttt{anregung\_\allowbreak amplitude\_\allowbreak max\_\allowbreak v}), ohne Standardwert und höchstens \SI{10}{\volt} (feste Obergrenze, ADR-051).
+Die \SI{10}{\volt} sind nach Auskunft des Verfassers die Grenze der PSV-Software; der Wert gilt hier als obere Schranke, nicht als zulässige Prüflingsamplitude (Beispielmessung: \SI{0,02}{\volt}, Abschnitt~\ref{sec:aufbau-pruefling}).
+\belegfehlt{Herkunft der Grenze von \SI{10}{\volt} (Auskunft des Verfassers; Handbuchstelle offen)}
+Der Messweg ist mit ausdrücklicher Freigabe und Pflichtgrenze nutzbar und prüft vor jedem Scan frisch (ADR-051).
+Für die Probe hat der Verfasser dieselbe Regel beschlossen (S-40, S-41); sie ist nicht umgesetzt, daher bleibt die Probe gesperrt.
+Beide Entscheidungen fallen ohne Antwort der Betreuer zu den Amplitudengrenzen (O16) und zu den Laserregeln; der Verfasser holt diese Antworten vor der ersten Messung mit Anregung ein.
+Amplitude und Offset stehen je Messung als \texttt{generator.*}-Parameter; Amplitude plus Betrag des Offsets darf die Grenze auch am zurückgelesenen Wert nicht überschreiten.
+Je Messung lädt die Software zuerst die \texttt{.set} und die übrigen Parameter, öffnet dann das Anregungsfenster, schreibt Aktivierung, Amplitude und Offset des Generators, liest sie vor \texttt{ScanEx} frisch zurück und scannt bei offenem Fenster; \texttt{GeneratorsOn} und \texttt{Start(Continuous)} ruft sie nicht auf.
+Auf jedem Austrittspfad (Fehler, Abbruch, Zeitlimit, Tastaturunterbrechung, Ausnahme) folgt ein Nachlauf: Stopp, Generator als aus und Gerät als gestoppt bestätigen, Fenster schließen; gelingt die Bestätigung nicht, endet die Messung in \texttt{GERAET\_UNKLAR} mit Alarmmeldung.
+Die Einstellung \texttt{Generator.Active = True} bleibt nach der Messung gesetzt, die Signalausgabe (\texttt{GeneratorsOn}) ist als aus bestätigt (ADR-051). Die Generatorprüfung verweigert daher eine spätere Messung ohne Anregung und ohne \texttt{.set}, weil sie \texttt{aktiv} nicht als „aus“ liest.
+Dass \texttt{ScanEx} einen aktiven Generator startet und am Scanende abschaltet, ist eine Annahme aus dem Handbuch zum Scan über die Oberfläche und am Gerät nicht geprüft.
+% Beleg: ADR-051; software/docs/skript.md Abschnitt „Anregung im Messweg“; Laborbuch 2026-12-21_a5-3-anregung-im-messweg
 
 \paragraph{Fehlerpolitik ohne Person.}
 Ohne Person darf ein Fehler die Messung nicht mit belegtem Gerät stehen lassen, und Sicherheitsfehler dürfen nicht übergangen werden (ADR-043).
@@ -397,16 +429,13 @@ Der Verfasser belässt dieses Verhalten am 17.~Dezember 2026 bewusst so.
 Die Freigabe schützt gegen Versehen, nicht gegen Absicht: Wer die umhüllte Sitzung direkt anspricht oder den Quelltext ändert, umgeht sie.
 Der Wiederholzähler hängt an der Messung; Entfernen und Neuanlegen setzt ihn zurück.
 Benachrichtigung ist keine Schutzschicht.
-Ist der Git-Stand am Messrechner unbekannt, sperrt dies jede Skript-Messung (gewollt, am Gerät zu prüfen).
-Am 3.~Dezember 2026 ist am Messrechner ein Installationspaket (Wheel) der Version 0.3.0 installiert, mit \texttt{git\_hash} 01a0ef9e und \texttt{git\_dirty} falsch (Terminprotokoll 3.\,12.).
-\todo{Installationsart und Git-Stand des aktuellen Messrechners sind offen (Voraussetzung für Prüfschritt~3); die Antwort des Verfassers steht aus.}
+Am 3.~Dezember 2026 ist am Messrechner ein Installationspaket (Wheel) der Version 0.3.0 installiert, mit \texttt{git\_hash} 01a0ef9e und \texttt{git\_dirty} falsch (Terminprotokoll 3.\,12.); der Git-Stand ist seit ADR-052 nur noch ein Hinweis im Messprotokoll.
 
 \paragraph{Stand.}
-Umgesetzt sind Freigabe-Objekt, Generatorprüfung, Wiederholgrenze, Skriptfassade mit Pflicht-Zeitlimit und eine Prüfanleitung mit zehn Schritten für den Messrechner (Commits 25f8e34 und eee52ca).
-Zwei KI-gestützte Reviews ergeben jeweils eine Freigabe mit Auflagen; das abschließende Gesamtreview enthält keine blockierenden oder schwerwiegenden Befunde.
-Die Befunde sind laut Umsetzungsbericht umgesetzt.
+Umgesetzt sind Freigabe-Objekt, Generatorprüfung, Wiederholgrenze, Skriptfassade mit Pflicht-Zeitlimit und eine Prüfanleitung für den Messrechner (Commits 25f8e34 und eee52ca); der Sperren-Umbau (719bbe2), die Anregung im Messweg und \texttt{lade\_\allowbreak set\_\allowbreak datei} (7ad8d28) kommen am 21.~und 22.~Dezember 2026 hinzu, mit eigenen Abschnitten in der Prüfanleitung.
+Zwei KI-gestützte Reviews ergeben jeweils eine Freigabe mit Auflagen, deren Befunde laut Umsetzungsbericht umgesetzt sind; die Reviews zur Anregung im Messweg (A5-3) enden nach drei Korrekturrunden mit einer Freigabe (Laborbuch 2026-12-21).
 % Beleg: Laborbuch 2026-12-17_a5-skript-messen-ohne-person (Opus-Reviews A5-1 und A5-R2); KI-Einsatz im KI-Nutzungsregister
-Alles ist nur im Simulator und gegen den COM-Fake getestet.
+Alles, auch der Direktstart in \texttt{MESSEN}, die Anregung im Messweg und \texttt{lade\_\allowbreak set\_\allowbreak datei}, ist nur im Simulator und gegen Attrappen getestet; ein COM-Fake-Integrationstest des Messwegs für A5-3 fehlt, mit dem COM-Fake ist nur der Adapter geprüft.
 Die Prüfanleitung ist am Messrechner nicht ausgeführt, der Gerätetest steht aus.
 % Beleg: Gerätetest C7
 R-081 gilt damit nicht als am Gerät bestätigt.
@@ -414,11 +443,11 @@ R-081 gilt damit nicht als am Gerät bestätigt.
 \subsection{Gerätestand und Grenzen}
 \label{sec:ansteuerung-stand}
 
-Tabelle~\ref{tab:ansteuerung-stand} stellt zusammen, was nur im Simulator oder gegen den COM-Fake geprüft und was am Gerät bestätigt ist (Nachverfolgungsmatrix, Stand 17.~Dezember 2026).
+Tabelle~\ref{tab:ansteuerung-stand} stellt zusammen, was nur im Simulator oder gegen den COM-Fake geprüft und was am Gerät bestätigt ist (Nachverfolgungsmatrix, Stand 22.~Dezember 2026).
 Eine echte Messung aus der Software ist bisher nicht bestätigt.
 
   \begin{longtable}{>{\raggedright\arraybackslash}p{0.36\textwidth}>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}}
-  \caption{Stand der Anforderungen dieses Abschnitts (Nachverfolgungsmatrix, 17.~Dezember 2026).}
+  \caption{Stand der Anforderungen dieses Abschnitts (Nachverfolgungsmatrix, 22.~Dezember 2026).}
   \label{tab:ansteuerung-stand} \\
     \toprule
     Anforderung & Stand & am Gerät \\
@@ -438,16 +467,16 @@ Eine echte Messung aus der Software ist bisher nicht bestätigt.
     R-020, R-023 Messprotokoll & getestet (Simulator); Nachweis-\texttt{.set} unbestätigt & nein \\
     R-024 Achsenabgleich & getestet (Simulator, Fake-Leser) & nein \\
     R-025 Benachrichtigung & umgesetzt und getestet (Logik, Attrappe); Outlook am Gerät unbestätigt, Webex zurückgestellt & nein \\
-    R-080 Skript-Schnittstelle & Trockenlauf, Nur lesen und Sperre bestätigt (3.\,12.); Messen über R-081 nur mit Freigabe-Objekt, am Gerät nicht erprobt & teilweise \\
-    R-081 Messung ohne Person & umgesetzt, getestet (Simulator); Prüfanleitung nicht ausgeführt & nein \\
+    R-080 Skript-Schnittstelle & Trockenlauf und Sperre bestätigt (3.\,12.), Nur lesen über die Oberfläche; Messen über R-081 nur mit Freigabe-Objekt, am Gerät nicht erprobt; \texttt{lade\_\allowbreak set\_\allowbreak datei} im Simulator getestet & teilweise \\
+    R-081 Messung ohne Person & umgesetzt, getestet (Simulator), auch mit Anregung und Direktstart in \texttt{MESSEN}; Prüfanleitung nicht ausgeführt & nein \\
     R-090, R-091 Einstellungen & umgesetzt (Simulator, COM-Fake) & nein \\
-    R-092 Probe-Anregung & umgesetzt (Simulator, COM-Fake); gesperrt bis O16 und Laserregeln & nein \\
+    R-092 Probe-Anregung & umgesetzt (Simulator, COM-Fake); im Code gesperrt (Grenze ohne Wert, Laserprüfung nicht eingebunden) & nein \\
     \bottomrule
   \end{longtable}
 
 Die Grenzen im Überblick:
 Die Hänger-Erkennung beruht auf einem einzigen Geräte-Thread und kann einen dauerhaft blockierenden COM-Aufruf nicht abbrechen.
 Mehrere Fristen und Grenzen sind Annahmen ohne Messung am Gerät.
-Eine Probe-Anregung und eine Skript-Messung mit aktivem Generator sind gesperrt.
+Die Probe-Anregung ist im Code gesperrt; eine Skript-Messung mit aktivem Generator ist nur mit erklärter Anregung und Pflichtgrenze zulässig und am Gerät nicht erprobt.
 Der Outlook-Versand und das Zurücklesen und Speichern der Einstellungen über \texttt{.set} sind am Gerät nicht geprüft.
 Die Zuordnung der Prüfungen am Gerät zu Abschnitt~\xrefoffen{5.3 Erprobung am Messrechner} und der Fehler und Grenzen zu Abschnitt~\xrefoffen{5.4 Fehler, Grenzen und Unsicherheiten} ist noch zu klären.

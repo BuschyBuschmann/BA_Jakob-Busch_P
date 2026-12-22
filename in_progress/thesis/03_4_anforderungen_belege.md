@@ -19,7 +19,7 @@ Stand 2026-12-18. Pfade relativ zu `in_progress/`. LH = `anforderungen/lastenhef
 | Soll-/Kann-Tabelle, Spalte Stand | NV Spalte Stand: R-002, R-021, R-026, R-032, R-056, R-057; LH Status R-003c (zurückgestellt F1), R-072 (eingeschränkt, N6), R-074, R-077, R-078, R-079, R-082, R-083 (offen) |
 | Änderungen im Verlauf (Tabelle) | LH Änderungsprotokoll |
 | Abgrenzung (fünf Punkte) | LH Abschnitt 8 „Nicht Teil der Arbeit“ („Noch nicht festgelegt; mit dem Betreuer zu klären“) |
-| Offen: Amplitudengrenzen, Laserregeln, Inhalt Jupyter-Bericht; Probe-Anregung bis dahin gesperrt | LH O14, O16; LB 2026-12-04_antworten-daniel-florian; NV R-092, R-081 |
+| Offen: Amplitudengrenzen, Laserregeln, Inhalt Jupyter-Bericht; Probe-Anregung im Code gesperrt, Skript-Anregung mit Pflichtgrenze höchstens 10 V (Nachzug 2026-12-22) | LH O14, O16; LB 2026-12-04_antworten-daniel-florian; NV R-092, R-081; ADR-051 |
 | Keine echte Messung mit Scan | thesis/05_3 (sec:erprobung-geraetestand); NV R-010 („Messen offen“) |
 
 ## Zählung je Themengruppe (Muss / Soll / Kann)

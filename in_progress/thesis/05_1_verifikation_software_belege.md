@@ -104,3 +104,9 @@ Jede Zeile ist ein eigener Stand; die Zahlen sind nicht gemischt.
 4. **Zahlenmischung vermieden:** Die Tabelle führt je Zeile Datum, Eintrag und Quelle; die Abdeckungsabweichungen (88,3 %, 93,43 %, 97,21/95,43 %) stehen im Text als dokumentierte Befunde. Der letzte Stand der Tabelle (A8) nennt die Abdeckung nur als „≥ 90 %“; ein neuerer Gesamtlauf ist im Laborbuch nicht protokolliert.
 5. **Querverweise:** `sec:validierung-psv` und `sec:auswertung-darstellung` existieren in 05_2 bzw. 04_4; `\xrefoffen` für Architekturkapitel (3.5/4.2) und 5.4 sind offen.
 6. **Vorschlag Verzeichnisse:** Abkürzungen für das Abkürzungsverzeichnis: MAC (Modal Assurance Criterion, bereits aus 4.4), PSV (bereits), COM (nach Konvention „Component Object Model“), RF-… (Referenzfall) als Kurzbezeichner nur im Text, nicht als Eintrag. Kein Symbol neu eingeführt, außer $B$ (−3-dB-Breite, FG-02 3.9), $\Delta f$, $\gamma^2$, $\zeta$ (alle bereits in 4.4).
+
+## Nachtrag TH-KORR-2 (2026-12-22): Tabelle `tab:verif-laeufe`, Zeilen A5-3
+- A5-3, voller Lauf (21.12.2026): 5232 bestanden, 1 übersprungen, Abdeckung 93,26 %; liegt vor NACHB-1 (LB 2026-12-21_a5-3-anregung-im-messweg, „Verifikation“).
+- A5-3, Teilläufe (22.12.2026, in Abschnitten ohne GUI-Marker, wegen zweier Container-Neustarts): Abdeckung 93 %; vier Darstellungstests rot (`tests/darstellung/test_dar_layout.py::test_ansicht3_layout_kriterien`, vier Parametrisierungen; Testname bewusst nicht im Text). Schlagen auch auf dem Stand 719bbe2 fehl, am 21.12. noch grün, Ursache vermutlich Umgebung, nicht geklärt (TODO.md).
+- Tabelle hat sieben Zeilen (U2, K-ACHSE, BW-9, A4, A8, A5-3 voll, A5-3 Teil); je ein übersprungener Test in A8 und A5-3 (voll).
+

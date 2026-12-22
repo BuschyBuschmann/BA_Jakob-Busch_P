@@ -264,3 +264,5 @@ Vollständige Liste: `in_progress/planung/erwartungsmanagement.md`, Abschnitt 9.
 - COM-Referenz: `in_progress/analysen/2026-10-23_I5_com-referenz.md`
 - Laborbuch: `in_progress/laborbuch/`
 - Software: `software/`
+| ☐ | Vor der ersten Messung mit Anregung: Antworten von Daniel und Florian zu Amplitudengrenzen (O16) und Laserregeln einholen (in der Thesis als Zusage des Verfassers genannt, 04_2 Absatz „Anregung im Messweg“); Handbuchstelle zur 10-V-Grenze der PSV-Software nachtragen | Jakob | vor erster Anregungsmessung | Nutzerbestätigung 22.12. |
+| ☐ | Frage an Betreuer: Exponentialschreibweise (`scientific-notation` in `better_units.sty`) für Grenzwerte und Testzahlen gewollt? | Jakob | nächster Betreuertermin | Gutachten 22.12. |

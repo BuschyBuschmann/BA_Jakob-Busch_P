@@ -10,7 +10,7 @@ Texte: `00_kurzfassung.tex` (DE), `00_abstract_en.tex` (EN, inhaltsgleich; die V
 | Verifikation mit Tests, Simulator, Referenzfällen | `thesis/05_1_verifikation_software.tex` |
 | Spektren/H1 stimmen an einer Datei mit PSV überein; Dämpfung des Modenfits um einige Prozent (5 bis 9 %) abweichend | `thesis/05_2_validierung_psv_rohfassung.tex`, `05_5_bewertung.tex` Tab. Grenzen | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
 | Am Gerät bestätigt: Verbinden, Lesen, Trockenläufe, Skriptanbindung | `thesis/05_3_erprobung_messrechner.tex` (Gerätestand); Matrix Spalte Stand |
-| Keine echte Messung mit Anregung; Anregung gesperrt bis Amplitudengrenzen und Laserregeln; Zeitvergleich/Nachweis offen | `thesis/05_3` (Vorgaben, Gerätestand), `05_5_bewertung.tex`; Matrix R-081, R-092 |
+| Keine echte Messung mit Anregung; Anregung im Messweg nur im Simulator getestet, Probe-Anregung im Code gesperrt (Nachzug 2026-12-22); Zeitvergleich/Nachweis offen | `thesis/05_3` (Vorgaben, Gerätestand), `05_5_bewertung.tex`; Matrix R-081, R-092; ADR-051 |
 
 **Als Vorschlag des Verfassers zu prüfen:** Formulierung der Schlussaussage der Kurzfassung („Nachweis … steht aus“) und Wahl der Schlagwörter.
 **Lücken:** keine `\belegfehlt`-Stellen (0 in Kurzfassung, 0 im Abstract). Englische Fachbegriffe im Abstract (z. B. „measurement queue“, „operating deflection shape“) sind Übersetzungsvorschläge ohne Quellenabgleich.
