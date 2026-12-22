@@ -120,6 +120,17 @@ im Ereignis ``durchgang_start``. Es steht keine Person und kein Geheimnis darin;
 stammt vom Skript. Ältere Protokolle und alle anderen Durchgänge haben das Feld nicht und bleiben
 lesbar.
 
+Optionales Feld ``messanregung`` (Paket A5-3, ADR-051; ``schema_version`` bleibt 4, weil nur ein
+Feld hinzukommt, das fehlen darf): steht nur bei einer Messung aus dem Skript, die mit Anregung
+lief oder deren Anregung vorbereitet wurde. Inhalt: ``erklaert`` (immer ``true``), ``grenze_v``
+(wirksame Amplitudengrenze: Minimum aus Freigabe und Konfiguration), ``obergrenze_v`` (feste
+Obergrenze), ``soll`` (``amplitude_v``, ``offset_v``, ``signalform``, ``einschwingzeit_s``,
+``aktiv``), ``hinweise`` (feste Warnhinweise), ``vorlauf`` (Rücklesen vor ``ScanEx``; ``null``,
+wenn es nicht erreicht wurde) und ``nachlauf`` (Abschalten und Bestätigen nach der Messung:
+``ok``, ``stop_gesendet``, ``generator_aus_gelesen``, ``gestoppt``, ``fenster_geschlossen``,
+``fehler``). Ältere Protokolle und Messungen ohne Anregung haben das Feld nicht und bleiben
+lesbar.
+
 Optionales Feld ``achsenabgleich`` (R-024, Paket A8-1; ``schema_version`` bleibt 4, weil nur ein
 Feld hinzukommt, das fehlen darf): Abgleich der Frequenzachse der Messdatei mit der Einstellung
 nach einem erfolgreichen Scan (Status ``fertig``, kein Trockenlauf, Dateileser eingesetzt). Der
@@ -237,6 +248,7 @@ OPTIONALE_FELDER: tuple[str, ...] = (
     "einstellungen",
     "psv_prozesse",
     "skript_freigabe",
+    "messanregung",
     "achsenabgleich",
 )
 """Felder, die ein Messprotokoll enthalten darf (R-090, R-002, R-081), nach den Pflichtfeldern."""

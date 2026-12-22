@@ -34,6 +34,8 @@ GUT = FreigabeLage(
     sperre_gehalten=True,
     probe_aktiv=False,
     ruhe=True,
+    anregung_gedeckt=True,
+    anregung_text="Keine Anregung in der Messreihe",
 )
 
 NAMEN = [
@@ -46,6 +48,7 @@ NAMEN = [
     "betriebssperre",
     "keine_probe",
     "kein_durchgang",
+    "anregung_gedeckt",
 ]
 
 

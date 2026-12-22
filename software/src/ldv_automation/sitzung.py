@@ -51,6 +51,7 @@ from ldv_automation.ablauf.freigabe import (
     SkriptFreigabe,
     fehlende_bedingungen,
     messung_definition,
+    pruefe_anregung_reihe,
     pruefe_freigabe,
 )
 from ldv_automation.ablauf.geraetestand import (
@@ -455,7 +456,10 @@ class Sitzung:
     geraete_fabrik : callable
         Erzeugt das Gerät zu einer Betriebsart.
     betriebsart : Betriebsart
-        Anfangsbetriebsart (``MESSEN`` ist als Anfang nicht erlaubt).
+        Anfangsbetriebsart. ``MESSEN`` ist als Anfang nur mit ``messen_start=True`` erlaubt (nur die
+        Skript-Hülle, nur Skriptbetrieb). Ein solcher Direktstart wechselt die Betriebsart nicht;
+        die Freischaltbedingungen werden erst beim Start eines Durchgangs geprüft, nicht beim
+        Öffnen der Sitzung, und gemessen wird weiter nur mit Skript-Freigabe je Durchgang.
     uhr : Uhr or None
         Zeitquelle (Standard: Echtzeituhr).
     build_info : BuildInfo or None
@@ -511,9 +515,11 @@ class Sitzung:
         :func:`ldv_automation.zusammenbau.erzeuge_achsenleser` ein.
     messen_start : bool
         Erlaubt ``betriebsart=MESSEN`` als Anfangsbetriebsart (nur die Skript-Hülle,
-        :func:`ldv_automation.skript.oeffne`, SPERR-UMB-1). Die Oberfläche setzt es nie.
-        Die Betriebsart ersetzt keine Freigabe: Jeder Start eines Durchgangs in ``MESSEN`` prüft
-        Skript-Freigabe und Freischaltbedingungen (:meth:`starte`).
+        :func:`ldv_automation.skript.oeffne`, SPERR-UMB-1). Die Oberfläche setzt es nie. Das ist
+        im Konstruktor erzwungen: ``messen_start=True`` setzt den Skriptbetrieb
+        (:meth:`aktiviere_skriptbetrieb`, Einbahnschalter), sodass jeder Start eines Durchgangs in
+        ``MESSEN`` Skript-Freigabe und Freischaltbedingungen prüft (:meth:`starte`) und nie die
+        Bestätigung der Oberfläche gilt. Die Betriebsart ersetzt keine Freigabe.
 
     Raises
     ------
@@ -580,7 +586,8 @@ class Sitzung:
         self._bs_halten = 0
         self._bs_probe: SperrStand | None = None
         self._bs_probe_s = 0.0
-        self._skriptbetrieb = False  # Einbahnschalter: gesetzt von der Skript-Hülle (R-081)
+        # Einbahnschalter (R-081): gesetzt von der Skript-Hülle; ``messen_start`` erzwingt ihn
+        self._skriptbetrieb = messen_start
         self._freigabe_bindung: _FreigabeBindung | None = None
         self._ws_epoche = 0  # zählt Laden und Zurücksetzen der Warteschlange (Freigabe erlischt)
         self.steuerung = Steuerung(
@@ -722,9 +729,7 @@ class Sitzung:
             pausenpunkt_id=stand.pausenpunkt_id,
             durchgangsordner=str(stand.durchgangsordner) if stand.durchgangsordner else None,
             zusammenfassung=zaehler if beendet else None,
-            messen_voraussetzungen=self._voraussetzungen(
-                stand.verbindung, self._trockenlauf_gueltig(stand)
-            ),
+            messen_voraussetzungen=self._voraussetzungen(stand.verbindung),
             fehlerstrategie=stand.fehlerstrategie,
             bei_fehler_ueberspringen=stand.bei_fehler_ueberspringen,
             messdaten_wurzel=str(self._wurzel) if self._wurzel else None,
@@ -808,7 +813,8 @@ class Sitzung:
                 messpunkte, generator = None, None
                 hinweise.append(
                     "Messpunkte und Generator unbekannt: .set mit dem aktuell verbundenen "
-                    "Gerät noch nicht geladen (Trockenlauf durchführen)"
+                    "Gerät noch nicht geladen (.set laden, ein Trockenlauf oder eine Messung "
+                    "liest sie)"
                 )
             elif not noch_gueltig(kenntnis):
                 messpunkte, generator = None, None
@@ -1473,9 +1479,7 @@ class Sitzung:
             {"standard_zeitlimit_s": float(zeitlimit_s)},
         )
 
-    def _voraussetzungen(
-        self, verbindung: GeraeteInfo | None, trockenlauf_ok: bool
-    ) -> tuple[Voraussetzung, ...]:
+    def _voraussetzungen(self, verbindung: GeraeteInfo | None) -> tuple[Voraussetzung, ...]:
         wurzel = self._wurzel
         probleme = self._wurzel_probleme
         wurzel_ok = (
@@ -1509,11 +1513,6 @@ class Sitzung:
                 if probleme
                 else f"Messdaten-Wurzel fehlt oder ist nicht beschreibbar: {wurzel}",
             ),
-            Voraussetzung(
-                name="trockenlauf",
-                erfuellt=trockenlauf_ok,
-                text="Trockenlauf des ersten Eintrags in dieser Sitzung ohne Abweichung",
-            ),
         )
 
     def _bandbreiten_probleme(self, verbindung: GeraeteInfo) -> list[str]:
@@ -1543,7 +1542,7 @@ class Sitzung:
     def messen_voraussetzungen(self) -> tuple[Voraussetzung, ...]:
         """Voraussetzungen für ``MESSEN``, jede einzeln mit Text."""
         stand = self.steuerung.momentaufnahme()
-        return self._voraussetzungen(stand.verbindung, self._trockenlauf_gueltig(stand))
+        return self._voraussetzungen(stand.verbindung)
 
     # --- Trockenlauf-Bindung (Plan 6, Nutzerentscheidung zu MINOR-2) ---------------------
 
@@ -1571,7 +1570,7 @@ class Sitzung:
             self.steuerung.verwerfe_trockenlauf()
             self._neues_ereignis(
                 "trockenlauf_verworfen",
-                "Trockenlauf-Freischaltung erloschen: erste Messung geändert",
+                "Trockenlauf-Nachweis erloschen: erste Messung geändert",
                 {},
             )
 
@@ -1682,6 +1681,16 @@ class Sitzung:
         sperre = self._bsperre
         sperre_ok = not self._sperre_pflicht(ziel) or (sperre is not None and sperre.haelt)
         nachweis = self._gueltige_freigabe()
+        wartende = tuple(
+            e
+            for e in self.warteschlange.eintraege()
+            if isinstance(e, Messung) and e.zustand is MessungZustand.WARTEND
+        )
+        anregung_ok, anregung_text = pruefe_anregung_reihe(
+            wartende,
+            freigabe=nachweis.freigabe if nachweis is not None else None,
+            konfig_max_v=self.steuerung.generator_amplitude_max_v,
+        )
         return FreigabeLage(
             freigabe_vorhanden=nachweis is not None,
             erste_messung_unveraendert=nachweis is not None,
@@ -1699,6 +1708,8 @@ class Sitzung:
             sperre_gehalten=sperre_ok,
             probe_aktiv=stand.probe_aktiv,
             ruhe=stand.durchgang in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET),
+            anregung_gedeckt=anregung_ok,
+            anregung_text=anregung_text,
         )
 
     def skript_voraussetzungen(self) -> tuple[Voraussetzung, ...]:
@@ -1728,7 +1739,7 @@ class Sitzung:
 
         Nur in ``BEREIT``/``BEENDET``. IDs, Reihenfolge und Definitionen bleiben gleich,
         Versuchszähler beginnen wieder bei 1, Laufdaten der Anzeige werden geleert.
-        Messprotokolle und Messdateien bleiben unberührt. Eine Trockenlauf-Freischaltung
+        Messprotokolle und Messdateien bleiben unberührt. Ein Trockenlauf-Nachweis
         bleibt erhalten, weil die Definitionen unverändert sind.
 
         Raises

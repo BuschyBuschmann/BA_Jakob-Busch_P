@@ -8,14 +8,16 @@ Produktionscode. Nichts davon ist am Gerät bestätigt.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import pytest
 from skript_hilfen import Fabrik, messdaten, set_datei, skript_datei, sperrdatei
 
+from ldv_automation.ablauf.freigabe import FreigabeAbgelehnt
 from ldv_automation.ablauf.steuerung import DurchgangErgebnis
 from ldv_automation.ablauf.uhr import Testuhr
-from ldv_automation.geraet.simulator import StartFehler
+from ldv_automation.geraet.simulator import SimulatorKonfiguration, StartFehler
 from ldv_automation.protokoll.version import BuildInfo
 from ldv_automation.sitzung import Betriebsart, Sitzung
 from ldv_automation.skript import (
@@ -170,7 +172,7 @@ def test_direkter_start_in_messen_mit_freigabe_misst_ohne_trockenlauf(tmp_path: 
     assert len(fabrik.erzeugt) == 1  # kein Wechsel: von Anfang an in MESSEN
 
 
-def test_direkter_start_in_messen_behaelt_zeitlimit_und_freigabepruefung(tmp_path: Path) -> None:
+def test_direkter_start_in_messen_behaelt_die_zeitlimitpflicht(tmp_path: Path) -> None:
     huelle, sitzung, fabrik = _huelle(tmp_path, betriebsart=Betriebsart.MESSEN, messen_start=True)
     with huelle as s:
         s.messung("M1", set_datei(tmp_path), zeitlimit_s=None)
@@ -178,6 +180,98 @@ def test_direkter_start_in_messen_behaelt_zeitlimit_und_freigabepruefung(tmp_pat
             s.messen(freigabe=FREIGABE)
         assert not _frei(sitzung)
     assert _scans(fabrik) == 0
+
+
+def test_direkter_start_in_messen_setzt_den_skriptbetrieb(tmp_path: Path) -> None:
+    """``messen_start=True`` bindet an den Skriptbetrieb (Prüfauflage SPERR-UMB-1)."""
+    uhr = Testuhr()
+    sitzung = Sitzung(
+        geraete_fabrik=Fabrik(uhr),
+        betriebsart=Betriebsart.MESSEN,
+        messen_start=True,
+        uhr=uhr,
+        build_info=SAUBER,
+        messdaten_wurzel=messdaten(tmp_path),
+    )
+    assert sitzung._skriptbetrieb is True
+
+
+def _direkt(tmp_path: Path, **sim: Any) -> tuple[SkriptSitzung, Sitzung, Fabrik]:
+    return _huelle(tmp_path, betriebsart=Betriebsart.MESSEN, messen_start=True, **sim)
+
+
+@pytest.mark.parametrize(
+    "konfig",
+    [
+        SimulatorKonfiguration(generator_aktiv=True),
+        SimulatorKonfiguration(generator_aktiv=None),
+        SimulatorKonfiguration(generator_aktiv=False, generatoren_an=True),
+    ],
+    ids=["aktiv", "unbekannt", "generatoren_an"],
+)
+def test_direkter_start_verweigert_den_scan_bei_aktivem_oder_unlesbarem_generator(
+    tmp_path: Path, konfig: SimulatorKonfiguration
+) -> None:
+    """Ohne Anregung im Messweg gilt weiter: ein aktiver Generator verhindert den Scan."""
+    huelle, _, fabrik = _direkt(tmp_path, konfiguration=konfig)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
+        with pytest.raises(DurchgangFehlgeschlagen):
+            s.messen(freigabe=FREIGABE)
+    assert _scans(fabrik) == 0
+
+
+def test_direkter_start_verweigert_bei_nicht_gestopptem_geraet(tmp_path: Path) -> None:
+    from ldv_automation.geraet.schnittstelle import GeraeteZustand
+
+    huelle, _, fabrik = _direkt(tmp_path)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
+        fabrik.erzeugt[0].zustand = lambda: GeraeteZustand.BESCHAEFTIGT  # type: ignore[method-assign]
+        with pytest.raises((FreigabeAbgelehnt, SkriptFehler)):
+            s.messen(freigabe=FREIGABE)
+    assert _scans(fabrik) == 0
+
+
+def test_direkter_start_verweigert_ohne_unterdrueckte_meldungen(tmp_path: Path) -> None:
+    huelle, _, fabrik = _direkt(
+        tmp_path, konfiguration=SimulatorKonfiguration(meldungen_unterdrueckt=False)
+    )
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
+        with pytest.raises((FreigabeAbgelehnt, SkriptFehler)):
+            s.messen(freigabe=FREIGABE)
+    assert _scans(fabrik) == 0
+
+
+def test_direkter_start_zweiter_durchgang_braucht_neue_freigabe(tmp_path: Path) -> None:
+    huelle, _, fabrik = _direkt(tmp_path)
+    with huelle as s:
+        s.messung("M1", set_datei(tmp_path), zeitlimit_s=60.0)
+        assert s.messen(freigabe=FREIGABE).vollstaendig
+        s.zuruecksetzen()
+        scans = _scans(fabrik)
+        with pytest.raises(MessenGesperrt, match="freigabe"):
+            s.messen()
+        assert _scans(fabrik) == scans
+        assert s.messen(freigabe=FREIGABE).vollstaendig
+    assert _scans(fabrik) == scans + 1
+
+
+def test_direkter_start_verweigert_bei_belegter_betriebssperre(tmp_path: Path) -> None:
+    """Hält die Oberfläche die Betriebssperre, kommt das Skript nicht einmal bis zum Messen."""
+    from ldv_automation.skript import GeraetBelegt
+    from ldv_automation.sperre import ART_OBERFLAECHE
+
+    fremd = Betriebssperre(sperrdatei(tmp_path), ART_OBERFLAECHE)
+    fremd.halte()
+    try:
+        huelle, _, fabrik = _direkt(tmp_path)
+        with pytest.raises(GeraetBelegt):
+            huelle.__enter__()
+        assert _scans(fabrik) == 0
+    finally:
+        fremd.gib_frei()
 
 
 def test_oeffne_messen_nur_mit_psv(tmp_path: Path) -> None:

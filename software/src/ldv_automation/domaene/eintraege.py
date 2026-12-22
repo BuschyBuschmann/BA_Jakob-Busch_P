@@ -17,7 +17,7 @@ from typing import TypeAlias
 from uuid import UUID, uuid4
 
 from ldv_automation.domaene.dateiname import pruefe_dateiname
-from ldv_automation.domaene.parameter import KATALOG, ParameterWert
+from ldv_automation.domaene.parameter import ParameterWert, pruefe_messparameter
 
 
 class MessungZustand(Enum):
@@ -81,8 +81,11 @@ class Messung:
         aktuelle PSV-Stand (z. B. nach ``setze_einstellungen``).
     parameter : mapping
         Gegenüber der Einstellungsdatei geänderte Parameter (Schlüssel aus
-        :data:`ldv_automation.domaene.parameter.KATALOG`). Werden beim Anlegen geprüft
-        und normalisiert; das Ergebnis ist schreibgeschützt.
+        :data:`ldv_automation.domaene.parameter.KATALOG`). Zusätzlich die Anregung im Messweg des
+        Skripts (``generator.amplitude_v``, ``generator.offset_v``, optional
+        ``generator.signalform``, ``generator.einschwingzeit_s``; Katalog
+        :data:`ldv_automation.domaene.parameter.ANREGUNGSKATALOG`, ADR-051). Werden beim Anlegen
+        geprüft und normalisiert; das Ergebnis ist schreibgeschützt.
     zeitlimit_s : float or None
         Zeitlimit dieser Messung in s (Ganzzahlen werden zu ``float``); ``None`` bedeutet
         globales Zeitlimit.
@@ -161,7 +164,7 @@ class Messung:
                     f"None sein, erhalten {_kurz(limit)}"
                 )
             object.__setattr__(self, "zeitlimit_s", zahl)
-        geprueft = KATALOG.pruefe(self.parameter)
+        geprueft = pruefe_messparameter(self.parameter)
         object.__setattr__(self, "parameter", MappingProxyType(geprueft))
 
     @property

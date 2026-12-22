@@ -61,7 +61,7 @@ from ldv_automation.domaene.einstellungen import (
     GeraeteStufen,
 )
 from ldv_automation.domaene.einstellungen import EinstellungsWert as KatalogWert
-from ldv_automation.domaene.parameter import ParameterWert, ist_stufe
+from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, ParameterWert, ist_stufe
 from ldv_automation.geraet.schnittstelle import (
     Abgleich2D,
     Abgleich3D,
@@ -1094,6 +1094,7 @@ class _Scan:
     stop_gesendet: bool = False
     scanfehler_gemeldet: bool = False
     gemeldet: set[int] = field(default_factory=set)
+    generator_gestartet: bool = False  # ScanEx hat den aktiven Generator gestartet ([HB] 8-3)
 
 
 class Simulator:
@@ -1332,6 +1333,22 @@ class Simulator:
         ende = self._scan_ende_s(scan)
         if ende is not None and self._zeit() >= ende:
             scan.gestoppt = True
+            self._generator_nach_scan(scan)
+
+    def _generator_nach_scan(self, scan: _Scan) -> None:
+        """Ein Scan, der den aktiven Generator gestartet hat, schaltet ihn am Ende ab.
+
+        Modell des Verhaltens von ``ScanEx`` bei ``Generator.Active = True`` ([HB] 8-3, am Gerät
+        ungeprüft). ``GeneratorBleibtAn`` lässt ihn an (Fehlerfall, Alarm im Nachlauf).
+        """
+        if not scan.generator_gestartet:
+            return
+        scan.generator_gestartet = False
+        if any(
+            isinstance(e, GeneratorBleibtAn) and e.vorgang == scan.vorgang for e in self._drehbuch
+        ):
+            return
+        self._modell.werte["generator.signalausgabe_ein"] = False
 
     # --- Messgeraet ------------------------------------------------------------------
 
@@ -1555,6 +1572,10 @@ class Simulator:
             with open(zieldatei, "xb") as datei:
                 datei.write(SIMULATOR_KENNUNG + b"\n" + json.dumps(kopf).encode("utf-8"))
         self._scan = _Scan(zieldatei=zieldatei, start_s=self._zeit(), vorgang=self._vorgang)
+        if self._modell.werte.get("generator.aktiv") is True:
+            # ScanEx startet einen in der Einstellung aktiven Generator selbst ([HB] 8-3).
+            self._modell.werte["generator.signalausgabe_ein"] = True
+            self._scan.generator_gestartet = True
 
     def stoppe(self) -> bool:
         """Sendet Stop an den eigenen Scan; ``False`` ohne eigenen aktiven Scan."""
@@ -1572,6 +1593,7 @@ class Simulator:
         )
         if wirkt:
             scan.gestoppt = True
+            self._generator_nach_scan(scan)
         return True
 
     # --- Anregung (PL-090 M8, ADR-035) -----------------------------------------------
@@ -1620,6 +1642,12 @@ class Simulator:
                 "Anregung gesperrt",
                 methode="oeffne_anregungsfenster",
             )
+        if grenze > AMPLITUDE_OBERGRENZE_V:
+            raise VerweigertFehler(
+                f"Simulator: Amplitudengrenze {grenze!r} V überschreitet die feste Obergrenze "
+                f"{AMPLITUDE_OBERGRENZE_V:g} V: Anregung gesperrt",
+                methode="oeffne_anregungsfenster",
+            )
         if self._phase is not None:
             raise VerweigertFehler(
                 f"Simulator: Anregungsfenster ist schon offen (Phase {self._phase})",
@@ -1658,6 +1686,8 @@ class Simulator:
             parameter["generator.einschwingzeit_s"] = soll.einschwingzeit_s
         if soll.signalform is not None:
             parameter["generator.signalform"] = soll.signalform
+        if soll.aktiv is not None:
+            parameter["generator.aktiv"] = soll.aktiv
         plan = self._modell.vorbereiten(parameter, anregungsfenster=True, methode=methode)
         self._modell.anwenden(plan, methode)
         lesung = self._lies_generator_modell()
@@ -1674,6 +1704,8 @@ class Simulator:
                 raise AbweichungFehler(schluessel, float(sollwert), ist)
         if soll.signalform is not None and lesung.signalform != soll.signalform:
             raise AbweichungFehler("generator.signalform", soll.signalform, str(lesung.signalform))
+        if soll.aktiv is not None and lesung.aktiv is not soll.aktiv:
+            raise AbweichungFehler("generator.aktiv", str(soll.aktiv), str(lesung.aktiv))
         assert lesung.amplitude_v is not None and lesung.offset_v is not None
         if lesung.amplitude_v + abs(lesung.offset_v) > grenze:
             raise VerweigertFehler(

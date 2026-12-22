@@ -30,12 +30,19 @@ umgekehrt verbindet kein Skript mit der PSV, solange die Oberfläche verbunden i
 Messen: Gegen den Simulator ist :meth:`SkriptSitzung.starte_messung` erlaubt. Gegen eine echte
 PSV nur mit ``freigabe=SkriptFreigabe(aufbau_geprueft=True)`` (R-081, ADR-042): ohne sie
 :class:`MessenGesperrt`, nichts wird gestartet. Die Freigabe schützt vor Versehen, nicht vor
-Absicht; Messen gegen echte Hardware ist nicht am Gerät bestätigt.
+Absicht; Messen gegen echte Hardware ist nicht am Gerät bestätigt. Anregung im Messweg (A5-3,
+ADR-051) nur mit ``SkriptFreigabe(anregung_erlaubt=True, anregung_amplitude_max_v=...)``, höchstens
+10 V; ohne Erklärung verweigert die Steuerung jede Messung mit ``generator.*``.
+
+``.set`` laden und anzeigen: :meth:`SkriptSitzung.lade_set_datei` lädt über das Gerät und gibt den
+danach gelesenen Stand zurück (``print(r.text())``); in ``NUR_LESEN`` wechselt es dafür nach
+``TROCKENLAUF`` und bleibt dort (ADR-053). Nicht am Gerät bestätigt.
 """
 
 from __future__ import annotations
 
 import contextlib
+import re
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -46,7 +53,11 @@ from uuid import UUID
 
 from ldv_automation import sperre as _sperre
 from ldv_automation.ablauf.anregung import AnregungsAuftrag
-from ldv_automation.ablauf.einstellungen import EinstellungsErgebnis, FeldErgebnis
+from ldv_automation.ablauf.einstellungen import (
+    EinstellungsErgebnis,
+    EinstellungsLesung,
+    FeldErgebnis,
+)
 from ldv_automation.ablauf.fehlerstrategie import IMMER_ANHALTEN
 from ldv_automation.ablauf.freigabe import (
     MAX_WIEDERHOLUNGEN_SKRIPT,
@@ -54,6 +65,7 @@ from ldv_automation.ablauf.freigabe import (
     SkriptFreigabe,
     wiederholung_erlaubt,
 )
+from ldv_automation.ablauf.geraetestand import GeraeteStand
 from ldv_automation.ablauf.probe import (
     PHASE_AUSGABE,
     PHASE_FEHLER,
@@ -62,8 +74,13 @@ from ldv_automation.ablauf.probe import (
     ProbeMoeglich,
     ProbeStatus,
 )
+from ldv_automation.ablauf.steuerung import ERWARTETER_MODUS, HINWEIS_SET_LADEN
 from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
-from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG, Einstellungskatalog
+from ldv_automation.domaene.einstellungen import (
+    EINSTELLUNGSKATALOG,
+    REIHENFOLGE_REITER,
+    Einstellungskatalog,
+)
 from ldv_automation.domaene.eintraege import Messung, MessungZustand, Pausenpunkt
 from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterWert
 from ldv_automation.konfig import STANDARD, MessrechnerKonfig, lade_konfig
@@ -112,6 +129,8 @@ __all__ = [
     "ProbeGesperrt",
     "ProbeMoeglich",
     "ProbeStatus",
+    "SetLadeErgebnis",
+    "SetLadenFehlgeschlagen",
     "SkriptFehler",
     "SkriptFreigabe",
     "SkriptSitzung",
@@ -129,6 +148,12 @@ VERBINDEN_TIMEOUT_S = 30.0
 
 EINSTELLUNGEN_TIMEOUT_S = 300.0
 """Wie lange Einstellungen setzen höchstens dauert (Zeit der Hülle-Uhr; unbelegte Annahme)."""
+
+SET_LADEN_TIMEOUT_S = 300.0
+"""Wie lange :meth:`SkriptSitzung.lade_set_datei` höchstens wartet (Hülle-Uhr; **unbelegte
+Annahme**, übernommen von :data:`EINSTELLUNGEN_TIMEOUT_S`; am Gerät nicht gemessen). Die eigentliche
+Schranke ist die Aufrufgrenze der Steuerung im Geräte-Thread; ein Hänger endet dort als
+``GERAET_UNKLAR``."""
 
 PROBE_TIMEOUT_S = 60.0
 """Wie lange Starten und Stoppen der Probe-Anregung höchstens dauern (Hülle-Uhr; unbelegte Annahme).
@@ -244,6 +269,324 @@ class EinstellungenFehlgeschlagen(SkriptFehler):
     def __init__(self, ergebnis: EinstellungsErgebnis) -> None:
         super().__init__(ergebnis.text())
         self.ergebnis = ergebnis
+
+
+_ZUSTAND_GESTOPPT = "gestoppt"
+"""Wert von ``GeraeteZustand.GESTOPPT`` (nur der Wert, siehe Importrichtung)."""
+
+_NICHT_GELESEN = "\N{EN DASH}"
+"""Anzeige für ein Feld, das nicht gelesen werden konnte (nie ein erfundener Wert)."""
+
+_KURZ_FELDER: tuple[str, ...] = (
+    "allgemein.modus",
+    "fft.bandbreite_hz",
+    "fft.start_frequenz_hz",
+    "fft.end_frequenz_hz",
+    "fft.linien",
+    "fft.aufloesung_hz",
+    "fft.abtastfrequenz_hz",
+    "fft.messzeit_s",
+    "fft.ueberlappung_prozent",
+    "mittelung.typ",
+    "mittelung.anzahl",
+    "trigger.quelle",
+    "trigger.flanke",
+    "trigger.pegel_prozent",
+    "vibrometer.messbereich",
+    "vibrometer.trackingfilter",
+)
+"""Katalogschlüssel der Kurzausgabe von :meth:`SetLadeErgebnis.text` (ohne Kanalfelder)."""
+
+_KURZ_KANALFELDER: tuple[str, ...] = ("name", "fensterfunktion", "eingangsbereich_v")
+"""Kanalfelder der Kurzausgabe, je aktivem Kanal (``kanal.<i>.aktiv`` ist wahr)."""
+
+_KANAL_SCHLUESSEL = re.compile(r"kanal\.([1-9][0-9]*)\.([a-z0-9_]+)")
+
+GENERATOR_AUS = "aus"
+GENERATOR_AKTIV = "aktiv"
+GENERATOR_UNBEKANNT = "unbekannt"
+
+
+class SetLadenFehlgeschlagen(SkriptFehler):
+    """``.set`` laden ist nicht vollständig gelungen (R-090).
+
+    Parameters
+    ----------
+    ergebnis : SetLadeErgebnis
+        Das Ergebnis mit Meldung und (soweit gelesen) dem Stand nach dem Versuch. Bei ``ok = False``
+        kann ein Teilzustand am Gerät stehen (siehe ``ergebnis.meldung``) oder es wurde nichts
+        geladen.
+    """
+
+    def __init__(self, ergebnis: SetLadeErgebnis) -> None:
+        super().__init__(ergebnis.text())
+        self.ergebnis = ergebnis
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetLadeErgebnis:
+    """Ergebnis von :meth:`SkriptSitzung.lade_set_datei` (Stand nach dem Laden, vom Gerät gelesen).
+
+    Alle Werte sind **COM-Werte vom Gerät, nach dem Laden zurückgelesen** (SI wie am COM-Rand),
+    keine aus der Datei gelesenen Werte. Das Dateiformat ist nicht dokumentiert.
+
+    Parameters
+    ----------
+    ok : bool
+        ``True`` nur, wenn geladen **und** der Stand gelesen wurde.
+    pfad : str
+        Absoluter Pfad der Datei.
+    sha256 : str or None
+        SHA-256 der Datei vor dem Laden (``None``, wenn nicht lesbar).
+    meldung : str or None
+        Klartext bei Fehler, Ablehnung oder Teilzustand (sonst ``None``).
+    geraetezustand : str or None
+        Gerätezustand zum Zeitpunkt der Lesung (``None``: nicht gelesen).
+    werte, nicht_lesbar : mapping
+        Gelesene Katalogwerte (Schlüssel wie :attr:`SkriptSitzung.einstellungskatalog`, Kanalfelder
+        ``kanal.<i>.<feld>``) und nicht lesbare Felder mit Grund.
+    messpunkte : int or None
+        Anzahl Messpunkte nach dem Laden (``None``: nicht gelesen oder nichts geladen).
+    generator : str
+        ``"aus"`` nur, wenn gelesen ist, dass kein Generator ausgibt; ``"aktiv"``;
+        ``"unbekannt"`` (nie als ``"aus"`` zu behandeln).
+    generator_amplitude_v : float or None
+        Amplitude in V, falls gelesen.
+    hinweise : tuple of str
+        Klartext-Hinweise (ersetzte Messpunkte, Modus, Generator, Betriebsartwechsel).
+    betriebsart_vorher, betriebsart_nachher : Betriebsart
+        Betriebsart vor und nach dem Aufruf.
+    gewechselt : bool
+        ``True`` nur bei Wechsel ``NUR_LESEN`` nach ``TROCKENLAUF`` (die Sitzung bleibt dort).
+    """
+
+    ok: bool
+    pfad: str
+    sha256: str | None
+    meldung: str | None
+    geraetezustand: str | None
+    werte: Mapping[str, object]
+    nicht_lesbar: Mapping[str, str]
+    messpunkte: int | None
+    generator: str
+    generator_amplitude_v: float | None
+    hinweise: tuple[str, ...]
+    betriebsart_vorher: Betriebsart
+    betriebsart_nachher: Betriebsart
+    gewechselt: bool
+
+    def text(self, voll: bool = False) -> str:
+        """Kurzausgabe der Parameter (``voll=True``: alle gelesenen Felder nach Reitern).
+
+        Felder, die nicht gelesen werden konnten, erscheinen als ``–`` mit Grund, nie als
+        erfundener Wert. Der Generator ``unbekannt`` wird nie als ``aus`` angezeigt.
+        """
+        name = Path(self.pfad).name
+        sha = f"SHA-256 {self.sha256[:12]}..." if self.sha256 else "SHA-256 nicht lesbar"
+        zeilen = [
+            f".set laden: {name} ({sha})",
+            "Ergebnis: " + ("ok" if self.ok else f"FEHLER: {self.meldung or 'nicht geladen'}"),
+        ]
+        if self.gewechselt:
+            zusatz = "bleibt so" if self.ok else "Laden nicht erfolgreich"
+            zeilen.append(
+                f"Betriebsart gewechselt {self.betriebsart_vorher.name} nach "
+                f"{self.betriebsart_nachher.name} ({zusatz})"
+            )
+        if self.geraetezustand is not None:
+            zeilen.append(f"Gerätezustand: {self.geraetezustand}")
+        if self.werte or self.nicht_lesbar:
+            zeilen.append("Werte vom Gerät nach dem Laden gelesen (nicht aus der Datei):")
+            zeilen.extend(
+                _voll_zeilen(self.werte, self.nicht_lesbar)
+                if voll
+                else _kurz_zeilen(self.werte, self.nicht_lesbar)
+            )
+        if self.messpunkte is not None:
+            zeilen.append(f"Messpunkte: {self.messpunkte}")
+        generator = f"Generator: {self.generator}"
+        if self.generator_amplitude_v is not None:
+            generator += f" (Amplitude {self.generator_amplitude_v:g} V)"
+        zeilen.append(generator)
+        zeilen.extend(f"Hinweis: {h}" for h in self.hinweise)
+        return "\n".join(zeilen)
+
+
+def _spec_zu(schluessel: str) -> tuple[str, str]:
+    """Katalogvorlage-Schlüssel und Anzeigename zu einem (ggf. Kanal-)Schlüssel."""
+    treffer = _KANAL_SCHLUESSEL.fullmatch(schluessel)
+    if treffer is None:
+        return schluessel, schluessel
+    return f"kanal.<i>.{treffer.group(2)}", f"Kanal {treffer.group(1)} {treffer.group(2)}"
+
+
+def _wert_text(schluessel: str, wert: object) -> str:
+    """Wert mit Einheit aus dem Katalog (Wahrheitswerte als ja/nein)."""
+    vorlage, _ = _spec_zu(schluessel)
+    try:
+        einheit = EINSTELLUNGSKATALOG.vorlage(vorlage).einheit
+    except ValueError:  # nicht im Katalog: ohne Einheit anzeigen
+        einheit = ""
+    if isinstance(wert, bool):
+        text = "ja" if wert else "nein"
+    elif isinstance(wert, float):
+        text = f"{wert:g}"
+    elif isinstance(wert, tuple):
+        text = ", ".join(f"{w:g}" if isinstance(w, float) else str(w) for w in wert)
+    else:
+        text = str(wert)
+    return f"{text} {einheit}" if einheit else text
+
+
+def _feld_zeile(
+    schluessel: str, werte: Mapping[str, object], nicht_lesbar: Mapping[str, str]
+) -> str | None:
+    """Zeile ``schl: wert einheit`` bzw. ``schl: – (Grund)``; ``None``, wenn nicht gemeldet."""
+    if schluessel in werte:
+        return f"  {schluessel}: {_wert_text(schluessel, werte[schluessel])}"
+    if schluessel in nicht_lesbar:
+        return f"  {schluessel}: {_NICHT_GELESEN} ({nicht_lesbar[schluessel]})"
+    return None
+
+
+def _kanaele(werte: Mapping[str, object], nicht_lesbar: Mapping[str, str]) -> list[int]:
+    """Kanalnummern, zu denen etwas gelesen oder als nicht lesbar gemeldet wurde."""
+    nummern = set()
+    for schluessel in (*werte, *nicht_lesbar):
+        treffer = _KANAL_SCHLUESSEL.fullmatch(schluessel)
+        if treffer is not None:
+            nummern.add(int(treffer.group(1)))
+    return sorted(nummern)
+
+
+def _kurz_zeilen(werte: Mapping[str, object], nicht_lesbar: Mapping[str, str]) -> list[str]:
+    zeilen = [z for k in _KURZ_FELDER if (z := _feld_zeile(k, werte, nicht_lesbar)) is not None]
+    for i in _kanaele(werte, nicht_lesbar):
+        if werte.get(f"kanal.{i}.aktiv") is not True:  # nur aktive Kanäle
+            continue
+        zeilen.append(f"  Kanal {i} (aktiv):")
+        for feld in _KURZ_KANALFELDER:
+            zeile = _feld_zeile(f"kanal.{i}.{feld}", werte, nicht_lesbar)
+            if zeile is not None:
+                zeilen.append("  " + zeile)
+    return zeilen
+
+
+def _voll_zeilen(werte: Mapping[str, object], nicht_lesbar: Mapping[str, str]) -> list[str]:
+    zeilen: list[str] = []
+    kanaele = _kanaele(werte, nicht_lesbar)
+    for reiter in REIHENFOLGE_REITER:
+        reiterzeilen: list[str] = []
+        for spec in EINSTELLUNGSKATALOG.eintraege(reiter):
+            schluessel = (
+                [spec.schluessel_fuer(i) for i in kanaele]
+                if spec.kanalbezogen
+                else [spec.schluessel]
+            )
+            for k in schluessel:
+                zeile = _feld_zeile(k, werte, nicht_lesbar)
+                if zeile is not None:
+                    reiterzeilen.append(zeile)
+        if reiterzeilen:
+            zeilen.append(f" {reiter}:")
+            zeilen.extend(reiterzeilen)
+    return zeilen
+
+
+def _generator_aus_stand(stand: GeraeteStand | None) -> tuple[str, float | None]:
+    """``aus`` nur bei gelesenem, unbedenklichem Stand; sonst ``aktiv`` bzw. ``unbekannt``."""
+    if stand is None or stand.fehler is not None:
+        return GENERATOR_UNBEKANNT, None
+    g = stand.generator
+    if g.aktiv is True or g.generatoren_an is True:
+        return GENERATOR_AKTIV, g.amplitude_v
+    if g.unbedenklich:
+        return GENERATOR_AUS, g.amplitude_v
+    return GENERATOR_UNBEKANNT, g.amplitude_v
+
+
+def baue_set_ladeergebnis(
+    *,
+    pfad: str,
+    sha256: str | None,
+    lesung: EinstellungsLesung | None,
+    stand: GeraeteStand | None,
+    vorher: Betriebsart,
+    nachher: Betriebsart,
+    meldung: str | None = None,
+) -> SetLadeErgebnis:
+    """Baut das Ergebnis aus Lesung und Gerätestand (reine Funktion, kein Gerätezugriff).
+
+    Der Gerätestand (Messpunkte, Generator) gilt nur, wenn er **nach diesem Laden** gelesen wurde
+    (Quelle ``nach Laden von <pfad>`` bzw. ``nach fehlgeschlagenem Laden von <pfad>``) und die
+    Lesung nicht „nichts geladen“ meldet; sonst bleibt er unbekannt (kein Wert eines früheren
+    Stands als Ergebnis dieses Aufrufs). ``lesung = None``: es wurde kein Ladeversuch gemacht.
+    ``meldung`` ersetzt die Meldung der Lesung (z. B. bei abgebrochenem Betriebsartwechsel).
+    """
+    gewechselt = vorher is Betriebsart.NUR_LESEN and nachher is Betriebsart.TROCKENLAUF
+    gemeldet = meldung if meldung is not None else (lesung.meldung if lesung else None)
+    versucht = lesung is not None and "nichts geladen" not in (lesung.meldung or "")
+    frisch = (
+        versucht
+        and stand is not None
+        and stand.quelle in (f"nach Laden von {pfad}", f"nach fehlgeschlagenem Laden von {pfad}")
+    )
+    nutzstand = stand if frisch else None
+    generator, amplitude = _generator_aus_stand(nutzstand)
+    werte = dict(lesung.werte) if lesung is not None else {}
+    nicht_lesbar = dict(lesung.nicht_lesbar) if lesung is not None else {}
+    ok = lesung is not None and lesung.ok and meldung is None
+    hinweise: list[str] = []
+    if gewechselt and ok:
+        hinweise.append(
+            "Betriebsart gewechselt NUR_LESEN nach TROCKENLAUF und bleibt so: Schreibzugriffe "
+            "(Einstellungen setzen, .set laden) sind in dieser Sitzung jetzt erlaubt; Messen "
+            "bleibt der Betriebsart MESSEN und der Freigabe vorbehalten."
+        )
+    elif gewechselt:
+        hinweise.append(
+            "Betriebsart gewechselt NUR_LESEN nach TROCKENLAUF, das Laden war nicht erfolgreich: "
+            "die Sitzung steht weiter in TROCKENLAUF (ohne verbundenes Gerät ist nichts "
+            "geladen und kein Schreibzugriff möglich); Stand mit der Meldung prüfen."
+        )
+    if versucht:
+        hinweise.append(HINWEIS_SET_LADEN)
+        hinweise.append(
+            "Messungen ohne eigene .set laufen mit diesem Stand (Messpunkte, Abgleich, Generator)."
+        )
+    modus = werte.get("allgemein.modus")
+    if modus is not None and modus != ERWARTETER_MODUS:
+        hinweise.append(
+            f"Modus nach dem Laden {modus!r}, erwartet {ERWARTETER_MODUS!r}; "
+            "der Messablauf lehnt andere Modi ab."
+        )
+    if versucht and generator == GENERATOR_AKTIV:
+        hinweise.append(
+            "Generator in der .set AKTIV. Die Software schaltet ihn nie selbst ein; ein Scan würde "
+            "ihn aber starten (ScanEx). Skript-Messen ohne erklärte Anregung wird verweigert "
+            "(S-32); vor dem Messen am Gerät prüfen."
+        )
+    elif versucht and generator == GENERATOR_UNBEKANNT:
+        hinweise.append(
+            "Generatorzustand nach dem Laden unbekannt (nicht lesbar): nicht als aus behandeln; "
+            "vor dem Messen am Gerät prüfen."
+        )
+    return SetLadeErgebnis(
+        ok=ok,
+        pfad=pfad,
+        sha256=sha256,
+        meldung=gemeldet if not ok else None,
+        geraetezustand=lesung.geraetezustand if lesung is not None else None,
+        werte=werte,
+        nicht_lesbar=nicht_lesbar,
+        messpunkte=nutzstand.messpunkte if nutzstand is not None else None,
+        generator=generator,
+        generator_amplitude_v=amplitude,
+        hinweise=tuple(hinweise),
+        betriebsart_vorher=vorher,
+        betriebsart_nachher=nachher,
+        gewechselt=gewechselt,
+    )
 
 
 class ProbeGesperrt(SkriptFehler):
@@ -856,7 +1199,8 @@ class SkriptSitzung:
        Tests und die Hülle selbst. Wer ihn benutzt, umgeht :class:`MessenGesperrt`, die Prüfungen
        der Hülle und die Kennzeichnung ``quelle``/``skript`` im Protokoll. **Messen gegen die echte
        PSV braucht die Skript-Freigabe**; wer ``s.sitzung`` benutzt, muss sie der Sitzung selbst
-       erteilen (R-081, ADR-042).
+       erteilen (R-081, ADR-042). Für ``.set`` laden gibt es :meth:`lade_set_datei`; ein direkter
+       Aufruf von ``s.sitzung.lade_set_datei`` umgeht dessen Prüfungen und den Betriebsartwechsel.
 
     Parameters
     ----------
@@ -1172,6 +1516,224 @@ class SkriptSitzung:
         if streng and not ergebnis.ok:
             raise EinstellungenFehlgeschlagen(ergebnis)
         return ergebnis
+
+    # --- Einstellungsdatei (.set) laden und anzeigen (R-090, ADR-053) -------------------------
+
+    def lade_set_datei(self, pfad: str | Path, *, streng: bool = True) -> SetLadeErgebnis:
+        """Lädt eine ``.set`` über das Gerät (PSV) und gibt den danach gelesenen Stand zurück.
+
+        PSV übernimmt die Einstellungen (``Settings.Load`` mit der freigegebenen Maske); die
+        Parameter werden danach per COM zurückgelesen, nicht aus der Datei geraten. Der Aufruf
+        gibt nichts selbst aus: ``print(r.text())`` zeigt die Kurzfassung, ``r.text(voll=True)``
+        alle gelesenen Felder. Die Lademaske **ersetzt Messpunkte und 3D-Abgleich** in PSV.
+
+        **Betriebsart (ADR-053):** Laden braucht Schreibzugriff (ab ``TROCKENLAUF``). In
+        ``NUR_LESEN`` wechselt der Aufruf selbst nach ``TROCKENLAUF`` (derselbe Weg wie
+        :meth:`trockenlauf`, die Betriebssperre bleibt gehalten) und die Sitzung **bleibt danach
+        in TROCKENLAUF**; ``gewechselt`` und ``text()`` nennen das. In ``SIMULATOR``,
+        ``TROCKENLAUF`` und ``MESSEN`` gibt es keinen Wechsel, nie einen nach ``MESSEN``. Vor dem
+        Wechsel gilt: kein Durchgang, keine Probe-Anregung, Gerätezustand nicht unklar und **bekannt
+        ``GESTOPPT``** (der Stand vom Verbinden; ein unbekannter Zustand wird verweigert,
+        fail-closed); sonst bleibt die Betriebsart unverändert. Scheitert der Wechsel, wird die
+        ursprüngliche Betriebsart wiederhergestellt; gelingt auch das nicht, nennt die Meldung den
+        tatsächlichen Zustand (``gewechselt`` kann dann ``True`` sein, ``ok`` ist ``False``).
+
+        **Warnung (ADR-036):** Jeder spätere Betriebsartwechsel (z. B. ``messen()`` nach dem
+        Laden in ``TROCKENLAUF``) löscht in der Sitzung den Merker „zuletzt geladene .set“. PSV
+        behält den geladenen Stand, das Messprotokoll einer Messung ohne eigene ``.set`` trägt
+        dann aber keinen Hinweis darauf.
+
+        Ein aktiver oder unlesbarer Generator in der Datei ist nur eine Warnung (S-33); der Aufruf
+        schaltet nichts ein oder aus. **Am Gerät nicht bestätigt** (Wechsel, ``Settings.Load``,
+        Dauer, Generatorzustand nach dem Laden).
+
+        Parameters
+        ----------
+        pfad : str or pathlib.Path
+            Einstellungsdatei (``.set``); relative Pfade werden zu absoluten aufgelöst.
+        streng : bool
+            ``True`` (Standard): ``ok = False`` wirft :class:`SetLadenFehlgeschlagen`. ``False``:
+            ``ok = False`` wird als Ergebnis zurückgegeben, der Aufrufer prüft ``ergebnis.ok``.
+            Ausgenommen bleiben die unten genannten Ausnahmen (``ValueError`` vor dem Wechsel,
+            ``SkriptTimeout`` und ``SkriptFehler`` beim Warten): sie gelten auch bei
+            ``streng=False``.
+
+        Returns
+        -------
+        SetLadeErgebnis
+            Stand nach dem Laden, Betriebsart vorher und nachher, Hinweise.
+
+        Raises
+        ------
+        ValueError
+            Bei leerem Pfad, Endung ungleich ``.set``, fehlender Datei, laufendem Durchgang,
+            aktiver Probe, unklarem Gerätezustand oder ohne Verbindung (kein Wechsel, nichts am
+            Gerät).
+        SetLadenFehlgeschlagen
+            Bei ``streng`` und ``ok = False`` (mit dem Ergebnis).
+        SkriptFehler
+            Wenn der Geräte-Thread beim Warten einen Fehler meldet oder den Befehl verwirft (auch
+            bei ``streng=False``; ein vorher erfolgter Wechsel nach ``TROCKENLAUF`` bleibt
+            bestehen, die Sitzung steht dann weiter dort; Stand mit
+            ``s.sitzung.einstellungs_lesung()`` prüfen).
+        SkriptTimeout
+            Wenn das Gerät nicht in :data:`SET_LADEN_TIMEOUT_S` antwortet. Der Befehl kann dann
+            noch laufen; den Stand mit ``s.sitzung.einstellungs_lesung()`` prüfen, nicht blind
+            wiederholen.
+        """
+        sitzung = self.sitzung
+        text = str(pfad)
+        if not text.strip() or text.strip() == ".":
+            raise ValueError(".set laden: kein Pfad angegeben")
+        if not text.lower().endswith(".set"):
+            raise ValueError(f".set laden: Endung .set erwartet: {text}")
+        datei = Path(text).expanduser().resolve()
+        if not datei.is_file():
+            raise ValueError(f".set laden: Datei existiert nicht: {datei}")
+        bild = sitzung.zustandsbild()
+        if bild.durchgang is DurchgangZustand.GERAET_UNKLAR:
+            raise ValueError(".set laden: Gerätezustand unklar; PSV am Gerät prüfen")
+        if bild.durchgang not in (DurchgangZustand.BEREIT, DurchgangZustand.BEENDET):
+            raise ValueError(f".set laden ist im Zustand {bild.durchgang.value} nicht möglich")
+        if not bild.verbunden:
+            raise ValueError(".set laden: nicht mit dem Gerät verbunden")
+        vorher = sitzung.betriebsart
+        pfad_text = str(datei)
+        try:
+            sha: str | None = sha256_datei(datei)
+        except OSError:
+            sha = None
+        if vorher is Betriebsart.NUR_LESEN:
+            if bild.probe_aktiv:
+                raise ValueError(".set laden: Probe-Anregung aktiv; erst stoppen (kein Wechsel)")
+            # Nur der Wert des Zustands (Importregel: kein Import aus geraet.schnittstelle)
+            zustand = bild.verbindung.zustand if bild.verbindung is not None else None
+            if zustand is None or zustand.value != _ZUSTAND_GESTOPPT:
+                grund = (
+                    "Gerätezustand nicht bekannt"
+                    if zustand is None
+                    else f"Gerät nicht gestoppt ({zustand.value}, Stand beim Verbinden)"
+                )
+                return self._set_ergebnis(
+                    streng,
+                    baue_set_ladeergebnis(
+                        pfad=pfad_text,
+                        sha256=sha,
+                        lesung=None,
+                        stand=None,
+                        vorher=vorher,
+                        nachher=vorher,
+                        meldung=f"{grund}: kein Betriebsartwechsel, nichts geladen",
+                    ),
+                )
+            fehler_wechsel = self._wechsle_fuer_laden(vorher)
+            if fehler_wechsel is not None:
+                return self._set_ergebnis(
+                    streng,
+                    baue_set_ladeergebnis(
+                        pfad=pfad_text,
+                        sha256=sha,
+                        lesung=None,
+                        stand=None,
+                        vorher=vorher,
+                        nachher=sitzung.betriebsart,
+                        meldung=fehler_wechsel,
+                    ),
+                )
+        try:
+            nummer = sitzung.lade_set_datei(datei)
+        except ValueError as fehler:
+            if sitzung.betriebsart is vorher:  # nichts verändert: wie bisher werfen
+                raise
+            return self._set_ergebnis(  # Betriebsart schon gewechselt: laut berichten
+                streng,
+                baue_set_ladeergebnis(
+                    pfad=pfad_text,
+                    sha256=sha,
+                    lesung=None,
+                    stand=None,
+                    vorher=vorher,
+                    nachher=sitzung.betriebsart,
+                    meldung=f"Laden nach dem Wechsel abgelehnt: {fehler}; nichts geladen",
+                ),
+            )
+
+        def fertig(_bild: Zustandsbild) -> bool:
+            lesung = sitzung.einstellungs_lesung()
+            return lesung is not None and lesung.anfrage >= nummer
+
+        try:
+            self._warte_bis(fertig, was=".set laden", timeout_s=SET_LADEN_TIMEOUT_S)
+        except SkriptTimeout as fehler:
+            raise SkriptTimeout(
+                f"{fehler}; der Befehl kann noch laufen: Stand mit "
+                "s.sitzung.einstellungs_lesung() prüfen, nicht blind wiederholen"
+            ) from fehler
+        lesung = sitzung.einstellungs_lesung()
+        if lesung is None:  # nicht erreichbar: ``fertig`` war wahr
+            raise SkriptFehler(".set laden: keine Lesung")
+        ergebnis = baue_set_ladeergebnis(
+            pfad=pfad_text,
+            sha256=sha,
+            lesung=lesung,
+            stand=sitzung.zustandsbild().geraete_stand,
+            vorher=vorher,
+            nachher=sitzung.betriebsart,
+        )
+        return self._set_ergebnis(streng, ergebnis)
+
+    @staticmethod
+    def _set_ergebnis(streng: bool, ergebnis: SetLadeErgebnis) -> SetLadeErgebnis:
+        """Gibt das Ergebnis zurück oder wirft bei ``streng`` und ``ok = False``."""
+        if streng and not ergebnis.ok:
+            raise SetLadenFehlgeschlagen(ergebnis)
+        return ergebnis
+
+    def _wechsle_fuer_laden(self, vorher: Betriebsart) -> str | None:
+        """Wechselt nach ``TROCKENLAUF`` (Betriebssperre gehalten); bei Fehler Rückfall.
+
+        Returns
+        -------
+        str or None
+            ``None``, wenn die Sitzung in ``TROCKENLAUF`` verbunden ist; sonst der Klartext des
+            Scheiterns samt tatsächlichem Zustand nach dem Rückfall.
+        """
+        sitzung = self.sitzung
+        try:
+            self._stelle_betriebsart(Betriebsart.TROCKENLAUF)
+            return None
+        except (SkriptFehler, ValueError) as fehler:
+            grund = f"Betriebsartwechsel {vorher.name} nach TROCKENLAUF fehlgeschlagen ({fehler})"
+        try:
+            self._stelle_wieder_her(vorher)
+        except (SkriptFehler, ValueError) as fehler:
+            verbunden = "verbunden" if sitzung.zustandsbild().verbunden else "nicht verbunden"
+            return (
+                f"{grund}; Wiederherstellung fehlgeschlagen ({fehler}); Sitzung in Betriebsart "
+                f"{sitzung.betriebsart.name}, Gerät {verbunden}, nichts geladen"
+            )
+        return f"{grund}; Betriebsart {vorher.name} wiederhergestellt, nichts geladen"
+
+    def _stelle_wieder_her(self, ziel: Betriebsart) -> None:
+        """Stellt Betriebsart und Verbindung nach einem gescheiterten Wechsel wieder her.
+
+        Ohne Verbindung wird das Gerät neu erzeugt (auch bei gleicher Betriebsart: ein gescheiterter
+        Tausch lässt die Sitzung ohne Gerät), die Betriebssperre bleibt dabei gehalten.
+        """
+        sitzung = self.sitzung
+        try:
+            with sitzung.sperre_gehalten():
+                if sitzung.zustandsbild().verbunden and sitzung.betriebsart is ziel:
+                    return
+                sitzung.setze_betriebsart(ziel)
+                self._warte_bis(
+                    lambda b: b.betriebsart is ziel,
+                    was=f"Betriebsart {ziel.value}",
+                    timeout_s=VERBINDEN_TIMEOUT_S,
+                )
+                self._verbinde()
+        except _sperre.SperreBelegt as fehler:
+            raise GeraetBelegt(fehler.stand) from fehler
 
     # --- Probe-Anregung (R-092, PL-090 M9) ----------------------------------------------------
 
@@ -1538,7 +2100,10 @@ class SkriptSitzung:
         return self.sitzung.lade_warteschlange(pfad)
 
     def zuruecksetzen(self) -> None:
-        """Setzt alle Einträge auf wartend zurück (z. B. nach dem Trockenlauf vor dem Messen)."""
+        """Setzt alle Einträge auf wartend zurück (z. B. nach einem Trockenlauf).
+
+        Der Trockenlauf ist vor dem Messen keine Pflicht mehr; die Freigabe je Durchgang bleibt.
+        """
         self._treibe()
         self.sitzung.zuruecksetzen()
 

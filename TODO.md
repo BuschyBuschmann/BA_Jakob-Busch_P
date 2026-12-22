@@ -3,7 +3,7 @@
 Zentrale Übersicht über offene Aufgaben der Bachelorarbeit. Wird nach jedem Arbeitsschritt
 und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
-**Stand:** 2026-12-17
+**Stand:** 2026-12-22 (Abschnitt 4b: Stand 21./22.12., nicht committet)
 **Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin 03.12. durchgeführt (Wheel 0.3.0, Build 01a0ef9; Laborbuch `2026-12-03_messrechner-skript-bandbreite`), Gespräch mit Florian (`2026-12-03_betreuergespraech-florian`), Entscheidungen (`2026-12-03_entscheidungen-anforderungen`). Daten vom 03.12. sichert Jakob am Montag 07.12.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
@@ -133,7 +133,7 @@ Quelle: Laborbuch `2026-11-23_messrechner-com-trockenlauf` (Befunde) und `2026-1
 | ◐ | A5 R-081 Skript-Messung ohne Person: A5-1 (25f8e34) und A5-2 (eee52ca) umgesetzt, Opus-Reviews FREIGABE MIT AUFLAGEN, Korrekturpaket A5-K1 umgesetzt; nur im Simulator getestet (5012 bestanden, GUI 900 bestanden, laut Umsetzungsbericht). **Am Gerät nicht bestätigt** (C7 offen). A5-3 (Anregung aus dem Skript) zurückgestellt bis O16 und Laserregeln. UEBERSPRINGEN und ANHALTEN bei Sicherheitsfehlern bleiben bewusst unverändert (Gerät bleibt belegt, bis entschieden wird) | software-engineer, reviewer | Laborbuch 2026-12-17_a5-skript-messen-ohne-person; ADR-042 bis ADR-044; `software/docs/pruefanleitung_skript_messen.md`; Gesamtplan A5 |
 | ☐ | C7 Prüfanleitung Skript-Messen am Messrechner (`software/docs/pruefanleitung_skript_messen.md`, Schritte 1 bis 9, Wiederholgrenze, Generatorsperre; Schritt 9 Aufbau ohne Generator wörtlich notieren) | Jakob | nur mit Nutzer; Ergebnis per `/laborbuch` |
 | ☐ | Installationsart Messrechner klären: Git-Arbeitsordner oder Wheel. Bei Wheel stammt `git_dirty` aus `_build_info.json`, Prüfschritt 3 wird übersprungen (er würde einen echten Scan auslösen). Antwort des Nutzers steht aus | Jakob | Prüfanleitung Skript-Messen, Schritt 3 |
-| ☐ | Eintrag `generator_amplitude_max_v` = 10 V am Messrechner (O16) und Laserregeln festlegen; danach Entscheidung über A5-3 (Anregung aus dem Skript) | Jakob | Laborbuch 2026-12-17_a5-skript-messen-ohne-person |
+| ☐ | Eintrag `generator_amplitude_max_v` am Messrechner (O16, Pflichtwert, höchstens 10 V) und Laserregeln festlegen; A5-3 ist im Simulator umgesetzt (siehe 4b), der Gerätetest hängt daran | Jakob | Laborbuch 2026-12-17_a5-skript-messen-ohne-person |
 | ☐ | M7 (Messrechner-Schreiben, nur mit Nutzer); M11 gemäß PL-090 zurückgestellt bis O16 und Laserregeln | software-engineer, Jakob | M7 am Messrechner; M11 erst nach O16 und Laserregeln |
 | ☐ | Vor dem Commit sichten (Nutzer): Thesis-Rohfassungen 4.2, 4.4, 4.5 und 5.2, ADR-042 bis ADR-050 (Anlage freigegeben, Inhalt noch nicht gesichtet), Funktionsübersichten 2026-12-02 und 2026-12-03 (.md und .docx). Alles liegt unversioniert im Arbeitsstand | Jakob | Laborbuch 2026-12-17_a5-skript-messen-ohne-person; KI-Register |
 | ☐ | Thesis 4.4: Kleinkorrektur N1 bis N4 als TH-4.4-K3 umgesetzt (Agentenbericht, nicht vom Nutzer geprüft); Re-Gutachten nach K3 offen. Im Text steht noch ein `\todo` zu einer Abbildung (`04_4_auswertung_darstellung.tex`, Z. 627; Stand vor K3 nicht neu geprüft) | wissenschaftlicher-autor, Jakob | `in_progress/thesis/04_4_auswertung_darstellung_belege.md`; KI-Register |
@@ -217,6 +217,31 @@ Nichts davon ist committet. Zuordnung in `in_progress/ki-nutzung.md` und `in_pro
 | ☐ | Aufbau 12.10. und 2.11. identisch? Fotos für 4.6 auswählen; Größe der Messreihe für den Zeitvergleich und Streuungsgrenze festlegen (5.5) | Jakob | `in_progress/thesis/04_6_versuchsaufbau.tex`, `05_5_bewertung.tex` |
 | ☐ | 3.5: eigene Begründungen zu COM-Bibliothek, Binding, Whitelist und Nebenläufigkeit ergänzen (Repo nennt nur „Empfehlung Architekturplan, vom Nutzer übernommen“) | Jakob | `03_5_softwarekonzept.tex` |
 | ☐ | Folgepakete Thesis: Symbole S/T/c in 04_4 angleichen; R-IDs in 04_2/04_4 erklären; Biber-Warnung Fremdzeichen in `literatur.bib` Z. 282 beheben; Skripte für Tab. 3.1 und Monte-Carlo-Zahlen (3.2) ablegen | software-engineer, wissenschaftlicher-autor | `in_progress/thesis/` |
+
+## 4b Stand 2026-12-22 (A5-3, Sperren-Umbau, `.set` laden; nichts committet, Branch `claude/gallant-ptolemy-oauem2`, Basis 719bbe2)
+
+Laborbuch: `2026-12-21_a5-3-anregung-im-messweg`, `2026-12-21_set-datei-laden-und-sperren`. **Nichts davon ist am Gerät bestätigt.**
+
+| | Aufgabe | Wer | Bis | Hinweis |
+|---|---|---|---|---|
+| ☑ | A5-3 Anregung im Messweg im Simulator umgesetzt (ADR-051): Erstreview NACHARBEIT, drei Korrekturrunden (dritte vom Nutzer über die Zwei-Runden-Regel hinaus freigegeben, wegen einer Regression der Korrekturrunde 2), Kurz-Re-Review FREIGABE, NACHB-1 | software-engineer, reviewer | – | nicht committet; am Gerät nicht bestätigt |
+| ☑ | GUI-TL-1: Pflicht „Trockenlauf der ersten Messung“ entfällt auch in der Oberfläche (ADR-052 ergänzt); SPERR-UMB-1 (S-04, S-06) schon in 719bbe2 | software-engineer, reviewer | – | GUI-Weg ohne harte Laufzeit-Generatorsperre, nur Warnung und getippte Bestätigung |
+| ☑ | SET-ANA-1 Analyse `.set`-Format (binär, OLE/CFB, 75 Streams, undokumentiert; Offline-Leser nicht belegbar) | software-engineer | – | `in_progress/analysen/2026-12-21_SET-ANA-1_set-dateiformat.md` |
+| ☑ | `lade_set_datei` (Laden über das Gerät, automatischer Wechsel NUR_LESEN nach TROCKENLAUF, ADR-053), Review FREIGABE MIT AUFLAGEN, in NACHB-1 behoben bzw. dokumentiert | software-engineer, reviewer | – | nicht committet; am Gerät nicht bestätigt |
+| ☑ | DOK-A5-3: Funktionsliste, Skript-Übersicht, Sperren-Inventar, Messrechner-Prüfliste, Belegdatei 04_2 aktualisiert | – | – | Gegenlesen durch Jakob offen |
+| ☑ | Finaler Testlauf nach NACHB-1 (2026-12-22, in Abschnitten, ohne GUI-Marker): 5 Abschnitte grün, Abdeckung 93 % | Orchestrator | – | Laborbuch 2026-12-21_a5-3-anregung-im-messweg |
+| ☐ | **4 Tests rot:** `tests/darstellung/test_dar_layout.py::test_ansicht3_layout_kriterien[thesis-10/-19/-0/--1]` (Pixelgeometrie). Schlagen auch auf dem committeten Stand 719bbe2 fehl, Darstellungscode unverändert; am 21.12. noch grün; Ursache vermutlich Umgebung nach Container-Neustart, nicht geklärt | software-engineer | Ursache klären (Schrift/Matplotlib-Rendering), ggf. Toleranz oder Umgebung | `software/tests/darstellung/test_dar_layout.py` Z. 88/150 |
+| ☐ | Diff vor dem Commit prüfen (36 geänderte Dateien; ein Agent ließ `ruff format .` projektweit laufen), dann committen | Orchestrator, Jakob | vor Commit | |
+| ☐ | MINOR „Ursprüngliche Fehlerursache geht bei Strg+C im Nachlauf verloren“ (braucht ein neues Feld; bewusst nicht umgesetzt) | software-engineer | nach Entscheidung | Laborbuch A5-3 |
+| ☐ | MINOR-1: COM-Fake-Integrationstest zu A5-3 fehlt | software-engineer | nach Entscheidung | Laborbuch A5-3 |
+| ☐ | Thesis-Fließtext an den neuen Stand nachziehen (nur gemeldet, nichts geändert): `04_2` Z. 314, 328, 342, 354, 361, 400, 402, 451; `03_5` Z. 220–229; `04_5` Z. 187; `06_schluss` Z. 65, 89, 115; `05_5` Z. 133; `03_4` Z. 235; `05_3` Z. 140; `00_kurzfassung` Z. 31; Verweise auf `pruefanleitung_skript_messen` in `anhang_a.tex`, `05_3`, `05_3_belege` ungeprüft | wissenschaftlicher-autor, Jakob | nach Sichtung | `in_progress/thesis/` |
+| ☐ | Kürzung der Thesis (Umfang, offen, wartet auf die Betreuerantwort zu G4/F1) | Jakob, wissenschaftlicher-autor | nach Antwort | `in_progress/planung/2026-12-18_umfang_kuerzungsvorschlag.md` |
+| ☐ | Am Messrechner: `.set`-Dateipaare (nur ein Parameter geändert) mit PSV-Anzeigewerten, falls ein Offline-Leser gewünscht ist | Jakob | Messrechner | SET-ANA-1, Abschnitt 6 |
+| ☐ | Hardwaretests: C7 Skript-Messen (Prüfanleitung `pruefanleitung_skript_messen.md`), Anregung aus dem Skript (A5-3), `Settings.Load` und Betriebsartwechsel unter echter PSV, 300-s-Annahme, Generator nach dem Laden | Jakob | nur mit Nutzer; Ergebnis per `/laborbuch` | `in_progress/planung/2026-12-17_messrechner_pruefliste.md` |
+| ☐ | Standardpunkt S-41 nur nachrüsten, falls die PSV die Probe ohne gewählten Messpunkt verweigert | software-engineer | nach Gerätetest | `2026-12-21_sperren_entscheidungen.md` |
+| ☐ | Betreuer-Paket vorbereiten: Funktionsliste, Auswertungsübersicht, Rohfassung der Thesis | Jakob, Orchestrator | nächster Betreuertermin | `in_progress/planung/` |
+| ☐ | Gegenlesen der Dokumente durch Jakob (Funktionsliste, Skript-Übersicht, Sperren-Inventar, ADR-051 bis ADR-053, Plan SET-PLAN-1) | Jakob | Sichtung | |
+| ☑ | Zuordnung von `lade_set_datei` zu einer Anforderungs-ID: R-080 (Nutzer 2026-12-22, keine neue ID); Rückfrage zur Trockenlauf-Pflicht der Oberfläche ebenfalls erledigt (entfällt, GUI-TL-1) | Jakob | – | Nachverfolgungsmatrix (R-080, R-091) |
 
 ## 5 Offene Fragen an den Betreuer (Auswahl)
 

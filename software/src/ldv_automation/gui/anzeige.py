@@ -1205,11 +1205,6 @@ _VORAUSSETZUNG_ZEILEN: tuple[tuple[str, tuple[str, ...], str], ...] = (
         ("messdaten_wurzel",),
         "In den Einstellungen setzen.",
     ),
-    (
-        "Trockenlauf des ersten Eintrags ohne Abweichung in dieser Sitzung",
-        ("trockenlauf",),
-        "Trockenlauf mit dem ersten Eintrag durchführen.",
-    ),
 )
 
 

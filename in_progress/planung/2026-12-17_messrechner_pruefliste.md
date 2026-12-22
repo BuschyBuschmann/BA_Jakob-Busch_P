@@ -1,6 +1,6 @@
 # Messrechner-Prüfliste
 
-**Stand:** 2026-12-17 · **Status:** ungeprüft. Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat.
+**Stand:** 2026-12-17, Block F und Sicherheitsrahmen nachgeführt am 2026-12-21 (nach Sperren-Umbau und A5-3) · **Status:** ungeprüft. Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat.
 Ergebnisse werden in der Spalte „Ergebnis“ eingetragen und danach per `/laborbuch` festgehalten.
 
 **Zweck:** Eine Reihenfolge für den nächsten Messrechner-Termin. Die Schritte stehen ausschließlich in den
@@ -19,18 +19,22 @@ Alle Pfade sind relativ zum Projektstamm `/home/user/BA_Jakob-Busch_P`.
 ## 1. Sicherheitsrahmen
 
 - **Generator und Anregung:** Für alle Punkte gilt Generator aus (Shaker getrennt oder Verstärker aus).
-  Ausnahme ist allein Block F (A5-2), Schritt 8, der den Generator in der `.set` bewusst aktiv setzt
-  (Quelle: ST `pruefanleitung_skript_messen.md`, Schritt 8). Die Probe-Anregung (V7, M11) ist gesperrt.
+  Ausnahmen sind allein Block F: die Schritte 5b und 8 (Generator in der `.set` bewusst aktiv, Shaker getrennt,
+  Verstärker aus; die Software soll den Scan verweigern) und die Stufe 3 der Anregung im Messweg (FA3, A5-3, ADR-051)
+  mit kleinster Amplitude (Quelle: ST `pruefanleitung_skript_messen.md`, Schritte 5b, 8 und Abschnitt „Anregung im Messweg“).
+  Die Probe-Anregung (V7, M11) ist im Code weiter gesperrt.
 - **`generator_amplitude_max_v`:** Im Repository hat dieser Schlüssel **keinen Wert**. Er steht weder in
   `software/konfig/` noch in einer Messrechner-Konfiguration. Den Eintrag nimmt nur der Nutzer am Messrechner
-  vor (TODO.md, O16; ST `skript.md`, Abschnitt 9). Ohne Wert ist jede Anregung gesperrt.
+  vor (TODO.md, O16; ST `skript.md`, Abschnitt 9). Ohne Wert ist die Probe-Anregung gesperrt. Im Messweg
+  (A5-3) gilt stattdessen die Pflichtgrenze `anregung_amplitude_max_v` je Freigabe (höchstens 10 V, fest im Code); dieser
+  Wert wird mit dem Aufruf übergeben und steht nicht in dieser Liste.
 - **Laser und Messpunkt:** Die Software setzt nie einen Messpunkt und schaltet nie einen Laser
   (`SetSelectedMeasPoints` und `SetLaserOn` sind verboten; ST `skript.md`, Abschnitt 9).
 - **Keine Prüfung als bestanden melden.** Eine Abweichung vom Soll-Zustand ist ein **Befund**: Meldung
   wörtlich, Rückgabewert (`$LASTEXITCODE` bzw. Exit-Code), Uhrzeit, Ordner und ggf. Foto notieren. Vor Ort nichts ändern.
 - **Echte E-Mails (Block H):** Daniel und Florian vorher informieren. Adressen nur in der lokalen Datei
   `benachrichtigung.json` auf dem Messrechner, nicht im Repository und nicht in Protokollen oder Fotos.
-- **Installationsart und Git-Hash** vor jedem Lauf mit Messung notieren (Block F, Voraussetzung).
+- **Installationsart und Git-Hash** vor jedem Lauf mit Messung notieren (Block F). Sie blockieren das Messen nicht; ein unbekannter oder lokal geänderter Stand steht nur als Hinweis im Messprotokoll.
 - **Sperrzustand:** Die Betriebssperre (`python -m ldv_automation sperre`) ist nur bei Blöcken mit Skript-Messung relevant.
 
 ---
@@ -44,7 +48,7 @@ Alle Pfade sind relativ zum Projektstamm `/home/user/BA_Jakob-Busch_P`.
 | C | R-002: Warnung bei mehreren PSV-Prozessen | Startdialog und Prozessliste | ST `skript.md`, Abschnitt 12 |
 | D | Skript-Kurzprüfung FL1 bis FL4 | Skript, keine Messung | NT `pruefanleitung_skript_flaky.md` |
 | E | R-024: Achsenabgleich nach dem Scan | eine Messung, Generator aus | ST `achsenabgleich.md`, Ablauf G |
-| F | R-081: Skript-Messung ohne Person (A5-2) | echte Messungen, Generator aus | ST `pruefanleitung_skript_messen.md`, Schritte 1 bis 10 |
+| F | R-081: Skript-Messung ohne Person (A5-2) mit Direktstart in MESSEN und Anregung im Messweg (A5-3) | echte Messungen, Generator aus; FA3 mit Anregung | ST `pruefanleitung_skript_messen.md`, Schritte 1 bis 10 (einschließlich 5a, 5b) und Stufen der Anregung im Messweg |
 | G | Sichtprüfungen Oberfläche (125 % Schrift, 1366×768) | nur Ansicht | NT, TODO.md, LB, s. unten |
 | H | Outlook-Benachrichtigung BN1 bis BN11 | echte Mails, keine PSV | NT `pruefanleitung_benachrichtigung.md` |
 | I | Schreibende PSV-Punkte M4b (3.1 bis 3.5) und PL-M7 | schreibt in PSV, nur mit Nutzer | PL `2026-12-09_PL-090b_m4b-zuruecklesen-set.md`, TODO.md |
@@ -58,7 +62,7 @@ Alle Pfade sind relativ zum Projektstamm `/home/user/BA_Jakob-Busch_P`.
 |---|---|---|---|---|
 | A1 | PSV installiert und gestartet | NT `pruefanleitung_einstellungen_lesen.md`, Vorbereitung 1 (Prozessname prüfen mit `Get-Process`) | PSV im Datenerfassungsmodus, keine Messung, **kein Einstellungsdialog offen**, Prozessname enthält „psv“ | |
 | A2 | — | NT `pruefanleitung_einstellungen_lesen.md`, Vorbereitung 1 | Generator aus (Shaker getrennt oder Ausgang aus) | |
-| A3 | Skript-Build installiert | NT `pruefanleitung_skript_flaky.md` (Einleitung): neues Build mit K-FLAKY-Stand, Git-Hash notieren | Git-Hash: ________ | |
+| A3 | Skript-Build installiert | NT `pruefanleitung_skript_flaky.md` (Einleitung): neues Build mit K-FLAKY-Stand, Git-Hash notieren (nur zur Dokumentation) | Git-Hash: ________ | |
 
 ---
 
@@ -134,36 +138,48 @@ Hinweis: Status `abweichung` ist am Gerät nicht auslösbar und nur im Simulator
 
 ---
 
-## Block F: R-081, Skript-Messung ohne Person (A5-2)
+## Block F: R-081, Skript-Messung ohne Person (A5-2, A5-3)
 
-Verweis: ST `pruefanleitung_skript_messen.md`, Schritte 1 bis 10 (Prüfskript dort im Abschnitt „Prüfskript“).
+Verweis: ST `pruefanleitung_skript_messen.md`, Schritte 1 bis 10 einschließlich 5a und 5b sowie Abschnitt „Anregung im Messweg“ (Prüfskript dort im Abschnitt „Prüfskript“). Stand der Software: nach Sperren-Umbau und A5-3, die Re-Reviews zu A5-3 sind abgeschlossen (Freigabe nach der dritten Korrekturrunde); am Gerät ist nichts bestätigt.
 Aufruf je Schritt: `& $PY $SK --schritt <name> --messdaten "$T\daten" --set $SET`.
 
 **Vor Schritt 1 (Voraussetzungen, alle aus der Quelle):**
 - Freigabe des Aufbaus für einen Scan durch die Verantwortlichen bzw. den Betreuer einholen (Plan Q8, offen).
-- Installationsart klären (Git-Arbeitsordner oder Wheel). Schritt 3 nur bei Git-Arbeitsordner.
-- Sauberer Git-Stand mit bekanntem Hash und `git_dirty = false`; sonst ist Messen aus dem Skript gesperrt (gewollt).
+- Installationsart und Git-Hash notieren. Der Git-Stand blockiert das Messen nicht (ADR-052); bei `git_dirty = true`
+  oder unbekanntem Stand steht nur ein Hinweis im Protokoll (`einschraenkungen`).
+- Ein Trockenlauf vor der Messung ist im Skript nicht mehr Pflicht (Schritt 5 prüft das Messen ohne vorherigen Trockenlauf).
 - Abgleichstatus vorher fotografieren; der Trockenlauf ersetzt den geladenen Abgleich, am Ende Ausgangsstand laden.
 - PSV: nur ein Skript, ein Prozess, kein PSV-Dialog offen, Erfassungsmodus, `SuppressMessagesForAutomation` aktiv.
 
-**Achtung:** Die Schritte 5, 6 und 7 lösen einen **echten Scan** aus (Generator aus). Schritt 7 stoppt ihn über das Zeitlimit.
-Die Schritte 8 und 9 prüfen die Verweigerung; fällt sie aus, startet `ScanEx` einen aktiven Generator selbst. Deshalb dort
+**Achtung:** Die Schritte 5, 5a, 6 und 7 lösen einen **echten Scan** aus (Generator aus). Schritt 7 stoppt ihn über das Zeitlimit.
+Die Schritte 1 bis 3, 5b, 8 und 9 prüfen die Verweigerung; fällt sie aus, startet `ScanEx` einen aktiven Generator selbst. Deshalb dort
 Shaker getrennt und Verstärker aus. Bleibt der Gerätezustand unklar (`GeraetUnklar`), PSV am Gerät prüfen; die Betriebssperre
 bleibt verwaist (`python -m ldv_automation sperre`, Aufheben nur nach Prüfung mit `--aufheben`).
-Unbeaufsichtigter Lauf erst, wenn die Schritte 1 bis 7 und 10 bestätigt sind.
+Unbeaufsichtigter Lauf erst, wenn die Schritte 1 bis 7 und 10 bestätigt sind. Die Anregung im Messweg (FA1 bis FA3) läuft nie unbeaufsichtigt, bevor sie bestätigt ist; sie kommt zuletzt, mit getrenntem Shaker beginnend.
 
 | ID | Voraussetzung | Schritte (Verweis) | Soll-Zustand | Ergebnis (vom Nutzer auszufüllen) |
 |---|---|---|---|---|
 | F1 | Freigabe Aufbau eingeholt | Schritt 1: `--schritt ohne-freigabe` | `MessenGesperrt` (Text nennt `freigabe`); **kein Scan**; Betriebsart bleibt TROCKENLAUF | |
-| F2 | — | Schritt 2: `--schritt ohne-trockenlauf`, danach `--schritt ohne-zeitlimit` | `FreigabeAbgelehnt` (Trockenlauf) und `MessenGesperrt` (`zeitlimit_s`); beide ohne Scan | |
-| F3 | Git-Arbeitsordner (sonst „übersprungen (Wheel)“ vermerken) | Schritt 3: leere Datei `dirty_test.txt` anlegen, `--schritt messen`, Datei löschen | `FreigabeAbgelehnt: ... git_dirty = true ...`; **kein Scan**; danach `git status` sauber | |
-| F4 | F1 bis F3 | Schritt 4: `--schritt trockenlauf` | Trockenlauf ohne Abweichung; kein Scan; keine Messdatei (Trockenlauf misst nie) | |
-| F5 | F4, Generator aus | Schritt 5: `--schritt messen` | Wechsel TROCKENLAUF nach MESSEN unter der Sperre; eine echte Messung; `.svd` und `.protokoll.json` am erwarteten Pfad; Feld `skript_freigabe` mit Git-Hash und `git_dirty = false`; `quelle = "skript"` | |
-| F6 | F5 | Schritt 6: `--schritt vorpruefung` | M1 fertig; M2 endet als Fehler `vorpruefung`, `versuch = 1`, `DurchgangFehlgeschlagen`; höchstens der Scan von M1 | |
+| F2 | — | Schritt 2: `--schritt ohne-zeitlimit` | `MessenGesperrt` (`zeitlimit_s`); ohne Scan, ohne Wechsel nach MESSEN | |
+| F3 | F1 | Schritt 3: `--schritt ohne-freigabe --start-messen` (Direktstart in MESSEN) | `MessenGesperrt` (Text nennt `freigabe`); **kein Scan**; die Sitzung steht in MESSEN, gemessen wird nicht | |
+| F4 | F1 bis F3 | Schritt 4: `--schritt trockenlauf` (freiwillig, keine Pflicht mehr) | Trockenlauf ohne Abweichung; kein Scan; keine Messdatei (Trockenlauf misst nie) | |
+| F5 | Generator aus; **ohne** vorherigen Trockenlauf | Schritt 5: `--schritt messen` | Wechsel TROCKENLAUF nach MESSEN unter der Sperre; eine echte Messung; `.svd` und `.protokoll.json` am erwarteten Pfad; Feld `skript_freigabe` mit Git-Hash und `git_dirty` nur als Hinweis, `trockenlauf_durchgang_id = null`; `quelle = "skript"` | |
+| F5a | Generator aus | Schritt 5a: `--schritt messen --start-messen` | wie F5, aber ohne Betriebsartwechsel (Sitzung startet in MESSEN) | |
+| F5b | Shaker getrennt, Verstärker aus, kleinste Amplitude | Schritt 5b: Generator in der `.set` aktiv, `--schritt messen --start-messen --set <Datei>` | `VERWEIGERT` („Generator nicht gelesen aus“), **kein Scan**; der Direktstart ersetzt die Generatorprüfung nicht | |
+| F6 | F5 oder F5a | Schritt 6: `--schritt vorpruefung` | M1 fertig; M2 endet als Fehler `vorpruefung`, `versuch = 1`, `DurchgangFehlgeschlagen`; höchstens der Scan von M1 | |
 | F7 | F6 | Schritt 7: `--schritt wiederholgrenze --zeitlimit-s 2` | Fehler `zeitlimit`; zwei Wiederholungen (`versuch` 1, 2, 3); nie ein vierter Versuch. **Zwei gleichwertige Varianten:** (a) wie beschrieben; (b) `ScanEx` blockiert bis Scanende, Ergebnis `GeraetUnklar` (Hänger, keine Wiederholung, Sperre verwaist). Welche Variante eintrat, wörtlich notieren. **Keine gilt als bestanden.** | |
 | F8 | Shaker getrennt, Verstärker aus, kleinste Amplitude | Schritt 8: Generator in der `.set` aktiv, `--schritt messen --set <Datei>` | `VERWEIGERT` („Generator nicht gelesen aus“), **kein Scan**; Protokoll mit `aktiv=True` | |
 | F9 | Shaker getrennt, Verstärker aus | Schritt 9: `.set` ohne Generator (`Count = 0`), `--schritt messen --set <Datei>` | Erwartet: `VERWEIGERT` mit `aktiv=None, Anzahl=0`, kein Scan. Tatsächliches Verhalten wörtlich notieren (Messen wäre Befund zur Annahme) | |
-| F10 | F5 läuft | Schritt 10: während Schritt 5 im zweiten PowerShell-Fenster `python -m ldv_automation sperre` | Zustand „gehalten“ (Skript, Prozess-ID) vor, während und nach dem Wechsel; danach frei; Oberfläche meldet `GeraetBelegt` | |
+| F10 | F5 läuft (ein Lauf mit Betriebsartwechsel; bei F5a entfällt der Wechsel) | Schritt 10: während Schritt 5 im zweiten PowerShell-Fenster `python -m ldv_automation sperre` | Zustand „gehalten“ (Skript, Prozess-ID) vor, während und nach dem Wechsel; danach frei; Oberfläche meldet `GeraetBelegt` | |
+
+**Anregung im Messweg (A5-3, ADR-051), drei Stufen, zuletzt:** Vorsicht wie in der Prüfanleitung (Shaker getrennt oder Verstärker aus,
+kleine Amplitude, Hand am Nothalt). Die Werte (Amplitude, Offset, Grenze) wählt der Nutzer; hier stehen keine Messrechner-Werte.
+
+| ID | Voraussetzung | Schritte (Verweis) | Soll-Zustand | Ergebnis (vom Nutzer auszufüllen) |
+|---|---|---|---|---|
+| FA1 | F5 bis F10 bestätigt oder bewusst übersprungen; Shaker getrennt | Stufe 1: `--schritt anregung --trockenlauf-anregung` | Ergebnis ohne Scan; im Aufrufprotokoll weder Anregungsfenster noch Generatorschreiben | |
+| FA2 | F8 und F9 gelaufen | Stufe 2 (nur lesend): die Schritte 8 und 9 | Die Software liest `Count`, `Active` und `GeneratorsOn` und verweigert den Scan; Lesbarkeit des Offsets nach dem ersten Lauf von FA3 im Protokoll nachsehen (`messanregung.vorlauf.ist.offset_v` nicht `null`) | |
+| FA3 | FA1, FA2; zuerst Shaker getrennt/Verstärker aus, dann kleiner Pegel mit Shaker | Stufe 3 (messend): `--schritt anregung --amplitude-v <klein> --offset-v 0.0 --grenze-v <knapp darüber>` | Nur Beobachtungen wörtlich notieren: `Active` geschrieben und zurückgelesen, Offset lesbar, `ScanEx` startet und beendet den Generator, danach `GeneratorsOn = false` und `messanregung.nachlauf.ok`; bei Strg+C oder Zeitlimit Generator aus, sonst Gerät unklar mit Alarm. **Nicht als bestanden melden** | |
 
 Je Schritt mit Scan: PSV-Zustand „gestoppt“ prüfen.
 
@@ -226,8 +242,8 @@ Hinweis: TODO.md Zeile 111 vermerkt, dass die Prüfanleitung für M4b noch nicht
 
 | ID | Voraussetzung | Schritte (Verweis) | Soll-Zustand | Ergebnis (vom Nutzer auszufüllen) |
 |---|---|---|---|---|
-| J1 (V7) | Entfällt: gesperrt bis O16 und Laserregeln | LB `2026-12-10_R092-M9-probe-anregung.md`, Zeile 49 (Hardwaretest V7 mit kleinster Amplitude, Shaker getrennt, nur mit Nutzer); ST `skript.md`, Abschnitt 9 | **Nicht ausführen.** Hardwaretest der Probe-Anregung nur mit Nutzer | |
-| J2 (O16) | Nutzer am Messrechner | `generator_amplitude_max_v` eintragen (Wert nur durch den Nutzer; **kein Wert in dieser Liste oder im Repository**) | Eintrag vorhanden: ja / nein. Laserregeln offen | |
+| J1 (V7) | Entfällt: Probe-Anregung im Code gesperrt (Pflichtwert und Entfall der Laserprüfung beschlossen, nicht umgesetzt) | LB `2026-12-10_R092-M9-probe-anregung.md`, Zeile 49 (Hardwaretest V7 mit kleinster Amplitude, Shaker getrennt, nur mit Nutzer); ST `skript.md`, Abschnitt 9 | **Nicht ausführen.** Hardwaretest der Probe-Anregung nur mit Nutzer | |
+| J2 (O16) | Nutzer am Messrechner | `generator_amplitude_max_v` eintragen (Wert nur durch den Nutzer; **kein Wert in dieser Liste oder im Repository**; höchstens 10 V) | Eintrag vorhanden: ja / nein. Die Laserprüfung entfällt laut Entscheidung vom 2026-12-21, die Probe bleibt im Code gesperrt, bis das umgesetzt ist | |
 
 ---
 
@@ -242,8 +258,8 @@ Hinweis: TODO.md Zeile 111 vermerkt, dass die Prüfanleitung für M4b noch nicht
 4. **Fundort der Anleitungen:** Die Prüfanleitungen liegen in NT, nicht in `software/docs/` oder `laborbuch/`.
    Gefunden wurden nur `skript.md` Abschnitt 12 und 13 sowie die beiden Anleitungen in `software/docs/`.
 5. **Nicht gefunden:** Eine eigene Prüfanleitung für M4b (TODO.md Zeile 111) und für M7 (PL-090) existiert nicht.
-6. **Schritt 8 in F:** Der Generator ist in der `.set` aktiv, aber am Gerät getrennt bzw. aus. Das ist eine Ausnahme vom Grundsatz „Generator aus“ und
-   gilt nur dort.
+6. **Schritte 5b und 8 in F:** Der Generator ist in der `.set` aktiv, aber am Gerät getrennt bzw. aus. Das ist eine Ausnahme vom Grundsatz „Generator aus“ und
+   gilt nur dort; dazu kommt FA3 mit kleinster Amplitude.
 7. **Keine Werte eingetragen:** Ein Wert für `generator_amplitude_max_v` steht in keiner Quelle dieser Liste im Repository.
    TODO.md Zeile 147 nennt einen Nutzerwert, dieser ist hier bewusst nicht übernommen.
 
@@ -251,5 +267,5 @@ Hinweis: TODO.md Zeile 111 vermerkt, dass die Prüfanleitung für M4b noch nicht
 
 - Die übrigen Prüfanleitungen in NT (`pruefanleitung_abgleich.md`, `pruefanleitung_auswerten*.md`, `pruefanleitung_animation.md`
   außer M7, `pruefzettel.md`, `checkliste_montag.md`) sind nicht enthalten. Sie wurden nicht angefordert.
-- Die Laserregeln sind offen (O16). Solange sie fehlen, bleiben Laser und Anregung gesperrt.
+- Die Probe-Anregung ist im Code gesperrt (S-40, S-41 beschlossen, nicht umgesetzt). Laser und Messpunkt setzt die Software nie.
 - Keine Ergebnisse, keine Bestätigungen. Alle Felder „Ergebnis“ bleiben leer, bis der Nutzer sie ausfüllt.

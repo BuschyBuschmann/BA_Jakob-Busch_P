@@ -84,11 +84,9 @@ def test_u2_11_ohne_git_hash_sperrt_messen_nicht_mehr(tmp_path: Path) -> None:
     s, fabrik = _sitzung(tmp_path, build=OHNE_GIT)
     s.einfuegen(0, Messung(name="M1", einstellungsdatei=_set(tmp_path)))
     offen = [v.name for v in s.messen_voraussetzungen() if not v.erfuellt]
-    assert offen == ["trockenlauf"]  # GUI-Weg: nur der Trockenlauf fehlt, nicht der Git-Hash
-    with pytest.raises(ValueError, match="Trockenlauf") as fehler:
-        s.setze_betriebsart(Betriebsart.MESSEN)
-    assert "Git" not in str(fehler.value)
-    assert s.betriebsart is Betriebsart.SIMULATOR
+    # GUI-Weg: weder der Git-Hash noch ein Trockenlauf sind Bedingung (S-04, S-06)
+    assert offen == []
+    assert "trockenlauf" not in {v.name for v in s.messen_voraussetzungen()}
 
     # SIMULATOR funktioniert
     s.starte("sim")
@@ -120,7 +118,7 @@ def test_messen_freischaltung_und_bestaetigung(tmp_path: Path) -> None:
     s, fabrik = _sitzung(tmp_path, betriebsart=Betriebsart.TROCKENLAUF)
     s.einfuegen(0, Messung(name="M1", einstellungsdatei=_set(tmp_path)))
     offen = {v.name for v in s.messen_voraussetzungen() if not v.erfuellt}
-    assert offen == {"trockenlauf"}
+    assert offen == set()  # kein Trockenlauf nötig (SPERR-UMB-1, ADR-052); er bleibt freiwillig
     s.starte("trocken")
     s.verarbeite()
     assert all(v.erfuellt for v in s.messen_voraussetzungen())
@@ -144,6 +142,23 @@ def test_messen_freischaltung_und_bestaetigung(tmp_path: Path) -> None:
     assert s.zustandsbild().eintraege[1].zustand == "fertig"
 
 
+def test_gui_messen_ohne_vorherigen_trockenlauf(tmp_path: Path) -> None:
+    """G1: Messen in der Oberfläche ist ohne Trockenlauf möglich, wenn alles Übrige erfüllt ist."""
+    s, fabrik = _sitzung(tmp_path, betriebsart=Betriebsart.TROCKENLAUF)
+    s.einfuegen(0, Messung(name="M1", einstellungsdatei=_set(tmp_path)))
+    assert "trockenlauf" not in {v.name for v in s.messen_voraussetzungen()}
+    assert all(v.erfuellt for v in s.messen_voraussetzungen())
+    s.setze_betriebsart(Betriebsart.MESSEN)
+    s.verarbeite()
+    s.verbinde()
+    s.verarbeite()
+    s.starte("echt", messen_bestaetigt=True)
+    s.verarbeite()
+    assert fabrik.erzeugt[-1].betriebsart == "messen"
+    assert s.zustandsbild().eintraege[0].zustand == "fertig"
+    assert not s.zustandsbild().eintraege[0].trockenlauf
+
+
 def test_messen_nicht_als_anfangsbetriebsart(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="MESSEN"):
         Sitzung(geraete_fabrik=Fabrik(Testuhr()), betriebsart=Betriebsart.MESSEN, build_info=GIT)
@@ -165,7 +180,6 @@ def test_voraussetzungen_einzeln(tmp_path: Path) -> None:
         "geraet_gestoppt": False,
         "meldungen_unterdrueckt": False,
         "messdaten_wurzel": False,
-        "trockenlauf": False,
     }
     with pytest.raises(ValueError) as fehler:
         s.setze_betriebsart(Betriebsart.MESSEN)

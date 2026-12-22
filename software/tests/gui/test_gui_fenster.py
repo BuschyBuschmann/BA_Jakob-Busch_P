@@ -781,7 +781,7 @@ def test_ui_14_betriebsart_immer_sichtbar(baue: Any, zustand: Z) -> None:
 def test_ui_14_messen_nur_ueber_freischaltung(baue: Any) -> None:
     s = AttrappenSitzung(bild())
     s.voraussetzungen = tuple(
-        Voraussetzung(name=v.name, erfuellt=v.name != "trockenlauf", text=v.text)
+        Voraussetzung(name=v.name, erfuellt=v.name != "messdaten_wurzel", text=v.text)
         for v in VORAUSSETZUNGEN_ERFUELLT
     )
     w, dialoge = baue(s)
@@ -795,7 +795,7 @@ def test_ui_14_messen_nur_ueber_freischaltung(baue: Any) -> None:
     abhilfe = [
         x.text() for x in dialog.findChildren(QLabel) if x.objectName().startswith("abhilfe_")
     ]
-    assert any("Trockenlauf mit dem ersten Eintrag durchführen." in t for t in abhilfe)
+    assert any("In den Einstellungen setzen." in t for t in abhilfe)
     assert s.befehle == []
     assert w.act_betriebsart[Betriebsart.SIMULATOR].isChecked()
     s.voraussetzungen = tuple(

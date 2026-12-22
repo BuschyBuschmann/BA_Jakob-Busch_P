@@ -6,7 +6,10 @@ zu ändern. Die Wertebereiche hier sind die Grenzen, die die Software selbst pr�
 kann zusätzlich einrasten (z. B. Bandbreite); deshalb wird nach dem Setzen zurückgelesen
 (siehe :meth:`ParameterSpec.stimmt_ueberein`).
 
-Der Generator ist absichtlich nicht im Katalog (Sicherheitsvorgabe).
+Der Generator ist absichtlich nicht in :data:`KATALOG` (Sicherheitsvorgabe; Editor und
+Oberfläche bieten ihn nicht an). Die Anregung im Messweg des Skripts (R-081, ADR-051) hat einen
+eigenen, engen Katalog :data:`ANREGUNGSKATALOG` mit genau vier Schlüsseln; ``Messung.parameter``
+nimmt sie auf, die Steuerung trennt sie vom Setzen der übrigen Parameter ab.
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
+from typing import Final, Literal, TypeAlias
 
 ParameterWert: TypeAlias = int | float | str
 """Zulässiger Wert eines Parameters. Gleitkommawerte sind ``float`` (float64)."""
@@ -23,6 +26,20 @@ ParameterWert: TypeAlias = int | float | str
 # als VT_R8 ohne Rundung übertragen; die Toleranz fängt nur Darstellungsunterschiede ab.
 # Einrastsprünge des Geräts liegen um Größenordnungen darüber (Plan P2, M5).
 REL_TOL_ZURUECKLESEN = 1e-9
+
+
+AMPLITUDE_OBERGRENZE_V: Final = 10.0
+"""Absolute Obergrenze der Generatoramplitude in V (Nutzerentscheidung 2026-12-21, ADR-051).
+
+Konstante des Codes: **nicht konfigurierbar und nicht überschreibbar**. Sie gilt an allen Stellen,
+die eine Amplitudengrenze annehmen (Skript-Freigabe, Konfiguration, Anregung, COM-Zugriff,
+Simulator), auch für die Probe-Anregung. Sie ist **kein Standardwert**: Wer anregt, muss die
+Grenze ausdrücklich angeben (``SkriptFreigabe.anregung_amplitude_max_v``), und diese darf sie nie
+überschreiten. Herkunft: Obergrenze der PSV-Software laut Nutzer; am Gerät nicht geprüft.
+"""
+
+ANREGUNG_PRAEFIX: Final = "generator."
+"""Präfix der Anregungsschlüssel in ``Messung.parameter`` (Messweg des Skripts)."""
 
 
 def ist_stufe(wert_hz: float, stufen_hz: Iterable[float]) -> bool:
@@ -307,3 +324,88 @@ _STANDARD_SPECS = (
 
 KATALOG = Parameterkatalog(_STANDARD_SPECS)
 """Standardkatalog des Prototyps (vom Nutzer bestätigt, 2026-10-26); erweiterbar."""
+
+
+ANREGUNGSKATALOG = Parameterkatalog(
+    (
+        ParameterSpec(
+            schluessel="generator.amplitude_v",
+            typ="float",
+            einheit="V",
+            com_gruppe="generator",
+            beschreibung="Generatoramplitude (Spitze), Pflicht bei Anregung im Messweg",
+            minimum=0.0,
+            minimum_exklusiv=True,
+            maximum=AMPLITUDE_OBERGRENZE_V,
+        ),
+        ParameterSpec(
+            schluessel="generator.offset_v",
+            typ="float",
+            einheit="V",
+            com_gruppe="generator",
+            beschreibung="Generatoroffset, Pflicht bei Anregung im Messweg (auch 0.0)",
+            minimum=-AMPLITUDE_OBERGRENZE_V,
+            maximum=AMPLITUDE_OBERGRENZE_V,
+        ),
+        ParameterSpec(
+            schluessel="generator.signalform",
+            typ="str",
+            einheit="",
+            com_gruppe="generator",
+            beschreibung="Signalform (Name nach PTCWaveformType), optional",
+        ),
+        ParameterSpec(
+            schluessel="generator.einschwingzeit_s",
+            typ="float",
+            einheit="s",
+            com_gruppe="generator",
+            beschreibung="Einschwingzeit (SteadyStateTime), optional",
+            minimum=0.0,
+        ),
+    )
+)
+"""Enger Katalog der Anregung im Messweg des Skripts (ADR-051): genau vier Schlüssel.
+
+Nicht Teil von :data:`KATALOG`. Weitere ``generator.*``-Schlüssel (z. B. ``aktiv``,
+``signalausgabe_ein``) sind im Messweg nicht setzbar; sie lehnt schon :class:`Messung` ab.
+"""
+
+
+def pruefe_messparameter(parameter: Mapping[str, object]) -> dict[str, ParameterWert]:
+    """Prüft ``Messung.parameter`` gegen die Kataloge.
+
+    ``generator.*`` wird gegen :data:`ANREGUNGSKATALOG` geprüft, der Rest gegen :data:`KATALOG`.
+
+    Raises
+    ------
+    ValueError
+        Bei unbekanntem Schlüssel oder ungültigem Wert (siehe :meth:`ParameterSpec.pruefe`).
+    """
+    if not isinstance(parameter, Mapping):
+        return KATALOG.pruefe(parameter)  # wirft die Standardmeldung
+    ergebnis: dict[str, ParameterWert] = {}
+    for schluessel, wert in parameter.items():
+        katalog = (
+            ANREGUNGSKATALOG
+            if isinstance(schluessel, str) and schluessel.startswith(ANREGUNG_PRAEFIX)
+            else KATALOG
+        )
+        ergebnis[schluessel] = katalog.spec(schluessel).pruefe(wert)
+    return ergebnis
+
+
+def trenne_anregung(
+    parameter: Mapping[str, ParameterWert],
+) -> tuple[dict[str, ParameterWert], dict[str, ParameterWert]]:
+    """Trennt ``generator.*`` von den übrigen Parametern.
+
+    Returns
+    -------
+    tuple of dict
+        ``(rest, anregung)``; ``rest`` geht an ``setze_parameter``, ``anregung`` nie.
+    """
+    rest: dict[str, ParameterWert] = {}
+    anregung: dict[str, ParameterWert] = {}
+    for schluessel, wert in parameter.items():
+        (anregung if schluessel.startswith(ANREGUNG_PRAEFIX) else rest)[schluessel] = wert
+    return rest, anregung

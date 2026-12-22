@@ -406,3 +406,25 @@ def test_r091_datei_ohne_schluessel_einstellungsdatei_wird_abgelehnt(datei: Path
     _mit_einstellungsdatei(datei, None, entfernen=True)
     with pytest.raises(ValueError, match=r"eintraege\[0\].*einstellungsdatei"):
         lade_warteschlange(datei)
+
+
+def test_a5_3_anregungswerte_gehen_durch_speichern_und_laden(
+    datei: Path, einstellung: Path
+) -> None:
+    """A5-3 (ADR-051): ``generator.*`` in ``Messung.parameter`` bleibt erhalten und gültig."""
+    m = Messung(
+        id=ID1,
+        name="M",
+        einstellungsdatei=str(einstellung),
+        parameter={"generator.amplitude_v": 2.0, "generator.offset_v": -0.5, "fft.linien": 800},
+        zeitlimit_s=60.0,
+    )
+    _speichere([m], datei)
+    geladen = lade_warteschlange(datei).eintraege[0]
+    assert isinstance(geladen, Messung)
+    assert geladen.parameter == m.parameter
+    daten = json.loads(datei.read_text(encoding="utf-8"))
+    daten["eintraege"][0]["parameter"]["generator.amplitude_v"] = 11.0  # über der Obergrenze
+    datei.write_text(json.dumps(daten), encoding="utf-8")
+    with pytest.raises(Exception, match=r"generator\.amplitude_v"):
+        lade_warteschlange(datei)

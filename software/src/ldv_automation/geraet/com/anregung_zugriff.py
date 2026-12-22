@@ -13,7 +13,10 @@ unklar; nur noch Abschalten und Stop).
 
 Nicht belegt (am Gerät zu prüfen, O15 5.2, V7): ob ``Stop`` den Generator abschaltet, ob ``Start``
 bei ``Active = True`` den Generator selbst startet, und die ProgIDs der Signalformen (O15 V6;
-Konfiguration ohne Standardwert). ``Generator.Active`` wird hier **nicht** geschrieben.
+Konfiguration ohne Standardwert). ``Generator.Active`` wird nur geschrieben, wenn
+``GeneratorSoll.aktiv`` gesetzt ist (Messweg des Skripts, ADR-051); die Probe lässt es unberührt.
+Die Amplitudengrenze darf :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V` nicht
+überschreiten.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
-from ldv_automation.domaene.parameter import REL_TOL_ZURUECKLESEN
+from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, REL_TOL_ZURUECKLESEN
 from ldv_automation.geraet.com.konstanten import AcqStartMode, AcqState
 from ldv_automation.geraet.com.richtlinie import (
     ANREGUNG_AUSGABE,
@@ -95,6 +98,12 @@ class AnregungsZugriff:
             raise VerweigertFehler(
                 "Amplitudengrenze generator.amplitude_max_v nicht konfiguriert oder ungültig "
                 f"({amplitude_max_v!r}; O16 offen): Anregung gesperrt",
+                methode="oeffne_anregungsfenster",
+            )
+        if grenze > AMPLITUDE_OBERGRENZE_V:
+            raise VerweigertFehler(
+                f"Amplitudengrenze {grenze!r} V überschreitet die feste Obergrenze "
+                f"{AMPLITUDE_OBERGRENZE_V:g} V: Anregung gesperrt",
                 methode="oeffne_anregungsfenster",
             )
         if k.anregung_phase is not None:
@@ -202,6 +211,8 @@ class AnregungsZugriff:
             )
         verlange_gestoppt(methode)
         gen = self.generator(props, methode)
+        if soll.aktiv is not None:
+            gen.Active = soll.aktiv  # vor den Werten (Katalog: Signalform hängt von Active ab)
         gen.Amplitude = amplitude
         gen.Offset = offset
         if soll.einschwingzeit_s is not None:
@@ -252,6 +263,8 @@ class AnregungsZugriff:
                 raise AbweichungFehler(schluessel, float(sollwert), ist)
         if soll.signalform is not None and lesung.signalform != soll.signalform:
             raise AbweichungFehler("generator.signalform", soll.signalform, str(lesung.signalform))
+        if soll.aktiv is not None and lesung.aktiv is not soll.aktiv:
+            raise AbweichungFehler("generator.aktiv", str(soll.aktiv), str(lesung.aktiv))
 
     def lies_generator_props(
         self, props: WhitelistProxy, acq: WhitelistProxy | None

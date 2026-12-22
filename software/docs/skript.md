@@ -76,7 +76,7 @@ Ungültige Werte werfen `ValueError` mit Schlüssel und Bereich. Das Speichern e
 und geben einen `Durchgang` zurück; `trockenlauf(...)` und `messen(...)` starten und warten. Der
 Trockenlauf wechselt selbst in die Betriebsart TROCKENLAUF, das Messen in SIMULATOR bzw. gegen die
 echte PSV (nur mit Freigabe, Abschnitt 13) in MESSEN (Trockenlauf und Messung nacheinander:
-dazwischen `s.zuruecksetzen()`). Ohne **wartende Messung** gibt es keinen
+dazwischen `s.zuruecksetzen()`). `lade_set_datei` wechselt aus `NUR_LESEN` ebenfalls nach TROCKENLAUF und bleibt dort (Abschnitt 9b). Ohne **wartende Messung** gibt es keinen
 Durchgang: Der Start wirft `ValueError("Start nicht möglich: keine wartende Messung")`, wie in der
 Oberfläche (leere Warteschlange, nur Pausenpunkte oder bereits abgearbeitete Einträge).
 
@@ -166,12 +166,13 @@ python -m ldv_automation sperre --aufheben   # nur eine verwaiste Sperre; nie ei
 
 * **Messen gegen die echte PSV nur mit Freigabe** (`messen(freigabe=SkriptFreigabe(...))`,
   Abschnitt 13); ohne sie `MessenGesperrt`, nichts wird gestartet. Der Simulator braucht keine.
-  Aus dem Skript wird nur mit **Generator aus** gemessen; Anregung aus dem Skript, Laser und Probe
-  bleiben gesperrt (A5-3, nach den Laserregeln).
+  Aus dem Skript wird ohne erklärte Anregung nur mit **Generator aus** gemessen. Anregung im
+  Messweg gibt es nur mit der ausdrücklichen Erklärung in der Freigabe (Abschnitt 13, „Anregung im
+  Messweg“, A5-3, ADR-051); Laser und Messpunkt setzt die Software nie.
 * **`s.sitzung` ist kein unterstützter Zugriff.** Wer darauf zugreift, umgeht `MessenGesperrt`, die
   Prüfungen der Hülle und die Kennzeichnung `quelle`/`skript` im Protokoll; auch dort verlangt
   `Sitzung` für MESSEN im Skriptbetrieb die Freigabe, aber wer den Quelltext ändert, umgeht sie.
-* PSV-Einstellungen nur über `setze_einstellungen` (Abschnitt 9), kein Skriptstart aus der Oberfläche, kein Jupyter-Bericht.
+* PSV-Einstellungen nur über `setze_einstellungen` (Abschnitt 9) und `.set` nur über `lade_set_datei` (Abschnitt 9b; wechselt in `NUR_LESEN` nach `TROCKENLAUF`), kein Skriptstart aus der Oberfläche, kein Jupyter-Bericht.
 * Am Messrechner arbeitet ein Windows-Konto (die Sperre liegt im Benutzerordner). Die Sperre schützt
   vor Versehen, nicht vor absichtlichem Umgehen. Gegen echte Hardware ist das Skript noch nicht
   geprüft (nur Simulator); das echte Messen (Abschnitt 13) ist **am Gerät nicht bestätigt**.
@@ -234,6 +235,63 @@ with oeffne(messdaten=Path("D:/Messdaten")) as s:
   (anders als bei einer `.set`).
 * Im Dialog „Durchgang starten“ sind Messpunkte und Generator solcher Messungen vorab unbekannt.
 * Eine gespeicherte Warteschlange darf `"einstellungsdatei": null` enthalten.
+
+### 9b. `.set` laden und Parameter anzeigen (R-090, ADR-053)
+
+```python
+r = s.lade_set_datei("D:/psv/platte.set")  # PSV lädt die Datei, die Parameter werden zurückgelesen
+print(r.text())  # Kurzfassung: Modus, FFT, Mittelung, Trigger, aktive Kanäle
+print(r.text(voll=True))  # alle gelesenen Felder nach Reitern, mit Einheit
+```
+
+* **Das Gerät lädt, die Werte kommen vom Gerät.** `Settings.Load` mit der freigegebenen Maske
+  (Acquisition, Alignment, APS, 2D, 3D), danach wird der Stand per COM zurückgelesen. Die Ausgabe
+  zeigt also COM-Werte (SI), keine aus der Datei gelesenen Werte; das Dateiformat ist nicht
+  dokumentiert. Ein nicht lesbares Feld steht als `–` mit Grund da, nie als erfundener Wert.
+* **Rückgabe statt Ausgabe:** `SetLadeErgebnis` mit `ok`, `pfad`, `sha256`, `meldung`,
+  `geraetezustand`, `werte`, `nicht_lesbar`, `messpunkte`, `generator` (`aus`/`aktiv`/`unbekannt`,
+  dazu `generator_amplitude_v`), `hinweise`, `betriebsart_vorher`, `betriebsart_nachher`,
+  `gewechselt`. Der Aufruf druckt nichts. `streng=True` (Standard) wirft bei `ok = False`
+  `SetLadenFehlgeschlagen` (mit `.ergebnis`); `streng=False` gibt `ok = False` als Ergebnis zurück.
+  **Ausnahmen gelten auch bei `streng=False`:** `ValueError` vor dem Wechsel, `SkriptTimeout` und ein
+  `SkriptFehler`, wenn der Geräte-Thread beim Warten einen Fehler meldet oder den Befehl verwirft.
+  Ein vorher erfolgter Wechsel nach `TROCKENLAUF` bleibt dann bestehen; den Stand mit
+  `s.sitzung.einstellungs_lesung()` prüfen.
+  Relative Pfade werden absolut aufgelöst; fehlende Datei oder falsche Endung: `ValueError`, vor
+  jedem Zugriff aufs Gerät.
+* **Betriebsartwechsel (ADR-053):** Laden braucht Schreibzugriff (ab `TROCKENLAUF`). In `NUR_LESEN`
+  wechselt der Aufruf **selbst nach `TROCKENLAUF` und die Sitzung bleibt dort** (Zeile
+  „Betriebsart gewechselt NUR_LESEN nach TROCKENLAUF (bleibt so)“ in der Ausgabe). Folge: Die
+  Schreibsperre von `NUR_LESEN` entfällt für den Rest der Sitzung, ein späteres
+  `setze_einstellungen` wird nicht mehr abgelehnt. Scannen bleibt `MESSEN` und der Freigabe
+  vorbehalten. In `SIMULATOR`, `TROCKENLAUF` und `MESSEN` gibt es keinen Wechsel, nie einen nach
+  `MESSEN`. Die Betriebssperre bleibt über den Wechsel gehalten.
+* **Vor dem Wechsel geprüft** (sonst bleibt die Betriebsart unverändert): kein Durchgang, keine
+  Probe-Anregung, Gerätezustand nicht unklar, Verbindung vorhanden und der beim Verbinden gemeldete
+  Gerätezustand **bekannt und „gestoppt“** (Wechsel nur bei bekanntem Zustand GESTOPPT; ein
+  unbekannter Zustand wird verweigert, fail-closed; der Stand kann veraltet sein, im Zweifel neu
+  verbinden). Maßgeblich
+  bleibt die Prüfung „gestoppt“ im Geräte-Thread unmittelbar vor `Settings.Load`. Scheitert der
+  Wechsel, wird die ursprüngliche Betriebsart wiederhergestellt (`ok = False`, nichts geladen); die
+  Meldung nennt den tatsächlichen Zustand
+  (scheitert auch der Rückfall und steht die Sitzung ohne Gerät in `TROCKENLAUF`, ist `ok = False`
+  und `gewechselt = True`; die Ausgabe sagt dann „Laden nicht erfolgreich“ statt „bleibt so“).
+* **Generator:** Enthält die `.set` einen aktiven Generator, bleibt das Laden erlaubt (S-33); das
+  Ergebnis trägt `generator = "aktiv"` und einen deutlichen Hinweis. „Unbekannt“ (Stand nicht
+  lesbar, mehr als ein Generator) wird nie als „aus“ angezeigt. Der Aufruf schaltet nichts ein
+  oder aus.
+* **Folgen für Messungen:** Die Lademaske **ersetzt Messpunkte und 3D-Abgleich** in PSV. Eine
+  Messung mit eigener `.set` lädt weiter ihre Datei und überschreibt den Stand; Messungen **ohne**
+  `.set` laufen mit dem zuletzt geladenen Stand (Abschnitt 9a).
+* **Warnung (ADR-036):** Jeder spätere Betriebsartwechsel der Sitzung (z. B. `messen()` nach dem
+  Laden in `TROCKENLAUF`) löscht den Merker „zuletzt geladene .set“. PSV behält den Stand, das
+  Messprotokoll einer Messung ohne eigene `.set` trägt dann aber keinen Hinweis darauf. Nur
+  dokumentiert und mit einem Charakterisierungstest festgehalten, nicht behoben.
+* **Zeitlimit:** `SET_LADEN_TIMEOUT_S` = 300 s (**unbelegte Annahme**); bei `SkriptTimeout` kann der
+  Befehl noch laufen, den Stand mit `s.sitzung.einstellungs_lesung()` prüfen, nicht blind wiederholen.
+* **Am Gerät nicht bestätigt:** der Betriebsartwechsel unter der echten PSV, `Settings.Load`, die
+  Dauer und der Generatorzustand nach dem Laden. Geprüft ist nur gegen Simulator und Attrappen
+  (Prüfzeilen in `pruefanleitung_skript_messen.md`).
 
 ## 10. Probe-Anregung (R-092, ADR-035)
 
@@ -439,19 +497,83 @@ im Geräte-Thread ein zweites Mal, kurz vor dem Start):
    `MessenGesperrt`. Die Steuerung prüft das je Messung noch einmal (auch für nachträglich geänderte
    Einträge) und verweigert den Scan (`verweigert`, Abbruch).
 3. Betriebsart: Wechsel TROCKENLAUF nach MESSEN unter der gehaltenen Betriebssperre (erneutes
-   Verbinden), nur mit gültiger Freigabe. Eine Bedingung fehlt: `FreigabeAbgelehnt` mit jeder
-   einzeln im Text, die Freigabe wird entzogen (bleibt nie liegen).
-4. Freischaltbedingungen (neun, SPERR-UMB-1): Freigabe vorhanden, erste Messung unverändert, Verbindung,
-   Gerät gestoppt, `SuppressMessagesForAutomation`, Messdaten-Ordner geeignet und beschreibbar
-   (dieselben Regeln wie in der Sitzung), Betriebssperre gehalten, keine Probe, kein Durchgang.
+   Verbinden), nur mit gültiger Freigabe. Startet das Skript **direkt** in MESSEN
+   (`oeffne(psv=True, betriebsart=MESSEN)`), findet kein Wechsel statt: die Sitzung ist von Anfang
+   an in MESSEN und an den Skriptbetrieb gebunden (nur dort wirkt `messen_start`). Die
+   Freischaltbedingungen (Schritt 4) werden dann **nur beim Start** des Durchgangs geprüft, nicht
+   vorab beim Öffnen; nach dem Verbinden gibt es keine eigene Prüfung des Gerätezustands. Eine
+   Bedingung fehlt: `FreigabeAbgelehnt` mit jeder einzeln im Text, die Freigabe wird entzogen
+   (bleibt nie liegen).
+4. Freischaltbedingungen (zehn, SPERR-UMB-1 und A5-3): Freigabe vorhanden, erste Messung unverändert,
+   Verbindung, Gerät gestoppt, `SuppressMessagesForAutomation`, Messdaten-Ordner geeignet und
+   beschreibbar (dieselben Regeln wie in der Sitzung), Betriebssperre gehalten, keine Probe, kein
+   Durchgang, und jede wartende Messung mit Anregung ist durch die Freigabe gedeckt
+   (`anregung_gedeckt`).
    Der Git-Stand (`git_hash`, `git_dirty`, auch unbekannt) und ein Trockenlauf der ersten Messung
    sind **keine** Bedingungen mehr; der Git-Stand steht als Hinweis im Messprotokoll
    (`git_dirty`, `einschraenkungen`).
-5. Vor **jedem** Scan liest die Steuerung den Generatorstand: Nur „aus“ erlaubt den Scan (ADR-044,
-   `ScanEx` startet einen in der `.set` aktiven Generator selbst). Aktiv, `GeneratorsOn`, mehr als ein
-   Generator oder nicht lesbar: `verweigert`, Abbruch. Der Offset des Generators ist nicht lesbar
-   (O16); `generator_amplitude_max_v` hat in keiner Konfiguration einen Wert, es gibt keine
-   Anregung aus dem Skript (A5-3).
+5. Vor **jedem** Scan ohne erklärte Anregung liest die Steuerung den Generatorstand: Nur „aus“
+   erlaubt den Scan (ADR-044, `ScanEx` startet einen in der `.set` aktiven Generator selbst). Aktiv,
+   `GeneratorsOn`, mehr als ein Generator oder nicht lesbar: `verweigert`, Abbruch. Messungen mit
+   Anregung gehen den Weg im Abschnitt „Anregung im Messweg“. `generator_amplitude_max_v` hat in
+   keiner Konfiguration einen Wert.
+
+### Anregung im Messweg (A5-3, ADR-051)
+
+**Am Gerät nicht bestätigt.** Nur gegen Simulator und COM-Fake geprüft. Das Modell, dass `ScanEx`
+einen mit `Generator.Active = True` aktiven Generator selbst startet und am Scanende abschaltet
+([HB] 8-3), ist eine Annahme.
+
+```python
+freigabe = SkriptFreigabe(
+    aufbau_geprueft=True,
+    anregung_erlaubt=True,  # ausdrückliche Erklärung, kein Standard
+    anregung_amplitude_max_v=2.0,  # Pflichtgrenze in V, kein Standard, höchstens 10 V
+)
+s.messung(
+    "Platte_Mitte",
+    "D:/psv/platte.set",
+    zeitlimit_s=300.0,
+    parameter={"generator.amplitude_v": 1.0, "generator.offset_v": 0.0},
+)
+bericht = s.messen(freigabe=freigabe)
+```
+
+* **Werte** stehen je Messung in `parameter`: `generator.amplitude_v` (V, größer 0, höchstens 10) und
+  `generator.offset_v` (V, ausdrücklich, auch 0.0) sind Pflicht; `generator.signalform` und
+  `generator.einschwingzeit_s` sind optional. Andere `generator.*`-Schlüssel gibt es im Messweg nicht.
+  Den Frequenzbereich legt `setze_einstellungen` (`fft.*`) fest, nicht die Messung.
+* **Grenze:** Amplitude plus Betrag des Offsets höchstens `anregung_amplitude_max_v`, auch am
+  zurückgelesenen Wert. Feste Obergrenze **10 V** (`AMPLITUDE_OBERGRENZE_V`), nicht änderbar; ein
+  Wert darüber (auch in `generator_amplitude_max_v` der Konfiguration) ist ein Fehler. Ist die
+  Konfigurationsgrenze gesetzt, gilt das Minimum. Die Grenze hat nirgends einen Standardwert.
+* **Ablauf je Messung mit Anregung:** `Settings.Load` und übrige Parameter zuerst, danach Fenster
+  öffnen, Generator lesen (genau ein Generator, `GeneratorsOn` als aus gelesen), `Active = True` samt
+  Amplitude und Offset schreiben, frisch zurücklesen, `ScanEx`. Die Software ruft nie
+  `GeneratorsOn = True`, nie `Start(Continuous)`, nie Laser oder Messpunkt.
+* **Nachlauf auf jedem Ausgang** (Fehler, Abbruch, Zeitlimit, Strg+C, Ausnahme): `Stop`, Generator
+  als aus bestätigen (nötigenfalls abschalten), Gerät als gestoppt bestätigen, Fenster schließen. Kann
+  das nicht bestätigt werden (oder hängt das Gerät): `GERAET_UNKLAR` und Alarmmeldung; PSV am Gerät
+  prüfen.
+* **Trennen und Gerätetausch** werden während einer laufenden Messung verworfen (Zustandsprüfung vor
+  dem Nachlauf); Scan und Anregungsfenster bleiben unberührt. Strg+C im synchronen Modus mit nicht
+  als aus bestätigtem Generator endet wie im Thread-Betrieb in `GERAET_UNKLAR`, auch wenn das Strg+C
+  erst im bereits laufenden Nachlauf eintrifft; das Messprotokoll steht dann auf `fehler`. Wurde das
+  „aus“ trotz Unterbrechung bestätigt, ist es kein `GERAET_UNKLAR`.
+* **`GeneratorsOn = None` (nicht gelesen)** ist ohne Anregung unbedenklich, weil die Software den
+  Generator nie einschaltet und die Messung nicht auf ihm beruht. Im Anregungspfad verlangt die
+  Software dagegen ein tatsächlich gelesenes „aus“; `None` gilt dort als nicht bestätigt
+  (fail-closed). Der Unterschied ist Absicht.
+* **`Generator.Active` bleibt nach der Messung `True`.** Eine spätere Messung **ohne** Anregung und
+  **ohne** `.set` wird von der Generatorprüfung verweigert (fail-closed); eine `.set` setzt die
+  Generatorwerte beim Laden zurück.
+* Die Einschwingzeit zählt zum Zeitlimit der Messung. Der Trockenlauf prüft nur die Eingaben und
+  greift nie auf den Generator zu. Ohne Freigabe (Oberfläche, Probelauf im Simulator) ist jede
+  Messung mit `generator.*` eine Vorprüfungsablehnung. Die Oberfläche bleibt unverändert.
+* **Protokoll:** optionales Feld `messanregung` (Soll, Ist vor dem Scan, Grenzen, Hinweise,
+  Nachlauf); `skript_freigabe` nennt zusätzlich `anregung_erlaubt` und `anregung_amplitude_max_v`.
+  Verstärker und Abschlussimpedanz sind per COM nicht lesbar; die Spannung am Prüfling kann
+  abweichen.
 
 **Politik (ADR-043).** Ohne `politik` gilt `STANDARD_POLITIK_MESSEN`: bei einem Fehler abbrechen,
 nie mit belegtem Gerät stehen bleiben; Pausenpunkt `ANHALTEN` (`EntscheidungNoetig`; das Skript
@@ -478,7 +600,8 @@ Betriebsart bleibt MESSEN, jeder weitere Start braucht ohnehin eine neue Freigab
 **Protokoll.** Optionales Feld `skript_freigabe` in jedem Messprotokoll und im Ereignis
 `durchgang_start` (`schema_version` bleibt 4): `aufbau_geprueft`, `bemerkung`, `messreihe_sha256`,
 `erste_messung_id`, `erteilt`, `git_hash`, `git_dirty`, `trockenlauf_durchgang_id`,
-`wiederholungen_max_je_messung`, `durchgang_start`; dazu `quelle: "skript"` und `skript`.
+`wiederholungen_max_je_messung`, `durchgang_start`, `anregung_erlaubt`, `anregung_amplitude_max_v`;
+dazu `quelle: "skript"` und `skript`.
 
 **Probelauf im Simulator.** Mit `freigabe=...` gilt `STANDARD_POLITIK_MESSEN` auch gegen den Simulator;
 die Zeitlimit-Pflicht wird nur beim Start geprüft. Der Probelauf prüft weder die Generator-Prüfung

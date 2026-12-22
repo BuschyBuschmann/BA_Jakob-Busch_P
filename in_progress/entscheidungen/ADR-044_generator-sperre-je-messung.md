@@ -1,6 +1,6 @@
 # ADR-044: Generator-Sperre je Messung, fail-closed, nur „aus“
 
-**Datum:** 2026-12-16 · **Status:** angenommen (vorläufige Phase A5; Anregung aus dem Skript bleibt gesperrt bis O16 und Laserregeln geklärt, eigenes Paket A5-3). Nur im Simulator getestet, am Gerät nicht bestätigt.
+**Datum:** 2026-12-16 · **Status:** angenommen (vorläufige Phase A5; Anregung aus dem Skript bleibt gesperrt bis O16 und Laserregeln geklärt, eigenes Paket A5-3; ergänzt durch ADR-051, 2026-12-21: Die Verweigerung gilt weiter für jede Messung ohne erklärte Anregung, eine erklärte Anregung im Messweg regelt ADR-051). Nur im Simulator getestet, am Gerät nicht bestätigt.
 **Bezug:** R-081, R-092, O16, ADR-035, ADR-037, ADR-042, Plan `in_progress/planung/2026-12-16_A5_plan-skript-messung-ohne-person.md` (Abschnitt 1 Befund 4, Abschnitt 6, Frage Q1), SK-3 (Bedingung b), `software/docs/skript.md` Abschnitt 13, Commit 25f8e34 (A5-1)
 
 ## Kontext

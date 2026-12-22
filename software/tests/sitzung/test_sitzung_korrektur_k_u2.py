@@ -57,7 +57,13 @@ def _sitzung(
 
 
 def _trockenlauf_ok(s: Sitzung) -> bool:
-    return next(v for v in s.messen_voraussetzungen() if v.name == "trockenlauf").erfuellt
+    """Gemerkter Trockenlauf-Nachweis (kein Messen-Voraussetzung mehr, SPERR-UMB-1, ADR-052).
+
+    Er dient nur noch dem Protokollfeld ``trockenlauf_durchgang_id`` und bleibt an die
+    unveränderte erste Messung gebunden.
+    """
+    assert "trockenlauf" not in {v.name for v in s.messen_voraussetzungen()}
+    return s.steuerung.momentaufnahme().trockenlauf_messung is not None
 
 
 def _nach_trockenlauf(tmp_path: Path) -> tuple[Sitzung, Fabrik, Messung, Messung]:
@@ -112,7 +118,7 @@ def test_minor_1_ohne_verlust_kein_neues_geraet(tmp_path: Path) -> None:
     assert len(fabrik.erzeugt) == 1
 
 
-# --- MINOR-2: Trockenlauf-Freischaltung an die Warteschlange gebunden ----------------
+# --- MINOR-2: Trockenlauf-Nachweis an die Warteschlange gebunden ---------------------
 
 
 @pytest.mark.parametrize("aktion", ["bearbeiten", "entfernen", "verschieben", "einfuegen_vorn"])

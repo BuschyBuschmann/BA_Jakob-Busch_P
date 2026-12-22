@@ -29,7 +29,7 @@ from pathlib import Path
 from uuid import UUID
 
 from ldv_automation.domaene.eintraege import Eintrag, Messung, Pausenpunkt
-from ldv_automation.domaene.parameter import KATALOG
+from ldv_automation.domaene.parameter import ANREGUNGSKATALOG, KATALOG
 
 SCHEMA_VERSION = 1
 ART_DATEI = "ldv-warteschlange"
@@ -225,7 +225,7 @@ def _eintrag_aus_dict(wert: object, pfad: str) -> Eintrag:
                 f"{pfad}.parameter: Objekt erwartet, erhalten {type(parameter).__name__}"
             )
         for schluessel in parameter:
-            if schluessel not in KATALOG:
+            if schluessel not in KATALOG and schluessel not in ANREGUNGSKATALOG:
                 raise _LadeError(f"{pfad}.parameter.{schluessel}: unbekannter Parameter")
         zeitlimit = d["zeitlimit_s"]
         if zeitlimit is not None and (

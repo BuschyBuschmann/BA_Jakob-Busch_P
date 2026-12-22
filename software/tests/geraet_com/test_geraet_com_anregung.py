@@ -631,3 +631,40 @@ def test_adapter_summe_am_zurueckgelesenen_wert_ueber_der_grenze() -> None:
     with pytest.raises(VerweigertFehler):
         g.schalte_signalausgabe(True)
     assert "Acquisition.GeneratorsOn:set" not in welt.ops()
+
+
+def test_adapter_aktiv_setzt_active_und_liest_zurueck() -> None:
+    """A5-3 (ADR-051): ``GeneratorSoll(aktiv=True)`` schreibt ``Generator.Active`` im Fenster."""
+    g, _, welt = _adapter()
+    g.oeffne_anregungsfenster(2.0)
+    g.schreibe_generator(GeneratorSoll(amplitude_v=1.0, offset_v=0.0, aktiv=True))
+    lesung = g.lies_generator()
+    assert lesung.aktiv is True and lesung.signalausgabe_ein is False
+    schreib = _gen_schreibzugriffe(welt)
+    assert any(op.startswith("Generator.Active") for op in schreib)
+    # Der Messweg schaltet nie selbst ein und startet nie die Dauermessung
+    assert not any(
+        op.startswith(("Acquisition.GeneratorsOn", "Acquisition.Start")) for op in schreib
+    )
+
+
+def test_adapter_aktiv_ohne_fenster_verweigert() -> None:
+    g, _, welt = _adapter()
+    with pytest.raises(VerweigertFehler):
+        g.schreibe_generator(GeneratorSoll(amplitude_v=1.0, aktiv=True))
+    assert _gen_schreibzugriffe(welt) == []
+
+
+@pytest.mark.parametrize("grenze", [10.000001, 11.0, 20.0, float("inf")])
+def test_adapter_grenze_ueber_der_obergrenze_verweigert(grenze: float) -> None:
+    """A5-3 (F6): Die feste Obergrenze 10 V gilt auch für das Fenster der Probe-Anregung."""
+    g, _, welt = _adapter()
+    with pytest.raises(VerweigertFehler):
+        g.oeffne_anregungsfenster(grenze)
+    assert _gen_schreibzugriffe(welt) == []
+
+
+def test_adapter_grenze_genau_obergrenze_ist_zulaessig() -> None:
+    g, _, _ = _adapter()
+    g.oeffne_anregungsfenster(10.0)
+    g.schreibe_generator(GeneratorSoll(amplitude_v=10.0, offset_v=0.0))

@@ -1,8 +1,9 @@
-# Belegliste zu Abschnitt 4.2 „Ansteuerung und Warteschlange“ (Rohfassung, KI-Entwurf, Paket TH-4.2, Stand 2026-12-17)
+# Belegliste zu Abschnitt 4.2 „Ansteuerung und Warteschlange“ (Rohfassung, KI-Entwurf, Paket TH-4.2, Stand 2026-12-17, Hinweis zum Sperren-Umbau und A5-3 am 2026-12-21 ergänzt)
 
 Text: `in_progress/thesis/04_2_ansteuerung_warteschlange.tex`. Pfade relativ zu `in_progress/`. LB = `laborbuch/`, ADR = `entscheidungen/`, NV = `anforderungen/nachverfolgung.md`, LH = `anforderungen/lastenheft.md`. Kennzeichen: [Sim] nur Simulator/COM-Fake, [Gerät] am Gerät bestätigt (Bewertung des Verfassers im Laborbuch), [Entwurf] ADR vom Verfasser noch nicht gesichtet, [Code] Aufzählung im Code gelesen (nichts ausgeführt).
 Hinweis: Ein Laborbuch `2026-11-09_pruefdateien-warteschlange` gibt es nicht; vorhanden ist nur `versuche/2026-11-09_pruefdateien-warteschlange/versuchsplan.md`. Laut Laborbuch 2026-11-09 wurde dieser Versuch nicht durchgeführt (Messrechner nicht verfügbar); nicht verwendet.
 Korrektur TH-4.2-K1 (2026-12-17): Betriebsarten, Fristen, Laser/Messpunkt, ScanEx, ADR-Kennzeichnung, B3/R-025, Tabelle Gerätestand überarbeitet; Code gelesen, nichts ausgeführt.
+Nachführung DOK-A5-3 (2026-12-21): Der Sperren-Umbau (ADR-052: Git-Stand keine Bedingung mehr, Trockenlauf im Skript keine Pflicht, Direktstart in MESSEN) und A5-3 (ADR-051: Anregung im Messweg) überholen den Entwurfsstand ADR-042 bis ADR-044. Der Fließtext `04_2_ansteuerung_warteschlange.tex` wurde nicht geändert und beschreibt noch den alten Stand; maßgeblich ist bis zur Überarbeitung die Zeile „Stand nach Umbau“ in den Tabellen 4.2.6 und 4.2.7. Nichts davon ist am Gerät bestätigt; die Korrekturrunde zu A5-3 wartet auf das Re-Review.
 Korrektur TH-4.2-K2 (2026-12-17, nach Re-Gutachten G2): Spiegel-Aussage im Trockenlauf als Annahme gekennzeichnet (Ladegruppen `richtlinie.py` 84–97); „Handbuch ohne Aussage“ auf die gelesenen Abschnitte begrenzt; N6/R-025 an LH und ADR-040 angeglichen; Prüfanleitung zehn Schritte; Kopfkommentar ADR-016 entfernt, ADR-031 ergänzt; ADR-Status „angenommen“ bei nicht gesichtetem Wortlaut im Kopfkommentar erläutert.
 
 ## 4.2.1 Anbindung und Betriebsarten
@@ -70,8 +71,8 @@ Korrektur TH-4.2-K2 (2026-12-17, nach Re-Gutachten G2): Spiegel-Aussage im Trock
 | Fenster, Phasen AUS bis FEHLER, Vorbedingungen, Amplitude nicht nachstellbar in AUSGABE | ADR-035 Entscheidung 1, 2; Code `ablauf/anregung.py` `AnregungsZustand` (Namen) [Code] |
 | Grenze ohne Standardwert, Amplitude + |Offset| am Istwert | ADR-035 Entscheidung 3; ADR-037 |
 | Phasenwechsel vor `GeneratorsOn=True`, Alternativen A/B/C, Review-Befund, „unbekannt = an“ | ADR-037 |
-| Stoppweg, Alarm, Betriebssperre, `git_dirty` | ADR-035 Entscheidung 4 bis 7 |
-| Software setzt Laser und Messpunkt nicht (verweigert); Laserprüfung nur als injizierter Haken, ohne ihn gesperrt | Code `geraet/com/richtlinie.py` NIE_KATALOG (`SetLaserOn`, `SetSelectedMeasPoints`), `ablauf/probe.py` Kopf-Docstring [Code]; ADR-035 E6 nur als Plan (Korrektur TH-4.2-K1, Befund 1) |
+| Stoppweg, Alarm, Betriebssperre, `git_dirty` (zum Zeitpunkt von ADR-035; `git_dirty` ist seit ADR-052 keine Bedingung mehr, der Probelauf prüft sieben statt acht Bedingungen) | ADR-035 Entscheidung 4 bis 7; ADR-052 |
+| Software setzt Laser und Messpunkt nicht (verweigert); Laserprüfung nur als injizierter Haken, ohne ihn gesperrt (Stand 2026-12-21: Entscheidung, dass die Laserprüfung entfällt, noch nicht im Code umgesetzt; die Probe bleibt im Code gesperrt) | Code `geraet/com/richtlinie.py` NIE_KATALOG (`SetLaserOn`, `SetSelectedMeasPoints`), `ablauf/probe.py` Kopf-Docstring [Code]; ADR-035 E6 nur als Plan (Korrektur TH-4.2-K1, Befund 1) |
 | S18 bis S21 | LB 2026-12-11_R092-M8 Ziel (mit Korrekturvermerk: S21 nur lesend) |
 | `probe_moeglich` acht Bedingungen | LB 2026-12-10_R092-M9 Ergebnis |
 | M8-Review: 1 BLOCKER, 2 MAJOR behoben; 14 von 14 Mutationen; M9-Mutation `_aufraeumen` unerkannt | LB M8, LB M9 (laut Umsetzungsbericht) |
@@ -81,16 +82,17 @@ Korrektur TH-4.2-K2 (2026-12-17, nach Re-Gutachten G2): Spiegel-Aussage im Trock
 
 | Aussage | Beleg |
 |---|---|
-| Rahmen N6 (je Warteschlange, erste Messung Trockenlauf, 2 Wiederholungen, änderbar, `git_dirty`, jeder darf) | LH R-081; ADR-042 Kontext |
+| Rahmen N6 (je Warteschlange, erste Messung Trockenlauf, 2 Wiederholungen, änderbar, `git_dirty`, jeder darf); Stand nach Umbau: Trockenlauf und `git_dirty` sind im Skript keine Bedingung mehr (ADR-052), die Oberfläche verlangt den Trockenlauf der ersten Messung weiter | LH R-081; ADR-042 Kontext; ADR-052 |
 | Vier Varianten SK-3, Wahl V1 plus Teile V3, V2/V4 verworfen | ADR-042 |
 | Freigabe-Objekt (nur True, 500 Zeichen, ein Durchgang, erlischt) | ADR-042 Entscheidung |
-| Bedingungen, zweimal geprüft; je Messung Zieldatei, Zeitlimit, Generatorprüfung | ADR-042 Entscheidung |
+| Bedingungen, zweimal geprüft; je Messung Zieldatei, Zeitlimit, Generatorprüfung; Stand nach Umbau: neun Grundbedingungen (vorher zwölf) plus `anregung_gedeckt` (zehn Einträge in `ablauf/freigabe.py`) | ADR-042 Entscheidung; ADR-052; Code `ablauf/freigabe.py` `pruefe_freigabe` [Code] |
+| Anregung im Messweg: erklärte Anregung in `SkriptFreigabe` mit Pflichtgrenze (höchstens 10 V), Rücklesen vor dem Scan, Nachlauf auf jedem Austrittspfad; nur Simulator und COM-Fake, Re-Review der Korrekturrunde offen | ADR-051; `planung/2026-12-21_skript_funktionsliste.md` Abschnitt 6 [Code] |
 | Generatorprüfung vor jedem Scan, Count = 0 verweigert (am Code nicht nachgeprüft) | ADR-044; LB A5 „Ergebnis“ |
 | Scan über die Oberfläche startet bei aktivem Funktionsgenerator die Signalausgabe | `polytec2022psvsoftware` S. 8-3 (Abschn. 8.3 Schritt 6; Prüfstand volltext teilweise, DE/EN übereinstimmend); **Übertragung auf COM `ScanEx` nicht belegt** (in den gelesenen Abschnitten des Handbuchs keine Aussage zu COM-Aufrufen; Volltext nur teilweise), im Text als konservative Annahme und `\belegfehlt` |
 | Wiederholungen max. 2, nur geraet/zeitlimit/keine_datei, Sicherheitsarten nie, Standardpolitik ABBRECHEN, Aufräumen; UEBERSPRINGEN/ANHALTEN wartet (Nutzer 2026-12-17 so belassen) | ADR-043; LB A5 Vorgehen 4 |
-| Grenzen: Versehen statt Absicht, Wiederholzähler-Lücke, Git-Stand unbekannt | ADR-042 Konsequenzen; LB A5 „Ergebnis“ |
-| Installationsart offen; am 3.12. Wheel 0.3.0, `git_hash` 01a0ef9e, `git_dirty` False; aktueller Messrechner offen | LB A5 „Offene Punkte“; LB 2026-12-03_messrechner-skript-bandbreite (N1–N7) |
-| Commits 25f8e34, eee52ca; Prüfanleitung 10 Schritte (Tabelle, `software/docs/pruefanleitung_skript_messen.md` Z. 54–67) nicht ausgeführt; C7 offen; zwei Opus-Reviews ohne Blocker/Major | LB A5; `software/docs/pruefanleitung_skript_messen.md`; NV R-081 |
+| Grenzen: Versehen statt Absicht, Wiederholzähler-Lücke, Git-Stand unbekannt (Stand nach Umbau: Git-Stand sperrt nicht, nur Hinweis im Protokoll) | ADR-042 Konsequenzen; LB A5 „Ergebnis“ |
+| Installationsart offen (seit ADR-052 für die Freischaltung ohne Bedeutung); am 3.12. Wheel 0.3.0, `git_hash` 01a0ef9e, `git_dirty` False; aktueller Messrechner offen | LB A5 „Offene Punkte“; LB 2026-12-03_messrechner-skript-bandbreite (N1–N7) |
+| Commits 25f8e34, eee52ca; Prüfanleitung 10 Schritte (Tabelle, `software/docs/pruefanleitung_skript_messen.md` Z. 54–64 mit den Schritten 5a, 5b, dazu der Abschnitt „Anregung im Messweg“; Stand der Anleitung nach Umbau) nicht ausgeführt; C7 offen; zwei Opus-Reviews ohne Blocker/Major | LB A5; `software/docs/pruefanleitung_skript_messen.md`; NV R-081 |
 | Planfreigabe nicht gesondert protokolliert | ADR-042 Kopf |
 
 ## 4.2.8 Gerätestand

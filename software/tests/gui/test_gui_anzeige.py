@@ -612,17 +612,16 @@ def test_ui_14_voraussetzung_zeilen_aus_der_sitzung() -> None:
         Voraussetzung(name="neu", erfuellt=False, text="Neue Bedingung"),
     ]
     z = a.voraussetzung_zeilen(v)
-    assert [x.text for x in z][:4] == [
+    assert [x.text for x in z][:3] == [
         "Verbindung steht, Gerät gestoppt",
         "Meldungen unterdrückt (Suppress)",
         "Messdaten-Ordner gesetzt und beschreibbar",
-        "Trockenlauf des ersten Eintrags ohne Abweichung in dieser Sitzung",
     ]
-    assert [x.erfuellt for x in z] == [False, True, False, False, False]
+    assert len(z) == 4  # keine Zeile „Trockenlauf“ mehr (ADR-052)
+    assert [x.erfuellt for x in z] == [False, True, False, False]
     assert z[0].detail == "Verbindung steht; PSV gestoppt"
     assert z[2].abhilfe == "In den Einstellungen setzen."
-    assert z[3].detail == "Keine Angabe der Sitzung" and not z[3].erfuellt
-    assert z[4].text == "Neue Bedingung"
+    assert z[3].text == "Neue Bedingung"
     assert z[1].abhilfe == ""
 
 

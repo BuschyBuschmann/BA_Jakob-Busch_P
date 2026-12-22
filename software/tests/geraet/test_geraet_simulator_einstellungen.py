@@ -298,21 +298,22 @@ def test_a2_iepe_schaltet_kopplung_auf_ac() -> None:
 
 
 def test_a2_offset_wird_still_begrenzt_und_ist_abschaltbar() -> None:
-    # Modell: Amplitude + |Offset| <= offset_summe_max_v (Platzhalter 10 V). Der PSV ändert den
-    # Offset still; das Rücklesen deckt es auf und gibt die Ausgabe nicht frei.
-    sim = _sim()
-    sim.oeffne_anregungsfenster(20.0)
+    # Modell: Amplitude + |Offset| <= offset_summe_max_v (hier 5 V, kleiner als die Grenze 10 V,
+    # die Obergrenze gilt auch im Simulator). Der PSV ändert den Offset still; das Rücklesen
+    # deckt es auf und gibt die Ausgabe nicht frei.
+    sim = _sim(offset_summe_max_v=5.0)
+    sim.oeffne_anregungsfenster(10.0)
     with pytest.raises(AbweichungFehler):
-        sim.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=5.0))
-    assert _lies(sim, "generator.offset_v") == pytest.approx(2.0)
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=4.0, offset_v=2.5))
+    assert _lies(sim, "generator.offset_v") == pytest.approx(1.0)
     with pytest.raises(VerweigertFehler):  # keine Freigabe nach der Abweichung
         sim.schalte_signalausgabe(True)
-    sim.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=1.5))  # innerhalb: unverändert
-    assert _lies(sim, "generator.offset_v") == 1.5
+    sim.schreibe_generator(GeneratorSoll(amplitude_v=4.0, offset_v=0.5))  # innerhalb: unverändert
+    assert _lies(sim, "generator.offset_v") == 0.5
     for ohne in (_sim(stille_aenderungen=False), _sim(offset_summe_max_v=None)):
-        ohne.oeffne_anregungsfenster(20.0)
-        ohne.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=5.0))
-        assert _lies(ohne, "generator.offset_v") == 5.0
+        ohne.oeffne_anregungsfenster(10.0)
+        ohne.schreibe_generator(GeneratorSoll(amplitude_v=4.0, offset_v=2.5))
+        assert _lies(ohne, "generator.offset_v") == 2.5
 
 
 def test_a2_einrasten_von_bandbreite_und_linien_konfigurierbar() -> None:
@@ -686,13 +687,13 @@ def test_m4b_fremde_messung_bleibt_allgemeiner_nicht_bereit_fehler() -> None:
 
 
 def test_a2_offset_vorzeichenrichtig_begrenzt_und_amplitude_drueckt_offset() -> None:
-    sim = _sim()
-    sim.oeffne_anregungsfenster(20.0)
+    sim = _sim(offset_summe_max_v=5.0)
+    sim.oeffne_anregungsfenster(10.0)
     with pytest.raises(AbweichungFehler):
-        sim.schreibe_generator(GeneratorSoll(amplitude_v=8.0, offset_v=-5.0))
-    assert _lies(sim, "generator.offset_v") == pytest.approx(-2.0)
-    with pytest.raises(AbweichungFehler):  # Amplitude 9.5 drückt den Offset 1.5 auf 0.5
-        sim.schreibe_generator(GeneratorSoll(amplitude_v=9.5, offset_v=1.5))
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=4.0, offset_v=-2.5))
+    assert _lies(sim, "generator.offset_v") == pytest.approx(-1.0)
+    with pytest.raises(AbweichungFehler):  # Amplitude 4.5 drückt den Offset 1.0 auf 0.5
+        sim.schreibe_generator(GeneratorSoll(amplitude_v=4.5, offset_v=1.0))
     assert _lies(sim, "generator.offset_v") == pytest.approx(0.5)
     with pytest.raises(VerweigertFehler):
         sim.schalte_signalausgabe(True)

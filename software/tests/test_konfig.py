@@ -486,3 +486,14 @@ def test_gui_start_mit_kaputtem_adressbuch_startet_ohne_benachrichtigung(
     bild = erhalten[0].benachrichtigung_bild()
     assert not bild.aktiv and "Adressbuch nicht lesbar" in (bild.adressbuch_fehler or "")
     assert not erhalten[0].benachrichtigung_aktiv
+
+
+def test_generator_amplitude_max_v_ueber_der_obergrenze_ist_fehler(tmp_path: Path) -> None:
+    """A5-3 (ADR-051): Die Obergrenze 10 V ist fest; die Konfiguration kann sie nicht heben."""
+    assert (
+        lade_konfig(_datei(tmp_path, generator_amplitude_max_v=10.0)).generator_amplitude_max_v
+        == 10.0
+    )
+    for wert in (10.000001, 11.0, 100.0):
+        with pytest.raises(KonfigFehler, match="Obergrenze"):
+            lade_konfig(_datei(tmp_path, generator_amplitude_max_v=wert))

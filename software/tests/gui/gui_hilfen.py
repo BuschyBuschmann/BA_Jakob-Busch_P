@@ -86,7 +86,6 @@ VORAUSSETZUNGEN_ERFUELLT = tuple(
         "geraet_gestoppt",
         "meldungen_unterdrueckt",
         "messdaten_wurzel",
-        "trockenlauf",
     )
 )
 

@@ -25,6 +25,7 @@ Ereignisprotokoll, im Messprotokoll steht ``fehlerentscheidung = "ausstehend"``.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import os
 import queue
@@ -36,7 +37,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import TypeAlias, TypeVar
+from typing import TypeAlias, TypeVar, cast
 from uuid import UUID, uuid4
 
 from ldv_automation.ablauf.abgleich import (
@@ -58,7 +59,13 @@ from ldv_automation.ablauf.achsenabgleich import (
     pruefe_toleranz,
     vergleiche_achse,
 )
-from ldv_automation.ablauf.anregung import AnregungsAuftrag
+from ldv_automation.ablauf.anregung import (
+    HINWEISE,
+    AnregungGesperrt,
+    AnregungsAuftrag,
+    AnregungsFehler,
+    Messanregung,
+)
 from ldv_automation.ablauf.einstellungen import (
     EinstellungsErgebnis,
     EinstellungsLesung,
@@ -79,10 +86,13 @@ from ldv_automation.ablauf.freigabe import (
     MAX_WIEDERHOLUNGEN_SKRIPT,
     FreigabeLage,
     FreigabeNachweis,
+    anregung_grenze_v,
     fehlende_bedingungen,
     messung_definition,
     protokollfeld,
+    pruefe_anregung_reihe,
     pruefe_freigabe,
+    pruefe_messanregung,
     wiederholung_erlaubt,
 )
 from ldv_automation.ablauf.geraetestand import (
@@ -112,11 +122,19 @@ from ldv_automation.domaene.eintraege import (
     PausenpunktZustand,
     wiederholung_text,
 )
-from ldv_automation.domaene.parameter import KATALOG, REL_TOL_ZURUECKLESEN, ParameterWert
+from ldv_automation.domaene.parameter import (
+    AMPLITUDE_OBERGRENZE_V,
+    KATALOG,
+    REL_TOL_ZURUECKLESEN,
+    ParameterWert,
+    pruefe_messparameter,
+    trenne_anregung,
+)
 from ldv_automation.domaene.warteschlange import Warteschlange
 from ldv_automation.geraet.schnittstelle import (
     Abgleichsleser,
     AbgleichStand,
+    AbweichungFehler,
     Anregungssteuerung,
     EinstellungenGesperrtFehler,
     EinstellungsStand,
@@ -295,7 +313,10 @@ class AblaufKonfiguration:
         einzustellen**. Getrennt davon warnt die Sitzung schon ab ``aufruf_warnung_s``.
     generator_amplitude_max_v : float or None
         Grenze der eingestellten Generatoramplitude in V (``generator.amplitude_max_v``, PL-090
-        M8/M9, ADR-035). **Kein Standardwert:** ``None`` (O16 offen) sperrt jede Anregung.
+        M8/M9, ADR-035). **Kein Standardwert:** ``None`` (O16 offen) sperrt die Probe-Anregung.
+        Höchstens :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V` (sonst
+        ``ValueError``). Im Messweg des Skripts (ADR-051) gilt das Minimum aus dieser Grenze (falls
+        gesetzt) und der Grenze der Skript-Freigabe.
     achse_rtol : float
         Relative Toleranz für Δf beim Abgleich der Frequenzachse der Messdatei mit der Einstellung
         (R-024); die Linienzahl wird immer exakt verglichen. Standard 1e-6 (Nutzerentscheidung
@@ -321,6 +342,11 @@ class AblaufKonfiguration:
             raise ValueError(
                 "AblaufKonfiguration: generator_amplitude_max_v muss endlich und > 0 sein "
                 "oder fehlen"
+            )
+        if grenze is not None and grenze > AMPLITUDE_OBERGRENZE_V:
+            raise ValueError(
+                f"AblaufKonfiguration: generator_amplitude_max_v {grenze:g} V überschreitet die "
+                f"feste Obergrenze {AMPLITUDE_OBERGRENZE_V:g} V"
             )
         for name in (
             "poll_s",
@@ -619,6 +645,9 @@ class _Aktiv:
     messpunkte: int | None = None
     meldungen: list[dict[str, object]] = field(default_factory=list)
     fortschritt_quelle: str = "zeitschaetzung"
+    anregung: AnregungsAuftrag | None = None  # Anregung im Messweg (ADR-051), aus den Parametern
+    anregung_grenze_v: float | None = None
+    messanregung: dict[str, object] | None = None  # Protokollfeld ``messanregung``
 
 
 def _hinweis(eintrag: Messung | Pausenpunkt) -> str | None:
@@ -756,6 +785,11 @@ class Steuerung:
             poll_s=self._konf.poll_s,
             stop_frist_s=self._konf.stop_frist_s,
         )
+        self._messanregung: Messanregung | None = None  # offenes Anregungsfenster der Messung
+        # Unterbrechung (Strg+C) im Nachlauf: Kennung, damit sie nicht mit dem Fenster verloren
+        # geht; ``_nachlauf_offen`` ist der Text, wenn der Generator nicht als aus bestätigt ist.
+        self._nachlauf_unterbrochen = False
+        self._nachlauf_offen: str | None = None
         self._probe_anfrage = 0
         self._probe_fertig = 0
         self._probe_messpunkt: int | None = None
@@ -793,6 +827,11 @@ class Steuerung:
         with self._sperre:
             self._trockenlauf_messung = None
             self._trockenlauf_durchgang_id = None
+
+    @property
+    def generator_amplitude_max_v(self) -> float | None:
+        """Konfigurierte Amplitudengrenze in V (``None``: nicht gesetzt; nie ein Standardwert)."""
+        return self._konf.generator_amplitude_max_v
 
     @property
     def standard_zeitlimit_s(self) -> float:
@@ -1162,6 +1201,9 @@ class Steuerung:
             self._schritt()
         except Exception:  # Letzte Linie: sichtbar machen statt den Geräte-Thread zu verlieren
             self._behandle_internen_fehler(traceback.format_exc())
+        except BaseException:  # KeyboardInterrupt u. ä.: Anregung abschalten, dann weiterreichen
+            self._unterbrechung_nachlauf()
+            raise
 
     def _schritt(self) -> None:
         befehle = False
@@ -1199,12 +1241,18 @@ class Steuerung:
         RuntimeError
             Wenn nach ``max_schritte`` Schritten keine Ruhe erreicht ist.
         """
-        for _ in range(max_schritte):
-            self.schritt()
-            if not self.ist_aktiv() and self._befehle.empty():
-                return
-            if self.braucht_takt():
-                self._uhr.sleep(self._konf.poll_s)
+        try:
+            for _ in range(max_schritte):
+                self.schritt()
+                if not self.ist_aktiv() and self._befehle.empty():
+                    return
+                if self.braucht_takt():
+                    self._uhr.sleep(self._konf.poll_s)
+        except Exception:
+            raise
+        except BaseException:  # Strg+C u. ä. im Warten: Anregung abschalten (ADR-051)
+            self._unterbrechung_nachlauf()
+            raise
         raise RuntimeError(f"Steuerung: keine Ruhe nach {max_schritte} Schritten")
 
     # --- Geräte-Thread -----------------------------------------------------------------
@@ -1248,8 +1296,10 @@ class Steuerung:
                     self._signal.wait(self._konf.poll_s)
                     self._signal.clear()
         finally:
-            # Jeder Austritt des Geräte-Threads schaltet eine laufende Probe ab (ADR-035).
+            # Jeder Austritt des Geräte-Threads schaltet eine laufende Probe ab (ADR-035) und
+            # beendet die Anregung einer laufenden Messung (ADR-051).
             self._probe_notstopp()
+            self._messanregung_notstopp()
 
     def _aufruf(
         self, methode: str, ausfuehren: Callable[[], _T], *, grenze_s: float | None = None
@@ -1300,6 +1350,13 @@ class Steuerung:
         with self._sperre:
             self._interner_fehler = text
         aktiv = self._aktiv
+        try:  # Anregung der Messung zuerst abschalten (ADR-051); das Ergebnis steht im Protokoll
+            offen = self._beende_messanregung(aktiv)
+            if offen is not None:
+                folgefehler.append(offen)
+        except BaseException as exc:  # best effort: der interne Fehler bleibt die Hauptsache
+            self._loesche_nachlauf_kennung()  # die Unterbrechung ist hier erledigt, nicht weiter
+            folgefehler.append(f"Anregung beenden: {exc!r}")
         if aktiv is not None:
             try:
                 self._protokolliere(
@@ -2043,18 +2100,15 @@ class Steuerung:
         return None
 
     def _tausche(self, befehl: _Tausch) -> None:
-        if self._zustand in _GERAETEWECHSEL_ZUSTAENDE and (
-            not self._probe_vor_geraetewechsel("geraet_tauschen")
-        ):
-            return
         z = self._zustand
-        if z not in (
-            DurchgangZustand.BEREIT,
-            DurchgangZustand.BEENDET,
-            DurchgangZustand.GERAET_UNKLAR,
-        ):
+        if z not in _GERAETEWECHSEL_ZUSTAENDE:
+            # Zustandsprüfung zuerst: bei laufender Messung bleibt ihre Anregung unberührt.
             self._verwerfen("geraet_tauschen", f"Zustand {z.value}")
             return
+        self._messanregung_vor_geraetewechsel()
+        if not self._probe_vor_geraetewechsel("geraet_tauschen"):
+            return
+        z = self._zustand
         alt = self._geraet
         if (
             alt is not None
@@ -2186,18 +2240,15 @@ class Steuerung:
         )
 
     def _trennen(self) -> None:
-        if self._zustand in _GERAETEWECHSEL_ZUSTAENDE and (
-            not self._probe_vor_geraetewechsel("trennen")
-        ):
-            return
         z = self._zustand
-        if z not in (
-            DurchgangZustand.BEREIT,
-            DurchgangZustand.BEENDET,
-            DurchgangZustand.GERAET_UNKLAR,
-        ):
+        if z not in _GERAETEWECHSEL_ZUSTAENDE:
+            # Zustandsprüfung zuerst: bei laufender Messung bleibt ihre Anregung unberührt.
             self._verwerfen("trennen", f"Zustand {z.value}")
             return
+        self._messanregung_vor_geraetewechsel()
+        if not self._probe_vor_geraetewechsel("trennen"):
+            return
+        z = self._zustand
         geraet = self._geraet
         if geraet is not None and self._aufruf_haengt:
             self._melde(
@@ -2346,6 +2397,7 @@ class Steuerung:
             self._verwerfen("start", "Probe-Anregung aktiv: zuerst probe_stopp")
             return
         self._probe_zuruecksetzen()  # der Durchgang lädt eigene Einstellungen und Punkte
+        self._loesche_nachlauf_kennung()  # eine geschluckte Unterbrechung gilt nur ihrem Durchgang
         if self._verbindung is None:
             self._verwerfen("start", "keine Verbindung zum Gerät")
             return
@@ -2463,6 +2515,10 @@ class Steuerung:
     def _beende_durchgang(
         self, ergebnis: DurchgangErgebnis, *, geraet_verloren: bool = False
     ) -> None:
+        offen = self._beende_messanregung(None)  # Absicherung: normalerweise schon beendet
+        if offen is not None and not geraet_verloren:
+            self._geraet_unklar(None, offen)
+            return
         if self._freigabe_gesetzt and not geraet_verloren:
             try:
                 self._aufruf("setze_messfreigabe", lambda: self.geraet.setze_messfreigabe(False))
@@ -2586,6 +2642,10 @@ class Steuerung:
         if vorpruefung is not None:
             self._messung_fehler(aktiv, FehlerArt.VORPRUEFUNG, vorpruefung, None)
             return
+        anregung_problem = self._pruefe_messanregung_vorab(aktiv)
+        if anregung_problem is not None:
+            self._messung_fehler(aktiv, anregung_problem[0], anregung_problem[1], None)
+            return
         if (
             auftrag.skript_freigabe is not None
             and not auftrag.trockenlauf
@@ -2601,6 +2661,8 @@ class Steuerung:
             )
             return
         parameter_begonnen = False
+        # Anregung (``generator.*``) geht nie durch ``setze_parameter`` (ADR-051)
+        rest, _anregung = trenne_anregung(m.parameter)
         try:
             if self._aufruf("zustand", self.geraet.zustand) is not GeraeteZustand.GESTOPPT:
                 self._messung_fehler(
@@ -2616,17 +2678,17 @@ class Steuerung:
             if m.einstellungsdatei is not None:
                 datei = m.einstellungsdatei
                 self._aufruf("lade_einstellungen", lambda: self.geraet.lade_einstellungen(datei))
-            if m.parameter:
+            if rest:
                 parameter_begonnen = True
-                self._aufruf("setze_parameter", lambda: self.geraet.setze_parameter(m.parameter))
+                self._aufruf("setze_parameter", lambda: self.geraet.setze_parameter(rest))
                 ist = self._aufruf(
-                    "lies_parameter", lambda: self.geraet.lies_parameter(tuple(m.parameter))
+                    "lies_parameter", lambda: self.geraet.lies_parameter(tuple(rest))
                 )
-                abweichung = self._vergleiche(aktiv, m.parameter, ist)
+                abweichung = self._vergleiche(aktiv, rest, ist)
             else:
                 abweichung = None
             stand = self._aufruf("lies_einstellungsstand", self.geraet.lies_einstellungsstand)
-            bereich_abweichung = self._pruefe_frequenzbereich(aktiv, m.parameter, stand)
+            bereich_abweichung = self._pruefe_frequenzbereich(aktiv, rest, stand)
             if bereich_abweichung is not None:
                 abweichung = (
                     bereich_abweichung
@@ -2651,10 +2713,17 @@ class Steuerung:
             if self._pruefe_abgleich_vor_messung(aktiv):
                 return
             if auftrag.skript_freigabe is not None and not auftrag.trockenlauf:
-                sperrgrund = self._generator_verbietet_scan()
-                if sperrgrund is not None:
-                    self._messung_fehler(aktiv, FehlerArt.VERWEIGERT, sperrgrund, None)
-                    return
+                if aktiv.anregung is None:
+                    sperrgrund = self._generator_verbietet_scan()
+                    if sperrgrund is not None:
+                        self._messung_fehler(aktiv, FehlerArt.VERWEIGERT, sperrgrund, None)
+                        return
+                else:
+                    # Reihenfolge: Load und Parameter sind gelaufen, danach folgt kein Load mehr
+                    anregung_fehler = self._bereite_messanregung(aktiv)
+                    if anregung_fehler is not None:
+                        self._messung_fehler(aktiv, anregung_fehler[0], anregung_fehler[1], None)
+                        return
             if self._konf.einstellungen_sichern:
                 ziel = str(ordner / (basis + ENDUNG_EINSTELLUNGEN))
                 self._aufruf(
@@ -2728,7 +2797,7 @@ class Steuerung:
         ergänzt; das Ist stammt aus dem Einstellungsstand, soweit er gelesen werden konnte,
         sonst ``None``. Ergänzt wird nur in Kopien; ``aktiv.geaenderte`` bleibt unverändert.
         """
-        parameter = aktiv.messung.parameter
+        parameter, _anregung = trenne_anregung(aktiv.messung.parameter)
         rueckprobe_lief = bool(aktiv.geaenderte)
         zeilen: list[dict[str, object]] = (
             [dict(z) for z in aktiv.geaenderte]
@@ -2878,6 +2947,16 @@ class Steuerung:
             sperre_ok = haken is not None and bool(haken())
         except Exception:  # eine fehlerhafte Prüfung sperrt (fail-closed)
             sperre_ok = False
+        wartende = tuple(
+            e
+            for e in self._ws.eintraege()
+            if isinstance(e, Messung) and e.zustand is MessungZustand.WARTEND
+        )
+        anregung_ok, anregung_text = pruefe_anregung_reihe(
+            wartende,
+            freigabe=nachweis.freigabe if nachweis is not None else None,
+            konfig_max_v=self._konf.generator_amplitude_max_v,
+        )
         return FreigabeLage(
             freigabe_vorhanden=nachweis is not None,
             erste_messung_unveraendert=(
@@ -2899,6 +2978,8 @@ class Steuerung:
             sperre_gehalten=sperre_ok,
             probe_aktiv=probe_aktiv,
             ruhe=ruhe,
+            anregung_gedeckt=anregung_ok,
+            anregung_text=anregung_text,
         )
 
     def _baue_freigabefeld(self, auftrag: DurchgangsAuftrag) -> dict[str, object] | None:
@@ -2941,6 +3022,254 @@ class Steuerung:
             f"Anzahl={generator.anzahl}, Amplitude={generator.amplitude_v} V)"
         )
 
+    # --- Anregung im Messweg des Skripts (A5-3, ADR-051) ---------------------------------------
+
+    def _pruefe_messanregung_vorab(self, aktiv: _Aktiv) -> tuple[FehlerArt, str] | None:
+        """Prüft die Anregung der Messung ohne Geräteaufruf; merkt den Auftrag in ``aktiv``.
+
+        Trockenlauf: nur die Form (Schlüssel, Pflichtwerte, Wertebereiche), nie ein Gerät. Ohne
+        Skript-Freigabe (Oberfläche, Simulator-Probelauf) ist jede Anregung eine
+        ``VORPRUEFUNG``. Mit Freigabe gilt zusätzlich: erklärt, Amplitude plus Betrag des Offsets
+        höchstens die Grenze (Minimum aus Freigabe und Konfiguration, nie über der Obergrenze).
+        """
+        m = aktiv.messung
+        _rest, anregung = trenne_anregung(m.parameter)
+        if not anregung:
+            return None
+        auftrag = self._auftrag
+        assert auftrag is not None
+        nachweis = auftrag.skript_freigabe
+        konfig_max = self._konf.generator_amplitude_max_v
+        if auftrag.trockenlauf:
+            return pruefe_messanregung(
+                m.parameter, freigabe=None, konfig_max_v=konfig_max, freigabe_pruefen=False
+            )
+        if nachweis is None:
+            return (
+                FehlerArt.VORPRUEFUNG,
+                "Anregung (generator.*) ist nur im Messweg des Skripts mit Freigabe "
+                "(anregung_erlaubt=True) möglich",
+            )
+        problem = pruefe_messanregung(
+            m.parameter, freigabe=nachweis.freigabe, konfig_max_v=konfig_max
+        )
+        if problem is not None:
+            return problem
+        grenze = anregung_grenze_v(nachweis.freigabe, konfig_max)
+        if grenze is None:  # durch pruefe_messanregung ausgeschlossen; fail-closed
+            return (FehlerArt.VERWEIGERT, "Keine Anregungsgrenze bestimmbar: Scan verweigert")
+        aktiv.anregung_grenze_v = grenze
+        einschwing = anregung.get("generator.einschwingzeit_s")
+        signalform = anregung.get("generator.signalform")
+        aktiv.anregung = AnregungsAuftrag(
+            amplitude_v=float(cast(float, anregung["generator.amplitude_v"])),
+            offset_v=float(cast(float, anregung["generator.offset_v"])),
+            signalform=cast("str | None", signalform),
+            einschwingzeit_s=None if einschwing is None else float(cast(float, einschwing)),
+        )
+        return None
+
+    def _bereite_messanregung(self, aktiv: _Aktiv) -> tuple[FehlerArt, str] | None:
+        """Öffnet das Fenster, schreibt die Anregung und liest sie vor ``ScanEx`` frisch zurück.
+
+        Das Fenster bleibt bei jedem Ausgang offen (auch bei Fehlern); den Nachlauf macht
+        :meth:`_beende_messanregung` auf jedem Austrittspfad der Messung. ``GeneratorsOn = True``
+        und ``Start(Continuous)`` ruft der Messweg nie auf: ``ScanEx`` startet den aktiven
+        Generator.
+
+        Returns
+        -------
+        tuple or None
+            ``(Fehlerart, Text)`` bei Ablehnung oder Abweichung; ``None``: bereit für den Scan.
+        """
+        anregung = aktiv.anregung
+        grenze = aktiv.anregung_grenze_v
+        if anregung is None or grenze is None:  # fail-closed
+            return (FehlerArt.VERWEIGERT, "Anregung nicht geprüft: Scan verweigert")
+        geraet = self.geraet
+        if not isinstance(geraet, Anregungssteuerung):
+            return (
+                FehlerArt.VERWEIGERT,
+                "Das Gerät hat keine Anregungsschnittstelle: Scan verweigert",
+            )
+        ma = Messanregung(
+            geraet,
+            uhr=self._uhr,
+            grenze_v=grenze,
+            aufruf=self._aufruf,
+            stop_frist_s=self._konf.stop_frist_s,
+            poll_s=self._konf.poll_s,
+        )
+        self._messanregung = (
+            ma  # vor dem ersten Geräteaufruf: jeder Austritt läuft durch den Nachlauf
+        )
+        aktiv.messanregung = {
+            "erklaert": True,
+            "grenze_v": grenze,
+            "obergrenze_v": AMPLITUDE_OBERGRENZE_V,
+            "soll": {
+                "amplitude_v": anregung.amplitude_v,
+                "offset_v": anregung.offset_v,
+                "signalform": anregung.signalform,
+                "einschwingzeit_s": anregung.einschwingzeit_s,
+                "aktiv": True,
+            },
+            "hinweise": list(HINWEISE),
+            "vorlauf": None,
+            "nachlauf": None,
+        }
+        try:
+            vorlauf = ma.bereite_vor(anregung)
+        except ZeitlimitFehler:
+            raise
+        except AnregungGesperrt as fehler:
+            return (FehlerArt.VERWEIGERT, fehler.text)
+        except (AnregungsFehler, AbweichungFehler) as fehler:
+            return (FehlerArt.ABWEICHUNG, fehler.text)
+        except GeraetNichtBereitFehler as fehler:
+            return (FehlerArt.GERAET_NICHT_BEREIT, fehler.text)
+        except VerweigertFehler as fehler:
+            return (FehlerArt.VERWEIGERT, fehler.text)
+        except GeraeteFehler as fehler:
+            return (FehlerArt.GERAET, fehler.text)
+        aktiv.messanregung["vorlauf"] = vorlauf.als_dict()
+        # Der Stand zur Messung enthält jetzt die geschriebene Anregung (Active, Amplitude).
+        aktiv.einstellungen_ist = einstellungsstand_zu_dict(vorlauf.einstellungsstand)
+        self._merke_einstellungsstand(aktiv, vorlauf.einstellungsstand)
+        return None
+
+    def _beende_messanregung(self, aktiv: _Aktiv | None) -> str | None:
+        """Nachlauf der Anregung auf jedem Austrittspfad (ADR-051); wirft nur Unterbrechungen.
+
+        ``Stop`` an einen noch laufenden Scan, ``GeneratorsOn`` als aus lesen (sonst abschalten und
+        zurücklesen), Gerät als gestoppt bestätigen, Fenster schließen. Ohne offene Anregung ohne
+        Wirkung (idempotent). Ist der Generator nicht als aus bestätigt, oder ist das Gerät
+        verloren oder hängt, wird die Alarmmeldung (R-025) ausgelöst.
+
+        Returns
+        -------
+        str or None
+            Text, wenn der Generator **nicht** als aus bestätigt ist (der Aufrufer meldet
+            ``GERAET_UNKLAR``); sonst ``None``.
+
+        Raises
+        ------
+        BaseException
+            Eine im Nachlauf aufgetretene Unterbrechung (``KeyboardInterrupt``), nachdem das
+            Protokollfeld und der Alarm gesetzt sind.
+        """
+        ma = self._messanregung
+        if ma is None:
+            return None
+        self._messanregung = None  # vorher: der Nachlauf läuft genau einmal
+        self._nachlauf_unterbrochen, self._nachlauf_offen = False, None
+        unterbrechung: BaseException | None = None
+        ergebnis_dict: dict[str, object]
+        offen: str | None
+        if self._geraet is None or self._geraet_verloren or self._aufruf_haengt:
+            offen = (
+                "Anregung nicht beendet: Gerät verloren oder hängt, der Generator gibt "
+                "möglicherweise noch aus, PSV am Gerät prüfen"
+            )
+            ergebnis_dict = {"ok": False, "uebersprungen": True, "fehler": [offen]}
+        else:
+            try:
+                ergebnis = ma.beende()
+            except BaseException as exc:  # beende() wirft nie; Absicherung gegen Unterbrechung
+                unterbrechung = exc
+                offen = (
+                    f"Anregung beenden unterbrochen ({type(exc).__name__}): der Generator gibt "
+                    "möglicherweise noch aus, PSV am Gerät prüfen"
+                )
+                ergebnis_dict = {"ok": False, "fehler": [offen]}
+            else:
+                unterbrechung = ergebnis.unterbrechung
+                ergebnis_dict = ergebnis.als_dict()
+                offen = None
+                if ergebnis.zeitlimit is not None:
+                    self._markiere_verloren(haengt=True)  # Gerät antwortet nicht mehr
+                if not ergebnis.ok:
+                    offen = (
+                        "Generator nicht als aus bestätigt: das Gerät gibt möglicherweise noch "
+                        f"aus, PSV am Gerät prüfen ({ergebnis.text})"
+                    )
+        if aktiv is not None and aktiv.messanregung is not None:
+            aktiv.messanregung["nachlauf"] = ergebnis_dict
+        if offen is not None:
+            self._melde("messanregung_alarm", f"Messanregung: {offen}")
+        if unterbrechung is not None:
+            self._nachlauf_unterbrochen = True  # vor dem Weiterreichen: _unterbrechung_nachlauf
+            self._nachlauf_offen = offen
+            raise unterbrechung
+        return offen
+
+    def _loesche_nachlauf_kennung(self) -> None:
+        """Die Kennung „Unterbrechung im Nachlauf“ gilt nur für die unmittelbar weitergereichte.
+
+        Wo die Unterbrechung geschluckt wird (interner Fehler, Notstopp, Gerätewechsel) oder ein
+        neuer Durchgang beginnt, wird sie gelöscht, damit sie nie für eine spätere Messung gilt.
+        """
+        self._nachlauf_unterbrochen, self._nachlauf_offen = False, None
+
+    def _messanregung_notstopp(self) -> None:
+        """Beim Ende des Geräte-Threads: eine offene Anregung beenden (best effort, nie werfen)."""
+        try:
+            self._beende_messanregung(self._aktiv)
+        except BaseException:  # Beenden darf nicht scheitern; der Alarm meldet es schon
+            self._loesche_nachlauf_kennung()
+            return
+
+    def _messanregung_vor_geraetewechsel(self) -> None:
+        """Vor Trennen und Gerätetausch: eine (entgegen der Regel) offene Anregung beenden."""
+        self._loesche_nachlauf_kennung()  # eine Kennung aus früherer Arbeit gilt nicht für das Neue
+        try:
+            offen = self._beende_messanregung(self._aktiv)
+        except BaseException:  # der Alarm steht schon; Trennen darf nicht scheitern
+            self._loesche_nachlauf_kennung()
+            return
+        if offen is not None:
+            self._melde("fehler", f"Anregung vor dem Trennen nicht bestätigt aus: {offen}")
+
+    def _unterbrechung_nachlauf(self) -> None:
+        """``KeyboardInterrupt`` u. ä. in der Steuerung: Anregung beenden, Messung als Abbruch.
+
+        Läuft nie mit Ausnahme; der Aufrufer reicht die Unterbrechung danach weiter. Die laufende
+        Messung wird als abgebrochen markiert (der Scan ist gestoppt), damit ein späteres
+        Weiterarbeiten sie nicht als gelungen wertet.
+        """
+        unterbrochen, offen = self._nachlauf_unterbrochen, self._nachlauf_offen
+        self._nachlauf_unterbrochen, self._nachlauf_offen = False, None
+        if self._messanregung is None and not unterbrochen:
+            return
+        aktiv = self._aktiv
+        try:
+            neu = self._beende_messanregung(aktiv)  # ohne offenes Fenster ohne Wirkung
+            offen = offen or neu
+        except BaseException:  # zweite Unterbrechung im Nachlauf
+            if (
+                self._nachlauf_unterbrochen
+            ):  # beende() hat zu Ende abgeschaltet: Stand aus dem Block
+                offen = self._nachlauf_offen
+            else:  # unbekannter Abbruch: fail-closed
+                offen = "Anregung beenden unterbrochen: Generator nicht als aus bestätigt"
+            self._nachlauf_unterbrochen, self._nachlauf_offen = False, None
+        if offen is not None:
+            # Generator nicht als aus bestätigt: GERAET_UNKLAR wie im Thread-Betrieb (ADR-051).
+            with contextlib.suppress(Exception):  # best effort; Unterbrechung wird weitergereicht
+                self._geraet_unklar(aktiv, f"Unterbrechung (Strg+C): {offen}")
+            return
+        if aktiv is None:
+            return
+        try:
+            aktiv.phase = "stop"
+            aktiv.stop_grund = "abbruch"
+            aktiv.stop_gesendet = True
+            aktiv.t_stop_s = self._uhr.monotonic()
+            if self._zustand in (DurchgangZustand.LAEUFT, DurchgangZustand.PAUSE_ANGEFORDERT):
+                self._wechsle(DurchgangZustand.ABBRUCH_LAEUFT)
+        except Exception:  # best effort; die Unterbrechung selbst wird weitergereicht
+            return
+
     def _vorpruefung(self, aktiv: _Aktiv) -> str | None:
         """M1 ohne Gerätewirkung; Text des ersten Problems oder ``None``."""
         m = aktiv.messung
@@ -2963,7 +3292,7 @@ class Steuerung:
         if aktiv.zielpfad.exists() or aktiv.protokollpfad.exists():
             return f"Zieldatei existiert bereits (nie überschreiben): {aktiv.zielpfad}"
         try:
-            KATALOG.pruefe(m.parameter)
+            pruefe_messparameter(m.parameter)
         except ValueError as fehler:
             return str(fehler)
         return None
@@ -3228,7 +3557,13 @@ class Steuerung:
 
         Lief eine Messung, wird ihr Protokoll geschrieben und sie wird ``FEHLER``. Der
         Durchgang wartet in ``GERAET_UNKLAR`` auf Trennen oder Gerätetausch.
+
+        Ein offenes Anregungsfenster der Messung wird vorher beendet, soweit das Gerät noch
+        ansprechbar ist (Stop greift nicht); sonst steht der Alarm im Text (ADR-051).
         """
+        offen = self._beende_messanregung(aktiv)
+        if offen is not None:
+            text = f"{text}; {offen}"
         self._melde("fehler", f"Gerät unklar: {text}", art_fehler=FehlerArt.GERAET_UNKLAR.value)
         self._benachrichtige(Anlass.GERAET_UNKLAR, aktiv.messung.name if aktiv else None)
         if aktiv is not None:
@@ -3262,6 +3597,10 @@ class Steuerung:
         fehler: BaseException | None,
     ) -> None:
         m = aktiv.messung
+        offen = self._beende_messanregung(aktiv)  # jeder Austritt schaltet die Anregung ab
+        if offen is not None:
+            self._geraet_unklar(aktiv, f"{text}; {offen}", fehler)
+            return
         if self._zustand is DurchgangZustand.ABBRUCH_LAEUFT:
             # Abbruch läuft bereits: keine Strategie, keine Entscheidung nötig.
             reaktion = FehlerReaktion.ABBRECHEN
@@ -3318,10 +3657,11 @@ class Steuerung:
             self._beende_durchgang(DurchgangErgebnis.ABGEBROCHEN)
 
     def _merke_trockenlauf(self, messung: Messung, *, erfolgreich: bool) -> None:
-        """Ergebnis der ersten Messung eines Trockenlaufs (Voraussetzung für MESSEN).
+        """Ergebnis der ersten Messung eines Trockenlaufs (keine Voraussetzung für MESSEN mehr).
 
-        Gemerkt wird die eingefrorene Definition; die Sitzung bindet die Freischaltung
-        daran (erlischt bei Änderung des ersten Eintrags oder neuer Warteschlange).
+        Gemerkt wird die eingefrorene Definition für das Protokollfeld
+        ``trockenlauf_durchgang_id``; die Sitzung bindet den Nachweis daran (erlischt bei
+        Änderung des ersten Eintrags oder neuer Warteschlange).
         """
         auftrag = self._auftrag
         if auftrag is None or not auftrag.trockenlauf or not self._erste_trockenmessung:
@@ -3333,6 +3673,10 @@ class Steuerung:
 
     def _schliesse_messung(self, aktiv: _Aktiv, status: MessungZustand) -> None:
         m = aktiv.messung
+        offen = self._beende_messanregung(aktiv)  # jeder Austritt schaltet die Anregung ab
+        if offen is not None:
+            self._geraet_unklar(aktiv, f"Messung '{m.name}': {offen}", None)
+            return
         auftrag = self._auftrag
         trocken = auftrag is not None and auftrag.trockenlauf
         self._protokolliere(aktiv, status, None, None)
@@ -3450,6 +3794,8 @@ class Steuerung:
             freigabefeld = self._skript_freigabe_feld
         if freigabefeld is not None:  # optional, Schema bleibt 4 (R-081, ADR-042)
             daten["skript_freigabe"] = dict(freigabefeld)
+        if aktiv.messanregung is not None:  # optional, Schema bleibt 4 (A5-3, ADR-051)
+            daten["messanregung"] = dict(aktiv.messanregung)
         if aktiv.achsenabgleich is not None:  # optional, Schema bleibt 4 (R-024)
             daten["achsenabgleich"] = dict(aktiv.achsenabgleich)
         try:

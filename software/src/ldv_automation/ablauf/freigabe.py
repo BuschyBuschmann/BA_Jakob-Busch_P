@@ -16,18 +16,30 @@ Sicherheitsgrenze: Die Freigabe schützt vor Versehen, nicht vor Absicht. Wer ``
 ``Steuerung`` direkt bedient, muss eine gültige Freigabe vorweisen; wer den Quelltext ändert,
 kann sie umgehen. Das steht so in der Dokumentation (SK-3, B5).
 
-Gelesene Quellen der Freischaltbedingungen: PSV-Verbindung (``GeraeteInfo``), Git-Stand
-(``BuildInfo``), Messdaten-Ordner, Betriebssperre (ADR-033), Warteschlange und Trockenlauf
-(Bindung an die erste Messung).
+Gelesene Quellen der Freischaltbedingungen: PSV-Verbindung (``GeraeteInfo``), Messdaten-Ordner,
+Betriebssperre (ADR-033), Warteschlange (Bindung an die erste Messung) und, bei Messungen mit
+Anregung, die Deckung durch die Freigabe (:func:`pruefe_messanregung`, ADR-051).
+
+Anregung im Messweg (A5-3, ADR-051): Die Freigabe erklärt sie ausdrücklich
+(``anregung_erlaubt=True``) und nennt die Amplitudengrenze **ohne Standardwert**
+(``anregung_amplitude_max_v``); die Obergrenze des Codes ist
+:data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ldv_automation.ablauf.fehlerstrategie import FehlerArt
+from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
 from ldv_automation.domaene.eintraege import Messung
+from ldv_automation.domaene.parameter import (
+    AMPLITUDE_OBERGRENZE_V,
+    ParameterWert,
+    trenne_anregung,
+)
 
 MAX_WIEDERHOLUNGEN_SKRIPT = 2
 """Höchstzahl der Wiederholungen **je Messung** bei echter Messung aus dem Skript (N6, R-081)."""
@@ -41,6 +53,17 @@ Alle übrigen Arten, vor allem die aus ``IMMER_ANHALTEN``, führen zum Abbruch d
 
 BEMERKUNG_MAX_ZEICHEN = 500
 """Längster Freitext einer Freigabe."""
+
+SCHLUESSEL_AMPLITUDE = "generator.amplitude_v"
+SCHLUESSEL_OFFSET = "generator.offset_v"
+SCHLUESSEL_SIGNALFORM = "generator.signalform"
+SCHLUESSEL_EINSCHWINGZEIT = "generator.einschwingzeit_s"
+ANREGUNG_PFLICHT = (SCHLUESSEL_AMPLITUDE, SCHLUESSEL_OFFSET)
+"""Pflichtschlüssel einer Messung mit Anregung (beide ausdrücklich, Offset auch 0.0)."""
+ANREGUNG_ZULAESSIG = frozenset(
+    {SCHLUESSEL_AMPLITUDE, SCHLUESSEL_OFFSET, SCHLUESSEL_SIGNALFORM, SCHLUESSEL_EINSCHWINGZEIT}
+)
+"""Im Skript-Messweg setzbare ``generator.*``-Schlüssel; alle übrigen sind nicht setzbar."""
 
 
 class FreigabeAbgelehnt(ValueError):  # noqa: N818  (fachlicher Name)
@@ -68,15 +91,28 @@ class SkriptFreigabe:
     bemerkung : str or None
         Freitext für das Messprotokoll (z. B. wer den Aufbau geprüft hat); höchstens
         :data:`BEMERKUNG_MAX_ZEICHEN` Zeichen. Keine Geheimnisse (steht im Protokoll).
+    anregung_erlaubt : bool
+        ``True``: Das Skript erklärt ausdrücklich, dass Messungen dieser Messreihe den Generator
+        anregen dürfen (``generator.*`` in ``Messung.parameter``, ADR-051). Standard ``False``:
+        Messungen mit Anregung werden verweigert.
+    anregung_amplitude_max_v : float or None
+        Amplitudengrenze der Messreihe in V, **Pflicht ohne Standardwert**, wenn
+        ``anregung_erlaubt`` ``True`` ist: endlich, > 0 und höchstens
+        :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`. Amplitude plus
+        Betrag des Offsets jeder Messung darf sie nicht überschreiten. Ohne Erklärung muss sie
+        fehlen.
 
     Raises
     ------
     ValueError
-        Wenn ``aufbau_geprueft`` nicht ``True`` ist oder ``bemerkung`` ungültig ist.
+        Wenn ``aufbau_geprueft`` nicht ``True`` ist, ``bemerkung`` ungültig ist oder die Angaben
+        zur Anregung ungültig oder widersprüchlich sind.
     """
 
     aufbau_geprueft: bool
     bemerkung: str | None = None
+    anregung_erlaubt: bool = False
+    anregung_amplitude_max_v: float | None = None
 
     def __post_init__(self) -> None:
         if self.aufbau_geprueft is not True:
@@ -87,6 +123,27 @@ class SkriptFreigabe:
             raise ValueError(
                 f"SkriptFreigabe: bemerkung muss Text mit höchstens {BEMERKUNG_MAX_ZEICHEN} "
                 "Zeichen sein"
+            )
+        if self.anregung_erlaubt is not True and self.anregung_erlaubt is not False:
+            raise ValueError("SkriptFreigabe: anregung_erlaubt muss True oder False sein")
+        grenze = self.anregung_amplitude_max_v
+        if self.anregung_erlaubt:
+            if (
+                grenze is None
+                or isinstance(grenze, bool)
+                or not isinstance(grenze, int | float)
+                or not math.isfinite(grenze)
+                or grenze <= 0
+                or grenze > AMPLITUDE_OBERGRENZE_V
+            ):
+                raise ValueError(
+                    "SkriptFreigabe: anregung_erlaubt=True braucht anregung_amplitude_max_v "
+                    f"(kein Standardwert), endlich, > 0 und höchstens {AMPLITUDE_OBERGRENZE_V:g} "
+                    f"V; erhalten {grenze!r}"
+                )
+        elif grenze is not None:
+            raise ValueError(
+                "SkriptFreigabe: anregung_amplitude_max_v ohne anregung_erlaubt=True (Widerspruch)"
             )
 
 
@@ -133,6 +190,8 @@ class FreigabeNachweis:
         return {
             "aufbau_geprueft": self.freigabe.aufbau_geprueft,
             "bemerkung": self.freigabe.bemerkung,
+            "anregung_erlaubt": self.freigabe.anregung_erlaubt,
+            "anregung_amplitude_max_v": self.freigabe.anregung_amplitude_max_v,
             "messreihe_sha256": self.messreihe_sha256,
             "erste_messung_id": self.erste_messung_id,
             "erteilt": self.erteilt,
@@ -174,6 +233,11 @@ class FreigabeLage:
         Eine Probe-Anregung läuft.
     ruhe : bool
         Kein Durchgang aktiv (``BEREIT`` oder ``BEENDET``).
+    anregung_gedeckt : bool
+        Jede wartende Messung mit ``generator.*`` ist durch die Freigabe gedeckt
+        (:func:`pruefe_messanregung`); ohne solche Messung ``True``.
+    anregung_text : str
+        Text dazu (erstes Problem bzw. Bestätigung).
     """
 
     freigabe_vorhanden: bool
@@ -186,6 +250,8 @@ class FreigabeLage:
     sperre_gehalten: bool
     probe_aktiv: bool
     ruhe: bool
+    anregung_gedeckt: bool
+    anregung_text: str
 
 
 def pruefe_freigabe(lage: FreigabeLage) -> tuple[Bedingung, ...]:
@@ -193,7 +259,8 @@ def pruefe_freigabe(lage: FreigabeLage) -> tuple[Bedingung, ...]:
 
     Alle Bedingungen müssen erfüllt sein. Der Git-Stand (``git_hash``, ``git_dirty``) und ein
     Trockenlauf der ersten Messung sind keine Bedingungen mehr (SPERR-UMB-1); der Git-Stand steht
-    nur als Hinweis im Messprotokoll. Die Funktion hat keine Nebenwirkung und liest nur ``lage``.
+    nur als Hinweis im Messprotokoll. Neu: ``anregung_gedeckt`` (ADR-051). Die Funktion hat keine
+    Nebenwirkung und liest nur ``lage``.
 
     Returns
     -------
@@ -263,7 +330,140 @@ def pruefe_freigabe(lage: FreigabeLage) -> tuple[Bedingung, ...]:
             erfuellt=lage.ruhe,
             text="Kein Durchgang aktiv" if lage.ruhe else "Ein Durchgang ist aktiv",
         ),
+        Bedingung(
+            name="anregung_gedeckt",
+            erfuellt=lage.anregung_gedeckt,
+            text=lage.anregung_text,
+        ),
     )
+
+
+def anregung_grenze_v(freigabe: SkriptFreigabe | None, konfig_max_v: float | None) -> float | None:
+    """Wirksame Amplitudengrenze der Messreihe in V; ``None``: keine Anregung zulässig.
+
+    Das Minimum aus der Grenze der Freigabe und der Konfiguration (falls dort gesetzt); nie mehr
+    als :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`. Es wird nie ein Wert
+    ergänzt: Ohne Erklärung der Freigabe gibt es keine Grenze.
+    """
+    if freigabe is None or not freigabe.anregung_erlaubt:
+        return None
+    grenze = freigabe.anregung_amplitude_max_v
+    if grenze is None:
+        return None
+    if konfig_max_v is not None:
+        grenze = min(grenze, konfig_max_v)
+    return min(grenze, AMPLITUDE_OBERGRENZE_V)
+
+
+def _zahl(wert: object) -> float | None:
+    if isinstance(wert, bool) or not isinstance(wert, int | float):
+        return None
+    zahl = float(wert)
+    return zahl if math.isfinite(zahl) else None
+
+
+def pruefe_messanregung(
+    parameter: Mapping[str, ParameterWert],
+    *,
+    freigabe: SkriptFreigabe | None,
+    konfig_max_v: float | None,
+    freigabe_pruefen: bool = True,
+) -> tuple[FehlerArt, str] | None:
+    """Prüft die Anregung einer Messung gegen die Freigabe, rein und ohne Gerät (ADR-051).
+
+    Eine Messung ohne ``generator.*`` hat keine Anregung: ``None`` (die Prüfung „Generator nur
+    aus“ vor dem Scan bleibt unverändert). Sonst, in dieser Reihenfolge: unzulässiger
+    ``generator.*``-Schlüssel (``VORPRUEFUNG``), Pflichtschlüssel fehlt (``VORPRUEFUNG``),
+    Signalform unbekannt oder Wert ungültig (``VORPRUEFUNG``), Anregung nicht erklärt
+    (``VERWEIGERT``), Amplitude plus Betrag des Offsets über der wirksamen Grenze
+    (``VERWEIGERT``). Mit ``freigabe_pruefen=False`` (Trockenlauf: prüft nur rein, es gibt keine
+    Freigabe) entfallen die beiden Prüfungen gegen die Freigabe; die Form der Anregung wird
+    trotzdem geprüft.
+
+    Returns
+    -------
+    tuple or None
+        ``(Fehlerart, Text)`` des ersten Problems; ``None``: keine Anregung oder gedeckt.
+    """
+    _rest, anregung = trenne_anregung(parameter)
+    if not anregung:
+        return None
+    fremd = sorted(k for k in anregung if k not in ANREGUNG_ZULAESSIG)
+    if fremd:
+        return (
+            FehlerArt.VORPRUEFUNG,
+            f"{', '.join(fremd)}: im Skript-Messweg nicht setzbar "
+            f"(zulässig: {', '.join(sorted(ANREGUNG_ZULAESSIG))})",
+        )
+    for pflicht in ANREGUNG_PFLICHT:
+        if pflicht not in anregung:
+            hinweis = " (auch 0.0)" if pflicht == SCHLUESSEL_OFFSET else ""
+            return (FehlerArt.VORPRUEFUNG, f"{pflicht} fehlt: ausdrücklich angeben{hinweis}")
+    amplitude = _zahl(anregung[SCHLUESSEL_AMPLITUDE])
+    offset = _zahl(anregung[SCHLUESSEL_OFFSET])
+    if amplitude is None or amplitude <= 0 or offset is None:
+        return (
+            FehlerArt.VORPRUEFUNG,
+            f"Amplitude {anregung[SCHLUESSEL_AMPLITUDE]!r} V / Offset "
+            f"{anregung[SCHLUESSEL_OFFSET]!r} V ungültig (Amplitude > 0, beide endlich)",
+        )
+    form = anregung.get(SCHLUESSEL_SIGNALFORM)
+    if form is not None:
+        namen = tuple(w.name for w in EINSTELLUNGSKATALOG.vorlage(SCHLUESSEL_SIGNALFORM).werte)
+        if form not in namen:
+            return (
+                FehlerArt.VORPRUEFUNG,
+                f"{SCHLUESSEL_SIGNALFORM}: {form!r} unbekannt (zulässig: {', '.join(namen)})",
+            )
+    einschwing = anregung.get(SCHLUESSEL_EINSCHWINGZEIT)
+    if einschwing is not None:
+        zeit = _zahl(einschwing)
+        if zeit is None or zeit < 0:
+            return (
+                FehlerArt.VORPRUEFUNG,
+                f"{SCHLUESSEL_EINSCHWINGZEIT}: {einschwing!r} ungültig (endlich und >= 0)",
+            )
+    if not freigabe_pruefen:
+        return None
+    if freigabe is None or not freigabe.anregung_erlaubt:
+        return (
+            FehlerArt.VERWEIGERT,
+            "Die Messung verlangt Anregung, die Freigabe erklärt sie nicht "
+            "(anregung_erlaubt=False): Scan verweigert",
+        )
+    grenze = anregung_grenze_v(freigabe, konfig_max_v)
+    if grenze is None:
+        return (FehlerArt.VERWEIGERT, "Keine Amplitudengrenze für die Anregung: Scan verweigert")
+    if amplitude + abs(offset) > grenze:
+        return (
+            FehlerArt.VERWEIGERT,
+            f"Amplitude {amplitude:g} V plus |Offset| {abs(offset):g} V überschreitet die "
+            f"Grenze {grenze:g} V: Scan verweigert",
+        )
+    return None
+
+
+def pruefe_anregung_reihe(
+    messungen: tuple[Messung, ...], *, freigabe: SkriptFreigabe | None, konfig_max_v: float | None
+) -> tuple[bool, str]:
+    """Bedingung ``anregung_gedeckt``: jede der ``messungen`` ist durch die Freigabe gedeckt.
+
+    Returns
+    -------
+    tuple
+        ``(erfüllt, Text)``; der Text nennt die erste Messung mit Problem. Ohne Messung mit
+        Anregung ist die Bedingung erfüllt.
+    """
+    mit_anregung = 0
+    for m in messungen:
+        problem = pruefe_messanregung(m.parameter, freigabe=freigabe, konfig_max_v=konfig_max_v)
+        if trenne_anregung(m.parameter)[1]:
+            mit_anregung += 1
+        if problem is not None:
+            return False, f"Anregung von Messung '{m.name}' nicht gedeckt: {problem[1]}"
+    if mit_anregung == 0:
+        return True, "Keine Anregung in der Messreihe"
+    return True, f"Anregung von {mit_anregung} Messung(en) durch die Freigabe gedeckt"
 
 
 def fehlende_bedingungen(bedingungen: tuple[Bedingung, ...]) -> tuple[str, ...]:

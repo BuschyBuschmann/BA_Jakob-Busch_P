@@ -35,9 +35,12 @@ Prüfung des Abgleichs vor der Messung (R-003b, alle optional): ``abgleich_pruef
 > 0 sein und stehen nur hier, nie in der Oberfläche. Das Schema der Datei bleibt 1.
 Anregung (PL-090 M8, ADR-035): ``generator_amplitude_max_v`` (V, optional; der Plan nennt den
 Katalogbegriff ``generator.amplitude_max_v``, die flache JSON-Datei nutzt den Unterstrich) ist
-die Grenze der eingestellten Generatoramplitude. Sie hat **keinen Standardwert und keine
-Obergrenze** (der Wert aus O16 ist offen); fehlt sie oder ist sie ``null``, bleibt jede Anregung
-gesperrt. Sie muss endlich und > 0 sein. Das Schema der Datei bleibt 1.
+die Grenze der eingestellten Generatoramplitude. Sie hat **keinen Standardwert** (der Wert aus O16
+ist offen); fehlt sie oder ist sie ``null``, bleibt die Probe-Anregung gesperrt. Sie muss endlich
+und > 0 sein und darf die feste Obergrenze des Codes
+(:data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`, 10 V, ADR-051) nicht
+überschreiten; sonst ``KonfigFehler``. Für die Anregung im Messweg des Skripts gilt zusätzlich die
+Grenze der Skript-Freigabe, dort das Strengere. Das Schema der Datei bleibt 1.
 Benachrichtigung (R-025, Paket A6): ``email_kanal`` (``"aus"`` Standard, ``"outlook"``,
 ``"attrappe"``; ``"outlook"`` ist unabhängig von Betriebsart und PSV),
 ``benachrichtigung_frist_s`` (Frist je Zustellung in s, Standard 30, Bereich 1 bis 300; unbelegte
@@ -64,6 +67,7 @@ from pathlib import Path
 
 from ldv_automation.ablauf.abgleich import AbgleichModus, AbgleichRegel
 from ldv_automation.ablauf.steuerung import AblaufKonfiguration
+from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V
 from ldv_automation.geraet.com.konstanten import SettingsMask, lademaske_text
 from ldv_automation.geraet.com.richtlinie import STANDARD_LADEMASKE, lademaske_freigegeben
 from ldv_automation.psv_prozesse import STANDARD_PROZESSNAME
@@ -247,6 +251,17 @@ def _abgleich_grenze(daten: Mapping[str, object], schluessel: str) -> float | No
     return grenze
 
 
+def _amplitude_grenze(daten: Mapping[str, object]) -> float | None:
+    """``generator_amplitude_max_v``: wie jede Grenze, aber höchstens die Obergrenze des Codes."""
+    grenze = _abgleich_grenze(daten, "generator_amplitude_max_v")
+    if grenze is not None and grenze > AMPLITUDE_OBERGRENZE_V:
+        raise KonfigFehler(
+            f"$.generator_amplitude_max_v: {grenze:g} V überschreitet die feste Obergrenze "
+            f"{AMPLITUDE_OBERGRENZE_V:g} V"
+        )
+    return grenze
+
+
 def _abgleich_regel(daten: Mapping[str, object]) -> AbgleichRegel:
     modus_text = daten.get("abgleich_pruefung", AbgleichModus.AUS.value)
     modi = [m.value for m in AbgleichModus]
@@ -359,7 +374,7 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
         stop_frist_s=_zahl(daten, "stop_frist_s", STANDARD.stop_frist_s),
         standard_zeitlimit_s=_zahl(daten, "standard_zeitlimit_s", STANDARD.standard_zeitlimit_s),
         abgleich=_abgleich_regel(daten),
-        generator_amplitude_max_v=_abgleich_grenze(daten, "generator_amplitude_max_v"),
+        generator_amplitude_max_v=_amplitude_grenze(daten),
         einstellungen_sichern=sichern,
         email_kanal=email_kanal,
         benachrichtigung_frist_s=_zahl(

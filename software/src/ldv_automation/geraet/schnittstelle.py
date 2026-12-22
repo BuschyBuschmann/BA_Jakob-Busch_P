@@ -416,12 +416,16 @@ class GeneratorSoll:
         Schreibbar nur mit konfigurierter Signalform-ProgID (O15 V6), sonst Fehler.
     einschwingzeit_s : float or None
         ``Generator.SteadyStateTime``; ``None``: nicht ändern.
+    aktiv : bool or None
+        ``Generator.Active``; ``None``: nicht ändern (Probe-Weg). Der Messweg des Skripts setzt
+        ``True``: ``ScanEx`` startet nur einen aktiven Generator ([HB] 8-3, ADR-051).
     """
 
     amplitude_v: float
     offset_v: float = 0.0
     signalform: str | None = None
     einschwingzeit_s: float | None = None
+    aktiv: bool | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

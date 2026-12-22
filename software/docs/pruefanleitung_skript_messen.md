@@ -13,8 +13,10 @@ Uhrzeit, Ordner und Foto notieren, nichts vor Ort ändern. Das Ergebnis geht üb
 
 ## Sicherheitsrahmen
 
-- **Nur mit Generator aus.** Shaker getrennt oder Verstärker aus (Grundregel 2 des Ablaufplans).
-  Anregung aus dem Skript gibt es nicht (A5-3, nach den Laserregeln); Laser und Probe bleiben gesperrt.
+- **Schritte 1 bis 10: nur mit Generator aus.** Shaker getrennt oder Verstärker aus (Grundregel 2
+  des Ablaufplans). Die Anregung im Messweg (A5-3, ADR-051) prüft erst der eigene Abschnitt „Anregung
+  im Messweg“ weiter unten, **zuletzt** und mit besonderer Vorsicht; Laser und Messpunkt setzt die
+  Software nie.
   Ob die Laserregeln für den Scan selbst gelten, ist offen (Plan Q8): **vor Schritt 1** die
   Freigabe des Aufbaus für einen Scan durch die Verantwortlichen bzw. den Betreuer einholen, denn
   die Verweigerungsschritte (1 bis 3, 8, 9) scannen, falls die Verweigerung versagt.
@@ -53,18 +55,94 @@ je Messung (Standard 300 s).
 | 2 | `--schritt ohne-zeitlimit` | `MessenGesperrt` mit Text zu `zeitlimit_s`; ohne Scan, ohne Wechsel nach MESSEN |
 | 3 | `--schritt ohne-freigabe --start-messen` (direkter Start in MESSEN, SPERR-UMB-1) | `MessenGesperrt` (Text nennt `freigabe`); **kein Scan**, die Sitzung steht in MESSEN, aber gemessen wird nicht |
 | 4 | `--schritt trockenlauf` | Trockenlauf ohne Abweichung, Betriebsart TROCKENLAUF, kein Scan; die Messdatei fehlt im Ordner (Trockenlauf misst nie) |
-| 5 | `--schritt messen` (Generator aus), ohne vorherigen Trockenlauf | Wechsel nach MESSEN unter der Sperre (PSV trennt und verbindet neu), eine echte Messung, Betriebsart im Protokoll `messen`, `.svd` und `.protokoll.json` am erwarteten Pfad, Feld `skript_freigabe` im Protokoll (Bemerkung, Git-Hash, `git_dirty` als Hinweis, `trockenlauf_durchgang_id = null`, `wiederholungen_max_je_messung = 2`), `quelle = "skript"`; ein unbekannter oder lokal geänderter Git-Stand blockiert nichts, er steht nur als Hinweis (`einschraenkungen`) im Messprotokoll; E-Mail nur, wenn die Benachrichtigung eingerichtet ist |
+| 5 | `--schritt messen` (Generator aus), ohne vorherigen Trockenlauf | Wechsel nach MESSEN unter der Sperre (PSV trennt und verbindet neu), eine echte Messung, Betriebsart im Protokoll `messen`, `.svd` und `.protokoll.json` am erwarteten Pfad, Feld `skript_freigabe` im Protokoll (Bemerkung, Git-Hash, `git_dirty` als Hinweis, `trockenlauf_durchgang_id = null`, `wiederholungen_max_je_messung = 2`), `quelle = "skript"`; ein unbekannter oder lokal geänderter Git-Stand blockiert nichts; nur bei `git_dirty = true` oder unbekannt (`null`) steht ein Hinweis in `einschraenkungen`, bei sauberem Stand (`false`) kein Hinweis; E-Mail nur, wenn die Benachrichtigung eingerichtet ist |
 | 5a | `--schritt messen --start-messen` (direkter Start in MESSEN, Generator aus) | wie Schritt 5, aber ohne Betriebsartwechsel: die Sitzung startet bereits in MESSEN |
+| 5b | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --start-messen --set <Datei>` (direkter Start in MESSEN, SPERR-UMB-1) | wie Schritt 8: `VERWEIGERT` („Generator nicht gelesen aus“), **kein Scan**; der Direktstart ersetzt die Generatorprüfung nicht (die Bedingungen werden beim Start des Durchgangs geprüft, nicht beim Öffnen) |
 | 6 | `--schritt vorpruefung` | M1 fertig; M2 (Einstellungsdatei fehlt) endet als Fehler `vorpruefung` **ohne** zweiten Versuch (`versuch = 1`), Durchgang abgebrochen, `DurchgangFehlgeschlagen`; es gibt höchstens den Scan von M1 |
 | 7 | `--schritt wiederholgrenze --zeitlimit-s 2` (Zeitlimit deutlich kürzer als der Scan) | Fehler `zeitlimit`, **zwei** Wiederholungen (`versuch` 1, 2, 3), danach Abbruch, nie ein vierter Versuch, `DurchgangFehlgeschlagen`; je Versuch wird der Scan gestoppt. **Zwei gleichwertige Soll-Varianten, keine gilt als bestanden:** (a) wie beschrieben, `ZEITLIMIT` dreimal; (b) blockiert `ScanEx` bis zum Scanende (unbestätigt, `geraet/schnittstelle.py:33`), endet der Schritt als Hänger: `GeraetUnklar` (`GERAET_UNKLAR`), keine Wiederholung, die Betriebssperre bleibt verwaist (siehe Sicherheitsrahmen: PSV prüfen, `sperre --aufheben` erst danach). Welche Variante eintrat, wörtlich notieren |
 | 8 | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --set <Datei>` | `VERWEIGERT` (Text „Generator nicht gelesen aus“), **kein Scan**, Durchgang abgebrochen; das Protokoll hat `aktiv=True` im Text |
 | 9 | Aufbau/`.set` **ohne** Generator (`Count = 0`), `--schritt messen --set <Datei>` | Erwartet (fail-closed): `VERWEIGERT` mit `aktiv=None, Anzahl=0`, kein Scan. Was tatsächlich passiert, wörtlich notieren: Misst er, ist das ein Befund zur Annahme; wird verweigert, ist Messen am Aufbau ohne Generator aus dem Skript gesperrt (Entscheidung für spätere Pakete) |
 | 10 | Wechsel unter der Sperre prüfen: während Schritt 5 in einem zweiten PowerShell-Fenster `python -m ldv_automation sperre` | Zustand „gehalten“ (Skript, Prozess-ID) vor, während und nach dem Wechsel; nach dem Ende frei; die Oberfläche lässt sich währenddessen nicht mit der PSV verbinden (`GeraetBelegt`) |
 
-Unbeaufsichtigter Lauf (Nacht) erst, wenn die Schritte 1 bis 7 und 10 bestätigt sind.
+Unbeaufsichtigter Lauf (Nacht) erst, wenn die Schritte 1 bis 7 und 10 bestätigt sind. Die Anregung im
+Messweg ist davon getrennt und läuft nie unbeaufsichtigt, bevor der folgende Abschnitt bestätigt ist.
+
+## Anregung im Messweg (A5-3, ADR-051): Gerätetest in drei Stufen
+
+**Nichts davon ist bestätigt; nie als bestanden melden, bevor Jakob es bestätigt hat.** Die Annahmen
+(`Generator.Active` per COM schreibbar, Offset lesbar, `ScanEx` startet den aktiven Generator mit der
+geschriebenen Amplitude und beendet ihn am Scanende, PSV begrenzt Werte nicht still) sind nur im
+Simulator nachgebildet.
+
+**Vorsicht vor jedem Lauf:**
+
+- Shaker **getrennt** oder Verstärker **aus** (Pegel am Verstärker auf Minimum); der erste Lauf mit
+  kleiner Amplitude (z. B. 0.1 V, Wert wählt Jakob), `anregung_amplitude_max_v` nur knapp darüber.
+- Probeteil oder Dummy-Last statt Prüfling; Hand am Nothalt; PSV-Meldungen für Automation aktiv.
+- Die feste Obergrenze ist 10 V; ein Wert darüber lehnt die Software ab (nicht auf dem Gerät prüfen).
+- Strg+C und die Zeitlimit-Stufe erst mit getrenntem Shaker.
+
+**Stufen:**
+
+1. **Trockenlauf:** `--schritt anregung --trockenlauf-anregung`: prüft nur die Eingaben; die Software
+   greift nicht auf den Generator zu. Soll: Ergebnis ohne Scan, im Aufrufprotokoll weder
+   Anregungsfenster noch Generatorschreiben.
+2. **Nur lesend:** die Schritte 8 und 9 oben (Generator aktiv bzw. nicht vorhanden): die Software
+   liest `Count`, `Active` und `GeneratorsOn` und verweigert den Scan. Nach dem ersten Lauf der
+   Stufe 3 im Protokoll nachsehen, ob der **Offset** vor dem Scan lesbar und stabil ist
+   (`messanregung.vorlauf.ist.offset_v` gleich dem Soll, nicht `null`).
+3. **Messend:** zuerst mit getrenntem Shaker/Verstärker aus, dann mit angeschlossenem Shaker und
+   kleiner Amplitude: `--schritt anregung --amplitude-v 0.1 --offset-v 0.0 --grenze-v 0.2`.
+
+**Zu beobachten und zu notieren** (wörtlich, mit Uhrzeit und Foto der PSV):
+
+- Ob `Active` per COM geschrieben wird und zurückgelesen den Soll hat (`messanregung.vorlauf.ist.aktiv`).
+- Ob der Offset lesbar und stabil ist; ob PSV Werte still begrenzt oder ändert (Rücklesen weicht ab).
+- Ob `ScanEx` den Generator mit der geschriebenen Amplitude startet und am Scanende abschaltet; ob
+  `ScanEx` blockiert.
+- Verhalten bei **Abbruch** (Strg+C) und **Zeitlimit** (kurzes `--zeitlimit-s`): der Generator ist
+  danach aus (`messanregung.nachlauf.ok = true`, `generator_aus_gelesen = true`), PSV „gestoppt“.
+- Spannung am Ausgang (Oszilloskop oder Messgerät) gegen Soll; Verstärkerpegel; ob die Spannung am
+  Prüfling vom eingestellten Wert abweicht (Verstärker und Abschlussimpedanz sind per COM nicht
+  lesbar).
+- Nach dem Lauf: `GeneratorsOn = false`, `Generator.Active` bleibt `true` (Folge F3); eine
+  anschließende Messung ohne Anregung und ohne `.set` wird verweigert, mit `.set` nicht.
+- Bei `GERAET_UNKLAR` oder Alarmmeldung: PSV am Gerät prüfen, Betriebssperre verwaist
+  (`sperre --aufheben` erst nach der Prüfung).
+
+Der Probelauf mit `--simulator` lehnt eine Messung mit Anregung bewusst ab (Vorprüfung: Anregung nur
+im Messweg mit Freigabe gegen die echte PSV); nur `--trockenlauf-anregung` läuft dort.
+
+Ergebnis über `/laborbuch` (Hardwaretest).
 
 Zu notieren je Schritt: Meldung wörtlich, Rückgabe (`$LASTEXITCODE`), Durchgangsordner, Foto der PSV,
 Uhrzeit, Git-Hash der Software. Nach jedem Schritt mit Scan: PSV-Zustand „gestoppt“ prüfen.
+
+## `.set` laden und Parameter anzeigen (SET-UMS-1, ADR-053): Gerätetest
+
+**Nicht am Gerät bestätigt.** Alle Zeilen unten sind offen; das Ergebnis trägt der Nutzer über
+`/laborbuch` ein, nichts gilt vorher als bestanden. Geprüft ist nur gegen Simulator und Attrappen.
+Ein Skript mit `with oeffne(messdaten=..., psv=True, betriebsart=Betriebsart.NUR_LESEN) as s:` und
+`r = s.lade_set_datei("<Pfad>.set")`, danach `print(r.text())`. Gerät gestoppt; vor dem Lauf
+Messpunktzahl und 3D-Abgleich in PSV notieren. Unbedingt notieren: Meldung wörtlich, Dauer, Foto der PSV.
+
+| Nr | Schritt | Erwartung |
+|---|---|---|
+| 1 | Skript in `NUR_LESEN`, `test_5000Hz.set` laden | Ausgabe nennt „Betriebsart gewechselt NUR_LESEN nach TROCKENLAUF (bleibt so)“; `.set` geladen; PSV bleibt offen, kein Dialog, nichts gestartet; Dauer des Wechsels notieren |
+| 1a | Während des Skripts die Oberfläche (zweite Instanz) mit der PSV verbinden wollen | Verbinden abgelehnt („Skript hält das Gerät“): die Betriebssperre blieb über den Wechsel gehalten; nach Skriptende frei |
+| 1b | Nach Schritt 1 `print(s.sitzung.betriebsart)` (nur Beobachtung) | `trockenlauf` (die Sitzung bleibt dort, Doku bestätigt) |
+| 1c | In PSV läuft eine eigene Messung (Gerät nicht gestoppt), Skript wie in 1 | Kein Wechsel, nichts geladen (`SetLadenFehlgeschlagen`, Text „nicht gestoppt“); die Messung in PSV läuft unverändert weiter. Beachten: der Gerätezustand für die Vorprüfung ist der Stand beim Verbinden; ein unbekannter Zustand verweigert den Wechsel ebenfalls (fail-closed) |
+| 2 | Skript in `TROCKENLAUF`, Gerät gestoppt, `test_5000Hz.set` laden, `print(r.text())` | Ausgabe stimmt mit der PSV-Anzeige überein (laut README der Vorlage: FFT 5 kHz, 400 Linien, Mittelung komplex 3, Rechteckfenster, Generator aus, 153 Punkte); Abweichungen notieren, nicht deuten |
+| 3 | `.set` mit **aktivem** Generator laden (nur falls vorhanden; Ausgang am Verstärker nicht angeschlossen bzw. Verstärker aus) | Hinweis „Generator in der .set AKTIV“; am Gerät beobachten, ob der Ausgang schon durch das Laden aktiv wird |
+| 4 | Einstellungsdialog in PSV offen lassen, laden | Ablehnung „gesperrt“ mit Klartext, `ok = False` |
+| 5 | Datei nicht vorhanden bzw. Pfad relativ | `ValueError` bzw. aufgelöster Pfad; kein Zugriff aufs Gerät, kein Wechsel |
+| 6 | Messpunkte und 3D-Abgleich in PSV vor und nach dem Laden ansehen | Ersetzt wie im Hinweis (Lademaske); Abweichung notieren |
+| 7 | Danach `s.messung("test")` **ohne** `.set` und Trockenlauf | Der Trockenlauf wechselt nicht (Sitzung steht schon in TROCKENLAUF); das Protokoll trägt den Hinweis auf die zuletzt geladene Datei (Pfad, SHA-256). Folgt dagegen ein Wechsel (z. B. `messen()`), fehlt der Hinweis (bekannte Lücke, ADR-036/053): notieren |
+| 8 | Laden, während ein Durchgang läuft (nur Trockenlauf) | Ablehnung (Durchgang läuft), kein Laden |
+
+Offen am Gerät: Wechsel NUR_LESEN nach TROCKENLAUF unter realer PSV (Trennen/Neuverbinden, Dauer,
+Dialoge), `Settings.Load` mit der Maske, Dauer gegen die Annahme von 300 s, Generatorzustand nach
+dem Laden.
 
 ## Prüfskript `skript_messen_pruefung.py`
 
@@ -100,6 +178,7 @@ SCHRITTE = (
     "messen",
     "vorpruefung",
     "wiederholgrenze",
+    "anregung",
 )
 FREIGABE = SkriptFreigabe(aufbau_geprueft=True, bemerkung="Pruefanleitung A5-2, Aufbau geprueft")
 
@@ -167,12 +246,43 @@ def schritt(name: str, s: SkriptSitzung, set_datei: Path, zeitlimit_s: float) ->
             _bericht(fehler.bericht)
 
 
+def _anregung(s: SkriptSitzung, a: argparse.Namespace) -> None:
+    """Messung mit Anregung (A5-3, ADR-051); nie ohne die Vorsichtsmaßnahmen der Prüfanleitung."""
+    print("SOLL: Anregung nur mit erklärter Freigabe, Grenze g, Amplitude + |Offset| <= g,")
+    print("SOLL: nach der Messung Generator aus bestaetigt (messanregung.nachlauf.ok)")
+    freigabe = SkriptFreigabe(
+        aufbau_geprueft=True,
+        bemerkung="Pruefanleitung A5-3, Aufbau geprueft",
+        anregung_erlaubt=True,
+        anregung_amplitude_max_v=a.grenze_v,
+    )
+    s.messung(
+        "M1",
+        a.set_datei,
+        zeitlimit_s=a.zeitlimit_s,
+        parameter={"generator.amplitude_v": a.amplitude_v, "generator.offset_v": a.offset_v},
+    )
+    try:
+        if a.trockenlauf_anregung:
+            _bericht(s.trockenlauf())
+        else:
+            _bericht(s.messen(freigabe=freigabe))
+    except (FreigabeAbgelehnt, DurchgangFehlgeschlagen, SkriptFehler) as fehler:
+        print(f"IST: {type(fehler).__name__}: {fehler}")
+        if isinstance(fehler, DurchgangFehlgeschlagen):
+            _bericht(fehler.bericht)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--schritt", required=True, choices=SCHRITTE)
     p.add_argument("--messdaten", type=Path, required=True)
     p.add_argument("--set", dest="set_datei", type=Path, required=True)
     p.add_argument("--zeitlimit-s", type=float, default=300.0)
+    p.add_argument("--amplitude-v", type=float, default=0.1, help="Schritt anregung (V)")
+    p.add_argument("--offset-v", type=float, default=0.0, help="Schritt anregung (V)")
+    p.add_argument("--grenze-v", type=float, default=0.2, help="Pflichtgrenze, höchstens 10 V")
+    p.add_argument("--trockenlauf-anregung", action="store_true", help="nur Eingaben prüfen")
     p.add_argument("--start-messen", action="store_true", help="direkt in der Betriebsart MESSEN")
     p.add_argument("--simulator", action="store_true", help="Probelauf ohne PSV (nur Skriptlogik)")
     a = p.parse_args()
@@ -185,7 +295,10 @@ def main() -> None:
         }
     )
     with oeffne(messdaten=a.messdaten, **kwargs) as s:  # type: ignore[arg-type]
-        schritt(a.schritt, s, a.set_datei, a.zeitlimit_s)
+        if a.schritt == "anregung":
+            _anregung(s, a)
+        else:
+            schritt(a.schritt, s, a.set_datei, a.zeitlimit_s)
 
 
 if __name__ == "__main__":

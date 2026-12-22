@@ -36,8 +36,17 @@ Geräte-Thread; dort schützt nur der Wächter (``haengender_aufruf_seit_s``) mi
 Nicht belegt (am Gerät zu prüfen, O15 5.2/V7): ob ``Stop`` den Generator abschaltet (Pflicht
 bleibt ``GeneratorsOn = False`` unabhängig davon), ob ``Start`` den Generator selbst startet,
 ob ``GeneratorsOn`` dem F6-Schalter entspricht. Die **Laserregeln sind offen**: ohne injizierte
-Punkt-/Laserprüfung bleibt die Anregung gesperrt (keine Annahme). ``Generator.Active`` wird nicht
-geschrieben. Die Messung als zweiter Öffner des Fensters ist noch nicht verdrahtet.
+Punkt-/Laserprüfung bleibt die Anregung gesperrt (keine Annahme). ``Generator.Active`` schreibt
+die Probe nicht.
+
+Die **Messung** ist ein zweiter Öffner des Fensters (:class:`Messanregung`, ADR-051): Sie schreibt
+Amplitude, Offset, ``Active = True`` (und optional Einschwingzeit, Signalform), liest zurück und
+lässt ``ScanEx`` bei offenem Fenster den Generator selbst starten ([HB] 8-3). Sie schreibt nie
+``GeneratorsOn = True`` und startet nie ``Start(Continuous)``. Jeder Austritt läuft durch
+:meth:`Messanregung.beende` (Stop, Generator als aus bestätigen, Fenster schließen).
+
+Die Amplitudengrenze darf an jeder Stelle höchstens
+:data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V` betragen.
 """
 
 from __future__ import annotations
@@ -52,10 +61,12 @@ from enum import Enum
 from typing import Protocol, TypeVar, cast
 
 from ldv_automation.ablauf.einstellungen import Aufruf
+from ldv_automation.ablauf.geraetestand import generator_aus_stand
 from ldv_automation.ablauf.uhr import Uhr
-from ldv_automation.domaene.parameter import REL_TOL_ZURUECKLESEN
+from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, REL_TOL_ZURUECKLESEN
 from ldv_automation.geraet.schnittstelle import (
     Anregungssteuerung,
+    EinstellungsStand,
     GeneratorLesung,
     GeneratorSoll,
     GeraeteFehler,
@@ -76,6 +87,8 @@ CODE_AKTIV = "bereits_aktiv"
 CODE_FEHLERZUSTAND = "fehlerzustand"
 CODE_GERAET = "geraet_nicht_bereit"
 CODE_GENERATOR_AN = "generator_an"
+CODE_OBERGRENZE = "obergrenze"
+CODE_GENERATOR_ANZAHL = "generator_anzahl"
 """Gründe von :class:`AnregungGesperrt` (``code``)."""
 
 HINWEISE = (
@@ -411,6 +424,12 @@ class Anregung:
             raise AnregungGesperrt(
                 CODE_LASER,
                 "Laserregeln sind offen: ohne Punkt- und Laserprüfung bleibt die Anregung gesperrt",
+            )
+        if grenze > AMPLITUDE_OBERGRENZE_V:
+            raise AnregungGesperrt(
+                CODE_OBERGRENZE,
+                f"Amplitudengrenze {grenze!r} V überschreitet die feste Obergrenze "
+                f"{AMPLITUDE_OBERGRENZE_V:g} V: Anregung gesperrt",
             )
         self._pruefe_auftrag(auftrag, grenze)
 
@@ -793,3 +812,368 @@ class Anregung:
                 "Anregung: Stoppweg unvollständig, der Generator gibt möglicherweise noch aus: "
                 f"{stopp.text}"
             )
+
+
+# --- Anregung im Messweg des Skripts (A5-3, ADR-051) --------------------------------------
+
+
+@dataclass(frozen=True, kw_only=True)
+class MessanregungsVorlauf:
+    """Zurückgelesener Zustand unmittelbar vor ``ScanEx`` (für das Protokoll).
+
+    Parameters
+    ----------
+    ist : GeneratorLesung
+        Frische Lesung des Generators (``lies_generator``).
+    stand : dict
+        Rohwerte der Gruppe ``generator`` des Einstellungsstands (``aktiv``, ``amplitude_v``,
+        ``generatoren_an``, ``anzahl``; ``None``: nicht gelesen).
+    einstellungsstand : EinstellungsStand
+        Der dabei gelesene vollständige Einstellungsstand (nicht im Protokollfeld).
+    """
+
+    ist: GeneratorLesung
+    stand: dict[str, object]
+    einstellungsstand: EinstellungsStand = field(compare=False, repr=False)
+
+    def als_dict(self) -> dict[str, object]:
+        """JSON-fähige Form."""
+        i = self.ist
+        return {
+            "generator": {
+                "amplitude_v": i.amplitude_v,
+                "offset_v": i.offset_v,
+                "signalform": i.signalform,
+                "einschwingzeit_s": i.einschwingzeit_s,
+                "aktiv": i.aktiv,
+                "signalausgabe_ein": i.signalausgabe_ein,
+                "anzahl": i.anzahl,
+                "nicht_lesbar": dict(i.nicht_lesbar),
+            },
+            "einstellungsstand": dict(self.stand),
+        }
+
+
+@dataclass(frozen=True, kw_only=True)
+class NachlaufErgebnis:
+    """Ergebnis des Nachlaufs :meth:`Messanregung.beende`.
+
+    Parameters
+    ----------
+    ok : bool
+        ``True``, wenn der Generator als aus gelesen, das Gerät als gestoppt bestätigt und das
+        Fenster geschlossen ist (oder gar kein Fenster offen war).
+    stop_gesendet : bool
+        ``Stop`` wurde an einen noch laufenden Scan gesendet.
+    generator_aus_gelesen : bool or None
+        ``GeneratorsOn`` ist als aus gelesen (``None``: nicht geprüft, weil nichts offen war).
+    gestoppt : bool or None
+        Gerätezustand ``GESTOPPT`` bestätigt (``None``: nicht geprüft).
+    fenster_geschlossen : bool
+        Das Anregungsfenster ist zu.
+    fehler : tuple of str
+        Abweichungen je Schritt.
+    warnungen : tuple of str
+        Fehler von Schritten, die ein zweiter Versuch behoben hat.
+    zeitlimit : ZeitlimitFehler or None
+        Erster Zeitlimitfehler (hängender Aufruf).
+    unterbrechung : BaseException or None
+        Erste Unterbrechung (z. B. ``KeyboardInterrupt``).
+    """
+
+    ok: bool
+    stop_gesendet: bool = False
+    generator_aus_gelesen: bool | None = None
+    gestoppt: bool | None = None
+    fenster_geschlossen: bool = True
+    fehler: tuple[str, ...] = ()
+    warnungen: tuple[str, ...] = ()
+    zeitlimit: ZeitlimitFehler | None = field(default=None, compare=False)
+    unterbrechung: BaseException | None = field(default=None, compare=False)
+
+    @property
+    def text(self) -> str:
+        """Alle Abweichungen als ein Text."""
+        return "; ".join(self.fehler)
+
+    def als_dict(self) -> dict[str, object]:
+        """JSON-fähige Form für das Protokoll."""
+        return {
+            "ok": self.ok,
+            "stop_gesendet": self.stop_gesendet,
+            "generator_aus_gelesen": self.generator_aus_gelesen,
+            "gestoppt": self.gestoppt,
+            "fenster_geschlossen": self.fenster_geschlossen,
+            "fehler": list(self.fehler),
+            "warnungen": list(self.warnungen),
+        }
+
+
+class Messanregung:
+    """Anregung für **eine** Messung des Skripts: Vorbereiten, ``ScanEx``, Nachlauf (ADR-051).
+
+    Der Ablauf gehört der Steuerung; diese Klasse kapselt die Geräteschritte und den Nachlauf:
+
+    1. :meth:`bereite_vor`: Fenster öffnen (Grenze = Minimum aus Freigabe und Konfiguration, nie
+       über der Obergrenze), Generator lesen (genau einer, ``GeneratorsOn`` gelesen aus), Amplitude,
+       Offset, ``Active = True`` (optional Einschwingzeit, Signalform) schreiben und
+       zurücklesen, dann :meth:`pruefe_vor_scan` (frische Rücklesung).
+    2. Die Steuerung startet ``ScanEx`` bei offenem Fenster; ``ScanEx`` startet den aktiven
+       Generator selbst. ``GeneratorsOn = True`` und ``Start(Continuous)`` ruft diese Klasse nie
+       auf.
+    3. :meth:`beende` auf **jedem** Austrittspfad (idempotent, wirft nie): ``Stop`` an einen noch
+       laufenden Scan, Warten auf ``GESTOPPT``, ``GeneratorsOn`` als aus lesen (sonst abschalten,
+       höchstens zweimal, und zurücklesen), Zustand prüfen, Fenster schließen.
+
+    Parameters
+    ----------
+    geraet : AnregungsGeraet
+        Gerät mit Anregungsschnittstelle.
+    uhr : Uhr
+        Zeitquelle für die Frist des Nachlaufs.
+    grenze_v : float
+        Wirksame Amplitudengrenze in V (> 0, höchstens
+        :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`).
+    aufruf : callable
+        Wrapper für Geräteaufrufe (Dauermessung, Zeitlimit); Standard: direkter Aufruf.
+    stop_frist_s, poll_s : float
+        Frist und Pollintervall des Wartens auf ``GESTOPPT`` in s.
+    """
+
+    def __init__(
+        self,
+        geraet: AnregungsGeraet,
+        *,
+        uhr: Uhr,
+        grenze_v: float,
+        aufruf: Aufruf[object] = _ohne_wrapper,
+        stop_frist_s: float = 10.0,
+        poll_s: float = 0.2,
+    ) -> None:
+        if not isinstance(geraet, Anregungssteuerung):
+            raise TypeError("geraet erfüllt die Schnittstelle Anregungssteuerung nicht")
+        if not _endlich(grenze_v) or not 0 < grenze_v <= AMPLITUDE_OBERGRENZE_V:
+            raise ValueError(
+                f"grenze_v muss endlich, > 0 und höchstens {AMPLITUDE_OBERGRENZE_V:g} V sein, "
+                f"erhalten {grenze_v!r}"
+            )
+        for name, wert in (("stop_frist_s", stop_frist_s), ("poll_s", poll_s)):
+            if not _endlich(wert) or wert <= 0:
+                raise ValueError(f"{name} muss endlich und > 0 sein, erhalten {wert!r}")
+        self._g = geraet
+        self._uhr = uhr
+        self._grenze = float(grenze_v)
+        self._aufruf = aufruf
+        self._stop_frist_s = stop_frist_s
+        self._poll_s = poll_s
+        self._fenster_versucht = False
+
+    @property
+    def grenze_v(self) -> float:
+        """Wirksame Amplitudengrenze in V."""
+        return self._grenze
+
+    @property
+    def offen(self) -> bool:
+        """``True``, solange ein Fenster geöffnet (oder zu öffnen versucht) wurde und offen ist."""
+        return self._fenster_versucht
+
+    def _a(self, methode: str, ausfuehren: Callable[[], _T]) -> _T:
+        return cast(_T, self._aufruf(methode, ausfuehren))
+
+    # --- Vorbereiten ----------------------------------------------------------------------
+
+    def bereite_vor(self, auftrag: AnregungsAuftrag) -> MessanregungsVorlauf:
+        """Öffnet das Fenster, schreibt und liest zurück; Ergebnis der frischen Rücklesung.
+
+        Raises
+        ------
+        AnregungGesperrt
+            Auftrag ungültig oder über der Grenze, Gerät nicht gestoppt, nicht genau ein
+            Generator, ``GeneratorsOn`` nicht als aus gelesen (nichts wurde geschrieben).
+        AnregungsFehler
+            Rücklesen weicht ab (auch ``Active``, Offset, Signalform).
+        ZeitlimitFehler
+            Hängender Geräteaufruf; nie verschluckt.
+        GeraeteFehler
+            Fehler des Geräts (z. B. ``AbweichungFehler`` beim Rücklesen im Zugriff).
+
+        Notes
+        -----
+        Bei jeder Ausnahme nach dem Öffnen bleibt das Fenster offen; der Aufrufer ruft
+        :meth:`beende`.
+        """
+        Anregung._pruefe_auftrag(auftrag, self._grenze)
+        g = self._g
+        if self._a("zustand", g.zustand) is not GeraeteZustand.GESTOPPT:
+            raise AnregungGesperrt(
+                CODE_GERAET, "Gerät ist nicht gestoppt (fremde Aktivität): Anregung gesperrt"
+            )
+        self._fenster_versucht = True
+        grenze = self._grenze
+        self._a("oeffne_anregungsfenster", lambda: g.oeffne_anregungsfenster(grenze))
+        lesung = self._a("lies_generator", g.lies_generator)
+        self._pruefe_einzelner_generator(lesung)
+        if lesung.signalausgabe_ein is not False:
+            raise AnregungGesperrt(
+                CODE_GENERATOR_AN,
+                f"GeneratorsOn ist {lesung.signalausgabe_ein!r} (nicht als aus gelesen): eine "
+                "fremde Ausgabe wird nie angefasst, die Anregung startet nicht",
+            )
+        soll = GeneratorSoll(
+            amplitude_v=float(auftrag.amplitude_v),
+            offset_v=float(auftrag.offset_v),
+            signalform=auftrag.signalform,
+            einschwingzeit_s=auftrag.einschwingzeit_s,
+            aktiv=True,
+        )
+        self._a("schreibe_generator", lambda: g.schreibe_generator(soll))
+        return self.pruefe_vor_scan(auftrag)
+
+    @staticmethod
+    def _pruefe_einzelner_generator(lesung: GeneratorLesung) -> None:
+        if lesung.anzahl != 1:
+            raise AnregungGesperrt(
+                CODE_GENERATOR_ANZAHL,
+                f"Anzahl der Generatoren {lesung.anzahl!r}: genau ein Generator erwartet "
+                "(nicht lesbar oder mehrere): Scan verweigert (fail-closed)",
+            )
+
+    def pruefe_vor_scan(self, auftrag: AnregungsAuftrag) -> MessanregungsVorlauf:
+        """Frische Rücklesung unmittelbar vor ``ScanEx`` (Generator und Einstellungsstand).
+
+        Verlangt: genau ein Generator, ``Active = True``, ``GeneratorsOn`` gelesen aus, Amplitude,
+        Offset (und Einschwingzeit, Signalform, falls im Auftrag) gleich dem Soll
+        (``REL_TOL_ZURUECKLESEN``), Amplitude plus Betrag des Offsets höchstens die Grenze, Gerät
+        gestoppt; die lesbaren Rohwerte des Einstellungsstands dürfen dem nicht widersprechen.
+
+        Raises
+        ------
+        AnregungsFehler
+            Eine Bedingung ist verletzt (Text nennt Soll und Ist).
+        AnregungGesperrt
+            Nicht genau ein Generator.
+        """
+        g = self._g
+        ist = self._a("lies_generator", g.lies_generator)
+        stand = self._a("lies_einstellungsstand", g.lies_einstellungsstand)
+        self._pruefe_einzelner_generator(ist)
+        if ist.aktiv is not True:
+            raise AnregungsFehler(f"Rücklesen generator.aktiv: Soll True, Ist {ist.aktiv!r}")
+        self._pruefe_ruecklesen_vor_scan(auftrag, ist)
+        roh = generator_aus_stand(stand)
+        if roh.aktiv is False:
+            raise AnregungsFehler("Einstellungsstand generator.aktiv: Soll True, Ist False")
+        if roh.amplitude_v is not None and not _gleich(auftrag.amplitude_v, roh.amplitude_v):
+            raise AnregungsFehler(
+                f"Einstellungsstand generator.amplitude_v: Soll {auftrag.amplitude_v!r}, "
+                f"Ist {roh.amplitude_v!r}"
+            )
+        if roh.generatoren_an is True:
+            raise AnregungsFehler("Einstellungsstand: GeneratorsOn ist True vor dem Scan")
+        if self._a("zustand", g.zustand) is not GeraeteZustand.GESTOPPT:
+            raise AnregungsFehler("Gerät ist vor dem Scan nicht mehr gestoppt")
+        return MessanregungsVorlauf(
+            ist=ist,
+            stand={
+                "aktiv": roh.aktiv,
+                "amplitude_v": roh.amplitude_v,
+                "generatoren_an": roh.generatoren_an,
+                "anzahl": roh.anzahl,
+            },
+            einstellungsstand=stand,
+        )
+
+    def _pruefe_ruecklesen_vor_scan(self, auftrag: AnregungsAuftrag, ist: GeneratorLesung) -> None:
+        # Ein Nicht-lesbar-Wert (None) ist nie gleich dem Soll (``_gleich``): fail-closed.
+        Anregung._pruefe_ruecklesen(auftrag, ist, self._grenze)
+
+    # --- Nachlauf -------------------------------------------------------------------------
+
+    def beende(self) -> NachlaufErgebnis:
+        """Nachlauf: ``Stop``, Generator als aus bestätigen, Fenster schließen (wirft nie).
+
+        Läuft auf jedem Austrittspfad und ist gegen Fehler gehärtet wie der Stoppweg der Probe:
+        Jeder Schritt wird einzeln abgesichert; auch nach einem Fehler wird ``GeneratorsOn`` gelesen
+        und, wenn nicht aus, abgeschaltet. Bleibt eine Abweichung, bleibt das Fenster offen (nur
+        Abschalten und Stop sind dann noch möglich) und :attr:`NachlaufErgebnis.ok` ist ``False``.
+        Zeitlimit und Unterbrechung stehen im Ergebnis und werden vom Aufrufer behandelt.
+        """
+        if not self._fenster_versucht:
+            return NachlaufErgebnis(ok=True)
+        g = self._g
+        lauf = _Stopplauf(self._aufruf)
+        ok_s, gesendet = lauf.schritt("stoppe", g.stoppe)
+        stop_gesendet = bool(ok_s and gesendet)
+        gestoppt = self._warte_auf_gestoppt(lauf)
+        aus_gelesen = self._generator_aus_bestaetigen(lauf)
+        ok_z, zustand = lauf.schritt("zustand", g.zustand)
+        gestoppt = ok_z and zustand is GeraeteZustand.GESTOPPT
+        if not gestoppt:
+            lauf.fehler.append("Gerät nach dem Abschalten nicht als gestoppt bestätigt")
+        geschlossen = False
+        if aus_gelesen and gestoppt and not lauf.fehler:
+            geschlossen, _ = lauf.schritt(
+                "schliesse_anregungsfenster", g.schliesse_anregungsfenster
+            )
+        ok = bool(aus_gelesen and gestoppt and geschlossen and not lauf.fehler)
+        if ok:
+            self._fenster_versucht = False
+        return NachlaufErgebnis(
+            ok=ok,
+            stop_gesendet=stop_gesendet,
+            generator_aus_gelesen=aus_gelesen,
+            gestoppt=gestoppt,
+            fenster_geschlossen=geschlossen,
+            fehler=tuple(lauf.fehler),
+            warnungen=tuple(lauf.warnungen),
+            zeitlimit=lauf.zeitlimit,
+            unterbrechung=lauf.unterbrechung,
+        )
+
+    def _warte_auf_gestoppt(self, lauf: _Stopplauf) -> bool | None:
+        """Wartet bis ``GESTOPPT`` (Frist ``stop_frist_s``); ``None``: Warten unterbrochen."""
+        g = self._g
+        beginn_ok, beginn_s = lauf.schritt("uhr", self._uhr.monotonic, direkt=True)
+        if not beginn_ok or beginn_s is None:
+            return None
+        while True:
+            ok_z, zustand = lauf.schritt("zustand", g.zustand)
+            if not ok_z:
+                return False
+            if zustand is GeraeteZustand.GESTOPPT:
+                return True
+            jetzt_ok, jetzt_s = lauf.schritt("uhr", self._uhr.monotonic, direkt=True)
+            if not jetzt_ok or jetzt_s is None:
+                return None
+            if jetzt_s - beginn_s >= self._stop_frist_s:
+                lauf.fehler.append(f"Stop greift nicht innerhalb von {self._stop_frist_s:g} s")
+                return False
+            warte_ok, _ = lauf.schritt("warten", lambda: self._uhr.sleep(self._poll_s), direkt=True)
+            if not warte_ok:
+                return None
+
+    def _generator_aus_bestaetigen(self, lauf: _Stopplauf) -> bool:
+        """Liest ``GeneratorsOn``; nicht aus: abschalten (höchstens zweimal) und zurücklesen.
+
+        Fehler eines Versuchs, den ein späterer behebt, stehen als Warnung. Ein
+        ``ZeitlimitFehler`` bleibt in jedem Fall erhalten.
+        """
+        g = self._g
+        gesammelt: list[str] = []
+        for versuch in range(3):  # 0: nur lesen; 1 und 2: abschalten und zurücklesen
+            lokal = lauf.neuer_versuch()
+            if versuch > 0:
+                lokal.schritt(
+                    "schalte_signalausgabe(False)", lambda: g.schalte_signalausgabe(False)
+                )
+            ok, lesung = lokal.schritt("lies_generator", g.lies_generator)
+            gesammelt.extend(lokal.fehler)
+            if ok and isinstance(lesung, GeneratorLesung) and lesung.signalausgabe_ein is False:
+                lauf.warnungen.extend(gesammelt)
+                return True
+        lauf.fehler.extend(gesammelt)
+        lauf.fehler.append(
+            "GeneratorsOn nicht als aus bestätigt: Der Generator gibt vielleicht aus"
+        )
+        return False

@@ -820,3 +820,25 @@ def test_gestoppt_false_ohne_weiteren_fehler_ergibt_nie_ok() -> None:
     assert _zustand(a) is AnregungsZustand.FEHLER
     assert a.alarme
     assert a.sim.anregung_phase is not None, "Fenster bleibt offen"
+
+
+@pytest.mark.parametrize("grenze", [10.000001, 11.0, 20.0])
+def test_grenze_ueber_der_festen_obergrenze_gesperrt(grenze: float) -> None:
+    """A5-3 (F6): Die feste Obergrenze 10 V gilt auch für die Probe-Anregung."""
+    a = _Aufbau(grenze=grenze)
+    _gesperrt(a, "obergrenze", _auftrag(amplitude_v=1.0))
+
+
+def test_grenze_genau_an_der_obergrenze_erlaubt() -> None:
+    a = _Aufbau(grenze=10.0)
+    a.a.starte(_auftrag(amplitude_v=10.0))
+    assert a.a.stoppe().ok
+
+
+@pytest.mark.parametrize("grenze", [10.000001, 11.0])
+def test_ablaufkonfiguration_lehnt_grenze_ueber_der_obergrenze_ab(grenze: float) -> None:
+    from ldv_automation.ablauf.steuerung import AblaufKonfiguration
+
+    with pytest.raises(ValueError, match="Obergrenze"):
+        AblaufKonfiguration(generator_amplitude_max_v=grenze)
+    assert AblaufKonfiguration(generator_amplitude_max_v=10.0).generator_amplitude_max_v == 10.0
