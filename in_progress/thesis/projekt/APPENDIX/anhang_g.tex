@@ -109,19 +109,23 @@ Tabelle~\ref{tab:verif-laeufe} gibt sieben Stände \emph{laut Laborbuch} wieder;
     Achsenabgleich (A8) & 17.12.2026 & \num{5082} & mind.\ \SI{90}{\percent} & \num{900} & Umsetzungsbericht \\
     A5-3, voller Lauf & 21.12.2026 & \num{5232} & \SI{93,26}{\percent} & -- & Umsetzungsbericht \\
     A5-3, Teilläufe & 22.12.2026 & vier fehlgeschlagen & \SI{93}{\percent} & -- & Laborbuch \\
+    A5-3, Standardlauf in Abschnitten & 23.12.2026 & \num{5244} & \SI{93,29}{\percent} & -- & Orchestrator \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 Für die Zeile Achsenabgleich nennt das Laborbuch die Abdeckung nur als \glqq mindestens \SI{90}{\percent}\grqq; die Zahlen stammen aus den Umsetzungsberichten und sind laut Eintrag nicht neu ausgeführt.
 Der Lauf vom 17.~Dezember 2026 deckt A5-3, den Direktstart und \texttt{lade\_set\_datei} nicht ab.
-Die Zeilen A8 und A5-3 (voller Lauf) enthalten je einen übersprungenen Test; er prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
+Die Zeilen A8, A5-3 (voller Lauf) und A5-3 (23.~Dezember 2026) enthalten je einen übersprungenen Test; er prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
 Der volle Lauf vom 21.~Dezember 2026 liegt vor der letzten Nachbesserung (NACHB-1).
 Die Teilläufe vom 22.~Dezember 2026 (in Abschnitten, ohne Oberflächen-Marker) sind bis auf vier Darstellungstests grün.
 Diese vier schlugen auch auf dem Stand vor den Änderungen fehl.
 Als Ursache ist belegt (Analyse DAR-ROT-1): Auf dem Entwicklungsrechner setzt \texttt{MATPLOTLIBRC} eine Datei mit \texttt{text.hinting: no\_hinting}, und nur diese Einstellung verschiebt im Test die Achsenhöhe; der Test rief das Layout im Thesis-Zweig außerhalb des Stilkontexts auf.
 Behoben ist dies am 22.~Dezember 2026 nur in der Testdatei (Layoutlauf im Stilkontext, Toleranz unverändert, ein Regressionsfall mit \texttt{no\_hinting}); die \num{33} Tests der Datei laufen im Kurzlauf grün, mit und ohne die Umgebungsvariable.
-Ein voller Standardlauf nach der Änderung steht aus.
+Der Standardlauf vom 23.~Dezember 2026 umfasst die Suite in Abschnitten (Ablauf, Skript, Sitzung, Gerät und Integration; übrige Bereiche; Auswertung; Darstellung; Oberflächenverzeichnis ohne die Tests mit Oberflächen-Marker, die in diesem Lauf nicht liefen) mit \num{5244} bestandenen Tests, einem übersprungenen Test und \SI{93,29}{\percent} Abdeckung.
+Alle vier Darstellungstests bestehen in diesem Lauf, ebenso die Prüfungen zur Anregung im Messweg (A5-3), zum Direktstart und zu \texttt{lade\_set\_datei}.
+Die Abschnitte sind nicht als ein zusammenhängender Lauf gefahren; die durch den Container-Neustart unterbrochenen Abschnitte wurden vollständig wiederholt.
+Die Zahlen belegen die Software gegen Simulator, Attrappen und Referenzfälle; sie sagen nichts über den Gerätestand aus.
 
 Das Laborbuch benennt auch Abweichungen von der Mindestabdeckung von \SI{90}{\percent}.
 Im Paket \glqq Einstellungen anwenden im Ablauf und Skript\grqq{} (M4, 8.\ Dezember 2026) und im vorangehenden Paket M0 bis M3 (4.\ Dezember 2026) liegt die Gesamtabdeckung im Lauf ohne Oberflächentests bei \SI{88,3}{\percent}.

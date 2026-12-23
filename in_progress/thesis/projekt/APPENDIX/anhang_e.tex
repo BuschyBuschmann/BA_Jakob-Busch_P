@@ -41,7 +41,7 @@ Als Nachteil von \texttt{pywin32} nennt die Entscheidung ADR-002, dass die Bibli
 \label{sec:app-com-bindung}
 Meldungen der PSV-Software unterdrückt das Paket über \texttt{SuppressMessagesForAutomation}.
 ADR-010 sieht Ereignisse mit konservativer Antwort als Experiment (\texttt{--ereignisse}) vor; im Stand des Codes ist die Antwort auf Meldungsereignisse nicht freigegeben (Zugriffsrichtlinie \texttt{richtlinie.py}, Freigabe S10, Abschnitt~\ref{sec:app-com-betriebsarten}).
-Unabhängig von der Meldungsunterdrückung scheitern am 23.~November 2026 drei Schreibversuche mit der Meldung, die Einstellungen der Datenerfassung seien gesperrt, solange der Einstellungsdialog in PSV geöffnet ist (Terminprotokoll 23.\,11., Test~1).
+Unabhängig von der Meldungsunterdrückung scheitern am 23.~November 2026 drei Schreibversuche mit der Meldung, die Einstellungen der Datenerfassung seien gesperrt, solange der Einstellungsdialog in PSV geöffnet ist (Terminprotokoll 23.\,11., Test~1, Abschnitt~\ref{sec:prot-23-11}).
 
 Der Prüfpunkt der Erkundung zum Abgleich der eigenen Konstanten mit der Typbibliothek am 23.~November 2026 meldet, dass keine Konstanten der Typbibliothek verfügbar sind; die Ursache ist nicht geprüft, der Vergleich ist nicht möglich (Erkundungsprotokoll 23.\,11., Prüfpunkt P1-4).
 Die am Gerät gelesenen Werte sind mit den dokumentierten Aufzählungen verträglich (Modus~1 für die FFT-Erfassung, Zustand~0 für \glqq gestoppt\grqq); ein Nachweis ist das nicht.
@@ -74,7 +74,7 @@ Tabelle~\ref{tab:com-felder} stellt die am Gerät auffälligen Felder zusammen.
     Name der Erfassungskarte, Name des Generators (File Access) & Beide liefern einen COM-Fehler (\texttt{0x80004001}); die Felder \texttt{AcqBoardFirmwareVersion} und \texttt{FrontEndFirmwareVersion} sind lesbar & Erkundungsprotokolle 2.\,11. und 23.\,11. \\
     Parameter der Generator-Wellenform & per dynamischem Aufruf nicht lesbar; der Typ ist lesbar & Erkundungsprotokoll 2.\,11.; Messprotokoll 23.\,11. \\
     Eingangsbereich des Vibrometerkanals & Lesen liefert die Meldung \glqq Der Kanal unterstützt keinen Eingangsbereich.\grqq & Messprotokoll des Trockenlaufs vom 23.\,11. (Feld \texttt{k0.\allowbreak eingangsbereich\_\allowbreak v\_\_\allowbreak fehler}) \\
-    Kanaleigenschaft \glqq Inv.\grqq{} der Oberfläche & bei Ref1 angehakt; eine zugehörige COM-Eigenschaft ist nicht ermittelt; gelesen werden nur Einheit und Faktor des Kanals, ein Zusammenhang ist eine Einschätzung & Terminprotokoll 23.\,11., Schritt B3 \\
+    Kanaleigenschaft \glqq Inv.\grqq{} der Oberfläche & bei Ref1 angehakt; eine zugehörige COM-Eigenschaft ist nicht ermittelt; gelesen werden nur Einheit und Faktor des Kanals, ein Zusammenhang ist eine Einschätzung & Terminprotokoll 23.\,11., Schritt B3, Abschnitt~\ref{sec:prot-23-11} \\
     Kanal \glqq Ref1 $\vert$ Kraft\grqq{} (Datei) & keine Real- und Imaginärdarstellung; der Kanal \glqq Ref2 \& Ref1\grqq{} mit dem Signal H1 ist über diesen Namen nicht lesbar & Erkundungsprotokoll 2.\,11. \\
     \bottomrule
   \end{longtable}
@@ -86,9 +86,9 @@ Bei den Feldern ohne ermittelte Eigenschaft ist offen, ob die Eigenschaft fehlt 
 \label{sec:app-com-fileaccess}
 Für eine in PSV geöffnete Datei ist eine Fehlermeldung mit dem Hinweis \glqq Datei in PSV geöffnet?\grqq{} als Erweiterung der Software vorgemerkt.
 
-Am 23.~November 2026 lässt sich eine Kopie der Beispieldatei auch ohne angeschlossene Messköpfe über File Access öffnen; die Datei enthält zwei Domänen und zwölf Kanäle, und \texttt{GetData} liefert 1600 Werte (Terminprotokoll 23.\,11.).
+Am 23.~November 2026 lässt sich eine Kopie der Beispieldatei auch ohne angeschlossene Messköpfe über File Access öffnen; die Datei enthält zwei Domänen und zwölf Kanäle, und \texttt{GetData} liefert 1600 Werte (Terminprotokoll 23.\,11., Abschnitt~\ref{sec:prot-23-11}).
 Der Betrieb von File Access unabhängig von der Erfassung ist damit am Gerät beobachtet.
-Die Vergleichsdatei \texttt{golden\_punkt1\_label132.csv} (Abschnitt~\ref{sec:val-datenweg}) enthält sechs Signale (Vib X, Y und Z, Ref2 sowie $H_1$ für Vib X und Vib Z mit Ref1) für diesen einen Messpunkt.
+Die Vergleichsdatei \texttt{golden\_\allowbreak punkt1\_\allowbreak label132.csv} (Abschnitt~\ref{sec:val-datenweg}) enthält sechs Signale (Vib X, Y und Z, Ref2 sowie $H_1$ für Vib X und Vib Z mit Ref1) für diesen einen Messpunkt.
 
 \section{Bewertung der Schnittstelle}
 \label{sec:app-com-bewertung}

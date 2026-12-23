@@ -44,7 +44,7 @@ Die Spalte Stand nennt, was am Gerät bestätigt ist und was nicht.
     Anbindung an PSV & Verbinden, Lesen von Zustand und Einstellungen, Abgleich lesen und prüfen, Bandbreite als PSV-Stufe mit Von und Bis & am Gerät bestätigt (23.\,11. und 3.\,12.\,2026) \\
     Warteschlange und Skript & Warteschlange mit Pausenpunkt, Skriptanbindung mit Betriebssperre & Trockenlauf am Gerät bestätigt; Messen offen \\
     Auswertung gegen PSV & Spektren und $H_1$ an einem Messpunkt einer vorhandenen Datei stimmen mit den PSV-Werten der Vergleichsdatei überein; ein Vergleich der Dämpfung mit der Peak-Anpassung von PSV steht aus & an einer Datei geprüft; PSV-Anzeige offen; Dämpfungsvergleich offen \\
-    Verifikation & letzter voller Standardlauf vom 21.\,12.\,2026 mit \num{5232} bestandenen Tests (ein Test übersprungen), Auswertefunktionen gegen Referenzfälle aus den Fachgrundlagen & ohne Gerät; am 22.\,12.\,2026 vier Darstellungstests fehlgeschlagen, Ursache geklärt und im Test behoben, voller Lauf danach offen \\
+    Verifikation & Standardlauf vom 23.\,12.\,2026 in Abschnitten mit \num{5244} bestandenen Tests (ein Test übersprungen), Auswertefunktionen gegen Referenzfälle aus den Fachgrundlagen & ohne Gerät; am 22.\,12.\,2026 vier Darstellungstests fehlgeschlagen, Ursache geklärt, im Test behoben und im Lauf vom 23.\,12.\,2026 bestanden \\
     Oberfläche & Bedienung von Warteschlange und Auswertung & teilweise am Gerät bestätigt (Nur lesen, Trockenlauf, Freischaltung); der Prüfpunkt UI-38 (flüssige und lesbare Animation) nicht erfüllt \\
     Fehlerbefund & Fehler der Frequenzachse am 2.\,11.\,2026 am Messrechner erkannt und korrigiert; von der Verifikation ohne Gerät nicht erkannt & behoben \\
     \bottomrule
@@ -57,7 +57,7 @@ Das zeigt, dass eine Verifikation gegen Referenzfälle den Code gegen die Festle
 \subsection*{Zielerreichung}
 
 \todo{Verfasser: Bewertung der Zielerreichung prüfen und in eigenen Worten festlegen. Vorschlag nach Stand der Abschnitte~\ref{sec:erprobung-geraetestand} und~\ref{sec:bewertung-grenzen}: Das Ziel ist als Software erreicht und am Gerät nur teilweise nachgewiesen.}
-Als Software ist das Paket funktional vorhanden und ohne Gerät verifiziert; offen ist ein voller Standardlauf nach der letzten Änderung der Darstellungstests (Tabelle~\ref{tab:ausblick-offen}).
+Als Software ist das Paket funktional vorhanden und ohne Gerät verifiziert: Der Standardlauf vom 23.\,Dezember 2026 besteht mit \num{5244} Tests gegen Simulator, Attrappen und Referenzfälle.
 Am Gerät sind die Anbindung an PSV, das Lesen und die Trockenläufe bestätigt.
 Der Kern des Ziels, schnellere und reproduzierbare Strukturtests, ist damit nicht nachgewiesen:
 Eine echte Messung mit Scan und Anregung am Vibrometer liegt nicht vor; die Schritte T4 bis T6 des Versuchsplans (Messungen über die Warteschlange, Abschnitt~\ref{sec:aufbau-durchfuehrung}) sind nicht durchgeführt, und die Messung aus dem Skript ohne anwesende Person ist nur im Simulator getestet.
@@ -92,7 +92,6 @@ Der Ausblick ordnet die offenen Punkte danach, ob sie die Aussage der Arbeit beg
     Achsenabgleich nach dem Scan (R-024) & im Simulator getestet; am Gerät offen, weil bisher keine echte Messung vorliegt \\
     Oberfläche (Prüfpunkt UI-38) & Animation bei der Sichtprüfung nicht bestanden (Wiedergabe ruckelt leicht, Beschriftungen überlappen); Teil über Remotedesktop offen; Maßstab für die Reaktionszeit fehlt; Verbinden der Oberfläche nach Skriptende offen \\
     Wiederholbarkeit und Zeitaufwand & keine Messreihe am Gerät; Rahmen des Vergleichs liegt vor (Abschnitt~\ref{sec:bewertung-zeit}) \\
-    Voller Standardlauf nach Testkorrektur & vier Layouttests der Ansicht~3 schlugen am 22.\,12.\,2026 fehl (Rechner-Konfiguration, Test außerhalb des Stilkontexts); im Test behoben, Kurzlauf grün, voller Lauf offen (Anhang~\ref{sec:app-pr-laeufe}) \\
     Polarität von Ref1 und Ref2 & Ursache ungeklärt; Kontrollversuch ausstehend \\
     Messunsicherheit und Lagerung & nicht quantifiziert \\
     \bottomrule

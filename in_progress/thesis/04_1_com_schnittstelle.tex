@@ -27,7 +27,7 @@ Abschnitt~\ref{sec:com-bewertung} fasst die Bewertung zusammen.
 Wie das Softwarepaket die Schnittstelle nutzt, beschreibt Abschnitt~\ref{sec:ansteuerung-warteschlange}; hier wird es nicht wiederholt.
 
 Der Abschnitt trennt durchgehend zwischen dem Stand am Gerät und dem Stand der Dokumentation.
-Als am Gerät bestätigt gilt nur, was der Verfasser nach den Messterminen als bestätigt festhält; für die Protokolle der Termine vom 2.\,11., 23.\,11. und 3.\,12.\,2026 ist Anhang~\ref{app:protokolle} vorgesehen.
+Als am Gerät bestätigt gilt nur, was der Verfasser nach den Messterminen als bestätigt festhält; die Protokolle der Termine vom 2.\,11., 23.\,11. und 3.\,12.\,2026 stehen in Anhang~\ref{app:protokolle}.
 Die Aussagen beziehen sich auf PSV 10.4.0.1 an einem Messrechner; das herangezogene Software-Handbuch beschreibt Version~10.1 \cite{polytec2022psvsoftware}, sodass Abweichungen möglich sind.
 
 \subsection{Objektmodell und Ablauf nach Herstellerangabe}
@@ -77,7 +77,7 @@ Polytec empfiehlt für den Zugriff in allen Fällen Early Binding \cite[Thema \t
 Das Softwarepaket verwendet Late Binding über \texttt{Dispatch}, den Aufruf von \texttt{pywin32}, der ein COM-Objekt über seine ProgID erzeugt.
 Die benötigten Aufzählungswerte bildet es in eigenen Konstanten nach (ADR-003).
 Als Gründe nennt die Entscheidung, dass der Weg im Erkundungswerkzeug vorgesehen und am Messtermin direkt zu prüfen war, dass kein Schreibzugriff auf das Zwischenspeicherverzeichnis der Typbibliothekswrapper nötig wird und dass sich der Zugriff im Simulator abbilden lässt.
-Am 23.~November 2026 ist der Weg am Gerät bestätigt (Erkundungsschritt B1, Terminprotokoll 23.\,11.).
+Am 23.~November 2026 ist der Weg am Gerät bestätigt (Nur-Lesen-Prüfung T1, bestanden; Terminprotokoll 23.\,11., Abschnitt~\ref{sec:prot-23-11}).
 Nachteilig ist, dass Ereignisse nicht zur Verfügung stehen und die Wahl der Herstellerempfehlung widerspricht.
 Zu Meldungen und Ereignissen der PSV-Software siehe Anhang~\ref{sec:app-com-bindung}.
 

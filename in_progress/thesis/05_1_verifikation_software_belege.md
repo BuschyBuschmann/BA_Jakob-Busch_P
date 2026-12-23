@@ -121,3 +121,12 @@ Abschnittsnummern nach Stand K2.
 - 5.1.1 ist Vollfassung der Teststrategie.
 - 5.1.2: Achsenfehler in 5.4.1. 5.1.5: Ergebnisse der Termine in 5.3, Bandbreitenbefund in 5.4.2; die Regel zur Bestätigung von Hardwaretests bleibt.
 - 5.1.7: Grenzen nur noch als Verweis auf 5.1.1, 5.1.3, 5.1.4 (Labels `sec:verif-simulator`, `sec:verif-laeufe`, `sec:verif-mutation`).
+
+## Nachtrag TH-ZAHL-1 (2026-12-23): Standardlauf nach dem Testfix
+- Neue Zeile in `tab:verif-laeufe` (Anhang G) und Absatz 5.1.3: Standardlauf vom 23.12.2026, Abschnitte Ablauf/Skript/Sitzung/Gerät/Integration 1272, übrige Bereiche 1861 (ein übersprungener Test: Ordnerrechte als root), Auswertung 578, Darstellung 982, Oberfläche 551; Summe 5244 bestanden, 1 übersprungen, Abdeckung 93,29 %. Quelle: Lauf des Orchestrators vom 23.12.2026, Eintrag in `TODO.md` („Voller Standardlauf nach dem Testfix (23.12., in Abschnitten)“). Die Oberfläche-Spalte nennt die 551 Tests des Abschnitts Oberfläche.
+- Die Abschnitte sind nicht als ein Lauf gefahren; ein Container-Neustart hat Abschnitte unterbrochen, unterbrochene Abschnitte sind vollständig wiederholt worden.
+- Darstellungstests: alle vier früher fehlschlagenden Fälle bestehen (Ursache und Fix: LB 2026-12-22_darstellungstests-ursache).
+- Die Zeilen 21.12. und 22.12. bleiben als historische Läufe stehen. Tabelle hat acht Zeilen (Absatz 5.1.3: „acht dieser Stände“).
+- Gerätestand nicht geändert. Die Testzahlen belegen nur die Software gegen Simulator, Attrappen und Referenzfälle.
+- Nicht geprüft: Der Lauf wurde nicht in einem Stück wiederholt; die Zahl stammt aus dem Lauf des Orchestrators und ist im Laborbuch noch nicht als Eintrag protokolliert (Laborbuch-Eintrag für 23.12. fehlt).
+- Korrektur Orchestrator (23.12.): Spalte „Oberfläche“ der Tabelle bedeutet den Lauf der Tests mit Oberflächen-Marker (rund 900, nicht ausgeführt, bekannte Einschränkung libEGL/Cloud); die 551 sind die Tests im Verzeichnis `tests/gui` ohne Marker und stehen im Standardlauf. Zelle daher „--“.

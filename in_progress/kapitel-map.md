@@ -32,7 +32,7 @@ Gliederung: `in_progress/planung/gliederung.md` (Entwurf, vom Nutzer am 2026-11-
 | 6 Schlussfolgerung und Ausblick | Lastenheft (Kann); R-074 Jupyter-Bericht (Laborbuch 2026-11-23_betreuertermin-daniel-florian), falls nicht umgesetzt | Rohfassung vorhanden (nicht committet, Nutzer sichtet nächste Woche), Dateiname `06_schluss.tex`; Zielerreichung in 6.1 offen; R-074 offen |
 | Anhang A Bedienungsanleitung | `software/docs/skript.md`, `pruefanleitung_skript_messen.md`, `achsenabgleich.md` | Gerüst `projekt/APPENDIX/anhang_a.tex`, Inhalt offen |
 | Anhang B Lastenheft | Lastenheft; Nachverfolgung; `03_4_anforderungen_belege.md` | `projekt/APPENDIX/anhang_b.tex`: zusammengefasste Tabellen aus 3.4 (K1a, 2026-12-22); vollständiger Wortlaut offen |
-| Anhang C Versuchsprotokolle | `in_progress/versuche/` | Gerüst `projekt/APPENDIX/anhang_c.tex`, Inhalt offen |
+| Anhang C Versuchsprotokolle | `in_progress/versuche/`; Laborbücher 2026-11-02_messrechner-erster-termin, 2026-11-23_messrechner-com-trockenlauf, 2026-12-03_messrechner-skript-bandbreite; `anhang_c_belege.md` | `projekt/APPENDIX/anhang_c.tex`: Rohfassung der drei Terminprotokolle am Messrechner (2.11., 23.11., 3.12.) aus den Laborbüchern, vom Verfasser zu prüfen (TH-ANH-C, 2026-12-23); Betreuertermine ohne Gerät gehören nicht hinein; Rohdaten und Fotos nicht eingebunden |
 | Anhang D Fachgrundlagen | FG-02, FG-03, FG-V1, I2; `anhang_d_belege.md` | `projekt/APPENDIX/anhang_d.tex`: Herleitungen aus 3.2 und 3.3 (K1a, 2026-12-22) |
 | Anhang E COM-Schnittstelle | 4.1, 4.2; `anhang_e_belege.md` | `projekt/APPENDIX/anhang_e.tex` (K1b, 2026-12-22) |
 | Anhang F Gerätestand und Konfiguration | 4.1 bis 4.4, 4.6; `anhang_f_belege.md` | `projekt/APPENDIX/anhang_f.tex` (K1b, 2026-12-22) |

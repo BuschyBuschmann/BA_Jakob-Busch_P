@@ -7,16 +7,16 @@
 \label{app:geraet}
 
 Dieser Anhang hält den Stand des Messrechners, den Aufbau der Messdatei, die Parameter der Auswertung und die Angaben zum Versuchsaufbau fest.
-Für die Terminprotokolle selbst ist Anhang~\ref{app:protokolle} vorgesehen.
+Die Terminprotokolle selbst stehen in Anhang~\ref{app:protokolle}.
 
 \section{Registrierung, Startmodi und Prozesse der PSV}
 \label{sec:app-geraet-com}
 \paragraph{Registrierung bei parallelen Versionen.}
-Am Messrechner sind die PSV-Versionen 10.2, 10.3 und 10.4 parallel installiert; beim ersten Termin am 2.~November 2026 läuft die Version 10.4.0.1 (Terminprotokoll 2.\,11., vorgesehen für Anhang~\ref{app:protokolle}).
+Am Messrechner sind die PSV-Versionen 10.2, 10.3 und 10.4 parallel installiert; beim ersten Termin am 2.~November 2026 läuft die Version 10.4.0.1 (Terminprotokoll 2.\,11., Abschnitt~\ref{sec:prot-02-11}).
 Die Erkundung der Registry an diesem Tag ergibt, dass keine der Versionen als COM-Server eingetragen ist: Die ProgIDs \texttt{PSV.AcquisitionInstance}, \texttt{PSV.PresentationInstance} und \texttt{PSV.Application} fehlen, ebenso die Typbibliothek der PSV-Anwendung.
 Eingetragen sind dagegen \texttt{PolyFile.PolyFile} und \texttt{PolyWaveforms} (Erkundungsprotokoll 2.\,11.).
 Die Software lässt sich an diesem Tag deshalb nicht gegen das Gerät testen; der Hardwaretest des Termins gilt als nicht bestanden.
-Nach einem Auszug aus den Release Notes der Version 10.4 (die Datei liegt nicht vor) ist bei parallel installierten Versionen der Aufruf \texttt{PSV.exe /regserver} mit Administratorrechten im Installationsordner oder eine Reparaturinstallation nötig \belegfehlt{Release Notes PSV 10.4 liegen nicht im Repo und nicht in \texttt{literatur.bib}; Auszug nur im Terminprotokoll 2.\,11. zitiert}.
+Nach einem Auszug aus den Release Notes der Version 10.4 (die Datei liegt nicht vor) ist bei parallel installierten Versionen der Aufruf \texttt{PSV.exe /regserver} mit Administratorrechten im Installationsordner oder eine Reparaturinstallation nötig \belegfehlt{Release Notes PSV 10.4 liegen nicht im Repo und nicht in \texttt{literatur.bib}; Auszug nur im Terminprotokoll 2.\,11. zitiert (Abschnitt~\ref{sec:prot-02-11})}.
 Die Vorbereitung sieht vor, dass die Registrierung nur mit Zustimmung des Betreuers erfolgt und zuvor zu klären ist, ob jemand die älteren Versionen noch nutzt; sie nimmt an, dass jeweils nur eine Version registriert sein kann, was keine Unterlage belegt.
 
 Am 23.~November 2026 zeigt die Erkundung fünf von fünf geprüften ProgIDs als registriert.
@@ -25,13 +25,13 @@ Die Server laufen damit in einem eigenen Prozess.
 Ein Eintrag in der 32-Bit-Sicht der Registry ist für diese Klassen nicht vorhanden; die verwendete Python-Version 3.11.9 ist eine 64-Bit-Installation (Erkundungsprotokoll 23.\,11.).
 
 \paragraph{Start- und Desktop-Modus.}
-Die Installation legt je Sprache zwei Startverknüpfungen an: \glqq PSV 10.4 Deutsch\grqq{} ruft \texttt{PSV.exe /Acquisition /german}, \glqq PSV 10.4 Desktop Deutsch\grqq{} ruft \texttt{PSV.exe /Desktop /german} auf (Terminprotokoll 2.\,11.).
+Die Installation legt je Sprache zwei Startverknüpfungen an: \glqq PSV 10.4 Deutsch\grqq{} ruft \texttt{PSV.exe /Acquisition /german}, \glqq PSV 10.4 Desktop Deutsch\grqq{} ruft \texttt{PSV.exe /Desktop /german} auf (Terminprotokoll 2.\,11., Abschnitt~\ref{sec:prot-02-11}).
 Ob und wie sich der Desktop-Betrieb bei einem Verbindungsversuch äußert, ist am Gerät nicht getestet.
 
 \paragraph{Messköpfe und Prozesse.}
 Am 23.~November 2026 ist beim ersten Start von PSV im Erfassungsbetrieb kein Messkopf angeschlossen.
 PSV zeigt den Dialog \glqq Es wurden keine Messköpfe gefunden\grqq; \texttt{IsRunning} liefert \texttt{False}, die COM-Schnittstelle des Erfassungsmodus ist nicht erreichbar, und \glqq Abbrechen\grqq{} im Dialog schließt PSV vollständig.
-Nach dem Anschluss der Messköpfe und einem Neustart des Rechners verbindet sich das Erkundungswerkzeug, und alle Prüfpunkte der Erkundung bis zum Lesen von Version, Zustand, Hardware, Messpunkten und Abgleichen laufen durch (Terminprotokoll 23.\,11.).
+Nach dem Anschluss der Messköpfe und einem Neustart des Rechners verbindet sich das Erkundungswerkzeug, und alle Prüfpunkte der Erkundung bis zum Lesen von Version, Zustand, Hardware, Messpunkten und Abgleichen laufen durch (Terminprotokoll 23.\,11., Abschnitt~\ref{sec:prot-23-11}).
 
 Beim ersten Termin laufen zeitweise zwei PSV-Prozesse gleichzeitig (Erkundungsprotokoll 2.\,11., 14:32).
 Das Erkundungswerkzeug legt das Objekt \texttt{PSV.AcquisitionInstance} nicht an, solange kein PSV-Prozess gefunden wird.
@@ -42,7 +42,7 @@ Die Verbindungsroutine des Softwarepakets folgt derselben Regel; einen Start der
 \label{sec:app-geraet-bandbreite}
 Im Trockenlauf (T2) vom 23.~November 2026 übernimmt PSV gesetzte Werte nicht immer: Nach dem Setzen einer Bandbreite von \SI{5600}{\hertz} steht beim Zurücklesen ohne Meldung weiter \SI{5000}{\hertz}, \SI{4000}{\hertz} lehnt PSV mit der Meldung \glqq Ungültiger Wert\grqq{} ab, und bei \SI{6250}{\hertz} bleibt die obere Frequenzgrenze \glqq Bis\grqq{} bei \SI{5}{\kilo\hertz}.
 Die am 3.~Dezember 2026 gelesene Stufenliste von PSV umfasst 38 Stufen von \SI{100}{\hertz} bis \SI{100}{\kilo\hertz}; \SI{5600}{\hertz} ist darin keine gültige Bandbreite, \SI{4000}{\hertz} dagegen schon.
-Mit \SI{4000}{\hertz}, \glqq Von\grqq{} \SI{0}{\hertz} und \glqq Bis\grqq{} \SI{4000}{\hertz} tritt die Ablehnung vom 23.~November an diesem Tag nicht mehr auf (Protokoll 3.\,12., vorgesehen für Anhang~\ref{app:protokolle}).
+Mit \SI{4000}{\hertz}, \glqq Von\grqq{} \SI{0}{\hertz} und \glqq Bis\grqq{} \SI{4000}{\hertz} tritt die Ablehnung vom 23.~November an diesem Tag nicht mehr auf (Protokoll 3.\,12., Abschnitt~\ref{sec:prot-03-12}).
 Warum \SI{4000}{\hertz} am 23.~November abgelehnt wird, ist nicht dokumentiert.
 
 Dass die Software nur PSV-Stufen zulässt und „Von“ und „Bis“ mitsetzt, bestätigt sich am 3.~Dezember 2026 am Gerät: \SI{6250}{\hertz} ist eine Stufe, und mit fünf Mittelungen stimmen Soll und Ist überein.
@@ -50,7 +50,7 @@ Der Pausenpunkt hält den Durchgang im Trockenlauf an (Test~1 am 23.~November 20
 
 Der Termin vom 3.~Dezember 2026 ergibt zwei weitere Befunde: Die Oberfläche verbindet sich nach dem Ende eines Skripts nicht selbst mit PSV, und die Stufenliste zeigt einen Dezimalpunkt statt eines Kommas.
 
-Am 3.~Dezember 2026 ist am Messrechner ein Installationspaket (Wheel) der Version 0.3.0 installiert, mit \texttt{git\_hash} 01a0ef9e und \texttt{git\_dirty} falsch (Terminprotokoll 3.\,12.); der Git-Stand ist seit ADR-052 nur noch ein Hinweis im Messprotokoll.
+Am 3.~Dezember 2026 ist am Messrechner ein Installationspaket (Wheel) der Version 0.3.0 installiert, mit \texttt{git\_hash} 01a0ef9e und \texttt{git\_dirty} falsch (Terminprotokoll 3.\,12., Abschnitt~\ref{sec:prot-03-12}); der Git-Stand ist seit ADR-052 nur noch ein Hinweis im Messprotokoll.
 
 \section{Aufbau der Messdatei}
 \label{sec:app-geraet-datei}
