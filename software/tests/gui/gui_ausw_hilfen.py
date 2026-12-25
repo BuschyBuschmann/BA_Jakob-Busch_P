@@ -80,7 +80,8 @@ def synth_geladen(
         punkte=P,
         referenzen=referenzen_aus(daten),
     )
-    return Geladen(messdaten=daten, einstellungen=einstellungen)
+    # Wie ``lade_svd``: die Datei bringt Annahmen mit (der PaarCache des Reiters nutzt sie)
+    return Geladen(messdaten=daten, einstellungen=einstellungen, annahmen=Annahmen())
 
 
 def synth_geladen_ks(*, elemente: bool = True, **synth: Any) -> Geladen:
@@ -101,6 +102,7 @@ def synth_geladen_ks(*, elemente: bool = True, **synth: Any) -> Geladen:
     return Geladen(
         messdaten=daten,
         einstellungen=g.einstellungen,
+        annahmen=g.annahmen,
         elemente=((0, 1, 2), (1, 3, 2)) if elemente else (),
     )
 

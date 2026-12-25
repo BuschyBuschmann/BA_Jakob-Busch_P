@@ -30,7 +30,7 @@ from ldv_automation.auswertung.svd_adapter import aus_svd_messung
 from ldv_automation.protokoll.version import BuildInfo
 
 BUILD = BuildInfo(paket_version="0.1.0", git_hash="c" * 40, git_dirty=False, quelle="git")
-ALLE_IDS = [f"P-{i:02d}" for i in range(1, 12)]
+ALLE_IDS = [f"P-{i:02d}" for i in range(1, 14)]
 
 
 # --- K1-1: Vorzeichen je Kanal -------------------------------------------------------------

@@ -404,6 +404,37 @@ def _zahl(text: str) -> float:
     return float(text.replace(",", "."))
 
 
+def test_tabelle_nennt_im_lokalen_ks_die_achsen_wie_das_bild() -> None:
+    """KORR-GUI #7: x', y', z' in Orts- und Komponentenspalten, wie in der Achsenbeschriftung."""
+    import dataclasses
+
+    from ldv_automation.auswertung.lokal_ks import LokalesKs
+
+    daten = dataclasses.replace(
+        _daten(),
+        lokal=LokalesKs(
+            drehung=np.eye(3),
+            d=np.eye(3),
+            normale=np.array([0.0, 0.0, 1.0]),
+            punkt=None,
+            label=None,
+            ursprung_m=None,
+            umgekehrt=False,
+            tangentialachse_ersatz=False,
+            orientierung_unsicher=False,
+            hinweise=(),
+            annahmen=(),
+        ),
+    )
+    t = tabelle_auslenkungen(daten, 0.0, 1.0, STIL)
+    assert t.spalten[2:5] == ("x' [mm]", "y' [mm]", "z' [mm]")
+    assert t.spalten[5:8] == (
+        "Auslenkung x' [mm]",
+        "Auslenkung y' [mm]",
+        "Auslenkung z' [mm]",
+    )
+
+
 def test_tabelle_zeigt_reale_auslenkung_je_punkt_gegen_unabhaengige_rechnung() -> None:
     daten = _daten()
     theta = math.pi / 3.0
@@ -448,6 +479,21 @@ def test_tabelle_gekennzeichnete_punkte_stehen_ohne_werte_mit_status_in_worten()
     assert t.zeilen[2][1] == "steht, ungültig (M6)"
     assert all(x == "–" for x in t.zeilen[1][5:]) and all(x == "–" for x in t.zeilen[2][5:])
     assert t.zeilen[0][1] == "bewegt" and t.zeilen[0][5] != "–"
+
+
+def test_tabelle_g2_nan_heisst_nicht_pruefbar_statt_unsicher() -> None:
+    """KORR-GUI-2: ohne Blockmittelung ist γ² NaN; der Punkt bewegt sich, γ² ist nicht prüfbar."""
+    daten = _daten()
+    status = daten.status.copy()
+    status[2] = UNSICHER  # Punkt 2: γ² vorhanden, unter der Schwelle
+    bewegt = daten.bewegt.copy()
+    bewegt[2] = False
+    fehlt = np.zeros(daten.anzahl_punkte, dtype=bool)
+    fehlt[1] = True  # Punkt 1: keine Kohärenz, aber bewegt (FG-08 3.2)
+    daten = replace(daten, status=status, bewegt=bewegt, kohaerenz_fehlt=fehlt)
+    t = tabelle_auslenkungen(daten, 0.0, 1.0, STIL)
+    assert t.zeilen[1][1] == "bewegt, γ² nicht prüfbar (keine Mittelung)"
+    assert t.zeilen[2][1] == "steht, unsicher (γ² unter der Schwelle)"
 
 
 def test_tabelle_3d_unvollstaendig_und_ruhende_punkte() -> None:

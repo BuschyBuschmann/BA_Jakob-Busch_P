@@ -40,6 +40,7 @@ import numpy as np
 import numpy.typing as npt
 
 from .annahmen import AnnahmeEintrag, Schwellen, SchwellenStufe2
+from .dateiangaben import HINWEIS_FENSTER_ZETA
 from .daten import BoolArray, ComplexArray, FloatArray
 from .gesamt import Auswertung, PaarAuswertung
 from .spitzen import (
@@ -1018,6 +1019,9 @@ def schaetze_daempfung(
     gueltig = pa.paar.gueltig
     betrag_h1 = np.abs(pa.frf.h1)
     hinweise: list[str] = []
+    datei = auswertung.annahmen.datei
+    if datei is not None and not datei.alle_rechteck:
+        hinweise.append(HINWEIS_FENSTER_ZETA)
     if art == "andere":
         hinweise.append(HINWEIS_VIB_REF2)
     gewicht: FloatArray | None = None

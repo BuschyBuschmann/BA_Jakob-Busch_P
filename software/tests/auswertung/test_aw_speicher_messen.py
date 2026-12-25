@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import aw_referenz as ref
@@ -10,8 +11,10 @@ import numpy as np
 import pytest
 import speicher_messen as sm
 
+from ldv_automation.auswertung.annahmen import Annahmen
 from ldv_automation.auswertung.laden import Dateieinstellungen, Geladen, referenzen_aus
 from ldv_automation.auswertung.svd_lesen import Mittelung
+from ldv_automation.darstellung.auswahl import PaarCache
 
 DATEI = Path(__file__).resolve().parents[3] / "Input" / "20261012_ref_Mitte.svd"
 
@@ -63,6 +66,26 @@ def test_messe_liefert_zuwachs_je_messung_und_untergrenze() -> None:
     mehr = sm.messe(["a.svd"], paare=5, rss=_Zaehler(0.0), lade=synth_geladen)
     assert mehr[0]["paare"] == 2  # nur vorhandene Paare
     assert mehr[0]["untergrenze_mib"] > ohne[0]["untergrenze_mib"]
+
+
+def test_messe_gibt_die_annahmen_der_datei_an_den_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """KORR-GUI-2 (REV-AUSW-3): ohne ``Geladen.annahmen`` gälten n_d = 7 und Rechteckfenster."""
+    eigene = Annahmen(n_d=3)
+    gesehen: list[object] = []
+    echt = PaarCache
+
+    def spion(daten: object, **kw: object) -> object:
+        gesehen.append(kw.get("annahmen"))
+        return echt(daten, **kw)  # type: ignore[arg-type]
+
+    def lade(pfad: str) -> Geladen:
+        return replace(synth_geladen(pfad), annahmen=eigene)
+
+    monkeypatch.setattr(sm, "PaarCache", spion)
+    sm.messe(["a.svd"], paare=1, rss=_Zaehler(0.0), lade=lade)
+    assert gesehen == [eigene] and gesehen[0] is eigene
 
 
 def test_messe_prueft_eingaben() -> None:

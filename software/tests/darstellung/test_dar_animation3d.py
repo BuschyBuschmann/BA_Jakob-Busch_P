@@ -47,6 +47,7 @@ from ldv_automation.darstellung.zeichnung import Zeichnung
 
 A_MM = 1e-3 / (2.0 * math.pi * 100.0)
 KOORD_2 = [[0.0, 0.0, 0.0], [0.029, 0.0, 0.0]]
+KOORD_3 = [[0.0, 0.0, 0.0], [0.029, 0.0, 0.0], [0.058, 0.0, 0.0]]
 TH_N = (0.0, math.pi / 2.0, math.pi, 3.0 * math.pi / 2.0)
 GROESSE = (9.0, 5.6)
 
@@ -907,6 +908,18 @@ def test_zeichenerklaerung_gamma_min_mit_gleichheitszeichen() -> None:
     _, z = _zeichne(_platte())
     texte = " ".join(" ".join(z.alle_texte()).split())
     assert "unter γ²_min = 0,9) (1)" in texte
+
+
+def test_zeichenerklaerung_nennt_nicht_pruefbare_punkte_nicht_als_unsicher() -> None:
+    """KORR-GUI-2: γ² = NaN (n_d = 1) ist „nicht prüfbar“, die Punkte bewegen sich (FG-08 3.2)."""
+    md = messdaten_mit_amplitude(np.array([1e-3, 0.5e-3, 0.25e-3]), koordinaten_m=KOORD_3)
+    ok = [[1, 1, 1], [1, 1, 1], [1, 1, 0]]  # Punkt 2: γ² unter der Schwelle
+    nan = [[0, 0, 0], [0, 0, 1], [0, 0, 0]]  # Punkt 1: γ² nicht definiert
+    daten = animation_daten(md, KohaerenzCache(md, ok=ok, nan=nan), 100.0, komponente="Z")
+    _, z = _zeichne(daten)
+    texte = " ".join(" ".join(z.alle_texte()).split())
+    assert "γ² nicht prüfbar, keine Mittelung: bewegt (1)" in texte
+    assert "γ² < 0,9: unsicher (1)" in texte  # nur Punkt 2, nicht Punkt 1
 
 
 def test_pflichtangaben_der_schnelle_im_bild_und_h1() -> None:

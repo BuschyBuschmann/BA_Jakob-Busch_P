@@ -44,7 +44,7 @@ from ldv_automation.auswertung.annahmen import AnnahmeEintrag
 from ldv_automation.auswertung.daten import FloatArray
 
 from .achsen import Bereich
-from .animation_daten import KEIN_WERT, UNGUELTIG, UNSICHER, AnimationsDaten
+from .animation_daten import KEIN_WERT, UNGUELTIG, UNSICHER, AnimationsDaten, g2_nicht_pruefbar
 from .formate import (
     achsentitel,
     dezimalkomma_formatter,
@@ -1018,6 +1018,12 @@ def _zeichenerklaerung(
         eintraege.append(
             (Line2D([], [], linestyle="none", marker="x", color=stil.achse, markersize=6), text)
         )
+    n_np = int(np.sum(g2_nicht_pruefbar(daten)))
+    if n_np:  # Text ohne Symbol: diese Punkte bewegen sich wie kohärente (FG-08 3.2)
+        eintraege.append(
+            (Line2D([], [], linestyle="none", marker="none"),
+             f"γ² nicht prüfbar, keine Mittelung: bewegt ({n_np})")
+        )  # fmt: skip
     if anzahl["ungueltig"]:
         eintraege.append(
             (

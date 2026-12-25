@@ -74,6 +74,7 @@ class Lesung:
     werte: Mapping[str, object] = field(default_factory=dict)
     nicht_lesbar: Mapping[str, str] = field(default_factory=dict)
     stufen: GeraeteStufen | None = STUFEN
+    gesperrt: bool = False
 
 
 def feld(schluessel: str, soll: object, ist: object, status: str = "gesetzt", **kw: object):  # type: ignore[no-untyped-def]

@@ -26,7 +26,8 @@ from ldv_automation.gui.tokens import symbol
 from ldv_automation.sitzung import DurchgangZustand
 
 if TYPE_CHECKING:
-    from ldv_automation.auswertung.annahmen import AnnahmeEintrag
+    from ldv_automation.auswertung.annahmen import AnnahmeEintrag, Annahmen
+    from ldv_automation.auswertung.dateiangaben import Dateiangaben
     from ldv_automation.auswertung.laden import Dateieinstellungen
     from ldv_automation.auswertung.plausibilitaet import Antriebsart, Pruefergebnis
 
@@ -211,13 +212,52 @@ class ParameterZelle:
     tooltip: str = ""
 
 
-def parameter_zellen(einstellungen: Dateieinstellungen | None) -> tuple[ParameterZelle, ...]:
+def _n_d_text(annahmen: Annahmen) -> tuple[str, str]:
+    """``n_d`` als Kurztext („n_d 7 … 25“) und als Erklärung für den Tooltip."""
+    n_d = annahmen.n_d
+    if n_d is None:
+        return "n_d unbekannt", "Mittelungszahl n_d der Datei unbekannt (Zufallsfehler NaN)."
+    if isinstance(n_d, int):
+        return f"n_d {n_d}", f"Mittelungszahl n_d = {n_d} für alle Punkte."
+    bekannt = [n for n in n_d if n is not None]
+    if not bekannt:
+        return "n_d unbekannt", "Mittelungszahl n_d der Datei unbekannt (Zufallsfehler NaN)."
+    unbekannt = len(n_d) - len(bekannt)
+    kurz = f"n_d {min(bekannt)}" + (f" … {max(bekannt)}" if min(bekannt) != max(bekannt) else "")
+    tipp = f"Mittelungszahl n_d je Punkt aus der Datei: {min(bekannt)} bis {max(bekannt)}."
+    if unbekannt:
+        tipp += f" {unbekannt} Punkte ohne Angabe."
+    return kurz, tipp
+
+
+def _fenster_zelle(datei: Dateiangaben) -> ParameterZelle:
+    """Zelle „Fenster“ aus den Fenstern je Kanal mit Quelle (FG-08 5)."""
+    fenster = list(datei.fenster.values())
+    if not fenster:
+        return ParameterZelle("fenster", "Fenster", NICHT_LESBAR, TEXT_NICHT_LESBAR)
+    namen = {(f.name, f.obergrenze) for f in fenster}
+    if len(namen) == 1:
+        f = fenster[0]
+        wert = f"{f.name} (Obergrenze)" if f.obergrenze and f.code is None else f.name
+    else:
+        wert = "verschieden"
+    quellen = "\n".join(f"{kanal}: {f.name}; {f.status}" for kanal, f in datei.fenster.items())
+    return ParameterZelle("fenster", "Fenster", wert, f"Fenster je Kanal mit Quelle:\n{quellen}")
+
+
+def parameter_zellen(
+    einstellungen: Dateieinstellungen | None, annahmen: Annahmen | None = None
+) -> tuple[ParameterZelle, ...]:
     """Zellen der Parameterzeile aus den Einstellungen der Datei (nichts Berechnetes).
 
     Parameters
     ----------
     einstellungen : Dateieinstellungen or None
         Einstellungen der geladenen Datei; ``None`` = keine Datei (alle Werte „–“).
+    annahmen : Annahmen, optional
+        Annahmen der Datei (``Geladen.annahmen``, FG-08). Mit ``datei`` zeigen Mittelung
+        (Art, Anzahl, n_d) und Fenster (mit Quelle) die Angaben der Datei; bei einem Widerspruch
+        zu ``BandInfo`` steht ein Warnzeichen am Δf.
 
     Returns
     -------
@@ -256,13 +296,34 @@ def parameter_zellen(einstellungen: Dateieinstellungen | None) -> tuple[Paramete
     else:
         referenz = "keine"
         referenz_tipp = "Die Datei enthält keinen Referenzkanal."
+    delta_f = ParameterZelle("delta_f", "Δf", f"{_komma(e.delta_f_hz)} Hz")
+    # Das Fenster ist in der Datei nicht zuordenbar (svd_lesen.FENSTER_IN_DATEI_LESBAR).
+    fenster = ParameterZelle("fenster", "Fenster", NICHT_LESBAR, TEXT_NICHT_LESBAR)
+    datei = annahmen.datei if annahmen is not None else None
+    if datei is not None and annahmen is not None:
+        if datei.mittelungsart is not None and datei.n_set is not None:
+            n_kurz, n_tipp = _n_d_text(annahmen)
+            mittelung = ParameterZelle(
+                "mittelung",
+                "Mittelung",
+                f"{datei.mittelung_text()}; {n_kurz}",
+                f"Mittelungsart und -anzahl aus der Datei. {n_tipp} "
+                f"Sicherheitsgrad: {MITTELUNG_SICHERHEIT}.",
+            )
+        fenster = _fenster_zelle(datei)
+        if datei.achsprobe == "widerspruch":
+            delta_f = ParameterZelle(
+                "delta_f",
+                "Δf",
+                f"{delta_f.wert} ⚠",
+                f"Widerspruch zu BandInfo: {datei.achsprobe_text}",
+            )
     return (
         ParameterZelle("bandbreite", "Bandbreite", f"{_komma(e.bandbreite_hz)} Hz"),
         ParameterZelle("linien", "Linien", str(e.linien)),
-        ParameterZelle("delta_f", "Δf", f"{_komma(e.delta_f_hz)} Hz"),
+        delta_f,
         mittelung,
-        # Das Fenster ist in der Datei nicht zuordenbar (svd_lesen.FENSTER_IN_DATEI_LESBAR).
-        ParameterZelle("fenster", "Fenster", NICHT_LESBAR, TEXT_NICHT_LESBAR),
+        fenster,
         ParameterZelle("punkte", "Punkte", str(e.punkte)),
         ParameterZelle("referenz", "Referenz", referenz, referenz_tipp),
     )
@@ -408,7 +469,7 @@ def pruefung_text(pruefungen: Sequence[Pruefergebnis]) -> str:
     Parameters
     ----------
     pruefungen : sequence of Pruefergebnis
-        Ergebnisse P-01 bis P-11.
+        Ergebnisse P-01 bis P-13.
     """
     zaehler: dict[str, int] = {}
     for p in pruefungen:

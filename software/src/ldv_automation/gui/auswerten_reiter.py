@@ -1770,9 +1770,9 @@ class AuswertenReiter(QWidget):
         das ein Lesefehler (Aufrufer).
         """
         daten = geladen.messdaten
-        cache = PaarCache(daten)
+        cache = PaarCache(daten, annahmen=geladen.annahmen)
         punkt_eintraege(daten.punkte.label, daten.punkte.koordinaten_m)
-        parameter_zellen(geladen.einstellungen)
+        parameter_zellen(geladen.einstellungen, geladen.annahmen)
         verfuegbare_groessen(daten, KOMPONENTEN)
         paare = kanalpaare(daten)
         return cache, paare, waehle_antriebspunkt(paare)
@@ -1865,7 +1865,7 @@ class AuswertenReiter(QWidget):
         assert messung is not None and messung.geladen is not None
         daten = messung.geladen.messdaten
         eintraege = punkt_eintraege(daten.punkte.label, daten.punkte.koordinaten_m)
-        zellen = parameter_zellen(messung.geladen.einstellungen)
+        zellen = parameter_zellen(messung.geladen.einstellungen, messung.geladen.annahmen)
         self._a4_wunsch_hz = None
         self._ks_zuruecksetzen()  # andere Datei: KS aus, Umkehr aus (UI-18)
         self._an_zuruecksetzen()  # Standbild nach Öffnen und Messungswechsel (UI-22)
@@ -1890,7 +1890,7 @@ class AuswertenReiter(QWidget):
                 self.combo_kanalpaar.addItem(kanalpaar_text(antwort, referenz))
             self.auswahl_frf.zuruecksetzen()
             self.auswahl_frf.setze_phase_erklaerung(
-                kennzeichen_beschreibung("phase", Annahmen().eintraege())
+                kennzeichen_beschreibung("phase", self._annahmen())
             )
             self.btn_ansicht[ansicht].setChecked(True)
             self._aktiviere_ansicht(ansicht)
@@ -2333,8 +2333,16 @@ class AuswertenReiter(QWidget):
             return
         if self._auftrag_c is not None or self._geladen is None:
             return
+        # Pfad, Daten und Antrieb stehen beim Klick fest (KORR-GUI #4): der Dateidialog läuft als
+        # Dialog (Aktivwechsel zurückgestellt), und eine Messung, die währenddessen fertig wird,
+        # ändert den Export nicht.
+        datei_pfad = self._datei_pfad
+        herkunft = self._geladen.messdaten.herkunft
+        sha = herkunft.sha256 if herkunft is not None else None
+        antrieb = self._antrieb
         # Der Vorschlag gehört zur **angezeigten** Messdatei (Brief 7), nicht zum Öffnen-Ordner.
-        gewaehlt = self._waehle_export_ziel(export_vorschlag(self._datei_pfad))
+        with self._dialog():
+            gewaehlt = self._waehle_export_ziel(export_vorschlag(datei_pfad))
         if not gewaehlt:
             return
         basis = export_basis(gewaehlt)
@@ -2346,11 +2354,9 @@ class AuswertenReiter(QWidget):
             self._zeige_warnung("Export nicht möglich", str(fehler))
             self._setze_meldung(f"{t.symbol('fehler')} {fehler} {self._export_notiz}".rstrip())
             return
-        herkunft = self._geladen.messdaten.herkunft
-        sha = herkunft.sha256 if herkunft is not None else None
         try:
             auftrag = self._ausfuehrer.starte(
-                export_job, self._datei_pfad, basis, sha, None, False, self._antrieb
+                export_job, datei_pfad, basis, sha, None, False, antrieb
             )
         except Exception as fehler:  # Prozess nicht startbar
             self._zeige_warnung("Export nicht möglich", str(fehler))
@@ -2440,26 +2446,30 @@ class AuswertenReiter(QWidget):
             erste = next((s for s in serien if s.sichtbar), None)
             messung = self._messungen.finde(erste.spec.messung_id) if erste is not None else None
             vorschlag_pfad = messung.pfad if messung is not None else self._datei_pfad
-        gewaehlt = self._waehle_bild_ziel(bild_vorschlag(vorschlag_pfad, self._ansicht))
-        if not gewaehlt:
-            return
-        git_hash, geaendert = self._git_hash()
-        stempel = baue_stempel(
-            dateiname=None if dateien else dateiname_von(self._datei_pfad),
-            dateien=dateien,
-            ansicht=stempel_ansicht(self._ansicht),
-            git_hash=git_hash_text(git_hash, geaendert),
-            unbestaetigt=bild_unbestaetigt(ansicht.value, daten, optionen, self._annahmen()),
-            warn_symbol=t.symbol("warnung"),
-            zusatz=self._ks_stempel_zusatz(daten),
-        )
-        try:
-            self.plot.speichere(Path(gewaehlt), stempel)
-        except Exception as fehler:  # Zeichnen oder Schreiben: nichts verschlucken
-            self._zeige_warnung("Bild nicht gespeichert", str(fehler))
-            self._setze_meldung(f"{t.symbol('fehler')} Bild nicht gespeichert: {fehler}")
-            return
-        self._setze_meldung(bild_meldung(gewaehlt), (gewaehlt,))
+        datei_pfad = self._datei_pfad
+        # Dialog bis zum Speichern geklammert (Aktivwechsel zurückgestellt): Bild, Stempel und
+        # Datei bleiben die der Messung beim Klick (KORR-GUI #4).
+        with self._dialog():
+            gewaehlt = self._waehle_bild_ziel(bild_vorschlag(vorschlag_pfad, self._ansicht))
+            if not gewaehlt:
+                return
+            git_hash, geaendert = self._git_hash()
+            stempel = baue_stempel(
+                dateiname=None if dateien else dateiname_von(datei_pfad),
+                dateien=dateien,
+                ansicht=stempel_ansicht(self._ansicht),
+                git_hash=git_hash_text(git_hash, geaendert),
+                unbestaetigt=bild_unbestaetigt(ansicht.value, daten, optionen, self._annahmen()),
+                warn_symbol=t.symbol("warnung"),
+                zusatz=self._ks_stempel_zusatz(daten),
+            )
+            try:
+                self.plot.speichere(Path(gewaehlt), stempel)
+            except Exception as fehler:  # Zeichnen oder Schreiben: nichts verschlucken
+                self._zeige_warnung("Bild nicht gespeichert", str(fehler))
+                self._setze_meldung(f"{t.symbol('fehler')} Bild nicht gespeichert: {fehler}")
+                return
+            self._setze_meldung(bild_meldung(gewaehlt), (gewaehlt,))
 
     def _bild_animation_geklickt(self) -> None:
         """``Bild speichern …`` im Modus Animation (AN8, UI-31): Standbild bei Winkel und Blick.
@@ -2476,13 +2486,19 @@ class AuswertenReiter(QWidget):
         opt = self.animation.standbild_optionen
         if opt is None:
             return
-        vorschlag = bild_vorschlag(self._datei_pfad, 4, zusatz=bild_vorschlag_zusatz(opt.theta_rad))
-        gewaehlt = self._waehle_bild_ziel(vorschlag)
-        if not gewaehlt:
-            return
+        datei_pfad = self._datei_pfad
+        vorschlag = bild_vorschlag(datei_pfad, 4, zusatz=bild_vorschlag_zusatz(opt.theta_rad))
+        with self._dialog():  # wie in :meth:`_bild_geklickt`: bis zum Speichern geklammert
+            gewaehlt = self._waehle_bild_ziel(vorschlag)
+            if not gewaehlt:
+                return
+            self._speichere_animationsbild(gewaehlt, datei_pfad, daten, opt)
+
+    def _speichere_animationsbild(self, ziel: str, datei_pfad: str, daten: Any, opt: Any) -> None:
+        """Schreibt das Standbild der Animation mit Stempel und meldet das Ergebnis."""
         git_hash, geaendert = self._git_hash()
         stempel = baue_stempel(
-            dateiname=dateiname_von(self._datei_pfad),
+            dateiname=dateiname_von(datei_pfad),
             ansicht=stempel_ansicht(self._ansicht),
             git_hash=git_hash_text(git_hash, geaendert),
             unbestaetigt=animations_unbestaetigt(daten, opt),
@@ -2490,15 +2506,15 @@ class AuswertenReiter(QWidget):
             zusatz=animations_stempel_zusatz(daten, opt, self._an_stil),
         )
         try:
-            self.animation.speichere(Path(gewaehlt), stempel)
+            self.animation.speichere(Path(ziel), stempel)
         except Exception as fehler:  # Zeichnen oder Schreiben: nichts verschlucken
             self._zeige_warnung("Bild nicht gespeichert", str(fehler))
             self._setze_meldung(f"{t.symbol('fehler')} Bild nicht gespeichert: {fehler}")
             return
-        self._setze_meldung(bild_meldung(gewaehlt), (gewaehlt,))
+        self._setze_meldung(bild_meldung(ziel), (ziel,))
 
     def _zeige_pruefdialog(self) -> None:
-        """Klick auf die Prüfzusammenfassung: schreibgeschützte Liste P-01 bis P-11 (UI-23)."""
+        """Klick auf die Prüfzusammenfassung: schreibgeschützte Liste P-01 bis P-13 (UI-23)."""
         if self._geladen is None:
             return
         pruefungen = self._pruefung.pruefungen if self._pruefung is not None else ()
@@ -2541,7 +2557,11 @@ class AuswertenReiter(QWidget):
 
     def _fuelle_parameter(self) -> None:
         einstellungen = self._geladen.einstellungen if self._geladen is not None else None
-        self.parameterzeile.setze_zellen(parameter_zellen(einstellungen))
+        self.parameterzeile.setze_zellen(
+            parameter_zellen(
+                einstellungen, self._geladen.annahmen if self._geladen is not None else None
+            )
+        )
 
     # --- Ansicht 1 -------------------------------------------------------------------------
 
@@ -3059,9 +3079,14 @@ class AuswertenReiter(QWidget):
         self._vergleich_aktualisieren()
 
     def _annahmen(self) -> Sequence[AnnahmeEintrag]:
-        """Annahmen der Auswertung: aus Stufe B, bis dahin die Voreinstellungen (``Annahmen``)."""
+        """Annahmen der Auswertung: aus Stufe B, bis dahin die der geladenen Datei (FG-08).
+
+        Die Voreinstellungen (``Annahmen``) gelten nur ohne geladene Datei.
+        """
         if self._pruefung is not None:
             return self._pruefung.annahmen
+        if self._geladen is not None and self._geladen.annahmen is not None:
+            return self._geladen.annahmen.eintraege()
         return Annahmen().eintraege()
 
     def _aktualisiere_groessen(self) -> None:

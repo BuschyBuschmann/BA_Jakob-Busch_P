@@ -10,8 +10,11 @@ Die Tabelle enthält alle in der Doku genannten Mitglieder, auch die hier nicht 
 dokumentierte Bits nicht als „unbekannt“ erscheinen. Bits ohne Eintrag werden von
 :func:`statustexte` ausdrücklich gemeldet, nicht verschluckt.
 
-Die Bedeutung der Bits ist die der Doku; ob PSV die Bits in ``.svd``-Dateien ebenso ablegt,
-ist hier **nicht** geprüft (der Leser liest keine Statusfelder: ``punkte.statusfelder`` offen).
+Der Leser liest das Feld als ``Messpunkte.statusfelder["feld_04"]`` (``MeasPoints`` Version 7).
+Die Zuordnung zu ``MeasPoint.ScanStatus`` ist nur für die Codes 1 und 3 an einer Datei bestätigt;
+alle anderen Codes gelten laut Doku und sind in Dateien nicht beobachtet (FG-08 4.1).
+
+:func:`ist_gueltig` und :func:`offene_bits` setzen die Gültigkeitsregel FG-08 4.2 um.
 """
 
 from __future__ import annotations
@@ -19,7 +22,18 @@ from __future__ import annotations
 import enum
 import operator
 
-__all__ = ["BITS_BEKANNT", "STATUS_TEXTE", "PunktStatus", "statustexte"]
+__all__ = [
+    "BITS_BEKANNT",
+    "BITS_OFFEN_AUSGESCHLOSSEN",
+    "BITS_ZUORDNUNG",
+    "CODES_BESTAETIGT",
+    "STATUS_TEXTE",
+    "PunktStatus",
+    "codetext",
+    "ist_gueltig",
+    "offene_bits",
+    "statustexte",
+]
 
 
 class PunktStatus(enum.IntFlag):
@@ -104,3 +118,55 @@ def statustexte(code: int) -> tuple[str, ...]:
         else:
             texte.append(f"unbekanntes Statusbit 0x{maske:X}")
     return tuple(texte)
+
+
+CODES_BESTAETIGT = frozenset({1, 3})
+"""Codes, deren Deutung an einer Datei gegen PSV bestätigt ist (FG-08 4.1)."""
+
+BITS_ZUORDNUNG = int(
+    PunktStatus.KANAL_1D_ZUGEORDNET
+    | PunktStatus.KANAL_3D_ZUGEORDNET
+    | PunktStatus.SENSOR_ZUGEORDNET
+)
+"""Bits, die nur eine Zuordnung beschreiben und die Gültigkeit nicht ändern (FG-08 4.2)."""
+
+BITS_OFFEN_AUSGESCHLOSSEN = int(
+    PunktStatus.UNGUELTIGE_FRAMES
+    | PunktStatus.INTERPOLIERT
+    | PunktStatus.INTERPOLATION_FEHLGESCHLAGEN
+)
+"""Dokumentierte Bits mit offener Wirkung, die einen Punkt ausschließen (FG-08 4.2)."""
+
+_BITS_VERWENDEN = int(PunktStatus.GUELTIG | PunktStatus.OPTIMAL)
+
+
+def ist_gueltig(code: int) -> bool:
+    """Gültigkeit eines Punkts nach FG-08 4.2 (Ausschluss geht vor).
+
+    Gültig ist ein Punkt mit Bit „Gültig“ oder „Optimal“ und ohne jedes weitere Bit außer den
+    Zuordnungen (:data:`BITS_ZUORDNUNG`). Undokumentierte Bits und negative Werte schließen
+    aus (fail-closed).
+    """
+    wert = operator.index(code)
+    return (
+        wert > 0 and bool(wert & _BITS_VERWENDEN) and not wert & ~(_BITS_VERWENDEN | BITS_ZUORDNUNG)
+    )
+
+
+def offene_bits(code: int) -> int:
+    """Gesetzte Bits, deren Wirkung offen ist (FG-08 4.2); 0 = keine.
+
+    Dazu zählen ungültige Frames, Interpolation, Zuordnungen und alle undokumentierten Bits.
+    Ein negativer Wert ist als Ganzes nicht deutbar und wird unverändert zurückgegeben.
+    """
+    wert = operator.index(code)
+    if wert < 0:
+        return wert
+    return wert & (BITS_OFFEN_AUSGESCHLOSSEN | BITS_ZUORDNUNG | ~BITS_BEKANNT)
+
+
+def codetext(code: int) -> str:
+    """Code mit Texten für Meldungen, z. B. ``"Gültig + Optimal (Code 3)"``."""
+    if code < 0:
+        return f"nicht deutbar (Code {code})"
+    return f"{' + '.join(statustexte(code))} (Code {code})"

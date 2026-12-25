@@ -167,7 +167,7 @@ def test_stufe2_gesamt_und_export(aw: Auswertung, tmp_path: Path) -> None:
     for z in b1["zusammenfassung"]:
         assert z["daempfung"]["zeta"] == z["zeta_median"]
         assert z["daempfung"]["band_o_hz"] == gr[z["gruppe"]]["f_bis_hz"]
-    assert meta["format_version"] == 2
+    assert meta["format_version"] == 3
     assert meta["b5"]["spitzenpaare"] and meta["drift"][0]["pruefbar"]
     for sp in meta["b5"]["spitzenpaare"]:
         for seite in ("daempfung_a", "daempfung_b"):

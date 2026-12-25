@@ -23,6 +23,9 @@ Zweistufiges Laden (Nutzerentscheidung F-3):
     liefert :class:`VergleichErgebnis` samt Eingabestempel. Rechnet im Prozess neu (keine
     Auswertungen über die Pipe, nur das kleine Ergebnis).
 
+Jeder Auftrag wertet mit den Annahmen **der gelesenen Datei** aus (``Geladen.annahmen``, FG-08);
+im Vergleich hat jede Messung ihren eigenen Satz.
+
 Alle Fehler (:class:`~.laden.LadeFehler` und die Ausnahmen des Kerns) erreichen die Oberfläche
 als :class:`ldv_automation.hintergrund.AuftragFehler` mit dem Text der Ausnahme.
 """
@@ -72,7 +75,7 @@ class PruefErgebnis:
     Attributes
     ----------
     pruefungen : tuple of Pruefergebnis
-        Plausibilitätsprüfungen P-01 bis P-11, nach Prüfnummer sortiert.
+        Plausibilitätsprüfungen P-01 bis P-13, nach Prüfnummer sortiert.
     annahmen : tuple of AnnahmeEintrag
         Geltende Annahmen (``Auswertung.annahmen_liste``).
     sha256 : str
@@ -148,7 +151,9 @@ def pruef_job(
         Wenn das Antriebspunkt-Paar kein Kreuzspektrum hat.
     """
     geladen = _lade_unveraendert(pfad, sha256_erwartet)
-    auswertung = werte_aus(geladen.messdaten, antriebspunkt=antriebspunkt)
+    auswertung = werte_aus(
+        geladen.messdaten, annahmen=geladen.annahmen, antriebspunkt=antriebspunkt
+    )
     herkunft = geladen.messdaten.herkunft
     assert herkunft is not None
     return PruefErgebnis(
@@ -203,6 +208,7 @@ def export_job(
     daten = geladen.messdaten
     auswertung = werte_aus(
         daten,
+        annahmen=geladen.annahmen,
         antriebspunkt=antriebspunkt,
         baender=_gesamtband(daten) if baender is None else baender,
     )
@@ -337,7 +343,11 @@ def vergleich_job(
         assert herkunft is not None  # lade_svd setzt die Herkunft immer
         gelesen.append(herkunft.sha256)
         eingaenge.append(
-            KennwertEingang(name=name, auswertung=werte_aus(geladen.messdaten), b1=None)
+            KennwertEingang(
+                name=name,
+                auswertung=werte_aus(geladen.messdaten, annahmen=geladen.annahmen),
+                b1=None,
+            )
         )
     schwellen2 = SchwellenStufe2(df_tol_faktor=float(df_tol_faktor))
     tabelle = erstelle_kennwerttabelle(eingaenge, paar, schwellen2=schwellen2, ks=ks)

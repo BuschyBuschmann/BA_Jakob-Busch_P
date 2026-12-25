@@ -40,6 +40,7 @@ from ldv_automation.geraet.schnittstelle import GeraeteFehler
 from ldv_automation.geraet.simulator import (
     GeneratorBleibtAn,
     GeneratorFehler,
+    HaengenderAufruf,
     LangsamerAufruf,
     SimulatorKonfiguration,
 )
@@ -598,6 +599,23 @@ def test_zeitlimit_im_takt_wird_nie_verschluckt(tmp_path: Path) -> None:
     stand = a.steuerung.momentaufnahme()
     assert stand.probe.phase == PHASE_UNKLAR
     assert stand.durchgang is DurchgangZustand.GERAET_UNKLAR
+    assert any(e.art == "probe_alarm" for e in a.ereignisse)
+    # Zurückgekehrt, nur zu langsam: einmal Stop und Abschalten (Nutzerentscheid 2026-12-24)
+    assert a.sim.aufgerufene_methoden().count("stoppe_anregung") == 1
+    assert a.sim._modell.werte["generator.signalausgabe_ein"] is False
+    assert "als aus gelesen" in (stand.probe.meldung or "")
+
+
+def test_echter_haenger_im_takt_bleibt_ohne_abschaltversuch(tmp_path: Path) -> None:
+    a = _bereit(
+        tmp_path,
+        drehbuch=(HaengenderAufruf(vorgang=-1, methode="lies_aussteuerung", max_echtzeit_s=0.01),),
+    )
+    _start(a)
+    a.uhr.vorstellen(1.0)
+    a.steuerung.schritt()
+    assert a.steuerung.momentaufnahme().probe.phase == PHASE_UNKLAR
+    assert a.sim.aufgerufene_methoden()[-1] == "lies_aussteuerung"
     assert any(e.art == "probe_alarm" for e in a.ereignisse)
 
 

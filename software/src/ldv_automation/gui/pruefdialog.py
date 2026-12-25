@@ -4,7 +4,7 @@
 „…“) und hält den Volltext für Tooltip und Hilfsmittel bereit. ``PruefLabel`` zeigt
 „Prüfung: 9 ok, 1 Warnung“ in Wörtern (nie nur Farbe), ist per Tab erreichbar und öffnet mit
 Klick, Enter oder Leertaste den Dialog. ``PruefDialog`` listet
-P-01 bis P-11 (Nummer, Ergebnis, Prüfung, Bezug, Text) schreibgeschützt; Esc schließt ihn
+P-01 bis P-13 (Nummer, Ergebnis, Prüfung, Bezug, Text) schreibgeschützt; Esc schließt ihn
 (UI-23, Brief K-AUSW Abschnitt 6).
 
 Dünnes Qt-Modul (Abdeckung nur mit ``pytest -m gui``); die Zeilen entstehen Qt-frei in
@@ -151,7 +151,7 @@ class PruefLabel(KuerzLabel):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAccessibleName("Prüfzusammenfassung")
-        self.setAccessibleDescription("Öffnet die Liste der Prüfungen P-01 bis P-11")
+        self.setAccessibleDescription("Öffnet die Liste der Prüfungen P-01 bis P-13")
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:  # noqa: N802  # Qt-Name
         """Klick mit der linken Maustaste innerhalb des Labels öffnet den Dialog."""
@@ -170,7 +170,7 @@ class PruefLabel(KuerzLabel):
 
 
 class PruefDialog(QDialog):
-    """Schreibgeschützte Liste der Prüfungen P-01 bis P-11.
+    """Schreibgeschützte Liste der Prüfungen P-01 bis P-13.
 
     Parameters
     ----------
@@ -207,7 +207,7 @@ class PruefDialog(QDialog):
         layout.addWidget(self.lbl_zusammenfassung)
         self.tabelle = QTableWidget(len(zeilen), len(SPALTEN))
         self.tabelle.setObjectName("tabelle_pruefung")
-        self.tabelle.setAccessibleName("Liste der Prüfungen P-01 bis P-11")
+        self.tabelle.setAccessibleName("Liste der Prüfungen P-01 bis P-13")
         self.tabelle.setHorizontalHeaderLabels(list(SPALTEN))
         self.tabelle.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabelle.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)

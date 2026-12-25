@@ -146,6 +146,43 @@ def test_baender_zeile_fuer_gewaehlten_punkt(datei) -> None:  # type: ignore[no-
     assert all(float(z.sortwerte[3]) > 0 for z in zusatz)
 
 
+def test_korr_ausw_baender_obergrenze_nan_und_peak_hold_stehen_in_der_tabelle(datei) -> None:  # type: ignore[no-untyped-def]
+    """FG-08 5.3: unbekanntes Fenster -> „≤ …, Fenster unbekannt“; NaN -> „–“; Peak-Hold-Note."""
+    from dataclasses import replace
+
+    from ldv_automation.auswertung.dateiangaben import FENSTER_UNBEKANNT
+
+    daten, cache = datei
+    paar = kanalpaare(daten)[0]
+    grenzen = gesamtband(daten.frequenz_hz)
+    werte = da.bandwerte_fuer(daten, cache, paar, grenzen)
+    normal = da.baender_zeilen(werte, grenzen, None)
+    assert not any(z.zellen[3].startswith("≤") for z in normal)  # ohne Dateiangaben unverändert
+
+    ober = [replace(b, fenster=FENSTER_UNBEKANNT) for b in werte]
+    zeilen = da.baender_zeilen(ober, grenzen, None)
+    mit_rms = [z for z in zeilen if z.zellen[3] != "–"]
+    assert mit_rms and all(z.zellen[3].startswith("≤ ") for z in mit_rms)
+    assert all("Fenster unbekannt" in z.zellen[4] for z in mit_rms)
+    # Der Zahlenwert bleibt der des Kerns (nur gekennzeichnet)
+    ref = {(z.zellen[4].split(",")[0]): z.sortwerte[3] for z in normal}
+    assert all(
+        z.sortwerte[3] == ref[z.zellen[4].split(",")[0]] for z in zeilen if z.zellen[3] != "–"
+    )
+
+    nan = [
+        replace(b, rms=np.full_like(np.asarray(b.rms), np.nan)) for b in werte if b.rms is not None
+    ]
+    zn = da.baender_zeilen(nan, grenzen, None)
+    assert zn and all(z.zellen[3] == "–" for z in zn)
+    assert all(z.sortwerte[3] == math.inf for z in zn)  # sortierbar, ans Ende
+
+    ph = [replace(b, hinweise=(*b.hinweise, "Peak Hold: kein Effektivwert")) for b in werte]
+    assert all(
+        "Peak Hold: kein Effektivwert" in z.zellen[4] for z in da.baender_zeilen(ph, grenzen, None)
+    )
+
+
 def test_bandwerte_ohne_grenzen_und_ohne_referenz() -> None:
     g = synth_geladen(referenz=False)
     cache = PaarCache(g.messdaten)

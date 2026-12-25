@@ -421,3 +421,29 @@ def test_beschriftungen_ohne_entwicklervokabular() -> None:
     for schluessel, (label, detail) in BESCHRIFTUNGEN.items():
         assert label and detail, schluessel
     assert BESCHRIFTUNGEN.keys() <= {s.schluessel for s in EINSTELLUNGSKATALOG}
+
+
+def test_eingabe_mit_unterstrich_oder_fremden_ziffern_ist_keine_zahl() -> None:
+    """KORR-GUI #9: ``1_000`` und nicht lateinische Ziffern gelten nicht als Zahl."""
+    m = _modell()
+    for roh in ("1_000", "\u0664\u0660\u0660"):
+        m.setze_eingabe(LIN, roh)
+        abgelehnt = m.felder[LIN].abgelehnt
+        assert abgelehnt is not None and "Keine gültige Zahl" in abgelehnt
+        assert m.aenderungen() == {}
+    m.setze_eingabe(LIN, "800")
+    assert m.aenderungen() == {LIN: 800}
+
+
+def test_kopftext_nach_lesung_mit_nicht_lesbaren_feldern_sagt_nicht_rest_uebernommen() -> None:
+    """KORR-GUI #10: Nach einem Lesen wurde nichts „übernommen“; der Text nennt die Felder."""
+    m = EinstellungenModell()
+    werte = {k: v for k, v in beispielwerte().items() if k not in (BW, LIN)}
+    m.uebernimm_lesung(
+        Lesung(1, werte=werte, nicht_lesbar={BW: "Zeitüberschreitung", LIN: "Zeitüberschreitung"})
+    )
+    assert m.kopftext() == "2 Felder nicht lesbar"
+    m2 = EinstellungenModell()
+    werte2 = {k: v for k, v in beispielwerte().items() if k != BW}
+    m2.uebernimm_lesung(Lesung(1, werte=werte2, nicht_lesbar={BW: "x"}))
+    assert m2.kopftext() == "1 Feld nicht lesbar"

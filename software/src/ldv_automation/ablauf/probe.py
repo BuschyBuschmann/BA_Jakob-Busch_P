@@ -147,7 +147,7 @@ def probe_moeglich(v: ProbeVoraussetzungen) -> ProbeMoeglich:
     Parameters
     ----------
     v : ProbeVoraussetzungen
-        Zustand der acht Bedingungen.
+        Zustand der sieben Bedingungen.
 
     Returns
     -------
@@ -440,6 +440,11 @@ class ProbeLauf:
         """``True``, solange der Generator ausgibt."""
         return self.zustand is AnregungsZustand.AUSGABE
 
+    @property
+    def letzter_stopp(self) -> StoppErgebnis | None:
+        """Ergebnis des letzten Stoppwegs der aktuellen Anregung (``None``: keiner gelaufen)."""
+        return self._anregung.letzter_stopp if self._anregung is not None else None
+
     def protokoll(self) -> dict[str, object] | None:
         """Feld ``anregung`` des Messprotokolls (``None``: keine Probe in dieser Verbindung)."""
         if not self._proben and self._verworfen == 0:
@@ -700,20 +705,27 @@ class ProbeLauf:
             protokoll=True,
         )
 
-    def haenger(self, text: str) -> ProbeStatus:
+    def haenger(
+        self, text: str, *, aus_gelesen: bool = False, stopp: StoppErgebnis | None = None
+    ) -> ProbeStatus:
         """Hängender Geräteaufruf: Anregung wird verworfen, Alarm, Phase ``unklar``.
 
         Das Gerät wird danach nicht mehr angesprochen; ob der Generator noch ausgibt, ist
-        unbekannt (PSV am Gerät prüfen, Betriebssperre bleibt gesetzt).
+        unbekannt (PSV am Gerät prüfen, Betriebssperre bleibt gesetzt). ``aus_gelesen``: Der eine
+        Abschaltversuch nach einem zu langsamen Aufruf hat den Generator als aus gelesen
+        (Nutzerentscheid 2026-12-24); Alarm und Phase bleiben. ``stopp``: Ergebnis dieses Versuchs
+        für das Protokoll.
         """
-        meldung = (
-            f"Geräteaufruf hängt: {text}. Der Generator gibt möglicherweise noch aus: "
-            "PSV am Gerät prüfen"
+        generator = (
+            "Der Generator wurde zuletzt als aus gelesen"
+            if aus_gelesen
+            else "Der Generator gibt möglicherweise noch aus"
         )
-        with_alarm = self._anregung is not None and self._anregung.zustand is not (
-            AnregungsZustand.AUS
+        meldung = f"Geräteaufruf hängt: {text}. {generator}: PSV am Gerät prüfen"
+        with_alarm = aus_gelesen or (
+            self._anregung is not None and self._anregung.zustand is not AnregungsZustand.AUS
         )
         self._anregung = None
         if with_alarm:
             self._alarm(f"Anregung: {meldung}")
-        return self._ende(PHASE_UNKLAR, ok=False, meldung=meldung)
+        return self._ende(PHASE_UNKLAR, ok=False, meldung=meldung, stopp=stopp)

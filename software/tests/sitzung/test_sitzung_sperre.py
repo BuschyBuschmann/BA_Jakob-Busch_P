@@ -452,3 +452,158 @@ def test_zustandsbild_traegt_abgleich_warnung_bis_zum_naechsten_durchgang() -> N
     assert s.zustandsbild().abgleich_warnung == "Abgleich nicht bestanden: x"
     s._bei_ablauf(AblaufEreignis(art="durchgang_start", text="Start"))
     assert s.zustandsbild().abgleich_warnung is None
+
+
+# --- KORR-SKRIPT M3: Sperre nach GERAET_UNKLAR überdauert Gerätetausch (Entscheid 2026-12-24) ---
+
+
+def _unklar(tmp_path: Path, **konfiguration: object) -> tuple[Sitzung, Betriebssperre, Fabrik]:
+    """Sitzung mit unklarem Gerät; das nächste Gerät ist fehlerfrei."""
+    uhr = Testuhr()
+    fabrik = Fabrik(uhr, drehbuch=[Haenger(vorgang=0, stop_wirkt=False)])
+    sperre = Betriebssperre(tmp_path / "sperre" / "betrieb.sperre", ART_OBERFLAECHE)
+    wurzel = tmp_path / "daten"
+    wurzel.mkdir()
+    s = Sitzung(
+        geraete_fabrik=fabrik,
+        uhr=uhr,
+        build_info=GIT,
+        messdaten_wurzel=wurzel,
+        betriebssperre=sperre,
+    )
+    s.verbinde()
+    s.verarbeite()
+    s.einfuegen(0, Messung(name="M1", einstellungsdatei=_set(tmp_path), zeitlimit_s=1.0))
+    s.starte("x")
+    s.verarbeite()
+    assert s.zustandsbild().durchgang is DurchgangZustand.GERAET_UNKLAR and sperre.haelt
+    fabrik.sim = {"konfiguration": SimulatorKonfiguration(**konfiguration)}  # type: ignore[arg-type]
+    return s, sperre, fabrik
+
+
+def test_sperre_bleibt_nach_betriebsartwechsel_bis_gestoppt_und_aus_gelesen(
+    tmp_path: Path,
+) -> None:
+    s, sperre, _ = _unklar(tmp_path, generatoren_an=False)
+    s.setze_betriebsart(Betriebsart.NUR_LESEN)
+    s.verarbeite()
+    assert not s.steuerung.momentaufnahme().geraet_verloren
+    assert sperre.haelt and s.gib_sperre_frei() is False and sperre.haelt
+    assert any("Betriebssperre bleibt" in e.text for e in s.hole_ereignisse())
+    assert s.zustandsbild().sperre_ungeklaert  # die Oberfläche warnt damit beim Schließen
+    s.verbinde()  # liest „gestoppt“ und „Generator aus“
+    s.verarbeite()
+    assert s.zustandsbild().verbunden and sperre.haelt
+    assert not s.zustandsbild().sperre_ungeklaert  # geklärt: nichts mehr zu warnen
+    s.trenne()
+    s.verarbeite()
+    assert not sperre.haelt
+
+
+@pytest.mark.parametrize("an", [True, None])
+def test_sperre_bleibt_wenn_der_generator_nicht_als_aus_gelesen_ist(
+    tmp_path: Path, an: bool | None
+) -> None:
+    s, sperre, fabrik = _unklar(tmp_path, generatoren_an=an)
+    s.trenne()
+    s.verarbeite()
+    s.verbinde()  # tauscht das verlorene Gerät und verbindet neu
+    s.verarbeite()
+    assert s.zustandsbild().verbunden
+    s.trenne()
+    s.verarbeite()
+    assert sperre.haelt and s.gib_sperre_frei() is False
+    # Generator am Gerät abgeschaltet, dann Zurücklesen in derselben Sitzung: jetzt bestätigt
+    s.verbinde()
+    s.verarbeite()
+    fabrik.erzeugt[-1]._modell.werte["generator.signalausgabe_ein"] = False
+    s.lies_geraete_einstellungen()
+    s.verarbeite()
+    s.trenne()
+    s.verarbeite()
+    assert not sperre.haelt
+
+
+def test_simulator_bestaetigt_die_echte_psv_nie(tmp_path: Path) -> None:
+    """Nach dem Wechsel in den Simulator liest „aus“ nur der Simulator: Sperre bleibt."""
+    uhr = Testuhr()
+    fabrik = Fabrik(uhr, drehbuch=[Haenger(vorgang=0, stop_wirkt=False)])
+    sperre = Betriebssperre(tmp_path / "sperre" / "betrieb.sperre", ART_OBERFLAECHE)
+    (tmp_path / "daten").mkdir()
+    s = Sitzung(
+        geraete_fabrik=fabrik,
+        betriebsart=Betriebsart.MESSEN,
+        messen_start=True,
+        uhr=uhr,
+        build_info=GIT,
+        messdaten_wurzel=tmp_path / "daten",
+        betriebssperre=sperre,
+        sperre_pflicht=lambda art: art is not Betriebsart.SIMULATOR,
+    )
+    s.verbinde()
+    s.verarbeite()
+    s.steuerung._geraet_unklar(None, "Test: Gerät unklar")
+    fabrik.sim = {"konfiguration": SimulatorKonfiguration(generatoren_an=False)}
+    s.setze_betriebsart(Betriebsart.SIMULATOR)
+    s.verarbeite()
+    s.verbinde()
+    s.verarbeite()
+    assert s.zustandsbild().verbunden
+    s.trenne()
+    s.verarbeite()
+    assert sperre.haelt and s.gib_sperre_frei() is False
+    # zurück zur echten PSV, dort „gestoppt“ und „aus“ gelesen
+    s.setze_betriebsart(Betriebsart.NUR_LESEN)
+    s.verarbeite()
+    s.verbinde()
+    s.verarbeite()
+    s.trenne()
+    s.verarbeite()
+    assert not sperre.haelt
+
+
+# --- KORR-SKRIPT-2 (Re-Review #5, #7, #10) ---
+
+
+def test_sperre_bleibt_solange_die_psv_nicht_als_gestoppt_gelesen_ist(tmp_path: Path) -> None:
+    s, sperre, fabrik = _unklar(tmp_path, generatoren_an=False, fremde_messung=True)
+    s.steuerung._generator_unbestaetigt = True
+    s.trenne()
+    s.verarbeite()
+    s.verbinde()
+    s.verarbeite()
+    assert s.zustandsbild().verbunden
+    s.trenne()
+    s.verarbeite()
+    assert sperre.haelt and s.gib_sperre_frei() is False
+    assert s.steuerung.generator_unbestaetigt
+    fabrik.sim = {"konfiguration": SimulatorKonfiguration(generatoren_an=False)}
+    s.setze_betriebsart(Betriebsart.NUR_LESEN)
+    s.verarbeite()
+    s.verbinde()
+    s.verarbeite()
+    assert not s.steuerung.generator_unbestaetigt  # zusammen mit dem Merker der Sperre geklärt
+    s.trenne()
+    s.verarbeite()
+    assert not sperre.haelt
+
+
+def test_sperre_wertet_betriebsart_und_verlust_aus_derselben_momentaufnahme(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ein Tausch zwischen zwei Lesungen darf den Verlust der echten PSV nicht verschlucken."""
+    s, _ = _sitzung_psv(tmp_path)
+    s.setze_betriebsart(Betriebsart.NUR_LESEN)
+    s.verarbeite()
+    original = s.steuerung.momentaufnahme
+
+    def dann_getauscht() -> object:
+        s.steuerung._betriebsart = Betriebsart.NUR_LESEN.value
+        s.steuerung._geraet_verloren = True
+        stand = original()
+        s.steuerung._betriebsart = Betriebsart.SIMULATOR.value
+        return stand
+
+    monkeypatch.setattr(s.steuerung, "momentaufnahme", dann_getauscht)
+    s._pflege_sperre()
+    assert s._bs_ungeklaert

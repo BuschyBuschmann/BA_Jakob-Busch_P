@@ -363,7 +363,8 @@ def erzeuge_figuren(
         Label des Bezugspunkts der Phase; ``None`` = größtes ``|v|`` unter Punkten mit
         ``γ² ≥ γ²_min``.
     annahmen : Annahmen, optional
-        Annahmensatz (Voreinstellung FG-02); nur für Tests und Aufrufer, die M6 setzen.
+        Annahmensatz; für eine Messdatei ``Geladen.annahmen`` (FG-08). Ohne Angabe die
+        Voreinstellung FG-02 ohne Bezug zur Datei (n_d = 7, Rechteck, alle Punkte gültig).
     info : dict, optional
         Wird mit den Angaben für das Manifest gefüllt: ``antwort``, ``referenz``,
         ``schwingform_referenz``, ``punkt_label``, ``frequenz_gewaehlt_hz``,
@@ -728,7 +729,7 @@ def _fuehre_aus(args: argparse.Namespace, argv: Sequence[str] | None) -> int:
             "außerhalb des Repos erzeugen und danach hineinkopieren.",
             file=sys.stderr,
         )
-    daten = lade_svd(args.messdatei).messdaten
+    geladen = lade_svd(args.messdatei)
     fehlend: dict[str, str] = {}
     lauf: dict[str, Any] = {
         "aufruf": list(argv if argv is not None else sys.argv[1:]),
@@ -739,7 +740,8 @@ def _fuehre_aus(args: argparse.Namespace, argv: Sequence[str] | None) -> int:
         },
     }
     figuren = erzeuge_figuren(
-        daten,
+        geladen.messdaten,
+        annahmen=geladen.annahmen,  # Mittelung, Punktstatus und Fenster dieser Datei (FG-08)
         punkt_label=args.punkt_label,
         frequenz_hz=args.frequenz_hz,
         fehlend=fehlend,

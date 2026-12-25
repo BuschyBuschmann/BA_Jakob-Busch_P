@@ -46,7 +46,7 @@ def test_gueltige_werte(schluessel: str, wert: object, erwartet: object) -> None
         ("fft.bandbreite_hz", float("nan"), "nicht endlich"),
         ("fft.bandbreite_hz", float("inf"), "nicht endlich"),
         ("fft.bandbreite_hz", "5000", "Zahl"),
-        ("fft.linien", 0, "≥ 1"),
+        ("fft.linien", 0, "1 … 2147483647"),
         ("mittelung.typ", "Foo", "Peakhold"),
         ("mittelung.typ", 1, "Text"),
     ],
@@ -155,3 +155,10 @@ def test_stimmt_ueberein_int_ist_bei_float_spec_zulaessig() -> None:
 def test_parameterkatalog_pruefe_lehnt_nicht_mapping_ab() -> None:
     with pytest.raises(ValueError, match="Zuordnung"):
         KATALOG.pruefe(None)  # type: ignore[arg-type]
+
+
+def test_fft_linien_hat_die_grenze_des_com_datentyps() -> None:
+    """``Lines As Long``: ein Wert über int32 erreicht das Gerät nie."""
+    assert KATALOG.pruefe({"fft.linien": 2_147_483_647}) == {"fft.linien": 2_147_483_647}
+    with pytest.raises(ValueError, match=r"fft\.linien.*1 … 2147483647"):
+        KATALOG.pruefe({"fft.linien": 2_147_483_648})

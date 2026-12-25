@@ -7,7 +7,8 @@ Ablauf (Paket W5-1, A6):
    seit P-AUSW T1.1).
 2. Über :func:`ldv_automation.auswertung.svd_adapter.aus_svd_messung` in den Datenvertrag
    überführen und mit :func:`ldv_automation.auswertung.werte_aus` auswerten
-   (Voreinstellungen M1–M11 aus FG-02; Gesamtband; Antriebspunkt für P-08 wählbar).
+   (Annahmen dieser Datei nach FG-08, auch aus ``<name>.protokoll.json`` neben der Messdatei;
+   Gesamtband; Antriebspunkt für P-08 wählbar).
 3. Betriebsschwingform an der höchsten Spitze des Betragsmittels |H1| von
    ``Vib Z/Ref1`` (oder bei ``--f-schwingform``).
 4. Export ``<ausgabe>/<name>.npz`` + ``.json``; danach SHA-256 der Messdatei erneut
@@ -44,6 +45,7 @@ import numpy as np
 
 from ldv_automation.auswertung import Annahmen, Auswertung, schwingform_aus, werte_aus
 from ldv_automation.auswertung.annahmen import AnnahmenStufe2, SchwellenStufe2
+from ldv_automation.auswertung.annahmen_datei import annahmen_aus_messung, protokoll_zur_messdatei
 from ldv_automation.auswertung.bezug3d import zerlege
 from ldv_automation.auswertung.export import exportiere, sha256_datei
 from ldv_automation.auswertung.gesamt import hoechste_spitze
@@ -111,7 +113,11 @@ def auswerten(
 ) -> tuple[Auswertung, str]:
     """Liest und wertet eine Datei aus; gibt Auswertung und SHA-256 (vorher) zurück."""
     sha_vorher = sha256_datei(datei)
-    daten = aus_svd_messung(leser(datei), sha256=sha_vorher)
+    messung = leser(datei)
+    daten = aus_svd_messung(messung, sha256=sha_vorher)
+    if annahmen is None:  # Werte und Status dieser Datei (FG-08), gleicher Weg wie lade_svd
+        protokoll, hinweise = protokoll_zur_messdatei(datei, sha_vorher)
+        annahmen = annahmen_aus_messung(messung, daten, protokoll=protokoll, hinweise=hinweise)
     paare = set(daten.cp)
     ap = antriebspunkt if antriebspunkt and antriebspunkt[:2] in paare else None
     f0 = float(daten.frequenz_hz[0])

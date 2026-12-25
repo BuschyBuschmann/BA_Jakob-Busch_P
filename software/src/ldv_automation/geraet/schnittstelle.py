@@ -115,6 +115,12 @@ class ZeitlimitFehler(GeraeteFehler):
     per Polling von ``zustand()`` (``GERAET_UNKLAR``).
     """
 
+    zurueckgekehrt: bool = False
+    """``True`` nur, wenn der Aufruf nachweislich zurückkehrte und nur zu lange dauerte.
+
+    Dann ist einmal Stop und Abschalten zulässig (Nutzerentscheid 2026-12-24); Vorgabe ``False``
+    (echter Hänger, Gerät nicht mehr ansprechen)."""
+
 
 class GeraetNichtBereitFehler(GeraeteFehler):
     """Das Gerät ist nicht bereit: ``zustand() != GESTOPPT`` (z. B. fremde Messung)."""

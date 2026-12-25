@@ -557,3 +557,14 @@ def test_abgleich_nicht_endliche_werte_werden_im_protokoll_zu_text(tmp_path: Pat
     schreibe_messprotokoll(pfad, daten)
     gelesen = json.loads(pfad.read_text("utf-8"))
     assert gelesen["abgleich"]["abgleich_3d"][0]["qualitaet_ist_m"] == "NaN"
+
+
+def test_nicht_kodierbarer_text_hinterlaesst_keine_datei(tmp_path: Path) -> None:
+    for schreibe in (schreibe_neu, haenge_an):
+        with pytest.raises(UnicodeEncodeError):
+            schreibe(tmp_path / "a.txt", "x\ud800")
+        assert not (tmp_path / "a.txt").exists()
+    vorhanden = tmp_path / "b.txt"
+    schreibe_neu(vorhanden, "ä\n")
+    haenge_an(vorhanden, "b")
+    assert vorhanden.read_bytes() == "ä\nb\n".encode()

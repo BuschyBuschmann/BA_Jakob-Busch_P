@@ -42,6 +42,7 @@ HINWEIS_FEHLERGRENZEN = (
 )
 HINWEIS_ND1 = "n_d = 1: γ² ohne Aussage (NaN), H1 wird als FRF bezeichnet"
 HINWEIS_ND_KLEIN = "n_d < 2: Zufallsfehler nicht bestimmbar (NaN)"
+HINWEIS_ND_UNBEKANNT = "n_d unbekannt: Zufallsfehler und Gewicht nicht bestimmbar (NaN)"
 #: Kennzeichen nach FG-02 3.4 (K1-6).
 FEHLERBAND_NICHT_AUSSAGEKRAEFTIG = "Fehlerband nicht aussagekräftig"
 HINWEIS_BAND_NICHT_AUSSAGEKRAEFTIG = (
@@ -181,7 +182,14 @@ def fehlerband(
 
 
 def kohaerenz_maske(kohaerenz: FloatArray, kohaerenz_min: float) -> BoolArray:
-    """Maske ``kohaerenz_ok = γ² >= γ²_min`` (Grenze inklusiv; NaN → ``False``)."""
+    """Maske ``kohaerenz_ok = γ² >= γ²_min`` (Grenze inklusiv; NaN → ``False``).
+
+    ``False`` heißt hier „Bedingung nicht erfüllt“, bei NaN aber **nicht** „γ² unter der Schwelle“:
+    γ² = NaN ist bei ``n_d = 1`` „nicht prüfbar“ (FG-08 3.2). Anzeigeschichten dürfen solche Punkte
+    nicht als unsicher kennzeichnen; ``darstellung.auswahl`` und ``animation_daten`` werten NaN
+    getrennt aus. NaN bei ``n_d != 1`` (Autospektrum 0) ist keine fehlende Mittelung: dort gilt
+    der Punkt wie bisher als unsicher (FG-04 A-1).
+    """
     with np.errstate(invalid="ignore"):
         ergebnis: BoolArray = kohaerenz >= kohaerenz_min
     return ergebnis
@@ -268,8 +276,10 @@ def berechne_frf(paar: Paardaten, schwellen: Schwellen | None = None) -> FrfErge
     if np.any(ohne_mittelung):
         g2 = np.where(ohne_mittelung[:, None], np.nan, g2)
         hinweise.append(HINWEIS_ND1)
-    if np.any(paar.n_d < 2):
         hinweise.append(HINWEIS_ND_KLEIN)
+    if np.any(paar.n_d < 1):  # 0 = unbekannt (FG-08 3.2)
+        hinweise.append(HINWEIS_ND_UNBEKANNT)
+    hinweise.extend(paar.hinweise)
     eps_h1, sigma_phase, eps_g2 = zufallsfehler(g2, paar.n_d)
     betrag = np.abs(h1)
     band_unten, band_oben, aussagekraeftig = fehlerband(betrag, eps_h1, schwellen.k_eps)

@@ -840,7 +840,9 @@ class Messpunkte:
     koordinaten_m : numpy.ndarray
         Form ``(n, 3)``, x/y/z; Einheit m plausibel, Bezugssystem offen.
     statusfelder : dict of str to numpy.ndarray
-        Roh durchgereichte, nicht gesicherte Felder.
+        Roh durchgereichte Felder. ``feld_04`` (Punktstatus, ``MeasPoint.ScanStatus``) und
+        ``feld_3c`` (Mittelungszahl, ``MeasPoint.AverageCount``, -1 = nicht gemessen) sind
+        plausibel und werden nach FG-08 ausgewertet; die übrigen sind nicht gesichert.
     """
 
     index: npt.NDArray[np.int64]
@@ -861,7 +863,7 @@ _MESSPUNKT_DTYPE = np.dtype(
         ("fokus", "<i4", (3,)),
         ("feld_34", "<i4"),
         ("feld_38", "<f4"),
-        ("feld_3c", "<u4"),
+        ("feld_3c", "<i4"),  # MeasPoint.AverageCount, -1 = nicht gemessen (FG-08 3.3)
     ]
 )
 
@@ -1381,7 +1383,8 @@ def uebersicht(messung: SvdMessung) -> str:
         )
         + f" [{SICHERHEIT['fft.mittelung']}]; Fenster: nicht lesbar",
         ("WARNUNG " if messung.band_info == BAND_INFO_WIDERSPRUCH else "")
-        + f"Gegenprobe BandInfo-0 (Δf 0,625 Hz / Obergrenze): {messung.band_info}",
+        + f"Gegenprobe BandInfo-0 (Δf {f.delta_f_hz:g} Hz / Obergrenze "
+        f"{f.endfrequenz_hz:g} Hz): {messung.band_info}",
         f"Messpunkte: {len(messung.punkte.index)} (Label {messung.punkte.label.min()} … "
         f"{messung.punkte.label.max()}), Elemente: {len(messung.elemente)}",
     ]

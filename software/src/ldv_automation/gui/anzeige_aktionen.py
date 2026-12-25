@@ -538,7 +538,7 @@ def pruefdialog_zeilen(
     Parameters
     ----------
     pruefungen : sequence of Pruefergebnis
-        Ergebnisse P-01 bis P-11 (``PruefErgebnis.pruefungen``).
+        Ergebnisse P-01 bis P-13 (``PruefErgebnis.pruefungen``).
     """
     zeilen = []
     for p in sorted(pruefungen, key=lambda e: e.id):

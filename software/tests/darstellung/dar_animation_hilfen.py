@@ -58,7 +58,11 @@ def messdaten_mit_amplitude(
 class KohaerenzCache(PaarCache):
     """``PaarCache`` mit vorgegebener Kohärenzmaske ``ok`` ``(P, 3)`` und Gültigkeit ``gueltig``.
 
-    γ² ist 0,99 bei ``ok`` und 0,5 sonst (γ²_min = 0,9); der Rest ist der echte ``PaarCache``.
+    γ² ist 0,99 bei ``ok`` und 0,5 sonst (γ²_min = 0,9); mit ``nan`` ``(P, 3)`` ist γ² dort NaN
+    (``kohaerenz_ok`` False wie beim echten ``kohaerenz_maske``); ``n_d`` je Punkt
+    (Voreinstellung 1) entscheidet, ob NaN „keine Mittelung“ ist (``n_d = 1``, nicht prüfbar) oder
+    einen anderen Grund hat (Autospektrum 0, ``n_d > 1``: unsicher). Der Rest ist der echte
+    ``PaarCache``.
     """
 
     def __init__(
@@ -66,10 +70,14 @@ class KohaerenzCache(PaarCache):
         daten: Messdaten,
         ok: npt.ArrayLike | None = None,
         gueltig: npt.ArrayLike | None = None,
+        nan: npt.ArrayLike | None = None,
+        n_d: npt.ArrayLike = 1,
         **kwargs: Any,
     ) -> None:
         super().__init__(daten, **kwargs)
         p = daten.anzahl_punkte
+        self._nan = np.zeros((p, 3), dtype=bool) if nan is None else np.asarray(nan, dtype=bool)
+        self._n_d = np.broadcast_to(np.asarray(n_d, dtype=np.int64), (p,)).copy()
         self._ok = np.ones((p, 3), dtype=bool) if ok is None else np.asarray(ok, dtype=bool)
         self._gueltig = (
             np.ones(p, dtype=bool) if gueltig is None else np.asarray(gueltig, dtype=bool)
@@ -80,9 +88,12 @@ class KohaerenzCache(PaarCache):
         c = KANAELE.index(antwort)
         k = self.daten.frequenz_hz.shape[0]
         ok = np.repeat(self._ok[:, c : c + 1], k, axis=1)
-        g2 = np.where(ok, 0.99, 0.5)
+        nan = np.repeat(self._nan[:, c : c + 1], k, axis=1)
+        g2 = np.where(nan, np.nan, np.where(ok, 0.99, 0.5))
+        ok = ok & ~nan
         return SimpleNamespace(
-            frf=SimpleNamespace(kohaerenz=g2, kohaerenz_ok=ok, kohaerenz_min=0.9)
+            frf=SimpleNamespace(kohaerenz=g2, kohaerenz_ok=ok, kohaerenz_min=0.9),
+            paar=SimpleNamespace(n_d=self._n_d),
         )
 
     def gueltig(self) -> Any:

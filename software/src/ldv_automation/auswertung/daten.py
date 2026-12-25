@@ -215,7 +215,7 @@ class Paardaten:
     betrag_antwort : numpy.ndarray or None
         ABS der Antwort, falls vorhanden.
     n_d : numpy.ndarray
-        Mittelungsanzahl je Punkt ``(P,)`` (M5).
+        Mittelungsanzahl je Punkt ``(P,)`` (M5); 0 = unbekannt.
     gueltig : numpy.ndarray
         Gültigkeit je Punkt ``(P,)`` (M6).
     vorzeichen_antwort, vorzeichen_referenz : int
@@ -224,6 +224,8 @@ class Paardaten:
         Angewandte Konjugation (M1).
     annahmen : tuple of AnnahmeEintrag
         Geltende Annahmen (P-11).
+    hinweise : tuple of str
+        Hinweise aus den Angaben der Messdatei (Mittelung, Fenster; FG-08).
     """
 
     antwort: str
@@ -243,6 +245,7 @@ class Paardaten:
     vorzeichen_referenz: int
     konjugiert: bool
     annahmen: tuple[AnnahmeEintrag, ...]
+    hinweise: tuple[str, ...] = ()
 
     @property
     def bezeichnung(self) -> str:
@@ -349,4 +352,9 @@ def bereite_paar(
         vorzeichen_referenz=s_b,
         konjugiert=annahmen.konjugieren,
         annahmen=annahmen.eintraege(),
+        hinweise=(
+            ()
+            if annahmen.datei is None
+            else annahmen.datei.hinweise_paar(antwort, referenz, berechnet)
+        ),
     )

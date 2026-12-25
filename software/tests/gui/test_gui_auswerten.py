@@ -255,7 +255,10 @@ def test_ui_1_beispieldatei_spektrum_und_parameterzeile(
         "1600",
         "0,625 Hz",
     )
-    assert wert["par_fenster"] == "–"
+    # FG-08: das Fenster stammt jetzt aus den Annahmen der Datei (Beispieldatei: Rechteck, Quelle
+    # im Tooltip), nicht mehr „–“; die Mittelung nennt Art, Anzahl und n_d.
+    assert wert["par_fenster"] == "Rechteck"
+    assert "n_d" in wert["par_mittelung"]
     ax = a.plot.zeichnung.achsen[0]
     assert len(ax.lines) >= 1 and ax.get_xlabel() == "Frequenz [Hz]"
     assert ax.get_ylabel() == "Amplitude [m/s]"

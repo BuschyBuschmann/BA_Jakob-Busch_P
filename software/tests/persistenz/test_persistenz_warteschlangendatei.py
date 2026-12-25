@@ -428,3 +428,23 @@ def test_a5_3_anregungswerte_gehen_durch_speichern_und_laden(
     datei.write_text(json.dumps(daten), encoding="utf-8")
     with pytest.raises(Exception, match=r"generator\.amplitude_v"):
         lade_warteschlange(datei)
+
+
+@pytest.mark.parametrize(
+    "inhalt",
+    [
+        b"\xff\xfe{}",
+        b"[" * 200_000,
+        b'{"schema_version": ' + b"9" * 5000 + b"}",
+        b'{"a": "\xc3"}',
+    ],
+    ids=["utf16", "verschachtelt", "riesige_zahl", "abgeschnittenes_utf8"],
+)
+def test_beschaedigte_datei_ist_immer_valueerror_mit_dateinamen(
+    tmp_path: Path, inhalt: bytes
+) -> None:
+    pfad = tmp_path / "kaputt.json"
+    pfad.write_bytes(inhalt)
+    with pytest.raises(ValueError, match=r"^kaputt\.json: ") as info:
+        lade_warteschlange(pfad)
+    assert type(info.value) is ValueError

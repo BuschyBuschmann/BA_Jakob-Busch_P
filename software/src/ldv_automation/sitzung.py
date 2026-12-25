@@ -80,7 +80,13 @@ from ldv_automation.benachrichtigung import (
     ZustellStatus,
     Zustellung,
 )
-from ldv_automation.domaene.eintraege import Eintrag, Messung, MessungZustand, Pausenpunkt
+from ldv_automation.domaene.eintraege import (
+    Eintrag,
+    Messung,
+    MessungZustand,
+    Pausenpunkt,
+    pruefe_unicode,
+)
 from ldv_automation.domaene.parameter import ParameterWert, ist_stufe
 from ldv_automation.domaene.warteschlange import Warteschlange
 from ldv_automation.geraet.com.richtlinie import pfad_unter
@@ -355,6 +361,10 @@ class Zustandsbild:
     """Warnung der Prozessprüfung beim letzten Start (R-002, B3a: mehrere PSV-Prozesse bzw.
     Prozessliste nicht lesbar); ``None`` ohne Anlass oder ohne Prüfung. Gilt bis zum nächsten
     Start."""
+    sperre_ungeklaert: bool = False
+    """``True``, solange die Betriebssperre wegen eines unklaren Gerätezustands gehalten bleibt:
+    sie endet erst, wenn an der echten PSV „gestoppt“ und „Generator aus“ gelesen sind (auch nach
+    Betriebsartwechsel im Ruhezustand; KORR-GUI-2 Befund 5)."""
 
     @property
     def verbunden(self) -> bool:
@@ -584,6 +594,7 @@ class Sitzung:
         self._sperre_pflicht = sperre_pflicht
         self._bs_verbinden_offen = False
         self._bs_halten = 0
+        self._bs_ungeklaert = False  # echte PSV war unklar, „gestoppt“ und „aus“ noch nicht gelesen
         self._bs_probe: SperrStand | None = None
         self._bs_probe_s = 0.0
         # Einbahnschalter (R-081): gesetzt von der Skript-Hülle; ``messen_start`` erzwingt ihn
@@ -753,6 +764,7 @@ class Sitzung:
             sperre=self._sperr_bild(),
             abgleich_warnung=self._abgleich_warnung,
             psv_prozess_warnung=self._prozess_warnung,
+            sperre_ungeklaert=self._bs_ungeklaert,
             probe=stand.probe,
             probe_aktiv=stand.probe_aktiv,
             probe_messpunkt=stand.probe_messpunkt,
@@ -1160,15 +1172,41 @@ class Sitzung:
         Freigabe bei: Getrennt, gescheitertem Verbinden (Ereignis ``fehler`` bzw.
         ``befehl_verworfen`` bei offenem Verbinden) und Gerätetausch, jeweils nur ohne Verlust
         des Geräts (``GERAET_UNKLAR``/hängender Aufruf behält die Sperre: Zustand der PSV
-        unklar, fail-closed). Ist die Sitzung verbunden, ohne die Sperre zu halten (darf nicht
-        vorkommen), wird sie nachgeholt; gelingt das nicht, wird die Verbindung getrennt.
+        unklar, fail-closed). Dieser Merker überdauert Gerätetausch und Betriebsartwechsel
+        (Nutzerentscheid 2026-12-24), bis an der echten PSV „gestoppt“ und „Generator aus“ gelesen
+        sind; ein Simulator bestätigt das nie. Ist die Sitzung verbunden, ohne die Sperre zu halten
+        (darf nicht vorkommen), wird sie nachgeholt; gelingt das nicht, wird die Verbindung
+        getrennt.
         """
         sperre = self._bsperre
         if sperre is None:
             return
         stand = self.steuerung.momentaufnahme()
         verbunden = stand.verbindung is not None or stand.geraet_verloren
-        belegt = verbunden and self._sperre_noetig()
+        # Betriebsart aus derselben Momentaufnahme: ein Tausch dazwischen mischt sonst zwei Geräte
+        noetig = self._sperre_pflicht(Betriebsart(stand.betriebsart))
+        belegt = verbunden and noetig
+        geklaert = False
+        with self._sperre:
+            if noetig and stand.geraet_verloren:
+                self._bs_ungeklaert = True
+            elif noetig and stand.ruhe_gelesen and self._bs_ungeklaert:
+                self._bs_ungeklaert = False
+                geklaert = True
+            ungeklaert = self._bs_ungeklaert
+        if art == "geraet_getauscht" and ungeklaert:
+            self._neues_ereignis(
+                "sperre_ungeklaert",
+                "Betriebssperre bleibt gesetzt: Gerätezustand war unklar. Sie endet erst, wenn an "
+                "der PSV „gestoppt“ und „Generator aus“ gelesen sind",
+                {},
+            )
+        elif geklaert:
+            self._neues_ereignis(
+                "sperre_geklaert",
+                "Gerätezustand geklärt: „gestoppt“ und „Generator aus“ gelesen",
+                {},
+            )
         with self._sperre:
             # Das Verbinden ist entschieden, auch bei einer Simulator-Verbindung ohne Sperre.
             if self._bs_verbinden_offen and (verbunden or art in ("fehler", "befehl_verworfen")):
@@ -1186,7 +1224,7 @@ class Sitzung:
                     f"Verbindung getrennt: {fehler}",
                     {"zustand": fehler.stand.zustand.value},
                 )
-        elif not belegt and sperre.haelt:
+        elif not belegt and not ungeklaert and sperre.haelt:
             sperre.gib_frei()
 
     @contextlib.contextmanager
@@ -1212,7 +1250,8 @@ class Sitzung:
 
         Ist der Gerätezustand unklar (``GERAET_UNKLAR``, Gerät verloren), wird die Sperre **nicht**
         freigegeben (fail-closed): Sie bleibt als „gehalten“ in der Sperrdatei stehen und gilt
-        nach Prozessende als verwaist, bis ein Mensch sie gezielt aufhebt.
+        nach Prozessende als verwaist, bis ein Mensch sie gezielt aufhebt. Das gilt auch nach einem
+        Gerätetausch, bis an der PSV „gestoppt“ und „Generator aus“ gelesen sind.
 
         Die Verbindung zum Gerät wird nicht getrennt; vorher :meth:`trenne` aufrufen.
         Bei aktiver Probe-Anregung wird die Sperre **nicht** freigegeben (fail-closed): erst
@@ -1230,6 +1269,8 @@ class Sitzung:
         if stand.geraet_verloren or stand.probe_aktiv:
             return False
         with self._sperre:
+            if self._bs_ungeklaert:
+                return False
             self._bs_verbinden_offen = False
             self._bs_halten = 0
             self._bs_probe = None
@@ -2081,7 +2122,7 @@ class Sitzung:
         Parameters
         ----------
         name : str
-            Durchgangsname.
+            Durchgangsname (gültiges Unicode, sonst ``ValueError`` vor jeder Wirkung).
         messen_bestaetigt : bool
             In ``MESSEN`` Pflicht: ausdrückliche Bestätigung des Durchgangs (Dialog).
         erwartete_betriebsart : Betriebsart or None
@@ -2113,6 +2154,7 @@ class Sitzung:
             Bestätigung bzw. eine Voraussetzung fehlt, keine Messung wartet, oder wenn
             ``quelle``/``skript`` nicht zusammenpassen.
         """
+        pruefe_unicode(name, "Start nicht möglich: Durchgangsname")
         if quelle not in (QUELLE_OBERFLAECHE, QUELLE_SKRIPT):
             raise ValueError(f"Start nicht möglich: unbekannte Quelle {quelle!r}")
         if (quelle == QUELLE_SKRIPT) != (skript is not None):

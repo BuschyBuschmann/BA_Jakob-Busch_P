@@ -274,6 +274,14 @@ def test_ui_5_mittelung_2_liegt_ausserhalb() -> None:
         ("fft.bandbreite_hz", "inf", None, "endlich"),
         ("fft.linien", "1.5", None, "Ganzzahl erwartet"),
         ("fft.linien", " ", None, "Wert fehlt"),
+        ("fft.linien", "1_000", None, "Ganzzahl erwartet"),  # KORR-GUI #9
+        ("fft.bandbreite_hz", "1_000", None, "Zahl erwartet"),
+        (
+            "fft.linien",
+            "\u0661\u0662\u0663",
+            None,
+            "Ganzzahl erwartet",
+        ),  # arabisch-indische Ziffern
         ("mittelung.typ", "Complex", "Complex", None),
         ("mittelung.typ", "Quatsch", None, "liegt außerhalb"),
     ],
@@ -487,6 +495,25 @@ def test_ui_18_zusammenfassung() -> None:
     assert ohne_ordner is not None and [k.schluessel for k in ohne_ordner.knoepfe] == ["schliessen"]
 
 
+def test_korr_skript_2_abbruch_in_der_vorbereitung_ohne_fehler() -> None:
+    """Abbrechen vor dem Scan (keine .svd): Eintrag „abgebrochen“, Durchgang beendet."""
+    e = [eintrag(zustand="abgebrochen", nummer=1), eintrag(zustand="wartend", nummer=2)]
+    b = bild(
+        durchgang=Z.BEENDET,
+        ergebnis=DurchgangErgebnis.ABGEBROCHEN,
+        eintraege=e,
+        zusammenfassung=zusammenfassung(abgebrochen=1, wartend=1),
+    )
+    assert a.durchgang_text(b) == "Beendet (abgebrochen)"
+    h = a.hinweis(b)
+    assert h is not None and h.fall == "7" and h.stil != "fehler" and not h.alarm
+    assert h.text.startswith("■ Durchgang abgebrochen: 1 abgebrochen, 1 nicht gestartet")
+    assert "Gerätezustand unklar" not in h.text
+    # kein Messergebnis ohne Datei: kein „Ordner öffnen“ ohne Ergebnisordner, nur „Schließen“
+    assert [k.schluessel for k in h.knoepfe] == ["schliessen"]
+    assert a.zeilenstatus(e[0]).stil == "normal"  # Zeile ohne Fehlerzustand
+
+
 def test_ui_1_betriebsart_hinweis_und_leer() -> None:
     assert a.hinweis(bild()).fall == "8"  # type: ignore[union-attr]
     h = a.hinweis(bild(betriebsart=Betriebsart.TROCKENLAUF))
@@ -601,6 +628,36 @@ def test_definitionen_ignorieren_laufzustand() -> None:
     assert a.definitionen(b1) == a.definitionen(b2)
     b3 = bild(eintraege=[eintrag(id=m.id, name="anders")])
     assert a.definitionen(b1) != a.definitionen(b3)
+
+
+def test_definitionen_decken_alle_gespeicherten_felder_der_datei_ab() -> None:
+    """KORR-GUI #5: Jedes Feld der Warteschlangendatei (auch ``dateiname``) zählt als Änderung."""
+    from ldv_automation.domaene import Messung, Pausenpunkt
+    from ldv_automation.persistenz.warteschlangendatei import eintrag_zu_dict
+
+    m = Messung(name="A", einstellungsdatei="x.set", dateiname="alt")
+    schluessel = set(eintrag_zu_dict(m)) - {"art", "id"}
+    aenderung: dict[str, Any] = {
+        "name": "B",
+        "einstellungsdatei": "y.set",
+        "parameter": {"fft.linien": 800},
+        "zeitlimit_s": 5.0,
+        "notiz": "neu",
+        "dateiname": "neu",
+    }
+    assert schluessel == set(aenderung)  # neues Feld in der Datei: hier ergänzen
+    vorgabe: dict[str, Any] = {"name": "A", "einstellungsdatei": "x.set", "dateiname": "alt"}
+    basis = eintrag(id=m.id, **vorgabe)
+    for feld, wert in aenderung.items():
+        geaendert = eintrag(id=m.id, **{**vorgabe, feld: wert})
+        assert a.definitionen(bild(eintraege=[basis])) != a.definitionen(
+            bild(eintraege=[geaendert])
+        ), feld
+    p = Pausenpunkt(text="t")
+    assert set(eintrag_zu_dict(p)) - {"art", "id"} == {"text"}
+    pb = eintrag("pausenpunkt", id=p.id, text="t")
+    pg = eintrag("pausenpunkt", id=p.id, text="anders")
+    assert a.definitionen(bild(eintraege=[pb])) != a.definitionen(bild(eintraege=[pg]))
 
 
 def test_ui_14_voraussetzung_zeilen_aus_der_sitzung() -> None:

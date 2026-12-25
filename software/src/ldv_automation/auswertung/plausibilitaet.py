@@ -1,4 +1,4 @@
-"""Plausibilitätsprüfungen beim Einlesen P-01 bis P-11 (FG-02 Abschnitt 4, B-4).
+"""Plausibilitätsprüfungen beim Einlesen P-01 bis P-13 (FG-02 Abschnitt 4, FG-08, B-4).
 
 Jede Prüfung liefert ein :class:`Pruefergebnis` mit Status ``ok``, ``warnung``, ``fehler``,
 ``hinweis`` oder ``nicht_pruefbar``, Zahlenwert und Grund; nichts wird still weggelassen.
@@ -12,6 +12,7 @@ Re{Y}, eine Konjugation nicht.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -20,8 +21,10 @@ import numpy as np
 import numpy.typing as npt
 
 from .annahmen import Annahmen, Schwellen, ist_status_bestaetigt
+from .dateiangaben import Dateiangaben, gegenprobe_mittelung
 from .daten import BoolArray, ComplexArray, FloatArray, Messdaten, zaehle_negative
 from .frf import FrfErgebnis
+from .punktstatus import codetext, offene_bits
 from .spitzen import kandidaten
 from .umrechnung import akzeleranz_zu_mobilitaet
 
@@ -36,7 +39,7 @@ class Pruefergebnis:
     Attributes
     ----------
     id : str
-        ``"P-01"`` … ``"P-11"``.
+        ``"P-01"`` … ``"P-13"``.
     titel : str
         Kurzname der Prüfung.
     status : str
@@ -183,12 +186,24 @@ def p05_kohaerenz(frf: FrfErgebnis, schwellen: Schwellen) -> Pruefergebnis:
 
 
 def p06_frequenzachse(
-    frequenz_hz: FloatArray, delta_f_hz: float, k0: int, schwellen: Schwellen
+    frequenz_hz: FloatArray,
+    delta_f_hz: float,
+    k0: int,
+    schwellen: Schwellen,
+    datei: Dateiangaben | None = None,
 ) -> Pruefergebnis:
-    r"""P-06: :math:`|f_k - (k+k_0)\Delta f| \le 10^{-6}\Delta f` (Annahme M2)."""
+    r"""P-06: :math:`|f_k - (k+k_0)\Delta f| \le 10^{-6}\Delta f` (Annahme M2).
+
+    Mit ``datei`` ist auch ein Widerspruch zwischen den Fft-Einstellungen und ``BandInfo``
+    (Linien, Δf, Obergrenze) ein ``fehler`` (FG-08 Abschnitt 7).
+    """
     soll = (np.arange(frequenz_hz.size) + k0) * delta_f_hz
     abweichung = float(np.max(np.abs(frequenz_hz - soll)) / delta_f_hz)
     ok = abweichung <= schwellen.achse_rtol
+    gegenprobe = ""
+    if datei is not None:
+        gegenprobe = f"; Gegenprobe BandInfo: {datei.achsprobe_text or datei.achsprobe}"
+        ok = ok and datei.achsprobe != "widerspruch"
     return Pruefergebnis(
         id="P-06",
         titel="Frequenzachse",
@@ -196,7 +211,7 @@ def p06_frequenzachse(
         wert=abweichung,
         grund=(
             f"größte Abweichung {abweichung:.3g}·Δf von (k + {k0})·Δf, Δf = {delta_f_hz:g} Hz "
-            f"(Grenze {schwellen.achse_rtol:g}·Δf)"
+            f"(Grenze {schwellen.achse_rtol:g}·Δf){gegenprobe}"
         ),
     )
 
@@ -400,19 +415,48 @@ def p09_referenzstabilitaet(
     )
 
 
+_MAL = "\u00d7"  # Malzeichen als Escape (RUF001)
+
+
 def p10_punktstatus(annahmen: Annahmen, anzahl_punkte: int) -> Pruefergebnis:
-    """P-10: Anzahl ungültiger Punkte (Hinweis; Annahme M6)."""
+    """P-10: Punktstatus aus der Datei (FG-02 Abschnitt 4, FG-08 4.2; Annahme M6).
+
+    Mit Statuswerten der Datei nennt der Grund immer die Anzahl je Code. ``ok`` gilt nur, wenn
+    alle Punkte gültig sind und kein Bit mit offener Wirkung vorkommt; ohne gültigen Punkt
+    ``fehler``, sonst ``hinweis``. Ohne Statuswerte wird nie ``ok`` gemeldet, außer der Aufrufer
+    hat die Gültigkeit selbst angegeben und M6 ist bestätigt.
+    """
     gueltig = annahmen.gueltig_je_punkt(anzahl_punkte)
     ungueltig = int(np.count_nonzero(~gueltig))
     status_m6 = annahmen.status_von("M6")
-    if ungueltig:
-        grund = f"{ungueltig} von {anzahl_punkte} Punkten ungültig (M6: {status_m6})"
-        status: Status = "hinweis"
+    codes = None if annahmen.datei is None else annahmen.datei.punktstatus
+    grund = (
+        f"{ungueltig} von {anzahl_punkte} Punkten ungültig"
+        if ungueltig
+        else f"alle {anzahl_punkte} Punkte gültig"
+    )
+    if codes is not None:
+        zaehler = sorted(Counter(codes).items())
+        grund += ": " + ", ".join(f"{n} {_MAL} {codetext(c)}" for c, n in zaehler)
+        offen = [c for c, _ in zaehler if offene_bits(c)]
+        if offen:
+            grund += "; Wirkung offen: Code " + ", ".join(str(c) for c in offen)
+        ok = not ungueltig and not offen
+    elif annahmen.gueltig is None:
+        grund = f"kein Punktstatus aus der Datei, alle {anzahl_punkte} Punkte ungeprüft verwendet"
+        ok = False
     else:
-        grund = f"alle {anzahl_punkte} Punkte gültig (M6: {status_m6})"
-        status = "ok" if ist_status_bestaetigt(status_m6) else "hinweis"
+        ok = not ungueltig and ist_status_bestaetigt(status_m6)
+    status: Status = "ok" if ok else "hinweis"
+    if anzahl_punkte and ungueltig == anzahl_punkte:
+        status = "fehler"
+        grund = f"kein gültiger Punkt, Punktmittel NaN: {grund}"
     return Pruefergebnis(
-        id="P-10", titel="Punktstatus", status=status, wert=float(ungueltig), grund=grund
+        id="P-10",
+        titel="Punktstatus",
+        status=status,
+        wert=float(ungueltig),
+        grund=f"{grund} (M6: {status_m6})",
     )
 
 
@@ -429,6 +473,79 @@ def p11_annahmen(annahmen: Annahmen) -> Pruefergebnis:
     )
 
 
+def p12_mittelung(annahmen: Annahmen) -> Pruefergebnis:
+    r"""P-12: Mittelungsart gegen :math:`\max|\gamma^2 - 1|` der Datei (FG-08 3.4)."""
+    datei = annahmen.datei
+    if datei is None:
+        return nicht_pruefbar("P-12", "keine Dateiangaben")
+    status, grund = gegenprobe_mittelung(datei.mittelungsart, datei.kohaerenz_abweichung)
+    d = datei.kohaerenz_abweichung
+    return Pruefergebnis(
+        id="P-12",
+        titel=TITEL["P-12"],
+        status=status,
+        wert=None if math.isnan(d) else d,
+        grund=grund,
+    )
+
+
+W_DAT_RTOL = 0.005
+"""Zulässige relative Abweichung von W_dat gegen W_RBW (0,5 %, FG-08 5.4)."""
+
+
+def p13_fenster(annahmen: Annahmen) -> Pruefergebnis:
+    r"""P-13: :math:`W_\mathrm{dat} = \tfrac12\sum\mathrm{AP}/B` gegen das Fenster (FG-08 5.4).
+
+    :math:`W_\mathrm{dat} \approx 1` beweist kein Rechteckfenster; ohne bekanntes Fenster ist das
+    Ergebnis deshalb höchstens ``hinweis``. Bei bekanntem Fenster mit unbekanntem Parameter
+    (Tapered Hanning) gibt es kein W zum Vergleich: ``hinweis`` mit W_dat, ohne Beitrag zu
+    ``wert``. ``wert`` ist die größte Abweichung
+    :math:`|W_\mathrm{dat}/W - 1|`. Der Wert aus der Datei wird nie übernommen.
+    """
+    datei = annahmen.datei
+    if datei is None:
+        return nicht_pruefbar("P-13", "keine Dateiangaben")
+    abweichung: float | None = None
+    status: Status = "ok"
+    gruende: list[str] = []
+    rechteck_unbelegt = False
+    geprueft = 0
+    for kanal, (kleinst, groesst) in datei.w_dat.items():
+        fenster = datei.fenster_von(kanal)
+        text = f"{kanal}: W_dat {kleinst:.6g} … {groesst:.6g}, Fenster {fenster.name}"
+        if fenster.w_rbw is None:
+            gruende.append(f"{text} (ohne W_RBW nicht prüfbar)")
+            continue
+        geprueft += 1
+        if fenster.obergrenze and fenster.code is not None:  # W = 1 ist nur ein Ersatzwert
+            if status == "ok":
+                status = "hinweis"
+            gruende.append(f"{text} (Fensterparameter und W_RBW unbekannt, kein Vergleich)")
+            continue
+        w = fenster.w_rbw
+        d = max(abs(kleinst / w - 1.0), abs(groesst / w - 1.0))
+        abweichung = d if abweichung is None else max(abweichung, d)
+        if d <= W_DAT_RTOL:
+            if fenster.obergrenze:
+                rechteck_unbelegt = True
+                if status == "ok":
+                    status = "hinweis"
+            gruende.append(text)
+        elif w == 1.0:  # Tabellenwert Rechteck bzw. Ersatzwert, exakt gesetzt
+            status = "warnung"
+            gruende.append(f"{text}: Fenster vermutlich nicht Rechteck")
+        else:
+            status = "warnung"
+            gruende.append(f"{text}: passt nicht zu W_RBW = {w:g}")
+    if not geprueft:
+        return nicht_pruefbar("P-13", "; ".join(gruende) or "keine Banddaten je Kanal in der Datei")
+    if status == "hinweis" and rechteck_unbelegt:
+        gruende.append("W_dat ≈ 1 beweist kein Rechteckfenster")
+    return Pruefergebnis(
+        id="P-13", titel=TITEL["P-13"], status=status, wert=abweichung, grund="; ".join(gruende)
+    )
+
+
 #: Titel je Prüfnummer (FG-02 Abschnitt 4).
 TITEL: dict[str, str] = {
     "P-01": "Kreuzspektrum-Ungleichung",
@@ -442,6 +559,8 @@ TITEL: dict[str, str] = {
     "P-09": "Referenzstabilität",
     "P-10": "Punktstatus",
     "P-11": "Annahmen",
+    "P-12": "Mittelung",
+    "P-13": "Fenster gegen Banddaten",
 }
 
 
@@ -490,7 +609,9 @@ def pruefe_eingang(
     if not kanaele:
         ergebnisse.append(nicht_pruefbar("P-04", "weder AP noch ABS vorhanden"))
     ergebnisse.append(
-        p06_frequenzachse(daten.frequenz_hz, daten.delta_f_hz, annahmen.k0, schwellen)
+        p06_frequenzachse(
+            daten.frequenz_hz, daten.delta_f_hz, annahmen.k0, schwellen, annahmen.datei
+        )
     )
     return ergebnisse
 

@@ -49,9 +49,9 @@ def test_status_regel(status: str, erwartet: bool) -> None:
 def test_p10_und_p11_folgen_der_regel() -> None:
     from ldv_automation.auswertung.plausibilitaet import p10_punktstatus, p11_annahmen
 
-    offen = Annahmen(status={"M6": "offen"})
+    offen = Annahmen(status={"M6": "offen"}, gueltig=(True,) * 3)
     assert p10_punktstatus(offen, 3).status == "hinweis"  # unbekannter Text bleibt offen
-    ok = Annahmen(status={"M6": "bestätigt am 2026-11-02"})
+    ok = Annahmen(status={"M6": "bestätigt am 2026-11-02"}, gueltig=(True,) * 3)
     assert p10_punktstatus(ok, 3).status == "ok"
     assert "M6" in p11_annahmen(offen).grund
     assert "M6" not in p11_annahmen(ok).grund

@@ -183,7 +183,10 @@ def test_fehlerband_und_leeres_bild_bei_punkt_ohne_element(baue: Bauer, qtbot: Q
     w, prot = baue()
     g = synth_geladen_ks()
     prot.geladen[PFAD] = type(g)(
-        messdaten=g.messdaten, einstellungen=g.einstellungen, elemente=((0, 1, 2),)
+        messdaten=g.messdaten,
+        einstellungen=g.einstellungen,
+        annahmen=g.annahmen,
+        elemente=((0, 1, 2),),
     )
     a = lade(qtbot, w)
     a.liste_punkte.setCurrentRow(4)  # Punkt Index 3 gehört zu keinem Element
@@ -321,7 +324,10 @@ def test_ansicht_6_nennt_ks_fehler(baue: Bauer, qtbot: QtBot) -> None:
     w, prot = baue()
     g = synth_geladen_ks()
     prot.geladen[PFAD] = type(g)(
-        messdaten=g.messdaten, einstellungen=g.einstellungen, elemente=((0, 1, 2),)
+        messdaten=g.messdaten,
+        einstellungen=g.einstellungen,
+        annahmen=g.annahmen,
+        elemente=((0, 1, 2),),
     )
     a = lade(qtbot, w)
     a.liste_punkte.setCurrentRow(4)  # Punkt ohne Element

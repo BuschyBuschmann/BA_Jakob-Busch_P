@@ -28,3 +28,6 @@ Die Dateisperre endet mit dem Prozess und verhindert stilles Übernehmen; der In
 ## Konsequenzen
 - Der Windows-Zweig (`msvcrt.locking`, Benutzerordner) ist am Messrechner zu prüfen (Prüfanleitung offen).
 - Ein offenes Fenster im Simulator-Betrieb blockiert keine Skripte.
+
+## Nachtrag 2026-12-25 (Gesamtreview REV-SKRIPT M3, Nutzerentscheid vom 2026-12-24)
+Der Merker „Gerät unklar“ der Betriebssperre überdauert Gerätetausch und Betriebsartwechsel. Er endet erst, wenn an der **echten** PSV „gestoppt“ und „Generator aus“ gelesen sind (beim Verbinden oder Zurücklesen); ein Simulator bestätigt das nie. Vorher hob ein Gerätetausch nach `GERAET_UNKLAR` die Sperre auf (Befund M3). Umsetzung: `Sitzung._bs_ungeklaert`, `AblaufStand.ruhe_gelesen`, Ereignisse `sperre_ungeklaert` und `sperre_geklaert`; Aufheben bleibt wie oben nur gezielt über `python -m ldv_automation sperre --aufheben`. Die Oberfläche warnt beim Schließen, wenn die Sperre im Ruhezustand ungeklärt bestehen bleibt (GUI-Befund 5, Nutzerentscheid 2026-12-24). Nur Simulator und Attrappen getestet, am Gerät **nicht** bestätigt.

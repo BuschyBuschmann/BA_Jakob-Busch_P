@@ -560,16 +560,33 @@ def _titel_anpassen(cax: Axes, titel: str, k: float) -> None:
         label.set_text(titel[:i] + "\n" + titel[i + 1 :])
 
 
-def linien_zeilen(daten: SchwingformDaten, anzahl_unsicher: int, stil: Plotstil) -> tuple[str, str]:
+def linien_zeilen(
+    daten: SchwingformDaten,
+    anzahl_unsicher: int,
+    stil: Plotstil,
+    anzahl_nicht_pruefbar: int = 0,
+    anzahl_bewertbar: int | None = None,
+) -> tuple[str, str]:
     """Zeilen „Linie <f_k*> Hz“ und „γ² ≥ <γ²_min> an allen Punkten“ (bzw. Zahl der unsicheren).
 
     Im Bild stehen beide untereinander in der rechten Spalte; mit `` · `` verbunden ergeben sie den
     Satz „Linie 105,000 Hz · γ² ≥ 0,9 an allen Punkten“ der Begleitdatei (N-2 der Fachabnahme:
     die Phase gilt nur an dieser einen Linie und nur mit ausreichender Kohärenz).
+
+    Punkte ohne γ² (``anzahl_nicht_pruefbar``, NaN bei ``n_d = 1``, FG-08 3.2) zählen weder zu
+    den unsicheren noch zu den kohärenten: sie stehen getrennt als „nicht prüfbar“. Ihre Zahl
+    nennt die Zeichenerklärung; die Zeile bleibt kurz (sie steht über der Farbleiste).
+    „γ² nicht prüfbar“ steht, wenn **kein bewertbarer** Punkt (gültig, mit
+    Messwert; ``anzahl_bewertbar``, Voreinstellung alle Punkte) ein γ² hat.
     """
     f_text = frequenz_text(daten.f_hz, 3, dezimalkomma=stil.dezimalkomma)
     g2_min = _g2_text(daten.kohaerenz_min or 0.0, stil)
+    bewertbar = int(daten.label.shape[0]) if anzahl_bewertbar is None else anzahl_bewertbar
+    if anzahl_nicht_pruefbar and anzahl_nicht_pruefbar >= bewertbar and anzahl_unsicher == 0:
+        return f"Linie {f_text}", "γ² nicht prüfbar"
     if anzahl_unsicher == 0:
+        if anzahl_nicht_pruefbar:
+            return f"Linie {f_text}", f"γ² ≥ {g2_min} an allen prüfbaren Punkten"
         return f"Linie {f_text}", f"γ² ≥ {g2_min} an allen Punkten"
     return f"Linie {f_text}", f"γ² < {g2_min} an {anzahl_unsicher} Punkten"
 
@@ -729,6 +746,9 @@ def zeichne_schwingform(
         unsicher = np.zeros(anzahl, dtype=bool)
         if daten.kohaerenz_ok is not None:  # beide Darstellungen (Layout 4.5)
             unsicher = ~daten.kohaerenz_ok & ~ungueltig & ~kein_wert
+        nicht_pruefbar = np.zeros(anzahl, dtype=bool)  # γ² fehlt (n_d = 1): kein „unsicher“
+        if daten.kohaerenz_nicht_pruefbar is not None:
+            nicht_pruefbar = daten.kohaerenz_nicht_pruefbar & ~ungueltig & ~kein_wert & ~unsicher
         if (
             bezug is not None
             and phase_modus
@@ -867,6 +887,13 @@ def zeichne_schwingform(
                     f"({int(np.sum(unsicher))})",
                 )
             )
+        if np.any(nicht_pruefbar):  # Text ohne Symbol: die Punkte sind normal gezeichnet
+            eintraege.append(
+                (
+                    Line2D([], [], linestyle="none", marker="none"),
+                    f"γ² nicht prüfbar, keine Mittelung ({int(np.sum(nicht_pruefbar))})",
+                )
+            )
         if np.any(ungueltig):
             eintraege.append(
                 (
@@ -903,14 +930,17 @@ def zeichne_schwingform(
             zeilen.append(f"davon {gekennzeichnet} gekennzeichnet")
         # Linie im Bild (N-2 der Fachabnahme), in beiden Darstellungen. Die γ²-Zeile steht, wo die
         # Kohärenz vorliegt (Phase, und Betrag einer Einzelkomponente); bei 3D entfällt sie.
-        linie_zeile, g2_zeile = linien_zeilen(daten, int(np.sum(unsicher)), stil)
+        n_unsicher, n_np = int(np.sum(unsicher)), int(np.sum(nicht_pruefbar))
+        n_bew = int(np.sum(~ungueltig & ~kein_wert))
+        linie_zeile, g2_zeile = linien_zeilen(daten, n_unsicher, stil, n_np, n_bew)
         zeilen.append(linie_zeile)
         if daten.kohaerenz_ok is not None:
             zeilen.append(g2_zeile)
         if phase_modus:
-            z.hilfsobjekte["anzahl_unsicher"] = int(np.sum(unsicher))
+            z.hilfsobjekte["anzahl_unsicher"] = n_unsicher
+            z.hilfsobjekte["anzahl_nicht_pruefbar"] = n_np
             z.hilfsobjekte["linien_text"] = " · ".join(
-                linien_zeilen(daten, int(np.sum(unsicher)), stil)
+                linien_zeilen(daten, n_unsicher, stil, n_np, n_bew)
             )
             if bezug is not None:
                 z.hilfsobjekte["bezug_label"] = int(daten.label[bezug])

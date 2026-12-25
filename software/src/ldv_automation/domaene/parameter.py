@@ -108,6 +108,8 @@ class ParameterSpec:
         if self.typ == "str":
             return "{" + ", ".join(self.erlaubt) + "}" if self.erlaubt else "beliebiger Text"
         einheit = f" {self.einheit}" if self.einheit else ""
+        if self.typ == "int" and self.minimum is not None and self.maximum is not None:
+            return f"{int(self.minimum)} … {int(self.maximum)}{einheit}"  # ohne Exponent
         if self.minimum is not None and self.maximum is not None:
             return f"{self.minimum:g} … {self.maximum:g}{einheit}"
         if self.minimum is not None:
@@ -302,6 +304,9 @@ _STANDARD_SPECS = (
         com_gruppe="fft",
         beschreibung="Anzahl FFT-Linien",
         minimum=1,
+        # Kein Gerätewert: Grenze des COM-Datentyps (``FftAcqProperties.Lines As Long``, int32).
+        # Welche Stufen PSV anbietet, prüft erst das Gerät (Rücklesen).
+        maximum=2_147_483_647,
     ),
     ParameterSpec(
         schluessel="mittelung.anzahl",

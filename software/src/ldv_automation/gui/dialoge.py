@@ -105,8 +105,9 @@ def abbrechen_dialog(
     """Dialog 3.12 „Durchgang abbrechen?“ mit Standard und Fokus auf dem sicheren Knopf."""
     if messung_laeuft:
         text = (
-            "Die laufende Messung wird sofort gestoppt. Bereits gemessene Punkte bleiben in der "
-            "Datei. Nicht gestartete Messungen bleiben wartend."
+            "Die laufende Messung wird sofort gestoppt. Schon gemessene Punkte bleiben in der "
+            "Messdatei, sofern es sie gibt (in der Vorbereitung noch nicht). Nicht gestartete "
+            "Messungen bleiben wartend."
         )
         sicher = "Weiter messen"
     else:
@@ -390,7 +391,7 @@ class GeraetDialog(QDialog):
         layout.addWidget(knoepfe)
 
 
-Uebernahme = Callable[[Path, int], tuple[str | None, str | None]]
+Uebernahme = Callable[[Path, float], tuple[str | None, str | None]]
 """Setzt Ordner und Standard-Zeitlimit (s) in der Sitzung; liefert je Feld Fehlertext/None."""
 
 
@@ -456,9 +457,16 @@ class EinstellungenDialog(QDialog):
         self.limit = QSpinBox()
         self.limit.setObjectName("einstellung_limit")
         self.limit.setRange(1, LIMIT_MAX_S)
-        self.limit.setValue(min(max(round(zeitlimit_s), 1), LIMIT_MAX_S))
+        self.limit.setValue(self._ganz(zeitlimit_s))
+        self._limit_geladen_s = zeitlimit_s
         self.limit.setSuffix(" s")
-        self.limit.setToolTip("Gilt für Messungen ohne eigenes Limit, ab dem nächsten Durchgang.")
+        tipp = "Gilt für Messungen ohne eigenes Limit, ab dem nächsten Durchgang."
+        if zeitlimit_s != float(self.limit.value()):  # das Feld zeigt nur ganze Sekunden
+            tipp += (
+                f" Der eingestellte Wert {zeitlimit_s:g} s".replace(".", ",")
+                + " bleibt erhalten, solange das Feld nicht geändert wird."
+            )
+        self.limit.setToolTip(tipp)
         self.limit_fehler = QLabel()
         self.limit_fehler.setObjectName("einstellung_limit_fehler")
         self.limit_fehler.setProperty("art", "fehler")
@@ -486,6 +494,16 @@ class EinstellungenDialog(QDialog):
         if probleme:
             self._zeige_fehler(f"{t.symbol('fehler')} " + "; ".join(probleme))
 
+    @staticmethod
+    def _ganz(limit_s: float) -> int:
+        return min(max(round(limit_s), 1), LIMIT_MAX_S)
+
+    def _limit_s(self) -> float:
+        """Standard-Zeitlimit in s; ein nicht ganzzahliger Wert bleibt, solange das Feld stimmt."""
+        if self.limit.value() == self._ganz(self._limit_geladen_s):
+            return self._limit_geladen_s
+        return float(self.limit.value())
+
     def _waehle(self) -> None:
         pfad = self.ordner_waehlen(self.ordner.text())
         if pfad:
@@ -502,7 +520,7 @@ class EinstellungenDialog(QDialog):
         if not text:
             self._zeige_fehler(f"{t.symbol('fehler')} Bitte einen Ordner angeben.")
             return
-        fehler_ordner, fehler_limit = self._uebernehmen(Path(text), self.limit.value())
+        fehler_ordner, fehler_limit = self._uebernehmen(Path(text), self._limit_s())
         if fehler_ordner:
             self._zeige_fehler(f"{t.symbol('fehler')} {fehler_ordner}")
         if fehler_limit:

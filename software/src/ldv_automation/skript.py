@@ -81,7 +81,7 @@ from ldv_automation.domaene.einstellungen import (
     REIHENFOLGE_REITER,
     Einstellungskatalog,
 )
-from ldv_automation.domaene.eintraege import Messung, MessungZustand, Pausenpunkt
+from ldv_automation.domaene.eintraege import Messung, MessungZustand, Pausenpunkt, pruefe_unicode
 from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterWert
 from ldv_automation.konfig import STANDARD, MessrechnerKonfig, lade_konfig
 from ldv_automation.protokoll.ablage import in_messreihenfolge, sha256_datei
@@ -162,7 +162,16 @@ Der Start enthält Schreiben, Rücklesen und das Warten auf den Gerätezustand (
 Stoppweg enthält ``Stop``, das Warten auf ``GESTOPPT`` (``stop_frist_s``) und das Abschalten."""
 
 AUFRAEUMEN_TIMEOUT_S = 15.0
-"""Wie lange das Beenden (Abbrechen, Trennen) höchstens wartet."""
+"""Wie lange das Beenden (Abbrechen, Trennen) höchstens wartet.
+
+Beim Abbrechen und beim Stoppen der Probe kommt :meth:`Steuerung.abbruch_frist_s` hinzu
+(Stop-Phase und Nachlauf der Anregung)."""
+
+THREAD_ENDE_TIMEOUT_S = 5.0
+"""Mindestzeit für das Ende des Geräte-Threads, wenn der Generator noch nicht bestätigt aus ist.
+
+Hinzu kommt ``stop_frist_s``: So lange wartet der Nachlauf, den das Thread-Ende auslöst, auf
+„gestoppt“, bevor er den Generator abschaltet."""
 
 _STILLSTAND_RUNDEN = 3
 """Synchroner Modus: so viele Runden ohne Zustandsänderung und Ereignis gelten als Stillstand."""
@@ -1186,6 +1195,11 @@ class Durchgang:
         return bericht
 
 
+def _warne_beenden(text: str) -> None:
+    """Gibt eine Warnung beim Beenden sofort auf ``stderr`` aus (nie gesammelt für später)."""
+    print(f"Warnung (Skript beenden): {text}", file=sys.stderr, flush=True)
+
+
 class SkriptSitzung:
     """Eine Sitzung, wie sie ein Skript bedient (von :func:`oeffne` bzw. :func:`an` erzeugt).
 
@@ -1239,6 +1253,7 @@ class SkriptSitzung:
         self._ereignisse_log: list[SitzungsEreignis] = []
         self._vorgezogen: list[SitzungsEreignis] = []  # gezählt, noch nicht an ``warte`` geliefert
         self._geschlossen = False
+        self._wartehinweis = False  # Hinweis vor dem langen Warten beim Beenden schon gezeigt
         self._zustandswechsel = 0  # gezählte ``durchgang_zustand``-Ereignisse (Diagnose)
         sitzung.aktiviere_skriptbetrieb()  # ab jetzt braucht MESSEN die Skript-Freigabe (R-081)
 
@@ -1282,12 +1297,39 @@ class SkriptSitzung:
         self._warte_bis(lambda b: b.verbunden, was="Verbinden", timeout_s=VERBINDEN_TIMEOUT_S)
 
     def _aufraeumen(self) -> None:
-        """Bricht ab, trennt, gibt die Sperre frei, beendet die Threads (idempotent)."""
+        """Bricht ab, trennt, gibt die Sperre frei, beendet die Threads (idempotent).
+
+        Jede Warnung erscheint sofort, und die über den Generator auf jedem Austrittsweg: Ein
+        weiteres Strg+C beendet nur das jeweilige Warten, die übrigen Schritte laufen trotzdem.
+        """
         if self._geschlossen:
             return
         self._geschlossen = True
+        beginn_s = self._uhr.monotonic()
+        try:
+            try:
+                self._beende_geraetebetrieb()
+            finally:
+                if self._besitzt_threads:
+                    self._beende_threads(beginn_s)
+        finally:
+            if self.sitzung.steuerung.generator_unbestaetigt:
+                _warne_beenden(
+                    "Der Generator ist nicht als aus bestätigt: Der Generator gibt möglicherweise "
+                    "noch aus. PSV am Gerät prüfen und den Generator dort abschalten."
+                )
+            # Zuletzt und höchstens ``frist_s`` lang: Die Sperre ist schon frei, die Threads sind
+            # beendet; Nachrichten des Abbruchs sollen noch hinausgehen (R-025).
+            rest = self.sitzung.schliesse_benachrichtigung()
+            if rest:
+                _warne_beenden(
+                    f"Benachrichtigung: {rest} Nachricht(en) nicht mehr bearbeitet "
+                    "(Frist beim Beenden überschritten)."
+                )
+
+    def _beende_geraetebetrieb(self) -> None:
+        """Stoppt die Probe, bricht ab und trennt; danach Betriebssperre freigeben oder warnen."""
         sitzung = self.sitzung
-        probleme: list[str] = []
         sauber = False  # nur wenn Abbrechen und Trennen gelungen sind, wird die Sperre freigegeben
         try:
             bild = sitzung.zustandsbild()
@@ -1306,7 +1348,7 @@ class SkriptSitzung:
                 self._warte_bis(
                     lambda b: b.durchgang not in (*_ABBRECHBAR, DurchgangZustand.ABBRUCH_LAEUFT),
                     was="Abbrechen",
-                    timeout_s=AUFRAEUMEN_TIMEOUT_S,
+                    timeout_s=self._aufraeum_frist_s,
                     verworfen=(),
                 )
             bild = sitzung.zustandsbild()
@@ -1322,32 +1364,49 @@ class SkriptSitzung:
                 )
             sauber = True
         except (SkriptFehler, ValueError) as fehler:
-            probleme.append(str(fehler))
+            _warne_beenden(str(fehler))
         finally:
             if not sauber:
-                probleme.append(
+                _warne_beenden(
                     "Beenden unvollständig (Gerät evtl. noch verbunden oder beschäftigt): Die "
                     "Betriebssperre bleibt gesetzt und gilt nach dem Prozessende als verwaist. "
                     f"PSV am Gerät prüfen, dann '{_sperre.AUFHEBEN_BEFEHL}' ausführen."
                 )
             elif not sitzung.gib_sperre_frei():
-                probleme.append(
+                _warne_beenden(
                     "Gerätezustand unklar: Die Betriebssperre bleibt gesetzt und gilt danach als "
                     "verwaist. PSV am Gerät prüfen, dann "
                     f"'{_sperre.AUFHEBEN_BEFEHL}' ausführen."
                 )
-            if self._besitzt_threads and not sitzung.beende_threads():
-                probleme.append("Geräte- oder Wächter-Thread endete nicht rechtzeitig.")
-            # Zuletzt und höchstens ``frist_s`` lang: Die Sperre ist schon frei, die Threads sind
-            # beendet; Nachrichten des Abbruchs sollen noch hinausgehen (R-025).
-            rest = sitzung.schliesse_benachrichtigung()
-            if rest:
-                probleme.append(
-                    f"Benachrichtigung: {rest} Nachricht(en) nicht mehr bearbeitet "
-                    "(Frist beim Beenden überschritten)."
-                )
-        for text in probleme:
-            print(f"Warnung (Skript beenden): {text}", file=sys.stderr)
+
+    def _beende_threads(self, beginn_s: float) -> None:
+        """Beendet die Threads; wartet länger, solange der Generator nicht als aus bestätigt ist."""
+        beendet = False
+        try:
+            beendet = self.sitzung.beende_threads()
+            if not beendet and self.sitzung.steuerung.generator_unbestaetigt:
+                # Der Nachlauf läuft noch oder beginnt mit dem Ende des Geräte-Threads: warten
+                rest_s = beginn_s + self._aufraeum_frist_s() - self._uhr.monotonic()
+                mindest_s = THREAD_ENDE_TIMEOUT_S + self.sitzung.steuerung.stop_frist_s
+                beendet = self.sitzung.beende_threads(max(rest_s, mindest_s))
+        finally:
+            if not beendet:
+                _warne_beenden("Geräte- oder Wächter-Thread endete nicht rechtzeitig.")
+
+    def _aufraeum_frist_s(self) -> float:
+        """Frist beim Beenden in s für den jetzigen Stand; zeigt einmal den Hinweis zum Warten."""
+        steuerung = self.sitzung.steuerung
+        frist_s = AUFRAEUMEN_TIMEOUT_S + steuerung.abbruch_frist_s()
+        if steuerung.generator_unbestaetigt and not self._wartehinweis:
+            self._wartehinweis = True
+            print(
+                f"Hinweis (Skript beenden): Warte bis zu {frist_s:g} s, bis der Generator als aus "
+                "bestätigt ist. Nicht mit Strg+C abkürzen: Endet das Skript vorher, gibt der "
+                "Generator möglicherweise weiter aus.",
+                file=sys.stderr,
+                flush=True,
+            )
+        return frist_s
 
     def _stoppe_probe_beim_beenden(self) -> None:
         """Stoppt eine aktive Probe vor dem Trennen; bleibt der Generator unbestätigt, Fehler."""
@@ -1355,7 +1414,7 @@ class SkriptSitzung:
         bild = self._warte_bis(
             lambda b: b.probe_befehle_fertig >= nummer,
             was="Probe-Anregung stoppen",
-            timeout_s=AUFRAEUMEN_TIMEOUT_S,
+            timeout_s=self._aufraeum_frist_s,
             verworfen=(),
         )
         if bild.probe_aktiv:
@@ -1399,7 +1458,7 @@ class SkriptSitzung:
         bedingung: Callable[[Zustandsbild], bool],
         *,
         was: str,
-        timeout_s: float,
+        timeout_s: float | Callable[[], float],
         verworfen: tuple[str, ...] | None = None,
         fehler_praefix: str | None = None,
     ) -> Zustandsbild:
@@ -1410,8 +1469,11 @@ class SkriptSitzung:
         Warten. ``fehler_praefix``: ``fehler``-Ereignisse, deren Text so beginnt, lassen das Warten
         auch dann scheitern, wenn die Bedingung erfüllt ist (z. B. „Trennen fehlgeschlagen“: die
         Steuerung setzt die Verbindung trotzdem zurück; keine stille Freigabe der Sperre).
+        ``timeout_s`` als Funktion wird laufend neu gefragt; es gilt der größte Wert (beginnt die
+        Anregung erst während des Wartens, wächst die Frist; sie schrumpft nie).
         """
-        ende_s = self._uhr.monotonic() + timeout_s
+        beginn_s = self._uhr.monotonic()
+        frist_s = 0.0
         fehlertexte: list[str] = []
         while True:
             self._treibe()
@@ -1435,8 +1497,9 @@ class SkriptSitzung:
             if fehlertexte or self._synchron:
                 grund = "; ".join(fehlertexte) or "keine weitere Verarbeitung möglich"
                 raise SkriptFehler(f"{was} fehlgeschlagen: {grund}")
-            if self._uhr.monotonic() >= ende_s:
-                raise SkriptTimeout(f"{was}: nach {timeout_s:g} s nicht erreicht")
+            frist_s = max(frist_s, timeout_s() if callable(timeout_s) else timeout_s)
+            if self._uhr.monotonic() >= beginn_s + frist_s:
+                raise SkriptTimeout(f"{was}: nach {frist_s:g} s nicht erreicht")
             self._uhr.sleep(TAKT_S)
 
     def _abbrechen_still(self) -> None:
@@ -2171,6 +2234,8 @@ class SkriptSitzung:
         *,
         freigabe: SkriptFreigabe | None = None,
     ) -> Durchgang:
+        if name is not None:
+            pruefe_unicode(name, "Durchgangsname")  # vor Freigabe und Betriebsartwechsel
         sitzung = self.sitzung
         bild = sitzung.zustandsbild()
         if not any(e.art == "messung" and e.zustand == "wartend" for e in bild.eintraege):
@@ -2273,9 +2338,11 @@ class SkriptSitzung:
         Durchgang): Ohne sie :class:`MessenGesperrt`, nichts wird gestartet, auch die Betriebsart
         wird nicht gewechselt. Mit ihr wechselt die Hülle unter der Betriebssperre von TROCKENLAUF
         nach MESSEN (bzw. bleibt in MESSEN, wenn die Sitzung so geöffnet wurde), wenn alle
-        Freischaltbedingungen erfüllt sind (u. a. Generator aus; weder ein Trockenlauf noch ein
-        sauberer Git-Stand sind nötig, SPERR-UMB-1); sonst
+        Freischaltbedingungen erfüllt sind (weder ein Trockenlauf noch ein sauberer Git-Stand sind
+        nötig, SPERR-UMB-1); sonst
         :class:`~ldv_automation.ablauf.freigabe.FreigabeAbgelehnt` mit jeder fehlenden Bedingung.
+        Der Generator gehört nicht dazu: Ihn liest die Steuerung vor jedem Scan (aus bzw. genau
+        wie erklärt) und verweigert sonst die Messung.
 
         Mit ``freigabe`` braucht jede wartende Messung ein ``zeitlimit_s`` (sonst
         :class:`MessenGesperrt`), und ohne ``politik`` gilt :data:`STANDARD_POLITIK_MESSEN`

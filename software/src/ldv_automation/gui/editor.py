@@ -387,6 +387,8 @@ class Editor(QFrame):
         self.limit_eigen = QCheckBox("eigenes Limit")
         self.limit_eigen.setObjectName("editor_limit_eigen")
         self._standard_limit_s = STANDARD_LIMIT_START_S
+        self._limit_geladen_s: float | None = None
+        """Nicht ganzzahliges Limit des geladenen Eintrags; das Feld zeigt nur ganze Sekunden."""
         self.limit = QSpinBox()
         self.limit.setObjectName("editor_limit")
         self.limit.setRange(1, ZEITLIMIT_MAX_S)
@@ -578,6 +580,8 @@ class Editor(QFrame):
         for pz in self.parameter:
             pz.setze(None)
         self.limit_eigen.setChecked(False)
+        self._limit_geladen_s = None
+        self.limit.setToolTip("")
         self.limit.setValue(self._limit_feldwert())
         self.notiz.clear()
         self.text.clear()
@@ -688,7 +692,13 @@ class Editor(QFrame):
             pz.setze(e.parameter.get(pz.spec.schluessel))
         if e.zeitlimit_s is not None:
             self.limit_eigen.setChecked(True)
-            self.limit.setValue(round(e.zeitlimit_s))
+            self._limit_geladen_s = e.zeitlimit_s
+            self.limit.setValue(self._limit_ganz(e.zeitlimit_s))
+            if e.zeitlimit_s != float(self.limit.value()):  # das Feld zeigt nur ganze Sekunden
+                self.limit.setToolTip(
+                    f"Eingestellt sind {e.zeitlimit_s:g} s".replace(".", ",")
+                    + "; der Wert bleibt erhalten, solange das Feld nicht geändert wird."
+                )
         self.notiz.setPlainText(e.notiz)
 
     @staticmethod
@@ -703,7 +713,7 @@ class Editor(QFrame):
             zeilen.append(f"Start: {e.zeit_start:%Y-%m-%d %H:%M:%S}")
         if e.zeit_ende is not None:
             zeilen.append(f"Ende: {e.zeit_ende:%Y-%m-%d %H:%M:%S}")
-        if e.messdatei:
+        if e.messdatei and Path(e.messdatei).exists():  # in der Vorbereitung gibt es noch keine
             zeilen.append(f"Messdatei: {e.messdatei}")
         if e.protokolldatei:
             zeilen.append(f"Protokoll: {e.protokolldatei}")
@@ -717,6 +727,22 @@ class Editor(QFrame):
         self.konflikt.show()
 
     # --- Eingaben --------------------------------------------------------------------------
+
+    @staticmethod
+    def _limit_ganz(limit_s: float) -> int:
+        """Anzeigewert des Feldes (ganze Sekunden, innerhalb der Feldgrenzen)."""
+        return min(max(round(limit_s), 1), ZEITLIMIT_MAX_S)
+
+    def _limit_eingabe_s(self) -> float:
+        """Eigenes Limit in s; ein nicht ganzzahliger Wert des Eintrags bleibt unverändert.
+
+        Das Feld zeigt ganze Sekunden. Hat der Nutzer es nicht angefasst, gilt der geladene
+        Wert (z. B. 90,5 s) weiter, statt beim Übernehmen still gerundet zu werden (KORR-GUI #8).
+        """
+        geladen = self._limit_geladen_s
+        if geladen is not None and self.limit.value() == self._limit_ganz(geladen):
+            return geladen
+        return float(self.limit.value())
 
     def _limit_feldwert(self) -> int:
         return min(max(round(self._standard_limit_s), 1), ZEITLIMIT_MAX_S)
@@ -862,7 +888,7 @@ class Editor(QFrame):
             name=self.name.text(),
             einstellungsdatei=self.set_feld.text().strip() or None,
             parameter=parameter,
-            zeitlimit_s=float(self.limit.value()) if self.limit_eigen.isChecked() else None,
+            zeitlimit_s=self._limit_eingabe_s() if self.limit_eigen.isChecked() else None,
             notiz=self.notiz.toPlainText(),
             dateiname=self.dateiname.text().strip() or None,
         )

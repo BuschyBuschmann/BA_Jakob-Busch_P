@@ -121,6 +121,10 @@ class LesungBild(Protocol):
         """Nicht lesbare Felder mit Grund."""
 
     @property
+    def gesperrt(self) -> bool:
+        """``True``, wenn PSV die Lesung (ganz oder bei einzelnen Feldern) als gesperrt meldete."""
+
+    @property
     def stufen(self) -> GeraeteStufen | None:
         """Gerätestufen und Kanalanzahl."""
 
@@ -479,6 +483,8 @@ def _parse_zahl(roh: str, ganz: bool) -> float | int:
     text = roh.strip().replace(",", ".")
     if not text:
         raise ValueError("leer")
+    if "_" in text or not text.isascii():  # Python liest „1_000“ und fremde Ziffern als Zahl
+        raise ValueError("keine Zahl")
     if ganz:
         try:
             return int(text)
@@ -734,6 +740,27 @@ class EinstellungenModell:
         if aus_set:
             self.set_geladen = True
 
+    def setze_ungelesen(self) -> None:
+        """Führt den Stand als „nicht gelesen“, weil Verbindung oder Betriebsart gewechselt haben.
+
+        Ist, Basis, Stufen und Rückmeldungen gehören zum früheren Gerät und entfallen. Eigene
+        Eingaben (Soll ≠ Basis) bleiben als Änderungen stehen; ohne bekannte Basis gilt jede
+        Eingabe als Änderung, auch wenn sie dem früheren Stand gleicht, damit „Übernehmen“ sie
+        schreibt statt still nichts zu tun. Die ``.set``-Referenz bleibt (sie gehört zur Datei).
+        """
+        for f in self.felder.values():
+            if not f.geaendert:
+                f.soll = None
+            f.ist, f.ist_bekannt = None, False
+            f.basis, f.basis_bekannt = None, False
+            f.fehler, f.lese_fehler = None, False
+            f.abgelehnt = None
+            f.nachgang = None
+        self.stufen = None
+        self._baue_felder()
+        self.gelesen = False
+        self.stand_unbekannt = False
+
     def markiere_lesefehler(self) -> None:
         """Merkt: das Lesen ist fehlgeschlagen, der angezeigte Stand ist nicht mehr gesichert."""
         self.stand_unbekannt = True
@@ -909,6 +936,13 @@ class EinstellungenModell:
             return TEXT_STAND_UNBEKANNT
         fehler = self.anzahl_fehler()
         if fehler:
+            nicht_lesbar = sum(
+                1
+                for f in self.felder.values()
+                if f.lese_fehler and f.fehler is not None and f.abgelehnt is None
+            )
+            if nicht_lesbar == fehler:  # Lesen übernimmt nichts: „Rest übernommen“ wäre falsch
+                return "1 Feld nicht lesbar" if fehler == 1 else f"{fehler} Felder nicht lesbar"
             return (
                 f"{fehler} Fehler, Rest übernommen" if fehler > 1 else "1 Fehler, Rest übernommen"
             )

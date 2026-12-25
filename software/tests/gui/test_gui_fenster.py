@@ -61,12 +61,13 @@ from ldv_automation.gui.dialoge import (
     GeraetDialog,
     MessenFreischaltenDialog,
 )
-from ldv_automation.gui.hauptfenster import Hauptfenster
+from ldv_automation.gui.hauptfenster import REITER_EINSTELLUNGEN, Hauptfenster
 from ldv_automation.sitzung import (
     Betriebsart,
     EinstellungsFehler,
     Sitzung,
     SitzungsEreignis,
+    SperrBild,
     Voraussetzung,
 )
 
@@ -340,9 +341,58 @@ def test_ui_4_bearbeiten_auch_waehrend_des_laufs(baue: Any, qtbot: QtBot) -> Non
     assert w.editor.modus == "bearbeiten" and not w.editor.geaendert
 
 
-def test_ui_4_anzeigemodus_fuer_laufende_und_fertige(baue: Any) -> None:
+def test_korr_gui_8_nicht_ganzzahliges_limit_bleibt_beim_uebernehmen(baue: Any) -> None:
+    """Das Feld zeigt ganze Sekunden; ein unangefasstes Limit 90,5 s wird nicht gerundet."""
+    warte = eintrag(name="W", zeitlimit_s=90.5)
+    s = AttrappenSitzung(bild(eintraege=[warte]))
+    w, _ = baue(s)
+    w.tabelle.waehle(warte.id)
+    assert w.editor.limit.value() == 90  # Anzeige in ganzen Sekunden
+    assert "90,5 s" in w.editor.limit.toolTip()  # KORR-GUI-2 Befund 9: der Hinweis nennt den Wert
+    assert w.editor.messung_eingaben().zeitlimit_s == 90.5
+    w.editor.limit.setValue(120)  # angefasst: der neue Wert gilt
+    assert w.editor.messung_eingaben().zeitlimit_s == 120.0
+    w.editor.limit.setValue(90)  # zurück auf den Anzeigewert
+    assert w.editor.messung_eingaben().zeitlimit_s == 90.5
+
+
+def test_korr_gui_8_standardlimit_im_einstellungsdialog_bleibt(baue: Any, tmp_path: Path) -> None:
+    s = AttrappenSitzung(bild(standard_zeitlimit_s=90.5))
+    w, dialoge = baue(s)
+
+    def uebernehmen(d: QDialog) -> None:
+        assert isinstance(d, EinstellungenDialog)
+        assert d.limit.value() == 90
+        assert "90,5 s" in d.limit.toolTip()  # REV-GUI-3 NITPICK 7: der Hinweis nennt den Wert
+        d.ordner_waehlen = lambda _s: str(tmp_path)
+        d.findChild(QPushButton, "btn_ordner_waehlen").click()  # type: ignore[union-attr]
+        d.btn_uebernehmen.click()
+
+    dialoge.aktionen.append(uebernehmen)
+    QTest.mouseClick(w.btn_einstellungen, Qt.MouseButton.LeftButton)
+    assert letzter(s) == ("einstellungen", tmp_path, 90.5)
+
+
+def test_korr_gui_3_ganzzahliges_standardlimit_hat_keinen_hinweis_auf_den_wert(
+    baue: Any, tmp_path: Path
+) -> None:
+    s = AttrappenSitzung(bild(standard_zeitlimit_s=90.0))
+    w, dialoge = baue(s)
+
+    def pruefen(d: QDialog) -> None:
+        assert isinstance(d, EinstellungenDialog)
+        assert "bleibt erhalten" not in d.limit.toolTip()
+        d.reject()
+
+    dialoge.aktionen.append(pruefen)
+    QTest.mouseClick(w.btn_einstellungen, Qt.MouseButton.LeftButton)
+
+
+def test_ui_4_anzeigemodus_fuer_laufende_und_fertige(baue: Any, tmp_path: Path) -> None:
     lauf = eintrag(zustand="laeuft", nummer=2)
-    fertig = eintrag(zustand="fertig", messdatei="D:/d/01_M.svd", fehlertext=None, nummer=1)
+    datei = tmp_path / "01_M.svd"
+    datei.write_bytes(b"")  # die Messdatei wird nur genannt, wenn es sie gibt (KORR-GUI-2)
+    fertig = eintrag(zustand="fertig", messdatei=str(datei), fehlertext=None, nummer=1)
     fehler = eintrag(zustand="fehler", fehlerart="zeitlimit", fehlertext="zu lang", nummer=3)
     s = AttrappenSitzung(bild(durchgang=Z.LAEUFT, eintraege=[fertig, lauf, fehler]))
     w, _ = baue(s)
@@ -356,9 +406,18 @@ def test_ui_4_anzeigemodus_fuer_laufende_und_fertige(baue: Any) -> None:
     assert w.editor.btn_uebernehmen.isHidden() and w.editor.btn_verwerfen.isHidden()
     w.tabelle.waehle(fertig.id)
     assert w.editor.titel.text() == "Messung 01 (fertig)"
-    assert "Messdatei: D:/d/01_M.svd" in w.editor.details.text()
+    assert f"Messdatei: {datei}" in w.editor.details.text()
     w.tabelle.waehle(fehler.id)
     assert "Fehler (zeitlimit): zu lang" in w.editor.details.text()
+
+
+def test_ui_4_messdatei_wird_nur_genannt_wenn_sie_existiert(baue: Any, tmp_path: Path) -> None:
+    """KORR-GUI-2 Befund 3: ein Abbruch in der Vorbereitung hinterlässt keine Messdatei."""
+    ohne = eintrag(zustand="abgebrochen", messdatei=str(tmp_path / "gibt_es_nicht.svd"), nummer=1)
+    s = AttrappenSitzung(bild(durchgang=Z.BEENDET, eintraege=[ohne]))
+    w, _ = baue(s)
+    w.tabelle.waehle(ohne.id)
+    assert "Messdatei:" not in w.editor.details.text()
 
 
 def test_ui_4_pausenpunkt_anzeigen_und_auswahl_aufheben(baue: Any) -> None:
@@ -648,6 +707,7 @@ def test_ui_10_abbrechen_mit_bestaetigung(baue: Any, qtbot: QtBot, ausloeser: st
     assert isinstance(box, QMessageBox)
     assert box.windowTitle() == "Durchgang abbrechen?"
     assert box.text().startswith("Die laufende Messung wird sofort gestoppt.")
+    assert "in der Vorbereitung noch nicht" in box.text()  # KORR-GUI-2: es gibt dort keine Datei
     assert box.defaultButton().text() == "Weiter messen"
     assert box.escapeButton().text() == "Weiter messen"
     assert s.befehle == []
@@ -1388,6 +1448,117 @@ def test_ui_26_ungespeichert_fragt(baue: Any, monkeypatch: pytest.MonkeyPatch) -
     assert not w.close()  # Speichern abgebrochen
     dialoge.aktionen.append(klicke("Verwerfen"))
     assert w.close()
+
+
+def test_korr_gui_3_schliessen_speichert_auch_im_reiter_einstellungen(
+    baue: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s, _f, _u = echte_sitzung(tmp_path)
+    s.einfuegen(0, Messung(name="A", einstellungsdatei=set_datei(tmp_path)))
+    w, dialoge = baue(s)
+    w.reiter.setCurrentIndex(REITER_EINSTELLUNGEN)
+    assert not w.act_speichern.isEnabled()  # Aktion nur im Reiter „Messen“
+    ziel = tmp_path / "serie"
+    monkeypatch.setattr(w, "_pfad_speichern", lambda: str(ziel))
+    dialoge.aktionen.append(klicke("Speichern"))
+    assert w.close()
+    assert (tmp_path / "serie.warteschlange.json").is_file()
+
+
+def test_korr_gui_3_abbruch_des_pfaddialogs_nennt_den_grund(
+    baue: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = AttrappenSitzung(bild(eintraege=[eintrag()]))
+    w, dialoge = baue(s)
+    w.reiter.setCurrentIndex(REITER_EINSTELLUNGEN)
+    monkeypatch.setattr(w, "_pfad_speichern", lambda: None)
+    dialoge.aktionen.append(klicke("Speichern"))
+    assert not w.close()
+    assert w.isVisible()
+    letzte = dialoge.gesehen[-1]
+    assert isinstance(letzte, QMessageBox)
+    assert "keine Datei gewählt" in letzte.text() and "bleibt offen" in letzte.text()
+    assert "speichern" not in s.namen()
+
+
+def test_korr_gui_3_speicherfehler_bleibt_nicht_still(
+    baue: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = AttrappenSitzung(bild(eintraege=[eintrag()]))
+    s.fehler["speichern"] = OSError("Platte voll")
+    w, dialoge = baue(s)
+    w.reiter.setCurrentIndex(REITER_EINSTELLUNGEN)
+    monkeypatch.setattr(w, "_pfad_speichern", lambda: str(tmp_path / "x.warteschlange.json"))
+    dialoge.aktionen.append(klicke("Speichern"))
+    assert not w.close()
+    assert "Platte voll" in dialoge.gesehen[-1].text()
+
+
+@pytest.mark.parametrize(
+    "zustand", [Z.PAUSIERT, Z.WARTET_AUF_BESTAETIGUNG, Z.WARTET_AUF_ENTSCHEIDUNG]
+)
+def test_korr_gui_6_schliessen_im_pausenpunkt_nennt_die_sperre(baue: Any, zustand: Z) -> None:
+    s = AttrappenSitzung(
+        bild(
+            durchgang=zustand, sperre=SperrBild(zustand="eigene", gesperrt=False, text="Oberfläche")
+        )
+    )
+    w, dialoge = baue(s)
+    dialoge.aktionen.append(klicke("Abbrechen"))
+    assert not w.close()  # Standard sicher: das Fenster bleibt offen
+    box = dialoge.gesehen[-1]
+    assert isinstance(box, QMessageBox)
+    assert "Betriebssperre bleibt gesetzt" in box.text()
+    assert "„Verbinden“" in box.text()  # KORR-GUI-2 Befund 4: auch die Oberfläche bleibt gesperrt
+    assert box.defaultButton().text() == "Abbrechen"
+    dialoge.aktionen.append(klicke("Trotzdem schließen"))
+    assert w.close()
+
+
+def test_korr_gui_2_ungeklaerte_sperre_im_ruhezustand_warnt_beim_schliessen(baue: Any) -> None:
+    """Befund 5: nach GERAET_UNKLAR bleibt die Sperre auch im Ruhezustand bis „gestoppt/aus“."""
+    s = AttrappenSitzung(
+        bild(
+            durchgang=Z.BEENDET,
+            sperre=SperrBild(zustand="eigene", gesperrt=False, text="Oberfläche"),
+            sperre_ungeklaert=True,
+        )
+    )
+    w, dialoge = baue(s)
+    dialoge.aktionen.append(klicke("Abbrechen"))
+    assert not w.close()  # Standard sicher: das Fenster bleibt offen
+    box = dialoge.gesehen[-1]
+    assert isinstance(box, QMessageBox)
+    assert "Betriebssperre bleibt gesetzt" in box.text()
+    assert "Generator aus" in box.text() and "Gerätezustand war unklar" in box.text()
+    # MINOR 4 (REV-GUI-3): die „bis“-Bedingung gilt nur für das offene Fenster; nach dem Schließen
+    # ist die Sperre verwaist und endet nur per --aufheben
+    text = box.text()
+    assert text.index("solange das Fenster offen") < text.index("Generator aus")
+    assert text.index("Generator aus") < text.index("verwaist") < text.index("--aufheben")
+    assert "endet nicht von selbst" in text
+    assert box.defaultButton().text() == "Abbrechen"
+    dialoge.aktionen.append(klicke("Trotzdem schließen"))
+    assert w.close()  # Schließen bleibt erlaubt
+
+
+def test_korr_gui_2_geklaerte_sperre_im_ruhezustand_kein_zusatzdialog(baue: Any) -> None:
+    s = AttrappenSitzung(
+        bild(
+            durchgang=Z.BEENDET,
+            sperre=SperrBild(zustand="eigene", gesperrt=False, text="Oberfläche"),
+        )
+    )
+    w, dialoge = baue(s)
+    assert w.close()
+    assert not dialoge.gesehen
+
+
+def test_korr_gui_6_ohne_eigene_sperre_kein_zusatzdialog(baue: Any) -> None:
+    s = AttrappenSitzung(bild(durchgang=Z.PAUSIERT))
+    w, dialoge = baue(s)
+    assert w.close()
+    assert not dialoge.gesehen
 
 
 def test_ui_26_geraet_unklar_warnt(baue: Any) -> None:

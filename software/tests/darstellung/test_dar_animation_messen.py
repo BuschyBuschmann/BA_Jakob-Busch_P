@@ -55,6 +55,23 @@ def test_messe_daten_m5_zeiten_aus_injizierter_uhr_und_speicher() -> None:
         am.messe_daten(md, 10.0, 0)
 
 
+def test_messe_daten_gibt_die_annahmen_an_den_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """KORR-GUI-2 (REV-AUSW-3): der Cache rechnet mit den Annahmen der Datei (FG-08)."""
+    from ldv_automation.auswertung.annahmen import Annahmen
+
+    eigene = Annahmen(n_d=3)
+    gesehen: list[object] = []
+    echt = PaarCache
+
+    def spion(daten: object, **kw: object) -> object:
+        gesehen.append(kw.get("annahmen"))
+        return echt(daten, **kw)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(am, "PaarCache", spion)
+    am.messe_daten(dd.synthetische_messdaten(), 10.0, 1, annahmen=eigene)
+    assert gesehen and all(a is eigene for a in gesehen)
+
+
 def test_messe_speichern_m6_schreibt_png_und_pdf_und_meldet_die_groesse(tmp_path: Path) -> None:
     md = dd.synthetische_messdaten()
     _zeilen, anim = am.messe_daten(md, 10.0, 1)
@@ -88,7 +105,7 @@ def test_tabellen_text_und_markdown_nennen_kopf_und_alle_zeilen() -> None:
 
 def test_messe_alles_ohne_qt_liefert_m5_und_m6_sortiert() -> None:
     md = dd.synthetische_messdaten()
-    geladen = cast(Geladen, SimpleNamespace(messdaten=md))
+    geladen = cast(Geladen, SimpleNamespace(messdaten=md, annahmen=None))
     f, zeilen = am.messe_alles(geladen, THESIS_STIL, f_hz=10.0, wiederholungen=10, mit_qt=False)
     assert f == 10.0
     assert [z.nr for z in zeilen] == ["M5", "M5", "M5", "M6", "M6"]

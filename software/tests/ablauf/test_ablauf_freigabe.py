@@ -124,7 +124,7 @@ def test_freigabe_lehnt_alles_ausser_true_ab(wert: object) -> None:
         SkriptFreigabe(aufbau_geprueft=wert)  # type: ignore[arg-type]
 
 
-@pytest.mark.parametrize("bemerkung", [5, "x" * (BEMERKUNG_MAX_ZEICHEN + 1)])
+@pytest.mark.parametrize("bemerkung", [5, "x" * (BEMERKUNG_MAX_ZEICHEN + 1), "x\ud800"])
 def test_freigabe_bemerkung_wird_geprueft(bemerkung: object) -> None:
     with pytest.raises(ValueError, match="bemerkung"):
         SkriptFreigabe(aufbau_geprueft=True, bemerkung=bemerkung)  # type: ignore[arg-type]

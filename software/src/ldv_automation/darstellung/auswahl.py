@@ -13,6 +13,7 @@ Kennzeichen „nicht gegen PSV geprüft“.
 
 from __future__ import annotations
 
+import warnings
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -114,6 +115,17 @@ class DarstellungsFehler(ValueError):  # noqa: N818  (fachlicher Name)
     """Die gewünschte Darstellung ist mit den Daten nicht möglich (Text für die Oberfläche)."""
 
 
+def g2_ohne_mittelung(paar: PaarAuswertung, linie: int) -> BoolArray:
+    r"""Punkte, deren :math:`\gamma^2` an der Linie fehlt, **weil keine Mittelung** vorliegt.
+
+    NaN **und** :math:`n_d = 1` (FG-08 3.2): die Kohärenz ist nicht definiert und widerlegt die
+    Phase nicht („nicht prüfbar“). γ² = NaN bei :math:`n_d \neq 1` (z. B. Autospektrum 0, FG-02
+    6.3) ist dagegen kein Fall von „keine Mittelung“: der Punkt gilt wie bisher als unsicher
+    (FG-04 A-1, Entscheid KORR-GUI-3).
+    """
+    return np.asarray(np.isnan(paar.frf.kohaerenz[:, linie]) & (paar.paar.n_d == 1), dtype=bool)
+
+
 def groessenname(einheit: str) -> str:
     """Name der physikalischen Größe aus der Einheit der Datei (keine Umrechnung).
 
@@ -152,7 +164,8 @@ class PaarCache:
     daten : Messdaten
         Eingangsdaten.
     annahmen, schwellen : optional
-        Wie bei ``werte_aus`` (Voreinstellungen FG-02).
+        Wie bei ``werte_aus`` (Voreinstellungen FG-02). Für eine Messdatei ``Geladen.annahmen``
+        übergeben; ohne Angabe bei Daten mit ``herkunft`` gibt es eine ``UserWarning``.
     groesse : int, optional
         Anzahl der gehaltenen Paare (LRU), Voreinstellung 2.
     """
@@ -168,6 +181,15 @@ class PaarCache:
         if groesse < 1:
             raise ValueError(f"groesse muss >= 1 sein: {groesse}")
         self.daten = daten
+        if annahmen is None and daten.herkunft is not None:
+            # Eine Messdatei hat eigene Annahmen (``Geladen.annahmen``, FG-08); die Voreinstellung
+            # (n_d = 7, Rechteck) gälte ohne Bezug zur Datei und darf nicht unbemerkt greifen.
+            warnings.warn(
+                "PaarCache für eine Messdatei ohne Annahmen der Datei (Geladen.annahmen): "
+                "Voreinstellungen n_d = 7 und Rechteckfenster gelten ohne Bezug zur Datei",
+                UserWarning,
+                stacklevel=2,
+            )
         self.annahmen = annahmen if annahmen is not None else Annahmen()
         self.schwellen = schwellen if schwellen is not None else Schwellen()
         self._groesse = groesse
@@ -860,7 +882,13 @@ class SchwingformDaten:
     amplitude : numpy.ndarray or None
         Komplexe Amplitude der Einzelkomponente ``(P,)``; ``None`` ohne Phase oder bei 3D.
     kohaerenz, kohaerenz_ok : numpy.ndarray or None
-        γ² und Maske ``γ² ≥ γ²_min`` der Komponente an der Linie ``(P,)``.
+        γ² und Maske ``γ² ≥ γ²_min`` der Komponente an der Linie ``(P,)``. Ist γ² nicht
+        definiert (NaN, ``n_d = 1``: Mittelungsart aus, Zeit, Peak Hold; FG-08 3.2), gilt der
+        Punkt als **nicht prüfbar** und nicht als „unsicher“: ``kohaerenz_ok`` ist dort ``True``
+        (die Kohärenz widerlegt die Phase nicht), und ``kohaerenz_nicht_pruefbar`` ist ``True``.
+    kohaerenz_nicht_pruefbar : numpy.ndarray or None
+        ``(P,)`` bool: γ² fehlt (NaN); im lokalen KS: bei mindestens einer der drei
+        Ursprungskomponenten. ``None`` wie ``kohaerenz_ok``.
     kohaerenz_min : float or None
         Schwelle γ²_min.
     gueltig : numpy.ndarray
@@ -896,10 +924,14 @@ class SchwingformDaten:
     hinweise: tuple[str, ...]
     lokal: LokalesKs | None = None
     annahmen: tuple[AnnahmeEintrag, ...] = ()
+    kohaerenz_nicht_pruefbar: BoolArray | None = None
 
 
 def standard_bezug(daten: SchwingformDaten) -> int | None:
     """Voreinstellung des Bezugspunkts: größtes ``|v|`` unter Punkten mit ``γ² ≥ γ²_min``.
+
+    Punkte ohne prüfbares γ² (``n_d = 1``) kommen nur in Frage, wenn es keinen prüfbaren Punkt
+    gibt (FG-04 3.6).
 
     Returns
     -------
@@ -908,7 +940,14 @@ def standard_bezug(daten: SchwingformDaten) -> int | None:
     """
     if daten.amplitude is None or daten.kohaerenz_ok is None:
         return None
-    return waehle_bezugspunkt(np.abs(daten.amplitude), daten.kohaerenz_ok, daten.gueltig)
+    betrag = np.abs(daten.amplitude)
+    if daten.kohaerenz_nicht_pruefbar is not None:  # prüfbare Punkte zuerst (FG-04 3.6)
+        gewaehlt = waehle_bezugspunkt(
+            betrag, daten.kohaerenz_ok & ~daten.kohaerenz_nicht_pruefbar, daten.gueltig
+        )
+        if gewaehlt is not None:
+            return gewaehlt
+    return waehle_bezugspunkt(betrag, daten.kohaerenz_ok, daten.gueltig)
 
 
 def schwingform_daten(
@@ -968,21 +1007,27 @@ def schwingform_daten(
     index = None if komponente == "3D" else ("X", "Y", "Z").index(komponente)
     betrag = sf.betrag_3d_psv if index is None else sf.betrag[:, index]
     amplitude = None
-    g2 = ok = None
+    g2 = ok = nicht_pruefbar = None
     g2_min = None
     if sf.phase_gueltig and sf.amplitude is not None and index is not None:
         amplitude = sf.amplitude[:, index]
-        frf = cache.paar(KOMPONENTEN_3D[index], ref).frf
+        paar_a = cache.paar(KOMPONENTEN_3D[index], ref)
+        frf = paar_a.frf
         g2 = frf.kohaerenz[:, sf.linie]
-        ok = frf.kohaerenz_ok[:, sf.linie]
+        nicht_pruefbar = g2_ohne_mittelung(paar_a, sf.linie)
+        ok = frf.kohaerenz_ok[:, sf.linie] | nicht_pruefbar  # n_d = 1: nicht prüfbar
         g2_min = frf.kohaerenz_min
         if ks is not None:
             # Jede lokale Komponente hängt von allen drei Ursprungskomponenten ab
             if cache.groesse < len(KOMPONENTEN_3D):
                 cache.setze_groesse(len(KOMPONENTEN_3D))
+            paare = [cache.paar(c, ref) for c in KOMPONENTEN_3D]
+            fehlt = np.array([g2_ohne_mittelung(pa, sf.linie) for pa in paare])
             ok = np.all(
-                [cache.paar(c, ref).frf.kohaerenz_ok[:, sf.linie] for c in KOMPONENTEN_3D], axis=0
+                [pa.frf.kohaerenz_ok[:, sf.linie] | fehlt[i] for i, pa in enumerate(paare)],
+                axis=0,
             )
+            nicht_pruefbar = np.any(fehlt, axis=0)
             g2 = np.full(ok.shape, np.nan, dtype=np.float64)
     return SchwingformDaten(
         f_wahl_hz=sf.f_wahl_hz,
@@ -1005,4 +1050,5 @@ def schwingform_daten(
         hinweise=sf.hinweise,
         lokal=ks,
         annahmen=() if ks is None else ks.annahmen,
+        kohaerenz_nicht_pruefbar=nicht_pruefbar,
     )

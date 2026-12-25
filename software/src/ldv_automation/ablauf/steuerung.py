@@ -36,6 +36,7 @@ from concurrent.futures import Future
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum
+from itertools import takewhile
 from pathlib import Path
 from typing import TypeAlias, TypeVar, cast
 from uuid import UUID, uuid4
@@ -65,6 +66,7 @@ from ldv_automation.ablauf.anregung import (
     AnregungsAuftrag,
     AnregungsFehler,
     Messanregung,
+    MessanregungsVorlauf,
 )
 from ldv_automation.ablauf.einstellungen import (
     EinstellungsErgebnis,
@@ -182,6 +184,22 @@ _T = TypeVar("_T")
 def _wdh(versuch: int) -> str:
     """Anhang „ (Wiederholung k)“ für Meldungstexte; leer beim ersten Lauf."""
     return f" ({wiederholung_text(versuch)})" if versuch > 1 else ""
+
+
+def _ruhe(geraetezustand: str | None, stand: GeraeteStand | None) -> bool:
+    """Prüft, ob „gestoppt“ und ``GeneratorsOn`` = aus gelesen sind (unlesbar: ``False``)."""
+    return (
+        geraetezustand == GeraeteZustand.GESTOPPT.value
+        and stand is not None
+        and stand.generator.generatoren_an is False
+    )
+
+
+def _zu_langsam(text: str, methode: str) -> ZeitlimitFehler:
+    """Zeitlimitfehler eines Aufrufs, der zurückkehrte, aber zu lange dauerte (K-U2b)."""
+    fehler = ZeitlimitFehler(text, methode=methode)
+    fehler.zurueckgekehrt = True
+    return fehler
 
 
 ERWARTETER_MODUS = "Fft"
@@ -537,6 +555,10 @@ class AblaufStand:
     Lesen ändert nichts), ``None`` (unbekannt) nach Verbinden, Trennen, Gerätewechsel und
     Verlust des
     Geräts."""
+    ruhe_gelesen: bool = False
+    """``True``, wenn an der bestehenden Verbindung ``GESTOPPT`` und ``GeneratorsOn`` = aus gelesen
+    wurden (beim Verbinden oder Zurücklesen); unlesbar zählt nicht. Hebt den Merker „Gerät
+    unklar“ der Betriebssperre auf (Sitzung)."""
 
 
 # --- Befehle -----------------------------------------------------------------------------
@@ -775,6 +797,7 @@ class Steuerung:
         self._geraet_nr = 0
         self._aufruf_haengt = False
         self._geraet_verloren = False
+        self._ruhe_gelesen = False
         self._durchgang_offen = False
         self._aktiv: _Aktiv | None = None
         self._probe_haken = probe_haken or ProbeHaken()
@@ -790,6 +813,10 @@ class Steuerung:
         # geht; ``_nachlauf_offen`` ist der Text, wenn der Generator nicht als aus bestätigt ist.
         self._nachlauf_unterbrochen = False
         self._nachlauf_offen: str | None = None
+        # Ab dem Öffnen des Anregungsfensters, bis der Nachlauf „Generator aus“ gelesen hat; nach
+        # einem gescheiterten Nachlauf, bis die Klärung ihn liest (:meth:`_merke_ruhe`)
+        self._generator_unbestaetigt = False
+        self._unbestaetigt_art = betriebsart  # Betriebsart, in der es dazu kam
         self._probe_anfrage = 0
         self._probe_fertig = 0
         self._probe_messpunkt: int | None = None
@@ -935,6 +962,9 @@ class Steuerung:
                 probe_moeglich=self.probe_moeglich(),
                 probe_befehle_fertig=self._probe_fertig,
                 psv_dialog_offen=self._psv_dialog_offen,
+                ruhe_gelesen=self._ruhe_gelesen
+                and self._verbindung is not None
+                and not self._geraet_verloren,
                 trockenlauf_durchgang_id=self._trockenlauf_durchgang_id,
             )
 
@@ -1158,6 +1188,35 @@ class Steuerung:
         return self._konf.aufruf_grenze_s
 
     @property
+    def generator_unbestaetigt(self) -> bool:
+        """``True``, solange der Generator noch ausgeben kann (Messung oder Probe).
+
+        Vom Öffnen des Anregungsfensters, bis der Nachlauf bzw. Stoppweg ihn als aus gelesen hat;
+        nach einem gescheiterten Nachlauf bleibt der Wert ``True`` (fail-closed), bis „gestoppt“
+        und „Generator aus“ beim Verbinden oder Zurücklesen gelesen sind. Ein Simulator bestätigt
+        nie eine echte PSV.
+        """
+        return self._generator_unbestaetigt or self._probe.aktiv
+
+    @property
+    def stop_frist_s(self) -> float:
+        """Frist in s, bis ``Stop`` greifen muss (:class:`AblaufKonfiguration`)."""
+        return self._konf.stop_frist_s
+
+    def abbruch_frist_s(self) -> float:
+        """Zeit in s, die Abbrechen samt Nachlauf der Anregung regulär brauchen kann.
+
+        Einmal ``stop_frist_s`` für die Stop-Phase, einmal für das Warten im Nachlauf. Bei
+        unbestätigtem Generator kommt ``aufruf_grenze_s`` hinzu, damit ein langsamer Geräteaufruf
+        noch zurückkehren und der Nachlauf danach abschalten kann. Der Wert ändert sich mit
+        :attr:`generator_unbestaetigt`: Wer wartet, fragt ihn laufend neu ab.
+        """
+        frist_s = 2.0 * self._konf.stop_frist_s
+        if self.generator_unbestaetigt:
+            frist_s += self._konf.aufruf_grenze_s
+        return frist_s
+
+    @property
     def thread_laeuft(self) -> bool:
         """``True``, solange der Geräte-Thread läuft (:meth:`starte_thread`)."""
         thread = self._thread
@@ -1276,7 +1335,8 @@ class Steuerung:
     def beende_thread(self, timeout_s: float = 5.0) -> bool:
         """Beendet den Geräte-Thread; ``True``, wenn er innerhalb ``timeout_s`` endete.
 
-        Ein laufender Durchgang wird dabei nicht abgebrochen; vorher ``brich_ab`` senden.
+        Ein laufender Scan wird dabei nicht abgebrochen; vorher ``brich_ab`` senden. Eine Messung
+        in der Vorbereitung startet nach dem Ende keinen Scan mehr (:meth:`_abbruch_vor_scan`).
         """
         thread = self._thread
         if thread is None:
@@ -1308,7 +1368,8 @@ class Steuerung:
 
         Überschreitet die Dauer ``grenze_s`` (Standard: ``aufruf_grenze_s``), wird ein
         :class:`ZeitlimitFehler` ausgelöst, auch wenn der Aufruf normal zurückkehrte oder
-        einen anderen Gerätefehler meldete. Die Aufrufer behandeln ihn als Hänger.
+        einen anderen Gerätefehler meldete. Die Aufrufer behandeln ihn als Hänger; weil der
+        Aufruf zurückkehrte (``zurueckgekehrt``), ist vorher einmal Stop und Abschalten zulässig.
         """
         grenze = self._konf.aufruf_grenze_s if grenze_s is None else grenze_s
         beginn_s = self._uhr.monotonic()
@@ -1319,17 +1380,16 @@ class Steuerung:
         except GeraeteFehler as fehler:
             dauer_s = self._uhr.monotonic() - beginn_s
             if dauer_s > grenze:
-                raise ZeitlimitFehler(
+                raise _zu_langsam(
                     f"Geräteaufruf '{methode}' dauerte {dauer_s:.1f} s (Grenze {grenze:g} s) "
                     f"und scheiterte: {fehler.text}",
-                    methode=methode,
+                    methode,
                 ) from fehler
             raise
         dauer_s = self._uhr.monotonic() - beginn_s
         if dauer_s > grenze:
-            raise ZeitlimitFehler(
-                f"Geräteaufruf '{methode}' dauerte {dauer_s:.1f} s (Grenze {grenze:g} s)",
-                methode=methode,
+            raise _zu_langsam(
+                f"Geräteaufruf '{methode}' dauerte {dauer_s:.1f} s (Grenze {grenze:g} s)", methode
             )
         return ergebnis
 
@@ -1740,14 +1800,35 @@ class Steuerung:
         except ZeitlimitFehler as fehler:
             self._probe_haenger(fehler)
             return
+        except BaseException as unterbrechung:
+            self._probe_unterbrochen(unterbrechung)
+            raise
         self._melde_probe(status)
+
+    def _stoppe_probe(self, grund: str) -> ProbeStatus:
+        """Stoppt die Probe; wertet ein Zeitlimit auch bei gleichzeitigem Strg+C aus.
+
+        Raises
+        ------
+        ZeitlimitFehler
+            Zeitlimit im Stoppweg (der Aufrufer ruft :meth:`_probe_haenger`).
+        BaseException
+            Unterbrechung im Stoppweg, nach :meth:`_probe_unterbrochen`.
+        """
+        try:
+            return self._probe.stoppe(grund)
+        except Exception:
+            raise
+        except BaseException as unterbrechung:
+            self._probe_unterbrochen(unterbrechung)
+            raise
 
     def _probe_stopp(self) -> None:
         """Stoppt die Probe (Stoppweg der Zustandsmaschine); ohne Anregung ohne Wirkung."""
         if not self._probe.aktiv:
             return
         try:
-            status = self._probe.stoppe("Probe-Anregung gestoppt")
+            status = self._stoppe_probe("Probe-Anregung gestoppt")
         except ZeitlimitFehler as fehler:
             self._probe_haenger(fehler)
             return
@@ -1763,15 +1844,59 @@ class Steuerung:
         except ZeitlimitFehler as fehler:
             self._probe_haenger(fehler)
             return
+        except BaseException as unterbrechung:
+            self._probe_unterbrochen(unterbrechung)
+            raise
         if status is not None and status.phase != self._probe_letzte_phase:
             self._melde_probe(status)
 
     def _probe_haenger(self, fehler: ZeitlimitFehler) -> None:
-        """Hängender Geräteaufruf bei der Probe: Gerät verloren, Alarm, ``GERAET_UNKLAR``."""
-        self._markiere_verloren(haengt=True)
+        """Hängender Geräteaufruf bei der Probe: Gerät verloren, Alarm, ``GERAET_UNKLAR``.
+
+        Kehrte der Aufruf zurück, zählt der eine Abschaltversuch (Nutzerentscheid 2026-12-24), egal
+        ob ihn die Zustandsmaschine schon gemacht hat (z. B. nach ``zustand``) oder er erst hier
+        läuft. Eine Unterbrechung darin wird erst nach dieser Meldung weitergereicht.
+        """
         text = f"Geräteaufruf '{fehler.methode or 'unbekannt'}' hängt: {fehler.text}"
-        self._melde_probe(self._probe.haenger(text))
+        war_aktiv = self._probe.aktiv
+        unterbrechung: BaseException | None = None
+        stopp = None
+        if fehler.zurueckgekehrt and not self._aufruf_haengt:
+            if self._probe.laeuft:
+                try:
+                    self._probe.stoppe()
+                except GeraeteFehler:
+                    pass  # Zeitlimit im Versuch: das Ergebnis steht in letzter_stopp
+                except BaseException as exc:
+                    unterbrechung = exc
+            stopp = self._probe.letzter_stopp
+        aus_gelesen = stopp is not None and stopp.generator_aus_gelesen is True
+        if stopp is not None and stopp.generator_aus_gelesen is not None:
+            text += "; Stop und Abschalten einmal versucht: " + (
+                "Generator als aus gelesen" if aus_gelesen else "Generator nicht als aus gelesen"
+            )
+            if stopp.fehler:
+                text += f" ({stopp.text})"
+        self._markiere_verloren(haengt=True)
+        if war_aktiv and not aus_gelesen:
+            self._setze_unbestaetigt()  # haenger() verwirft die Anregung, die Unklarheit bleibt
+        self._melde_probe(self._probe.haenger(text, aus_gelesen=aus_gelesen, stopp=stopp))
         self._geraet_unklar(None, f"Probe-Anregung: {text}", fehler)
+        if unterbrechung is not None:
+            raise unterbrechung
+
+    def _probe_unterbrochen(self, unterbrechung: BaseException) -> None:
+        """Strg+C im Stoppweg mit einem Zeitlimit: Der Hänger gilt trotzdem (Gerät verloren).
+
+        Das Zeitlimit löste den Stoppweg aus (Ursache der Unterbrechung) oder trat erst in ihm auf
+        (Ergebnis des Stoppwegs).
+        """
+        ursache = unterbrechung.__cause__
+        stopp = self._probe.letzter_stopp
+        if not isinstance(ursache, ZeitlimitFehler) and stopp is not None:
+            ursache = stopp.zeitlimit
+        if isinstance(ursache, ZeitlimitFehler):
+            self._probe_haenger(ursache)
 
     def _probe_vor_geraetewechsel(self, befehl: str) -> bool:
         """Stoppt eine aktive Probe vor Trennen bzw. Gerätetausch.
@@ -1785,10 +1910,11 @@ class Steuerung:
         if not self._probe.aktiv:
             return True
         if self._geraet is None or self._geraet_verloren or self._aufruf_haengt:
+            self._setze_unbestaetigt()
             self._melde_probe(self._probe.haenger("Gerät verloren, Probe nicht mehr stoppbar"))
             return True
         try:
-            status = self._probe.stoppe("Probe-Anregung vor dem Trennen gestoppt")
+            status = self._stoppe_probe("Probe-Anregung vor dem Trennen gestoppt")
         except ZeitlimitFehler as fehler:
             self._probe_haenger(fehler)
             return True
@@ -1808,9 +1934,10 @@ class Steuerung:
             return
         try:
             if self._geraet is None or self._geraet_verloren or self._aufruf_haengt:
+                self._setze_unbestaetigt()
                 self._melde_probe(self._probe.haenger("Geräte-Thread endet, Gerät verloren"))
             else:
-                self._melde_probe(self._probe.stoppe("Probe-Anregung beim Beenden gestoppt"))
+                self._melde_probe(self._stoppe_probe("Probe-Anregung beim Beenden gestoppt"))
         except ZeitlimitFehler as fehler:
             self._probe_haenger(fehler)
         except Exception as fehler:  # Beenden darf nicht scheitern; der Alarm meldet es laut
@@ -1894,9 +2021,7 @@ class Steuerung:
 
     @staticmethod
     def _lesung_gesperrt(lesung: EinstellungsLesung) -> bool:
-        return ist_einstellungen_gesperrt_text(lesung.meldung) or any(
-            ist_einstellungen_gesperrt_text(t) for t in lesung.nicht_lesbar.values()
-        )
+        return lesung.gesperrt
 
     def _lesen(self, befehl: _Lesen) -> None:
         """Liest den Gesamtstand (rein lesend); immer mit Lesung, nie still."""
@@ -1919,6 +2044,7 @@ class Steuerung:
         except ZeitlimitFehler as fehler:
             self._lesung_haengt(befehl.anfrage, fehler)
             return
+        self._merke_ruhe(_ruhe(lesung.geraetezustand, self._geraete_stand))
         # Nutzerentscheid 2026-12-09 (K-M4b-1): erfolgreiches Lesen lässt den Status unverändert
         dialog = True if self._lesung_gesperrt(lesung) else None
         self._beende_lesung(lesung, dialog=dialog)
@@ -2142,6 +2268,7 @@ class Steuerung:
             self._einstellungen_gesetzt = None
             self._geladene_set = None
             self._psv_dialog_offen = None
+            self._ruhe_gelesen = False
             self._probe_einstellungen_ok = False
             self._probe_messpunkt = None
             self._probe.neue_verbindung()
@@ -2224,12 +2351,31 @@ class Steuerung:
             self._verbindung = info
             self._geraete_stand = geraete_stand
             self._psv_dialog_offen = None  # nach dem Verbinden unbekannt
+            self._merke_ruhe(_ruhe(info.zustand.value, geraete_stand))
         self._melde(
             "verbindung",
             f"Verbunden: {info.psv_version}",
             psv_version=info.psv_version,
             zustand=info.zustand.value,
         )
+
+    def _merke_ruhe(self, ruhe: bool) -> None:
+        """Merkt, ob „gestoppt“ und „Generator aus“ gelesen sind; hebt „unbestätigt“ damit auf.
+
+        Wie beim Merker der Betriebssperre (Nutzerentscheid 2026-12-24) klärt ein Simulator nichts,
+        was an der echten PSV unklar wurde.
+        """
+        with self._sperre:
+            self._ruhe_gelesen = ruhe
+            echt = self._betriebsart != "simulator"
+            if ruhe and (echt or self._unbestaetigt_art == "simulator"):
+                self._generator_unbestaetigt = False
+
+    def _setze_unbestaetigt(self) -> None:
+        """Der Generator kann ab jetzt ausgeben; eine offene Unklarheit der PSV bleibt eine."""
+        if not self._generator_unbestaetigt or self._unbestaetigt_art == "simulator":
+            self._unbestaetigt_art = self._betriebsart
+        self._generator_unbestaetigt = True
 
     def _geraete_stand_aus(self, stand: EinstellungsStand, quelle: str) -> GeraeteStand:
         return GeraeteStand(
@@ -2274,6 +2420,7 @@ class Steuerung:
             self._einstellungen_gesetzt = None
             self._geladene_set = None
             self._psv_dialog_offen = None
+            self._ruhe_gelesen = False
         self._probe_zuruecksetzen()
         self._probe.neue_verbindung()
         self._melde("verbindung", "Getrennt")
@@ -2559,6 +2706,9 @@ class Steuerung:
     # --- Messung -----------------------------------------------------------------------
 
     def _starte_naechsten(self) -> None:
+        if self._geraet_verloren:  # Absicherung: nie eine Messung an einem verlorenen Gerät
+            self._geraet_unklar(None, "Gerät verloren, keine weitere Messung")
+            return
         eintrag = self._ws.naechsten_beanspruchen()
         if eintrag is None:
             self._beende_durchgang(DurchgangErgebnis.VOLLSTAENDIG)
@@ -2712,18 +2862,15 @@ class Steuerung:
                 return
             if self._pruefe_abgleich_vor_messung(aktiv):
                 return
-            if auftrag.skript_freigabe is not None and not auftrag.trockenlauf:
-                if aktiv.anregung is None:
-                    sperrgrund = self._generator_verbietet_scan()
-                    if sperrgrund is not None:
-                        self._messung_fehler(aktiv, FehlerArt.VERWEIGERT, sperrgrund, None)
-                        return
-                else:
-                    # Reihenfolge: Load und Parameter sind gelaufen, danach folgt kein Load mehr
-                    anregung_fehler = self._bereite_messanregung(aktiv)
-                    if anregung_fehler is not None:
-                        self._messung_fehler(aktiv, anregung_fehler[0], anregung_fehler[1], None)
-                        return
+            skript_messen = auftrag.skript_freigabe is not None and not auftrag.trockenlauf
+            if skript_messen and aktiv.anregung is not None:
+                if self._abbruch_vor_scan(aktiv):
+                    return
+                # Reihenfolge: Load und Parameter sind gelaufen, danach folgt kein Load mehr
+                anregung_fehler = self._bereite_messanregung(aktiv)
+                if anregung_fehler is not None:
+                    self._messung_fehler(aktiv, anregung_fehler[0], anregung_fehler[1], None)
+                    return
             if self._konf.einstellungen_sichern:
                 ziel = str(ordner / (basis + ENDUNG_EINSTELLUNGEN))
                 self._aufruf(
@@ -2731,6 +2878,14 @@ class Steuerung:
                 )
             if auftrag.trockenlauf:
                 self._schliesse_messung(aktiv, MessungZustand.FERTIG)
+                return
+            if skript_messen:
+                # Zuletzt, nach dem Sichern (Settings.Save): frisch lesen, dann sofort ScanEx
+                scan_fehler = self._pruefe_generator_vor_scan(aktiv)
+                if scan_fehler is not None:
+                    self._messung_fehler(aktiv, scan_fehler[0], scan_fehler[1], None)
+                    return
+            if self._abbruch_vor_scan(aktiv):
                 return
             aktiv.t_scan_s = self._uhr.monotonic()
             # ScanEx blockiert evtl. bis zum Scanende: Grenze ist das Zeitlimit der Messung.
@@ -2752,9 +2907,65 @@ class Steuerung:
                 return
             self._messung_fehler(aktiv, FehlerArt.VERWEIGERT, fehler.text, fehler)
         except GeraeteFehler as fehler:
+            if self._stoppe_nach_startfehler(aktiv, fehler):
+                return
             if self._lese_stand_tolerant(aktiv, parameter_begonnen, fehler):
                 return
             self._messung_fehler(aktiv, FehlerArt.GERAET, fehler.text, fehler)
+
+    def _abbruch_vor_scan(self, aktiv: _Aktiv) -> bool:
+        """Beendet die Messung vor dem Scan, wenn Abbruch oder Thread-Ende schon verlangt ist.
+
+        Befehle verarbeitet die Steuerung erst nach der Vorbereitung; ohne diese Prüfung startete
+        ``ScanEx`` noch, mit Anregung auch den Generator (nach dem Ende des Skripts ohne Aufsicht).
+        Wartendes ``pause``/``fortsetzen`` für diesen Durchgang (bis zu einem neuen ``Start``) ist
+        durch den Abbruch überholt und wird mit erledigt.
+
+        Returns
+        -------
+        bool
+            ``True``: Messung ``ABGEBROCHEN`` und Durchgang beendet (der Aufrufer kehrt zurück).
+        """
+        with self._befehle.mutex:
+            offen = self._befehle.queue
+            wunsch = [b for b in offen if isinstance(b, _Einfach) and b.art == "abbrechen"]
+            ueberholt = [
+                b
+                for b in takewhile(lambda b: not isinstance(b, _Start), offen)
+                if wunsch and isinstance(b, _Einfach) and b.art in ("pause", "fortsetzen")
+            ]
+            for b in (*wunsch, *ueberholt):  # träfen sonst den schon beendeten Durchgang
+                offen.remove(b)
+        if not wunsch and not self._thread_ende.is_set():
+            return False
+        if wunsch:
+            self._melde("befehl", "abbrechen", befehl="abbrechen")
+        for b in ueberholt:
+            self._melde("befehl", f"{b.art} (durch Abbrechen überholt)", befehl=b.art)
+        self._wechsle(DurchgangZustand.ABBRUCH_LAEUFT)
+        self._schliesse_messung(aktiv, MessungZustand.ABGEBROCHEN)
+        return True
+
+    def _stoppe_nach_startfehler(self, aktiv: _Aktiv, fehler: GeraeteFehler) -> bool:
+        """Stop nach einem fehlgeschlagenen ``ScanEx`` ohne Anregung (der Scan kann laufen).
+
+        Mit offener Anregung macht das der Nachlauf. Sendet das Gerät den Stop (eigener Scan),
+        wartet die Stop-Phase auf ``GESTOPPT``; erst danach folgt der Fehler der Messung.
+
+        Returns
+        -------
+        bool
+            ``True``, wenn der weitere Ablauf (Stop-Phase, ``GERAET_UNKLAR``) übernommen ist.
+        """
+        if aktiv.t_scan_s is None or self._messanregung is not None:
+            return False
+        aktiv.fehler = (FehlerArt.GERAET, fehler.text, fehler)
+        self._sende_stop(aktiv, "fehler")
+        uebernommen = self._aktiv is None or aktiv.stop_gesendet
+        if uebernommen:
+            aktiv.scan_gestartet = True  # Stop galt einem eigenen Scan: Datei kann entstanden sein
+            self._melde("fehler", f"Scanstart fehlgeschlagen: {fehler.text}")
+        return uebernommen
 
     def _lese_stand_tolerant(
         self, aktiv: _Aktiv, parameter_begonnen: bool, ursprung: GeraeteFehler
@@ -3103,6 +3314,7 @@ class Steuerung:
         self._messanregung = (
             ma  # vor dem ersten Geräteaufruf: jeder Austritt läuft durch den Nachlauf
         )
+        self._setze_unbestaetigt()
         aktiv.messanregung = {
             "erklaert": True,
             "grenze_v": grenze,
@@ -3118,8 +3330,24 @@ class Steuerung:
             "vorlauf": None,
             "nachlauf": None,
         }
+        return self._lese_vorlauf(aktiv, lambda: ma.bereite_vor(anregung))
+
+    def _pruefe_generator_vor_scan(self, aktiv: _Aktiv) -> tuple[FehlerArt, str] | None:
+        """Letzte Prüfung vor ``ScanEx``: Generator aus bzw. Anregung genau wie im Auftrag."""
+        anregung, ma = aktiv.anregung, self._messanregung
+        if anregung is None:
+            grund = self._generator_verbietet_scan()
+            return None if grund is None else (FehlerArt.VERWEIGERT, grund)
+        if ma is None:  # fail-closed
+            return (FehlerArt.VERWEIGERT, "Anregung nicht vorbereitet: Scan verweigert")
+        return self._lese_vorlauf(aktiv, lambda: ma.pruefe_vor_scan(anregung))
+
+    def _lese_vorlauf(
+        self, aktiv: _Aktiv, lesen: Callable[[], MessanregungsVorlauf]
+    ) -> tuple[FehlerArt, str] | None:
+        """Führt ``lesen`` aus und übernimmt das Rücklesen; ``(Fehlerart, Text)`` bei Ablehnung."""
         try:
-            vorlauf = ma.bereite_vor(anregung)
+            vorlauf = lesen()
         except ZeitlimitFehler:
             raise
         except AnregungGesperrt as fehler:
@@ -3132,7 +3360,8 @@ class Steuerung:
             return (FehlerArt.VERWEIGERT, fehler.text)
         except GeraeteFehler as fehler:
             return (FehlerArt.GERAET, fehler.text)
-        aktiv.messanregung["vorlauf"] = vorlauf.als_dict()
+        if aktiv.messanregung is not None:
+            aktiv.messanregung["vorlauf"] = vorlauf.als_dict()
         # Der Stand zur Messung enthält jetzt die geschriebene Anregung (Active, Amplitude).
         aktiv.einstellungen_ist = einstellungsstand_zu_dict(vorlauf.einstellungsstand)
         self._merke_einstellungsstand(aktiv, vorlauf.einstellungsstand)
@@ -3149,8 +3378,8 @@ class Steuerung:
         Returns
         -------
         str or None
-            Text, wenn der Generator **nicht** als aus bestätigt ist (der Aufrufer meldet
-            ``GERAET_UNKLAR``); sonst ``None``.
+            Text, wenn der Generator **nicht** als aus bestätigt ist oder das Gerät im Nachlauf
+            das Zeitlimit überschritt (der Aufrufer meldet ``GERAET_UNKLAR``); sonst ``None``.
 
         Raises
         ------
@@ -3186,8 +3415,16 @@ class Steuerung:
                 unterbrechung = ergebnis.unterbrechung
                 ergebnis_dict = ergebnis.als_dict()
                 offen = None
+                if ergebnis.ok or ergebnis.generator_aus_gelesen:
+                    self._generator_unbestaetigt = False
                 if ergebnis.zeitlimit is not None:
                     self._markiere_verloren(haengt=True)  # Gerät antwortet nicht mehr
+                    if ergebnis.ok:  # auch dann kein weiterer Scan am verlorenen Gerät
+                        offen = (
+                            "Zeitlimit im Nachlauf der Anregung, Gerät verloren; der Generator "
+                            "wurde zuletzt als aus gelesen, PSV am Gerät prüfen "
+                            f"({ergebnis.zeitlimit.text})"
+                        )
                 if not ergebnis.ok:
                     offen = (
                         "Generator nicht als aus bestätigt: das Gerät gibt möglicherweise noch "
@@ -3536,19 +3773,64 @@ class Steuerung:
     def _haenger(
         self, aktiv: _Aktiv, fehler: ZeitlimitFehler, *, ursprung: GeraeteFehler | None = None
     ) -> None:
-        """Ein Geräteaufruf hing (Plan 2.3): ``GERAET_UNKLAR`` ohne Strategie und ohne Stop.
+        """Ein Geräteaufruf hing (Plan 2.3): ``GERAET_UNKLAR`` ohne Strategie.
 
-        Kein vorsorgliches ``stoppe()``, kein Wiederholen: Das Gerät hat gerade nicht
-        geantwortet; jeder weitere Aufruf könnte erneut hängen. ``ursprung`` ist ein
-        Gerätefehler, der dem Hänger voranging (Nachlesen im Fehlerpfad); sein Text bleibt im
+        Kehrte der Aufruf nicht zurück: kein vorsorgliches ``stoppe()``, kein Wiederholen, denn
+        jeder weitere Aufruf könnte erneut hängen. Kehrte er zurück und war nur zu langsam, wird
+        **einmal** Stop und Abschalten versucht (Nutzerentscheid 2026-12-24,
+        :meth:`_abschaltversuch`); danach gilt das Gerät auch dann als verloren. ``ursprung`` ist
+        ein Gerätefehler, der dem Hänger voranging (Nachlesen im Fehlerpfad); sein Text bleibt im
         Text des Hängers erhalten.
         """
-        self._markiere_verloren(haengt=True)
         methode = fehler.methode or "unbekannt"
+        versuch = None
+        if fehler.zurueckgekehrt:
+            versuch = self._abschaltversuch(aktiv, methode)
+        self._markiere_verloren(haengt=True)
         text = f"Geräteaufruf '{methode}' hängt: {fehler.text}"
+        if versuch is not None:
+            text += f"; {versuch}"
         if ursprung is not None:
             text += f" (vorheriger Fehler: {ursprung.text})"
         self._geraet_unklar(aktiv, text, fehler)
+
+    def _abschaltversuch(self, aktiv: _Aktiv, methode: str) -> str | None:
+        """Einmal Stop und Generator aus, nach einem zu langsamen, zurückgekehrten Aufruf.
+
+        Mit offener Anregung läuft der Nachlauf (Stop, ``GeneratorsOn`` als aus bestätigen). Ohne
+        Anregung wird nur an einen begonnenen Scan ein ``Stop`` gesendet, und nur, wenn noch
+        keiner gesendet wurde. In der Vorbereitung ist nichts zu stoppen.
+
+        Returns
+        -------
+        str or None
+            Ergebnis für den Fehlertext; ``None``: nichts versucht.
+        """
+        if self._messanregung is not None:
+            try:
+                offen = self._beende_messanregung(aktiv)
+            except BaseException:  # Unterbrechung: das Gerät bleibt trotzdem verloren
+                self._markiere_verloren(haengt=True)
+                self._nachlauf_offen = self._nachlauf_offen or (
+                    f"Geräteaufruf '{methode}' war zu langsam, PSV am Gerät prüfen"
+                )
+                raise
+            if offen is not None:
+                return offen
+            text = "Stop und Abschalten einmal versucht: Generator als aus gelesen"
+            self._melde(
+                "messanregung_alarm",
+                f"Messanregung: Geräteaufruf '{methode}' war zu langsam; {text}, "
+                "PSV am Gerät prüfen",
+            )
+            return text
+        if aktiv.t_scan_s is None or aktiv.phase == "stop" or methode == "stoppe":
+            return None
+        try:
+            gesendet = self._aufruf("stoppe", self.geraet.stoppe)
+        except GeraeteFehler as fehler:
+            return f"Stop einmal versucht, fehlgeschlagen: {fehler.text}"
+        return f"Stop einmal versucht ({'gesendet' if gesendet else 'kein eigener Scan aktiv'})"
 
     def _geraet_unklar(
         self, aktiv: _Aktiv | None, text: str, fehler: BaseException | None = None

@@ -2,7 +2,7 @@ r"""Gesamtauswertung einer Messung nach FG-02 (Stufe 1).
 
 :func:`werte_aus` führt für alle Kanalpaare mit Kreuzspektrum die Auswertungen 3.1 bis 3.5,
 3.8 und 3.9 aus, bildet die Punktmittel (3.2), auf Wunsch eine Betriebsschwingform (3.6)
-und die Plausibilitätsprüfungen P-01 bis P-11 (Abschnitt 4).
+und die Plausibilitätsprüfungen P-01 bis P-13 (Abschnitt 4, FG-08).
 
 Festlegungen dieser Umsetzung (im Bericht W5-1 als Annahmen geführt):
 
@@ -11,16 +11,30 @@ Festlegungen dieser Umsetzung (im Bericht W5-1 als Annahmen geführt):
 - Bandwerte werden je Punkt ``(P,)`` und für die Punktmittelkurve (Betragsmittel bzw.
   arithmetisches Mittel bei AP) gebildet.
 - P-07 und P-09 laufen je Kanalpaar; P-08 nur für das konfigurierte Antriebspunkt-Paar.
+- M1 einer neuen Datei gilt erst nach bestandener P-07 als bestätigt (FG-08 Abschnitt 7). Der
+  Status steht in ``Auswertung.annahmen``/``annahmen_liste`` und in den Annahmenlisten aller
+  Teilergebnisse; die vor P-07 gebildeten (Kanalpaare, Punktmittel) werden nachgezogen. Ein
+  ``fehler`` in P-07 nimmt jede Bestätigung von M1 zurück. :func:`werte_paar_aus` allein (ohne
+  P-07) führt M1 mit dem Status der übergebenen Annahmen.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 
 import numpy as np
 
-from .annahmen import AnnahmeEintrag, Annahmen, Schwellen
+from .annahmen import (
+    STATUS_ACHSE_WIDERSPRUCH,
+    STATUS_NUR_BEISPIELDATEI,
+    STATUS_P07,
+    STATUS_P07_WIDERSPRUCH,
+    AnnahmeEintrag,
+    Annahmen,
+    Schwellen,
+    ist_status_bestaetigt,
+)
 from .baender import Bandwert, band_amplitude, band_ap, band_frf
 from .daten import Messdaten, Paardaten, bereite_paar, einheit_quadrat
 from .frf import FrfErgebnis, berechne_frf
@@ -36,6 +50,8 @@ from .plausibilitaet import (
     p09_referenzstabilitaet,
     p10_punktstatus,
     p11_annahmen,
+    p12_mittelung,
+    p13_fenster,
     pruefe_eingang,
     sortiere,
 )
@@ -228,6 +244,7 @@ def _baender(
                             delta_f_hz=df,
                             bezug=bezug,
                             einheit=pa.paar.einheit_antwort,
+                            kanal=a,
                         ),
                         art="spektrum_kohaerent",
                         kanal=name,
@@ -253,6 +270,7 @@ def _baender(
                             delta_f_hz=df,
                             bezug=bezug,
                             einheit=einheit,
+                            kanal=kanal,
                         ),
                         art="ap",
                         kanal=kanal,
@@ -271,6 +289,7 @@ def _baender(
                         delta_f_hz=df,
                         bezug=f"ABS {kanal} je Punkt",
                         einheit=daten.einheiten[kanal],
+                        kanal=kanal,
                     ),
                     art="abs",
                     kanal=kanal,
@@ -393,6 +412,54 @@ def schwingform_aus(
     )
 
 
+def _status_nach_pruefung(annahmen: Annahmen, pruefungen: Sequence[Pruefergebnis]) -> Annahmen:
+    """Status von M1 und M2 nach P-07 und P-06 (FG-08 Abschnitt 7).
+
+    Ein ``fehler`` in P-07 nimmt jede Bestätigung von M1 zurück (Beispieldatei mit
+    ``konjugieren=True``, Voreinstellung, ausdrücklich gesetzter Status). Nur mit Dateiangaben:
+    M1 wird bestätigt, wenn P-07 an mindestens einem Paar ``ok`` und an keinem ``warnung`` oder
+    ``fehler`` ist; bei einem Fehler in P-06 ist M2 offen. Ein ausdrücklich gesetzter Status von
+    M2 wird dabei wie bei M1 zurückgenommen (auch ohne Dateiangaben).
+    """
+    p07 = {e.status for e in pruefungen if e.id == "P-07"}
+    p06_fehler = any(e.id == "P-06" and e.status == "fehler" for e in pruefungen)
+    if "fehler" in p07 and ist_status_bestaetigt(annahmen.status_von("M1", "konjugieren")):
+        annahmen = replace(
+            annahmen,
+            status={nr: s for nr, s in annahmen.status.items() if nr != "M1"},
+            status_parameter={
+                **annahmen.status_parameter,
+                ("M1", "konjugieren"): STATUS_P07_WIDERSPRUCH,
+            },
+        )
+    if p06_fehler and ist_status_bestaetigt(annahmen.status_von("M2", "k0")):
+        annahmen = replace(
+            annahmen,
+            status={nr: s for nr, s in annahmen.status.items() if nr != "M2"},
+            status_parameter={
+                **annahmen.status_parameter,
+                ("M2", "k0"): STATUS_ACHSE_WIDERSPRUCH,
+            },
+        )
+    if annahmen.datei is None:
+        return annahmen
+    neu = dict(annahmen.status_parameter)
+    if (
+        neu.get(("M1", "konjugieren")) == STATUS_NUR_BEISPIELDATEI
+        and "ok" in p07
+        and not p07 & {"warnung", "fehler"}
+    ):
+        neu[("M1", "konjugieren")] = STATUS_P07
+    if p06_fehler:
+        neu[("M2", "k0")] = STATUS_ACHSE_WIDERSPRUCH
+    return replace(annahmen, status_parameter=neu)
+
+
+def _paar_mit_liste(pa: PaarAuswertung, liste: tuple[AnnahmeEintrag, ...]) -> PaarAuswertung:
+    """Kanalpaar mit der Annahmenliste ``liste`` in allen Teilergebnissen (Zahlen unverändert)."""
+    return replace(pa, **{f.name: replace(getattr(pa, f.name), annahmen=liste) for f in fields(pa)})
+
+
 def werte_aus(
     daten: Messdaten,
     *,
@@ -411,7 +478,8 @@ def werte_aus(
     daten : Messdaten
         Eingangsdaten.
     annahmen : Annahmen, optional
-        M1–M11, Voreinstellungen aus FG-02.
+        M1–M11. Für eine Messdatei ``Geladen.annahmen`` übergeben (FG-08); ohne Angabe gelten
+        die Voreinstellungen aus FG-02 **ohne** Bezug zur Datei (n_d = 7, Rechteck).
     schwellen : Schwellen, optional
         Freigegebene Schwellen.
     antriebspunkt : tuple, optional
@@ -485,8 +553,16 @@ def werte_aus(
                 f"{a}/{b} ({art})",
             )
         )
+    annahmen = _status_nach_pruefung(annahmen, pruefungen)
+    liste = annahmen.eintraege()  # Teilergebnisse von vor P-06/P-07 nachziehen
+    paare = {k: _paar_mit_liste(pa, liste) for k, pa in paare.items()}
+    kanaele = {k: replace(v, annahmen=liste) for k, v in kanaele.items()}
+    mittel_ap = {k: replace(v, annahmen=liste) for k, v in mittel_ap.items()}
+    mittel_betrag = {k: replace(v, annahmen=liste) for k, v in mittel_betrag.items()}
     pruefungen.append(p10_punktstatus(annahmen, p))
     pruefungen.append(p11_annahmen(annahmen))
+    pruefungen.append(p12_mittelung(annahmen))
+    pruefungen.append(p13_fenster(annahmen))
     schwingform = (
         None
         if f_schwingform_hz is None
@@ -509,7 +585,7 @@ def werte_aus(
         baender=_baender(daten, paare, mittel_ap, baender, annahmen),
         schwingform=schwingform,
         pruefungen=sortiere(pruefungen),
-        annahmen_liste=annahmen.eintraege(),
+        annahmen_liste=liste,
     )
 
 

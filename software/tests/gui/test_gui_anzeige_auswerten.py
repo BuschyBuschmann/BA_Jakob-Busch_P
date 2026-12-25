@@ -81,6 +81,54 @@ def test_ui_2_mittelung_aus_und_referenz_keine() -> None:
     assert zelle(z, "referenz").wert == "keine"  # bekannter Wert, kein „–“
 
 
+def _annahmen_datei(**felder: Any) -> Any:
+    from ldv_automation.auswertung.annahmen import Annahmen
+    from ldv_automation.auswertung.dateiangaben import Dateiangaben, fenster_aus_code
+
+    n_d = felder.pop("n_d", 7)
+    fenster = felder.pop("fenster", {"Vib X": fenster_aus_code(0, "bestätigt (Messprotokoll)")})
+    datei = Dateiangaben(mittelungsart=2, n_set=7, fenster=fenster, **felder)
+    return Annahmen(n_d=n_d, datei=datei, w_rbw=datei.w_rbw_gemeinsam)
+
+
+def test_korr_ausw_parameterzeile_nennt_mittelungsart_n_d_und_fenster_mit_quelle() -> None:
+    a = _annahmen_datei(n_d=(7, 12, 25))
+    z = aa.parameter_zellen(einstellungen(), a)
+    m = zelle(z, "mittelung")
+    assert m.wert == "komplex, Anzahl 7; n_d 7 … 25"
+    assert "je Punkt" in m.tooltip
+    f = zelle(z, "fenster")
+    assert f.wert == "Rechteck"
+    assert "bestätigt (Messprotokoll)" in f.tooltip
+
+
+def test_korr_ausw_parameterzeile_fenster_unbekannt_ist_obergrenze() -> None:
+    from ldv_automation.auswertung.dateiangaben import FENSTER_UNBEKANNT
+
+    a = _annahmen_datei(fenster={"Vib X": FENSTER_UNBEKANNT})
+    f = zelle(aa.parameter_zellen(einstellungen(), a), "fenster")
+    assert f.wert == "unbekannt (Obergrenze)"
+    assert FENSTER_UNBEKANNT.status in f.tooltip
+
+
+def test_korr_ausw_parameterzeile_warnt_bei_bandinfo_widerspruch() -> None:
+    a = _annahmen_datei(achsprobe="widerspruch", achsprobe_text="Δf laut BandInfo 5 Hz")
+    z = aa.parameter_zellen(einstellungen(), a)
+    d = zelle(z, "delta_f")
+    assert d.wert.startswith("0,625 Hz") and "⚠" in d.wert
+    assert "Δf laut BandInfo 5 Hz" in d.tooltip
+    ok = zelle(
+        aa.parameter_zellen(einstellungen(), _annahmen_datei(achsprobe="geprueft")), "delta_f"
+    )
+    assert "⚠" not in ok.wert
+
+
+def test_korr_ausw_parameterzeile_mittelung_ohne_blockmittelung() -> None:
+    a = _annahmen_datei(n_d=1)
+    m = zelle(aa.parameter_zellen(einstellungen(), a), "mittelung")
+    assert m.wert == "komplex, Anzahl 7; n_d 1"
+
+
 def test_ui_3_ohne_datei_alle_werte_strich_mit_grund() -> None:
     z = aa.parameter_zellen(None)
     assert len(z) == 7

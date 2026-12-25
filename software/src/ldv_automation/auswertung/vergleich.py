@@ -57,6 +57,7 @@ from .modenfit import (
     fitband_hz,
     schaetze_daempfung,
 )
+from .spitzen import AUFLOESUNGSBEGRENZT, Spitze
 
 PASSPUNKTE_UNGENAU = "passpunkte_ungenau"
 SIGNIFIKANT = "signifikant"
@@ -67,8 +68,14 @@ HINWEIS_ACHSEN = (
 )
 HINWEIS_KEINE_ZUORDNUNG = "keine zugeordneten Punkte: MAC und FRF-Vergleich NaN"
 HINWEIS_WENIG_LINIEN = "weniger als {n} gemeinsame Linien im Band: frac, pegel_db, diff_rel NaN"
+HINWEIS_WENIG_LINIEN_NAN = "; Kohärenz nicht prüfbar (γ² = NaN)"
+"""Zusatz zu :data:`HINWEIS_WENIG_LINIEN`, wenn Linien wegen γ² = NaN (z. B. ``n_d = 1``) fehlen."""
 HINWEIS_NULLVEKTOR = (
     "Form {nr} von {seite} ist auf der gemeinsamen Punktmenge ein Nullvektor: Zeile/Spalte NaN"
+)
+HINWEIS_AUTO_MAC = (
+    "Auto-MAC {seite}: {n} gültige Punkte mit nicht endlichen Werten ausgeschlossen (ein Punkt "
+    "scheidet für alle Formen der Messung aus)"
 )
 HINWEIS_KEINE_ZUORDNUNG_MAC = "keine zugeordneten Punkte: MAC NaN"
 HINWEIS_NULL_FRF = "‖H^A‖ = 0 oder ‖H^B‖ = 0 im Band: frac, pegel_db bzw. diff_rel NaN"
@@ -143,6 +150,20 @@ def auto_mac(formen: Sequence[npt.ArrayLike]) -> FloatArray:
         for j in range(i, s):
             matrix[i, j] = matrix[j, i] = mac(formen[i], formen[j])
     return matrix
+
+
+def _auto_mac_endlich(formen: Sequence[ComplexArray]) -> tuple[FloatArray, int]:
+    """Auto-MAC ohne Punkte mit nicht endlicher Komponente und Zahl dieser Punkte.
+
+    Wie im Kreuz-MAC (:func:`kreuz_mac_zugeordnet`) scheidet ein Punkt als ganzer aus, damit die
+    Punktmenge für alle Matrixelemente dieselbe ist.
+    """
+    if not formen:
+        return auto_mac(formen), 0
+    ok = np.ones(formen[0].shape[0], dtype=np.bool_)
+    for f in formen:
+        ok &= np.all(np.isfinite(f), axis=1)
+    return auto_mac([f[ok] for f in formen]), int(np.count_nonzero(~ok))
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -416,6 +437,10 @@ def drehe_nach_a(v_b: npt.ArrayLike, drehung: npt.ArrayLike) -> ComplexArray:
     return ergebnis
 
 
+_BLOCK_ABSTAND = 256
+"""Punkte je Block in :func:`kleinster_abstand` (Speicher proportional zu P statt P²)."""
+
+
 def kleinster_abstand(koordinaten_m: npt.ArrayLike) -> float:
     r"""Kleinster Abstand zweier verschiedener Punkte in m (:math:`d_\mathrm{min}`).
 
@@ -427,12 +452,16 @@ def kleinster_abstand(koordinaten_m: npt.ArrayLike) -> float:
     x = np.asarray(koordinaten_m, dtype=np.float64)
     if x.ndim != 2 or x.shape[0] < 2:
         raise ValueError("d_min braucht mindestens zwei Punkte")
-    d = np.linalg.norm(x[:, None, :] - x[None, :, :], axis=2)
-    positiv = d[np.triu_indices(x.shape[0], k=1)]
-    positiv = positiv[positiv > 0]
-    if positiv.size == 0:
+    kleinster = math.inf
+    for i in range(0, x.shape[0], _BLOCK_ABSTAND):
+        # Alle Paare (p, q) mit p im Block und q >= i; doppelte Paare im Block stören nicht.
+        d = np.linalg.norm(x[i : i + _BLOCK_ABSTAND, None, :] - x[None, i:, :], axis=2)
+        positiv = d[d > 0]
+        if positiv.size:
+            kleinster = min(kleinster, float(positiv.min()))
+    if math.isinf(kleinster):
         raise ValueError("d_min nicht bestimmbar: alle Punkte am selben Ort")
-    return float(positiv.min())
+    return kleinster
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -647,6 +676,24 @@ def _optional(werte: npt.ArrayLike | None, anzahl: int) -> FloatArray:
     return feld
 
 
+def sigma_ohne_b1(
+    spitzen: Sequence[Spitze], delta_f_hz: float, schwellen2: SchwellenStufe2
+) -> FloatArray:
+    r"""Unsicherheit der Spitzenfrequenzen einer Messung ohne B-1 in Hz (FG-08 Abschnitt 6).
+
+    :math:`\sigma = c\,\Delta f` mit dem Δf **dieser** Messung; c = 0,0508, bei
+    ``aufloesungsbegrenzt`` oder unbestimmter Breite 0,5 (Voreinstellungen von ``schwellen2``).
+    """
+    c = [
+        schwellen2.unsicherheit_aufloesungsbegrenzt_df
+        if AUFLOESUNGSBEGRENZT in s.kennzeichen or not math.isfinite(s.breite_3db_hz)
+        else schwellen2.unsicherheit_ohne_b1_df
+        for s in spitzen
+    ]
+    ergebnis: FloatArray = np.asarray(c, dtype=np.float64) * delta_f_hz
+    return ergebnis
+
+
 def paare_spitzen(
     f_a_hz: npt.ArrayLike,
     f_b_hz: npt.ArrayLike,
@@ -656,7 +703,8 @@ def paare_spitzen(
     sd_b_hz: npt.ArrayLike | None = None,
     zeta_a: npt.ArrayLike | None = None,
     zeta_b: npt.ArrayLike | None = None,
-    sigma_ohne_b1_hz: float = math.nan,
+    sigma_ohne_b1_hz: npt.ArrayLike = math.nan,
+    sigma_ohne_b1_b_hz: npt.ArrayLike | None = None,
     signifikanz_faktor: float = 2.0,
 ) -> Spitzenpaarung:
     r"""Paart Spitzen als gegenseitig nächste Nachbarn (FG-03 4.2).
@@ -672,8 +720,11 @@ def paare_spitzen(
         ``sigma_ohne_b1_hz`` ersetzt.
     zeta_a, zeta_b : array_like, optional
         ζ aus B-1 für :math:`\Delta\zeta`.
-    sigma_ohne_b1_hz : float
-        Unsicherheit ohne B-1 (0,0508 Δf, FG-02 3.9).
+    sigma_ohne_b1_hz : array_like
+        Unsicherheit ohne B-1 in Hz (FG-08 Abschnitt 6), Skalar oder je Spitze von A
+        ``(S_A,)``; ohne ``sigma_ohne_b1_b_hz`` (nur als Skalar) auch für B.
+    sigma_ohne_b1_b_hz : array_like, optional
+        Dieselbe Größe für B, Skalar oder ``(S_B,)``.
     signifikanz_faktor : float
         Faktor der Signifikanzgrenze (2).
     """
@@ -681,8 +732,12 @@ def paare_spitzen(
     fb = np.asarray(f_b_hz, dtype=np.float64)
     sa = _optional(sd_a_hz, fa.shape[0])
     sb = _optional(sd_b_hz, fb.shape[0])
-    sa = np.where(np.isfinite(sa), sa, sigma_ohne_b1_hz)
-    sb = np.where(np.isfinite(sb), sb, sigma_ohne_b1_hz)
+    if sigma_ohne_b1_b_hz is None:
+        if np.ndim(sigma_ohne_b1_hz):
+            raise ValueError("sigma_ohne_b1_hz je Spitze braucht auch sigma_ohne_b1_b_hz")
+        sigma_ohne_b1_b_hz = sigma_ohne_b1_hz
+    sa = np.where(np.isfinite(sa), sa, np.asarray(sigma_ohne_b1_hz, dtype=np.float64))
+    sb = np.where(np.isfinite(sb), sb, np.asarray(sigma_ohne_b1_b_hz, dtype=np.float64))
     za = _optional(zeta_a, fa.shape[0])
     zb = _optional(zeta_b, fb.shape[0])
     paare: list[SpitzenPaar] = []
@@ -747,6 +802,8 @@ def vergleiche_frf(
     *,
     maske_a: npt.ArrayLike | None = None,
     maske_b: npt.ArrayLike | None = None,
+    nan_a: npt.ArrayLike | None = None,
+    nan_b: npt.ArrayLike | None = None,
     delta_f_hz: float | None = None,
     regel: Bandregel = "geschlossen",
     min_linien: int = 3,
@@ -763,6 +820,9 @@ def vergleiche_frf(
         Bandgrenzen (Bandregel FG-02 3.8, M10).
     maske_a, maske_b : array_like, optional
         Kohärenzmasken ``γ² >= γ²_min`` in der Form von ``h_a`` bzw. ``h_b``.
+    nan_a, nan_b : array_like, optional
+        Wo γ² = NaN ist (nicht prüfbar); nur für den Hinweis: fehlen Linien deshalb, nennt
+        :data:`HINWEIS_WENIG_LINIEN` den Grund. Zahlen und Masken bleiben unverändert.
     min_linien : int
         Mindestzahl gemeinsamer Linien (3); darunter NaN mit Hinweis.
     """
@@ -780,11 +840,15 @@ def vergleiche_frf(
     pegel = np.full(z, np.nan)
     diff = np.full(z, np.nan)
     anzahl = np.zeros(z, dtype=np.int64)
+    na = np.zeros(a.shape, dtype=bool) if nan_a is None else np.atleast_2d(nan_a)
+    nb = np.zeros(b.shape, dtype=bool) if nan_b is None else np.atleast_2d(nan_b)
+    nan_schuld = False
     hinweise: list[str] = list(band_hinweise)
     for i in range(z):
         m = band & ma[i] & mb[i] & np.isfinite(a[i]) & np.isfinite(b[i])
         anzahl[i] = int(np.count_nonzero(m))
         if anzahl[i] < min_linien:
+            nan_schuld = nan_schuld or bool(np.any(band & (na[i] | nb[i])))
             continue
         ha = a[i, m]
         hb = b[i, m]
@@ -796,7 +860,10 @@ def vergleiche_frf(
         if ea > 0:
             diff[i] = float(np.linalg.norm(hb - ha) / math.sqrt(ea))
     if np.any(anzahl < min_linien):
-        hinweise.append(HINWEIS_WENIG_LINIEN.format(n=min_linien))
+        hinweise.append(
+            HINWEIS_WENIG_LINIEN.format(n=min_linien)
+            + (HINWEIS_WENIG_LINIEN_NAN if nan_schuld else "")
+        )
     gefuellt = anzahl >= min_linien
     if np.any(gefuellt & (np.isnan(frac) | np.isnan(diff))):
         hinweise.append(HINWEIS_NULL_FRF)
@@ -1144,7 +1211,8 @@ class Vergleich:
     mac_3d : bool
         MAC aus X, Y, Z (sonst 1D).
     auto_mac_a, auto_mac_b : numpy.ndarray
-        Auto-MAC über die Spitzen je Messung auf **allen gültigen Punkten der Messung**. Das ist
+        Auto-MAC über die Spitzen je Messung auf **allen gültigen Punkten der Messung** mit
+        endlichen Werten in allen Formen (sonst Hinweis). Das ist
         eine andere Punktmenge als beim Kreuz-MAC (``mac``: gemeinsame, zugeordnete Punkte);
         beide Größen sind bei verschiedenen Punktmengen nicht elementweise vergleichbar
         (FG-05 3.4). Auto-MAC auf der gemeinsamen Menge: :func:`kreuz_mac`.
@@ -1301,7 +1369,8 @@ def vergleiche_messungen(
         sd_b_hz=sdb,
         zeta_a=za,
         zeta_b=zb,
-        sigma_ohne_b1_hz=schwellen2.unsicherheit_ohne_b1_df * df,
+        sigma_ohne_b1_hz=sigma_ohne_b1(sp_a, df, schwellen2),
+        sigma_ohne_b1_b_hz=sigma_ohne_b1(sp_b, b.daten.delta_f_hz, schwellen2),
         signifikanz_faktor=schwellen2.signifikanz_faktor,
     )
     gleich = achsen_gleich(a.daten.frequenz_hz, b.daten.frequenz_hz, df, schwellen2.achse_rtol)
@@ -1339,6 +1408,8 @@ def vergleiche_messungen(
                     f_o,
                     maske_a=pa_a.frf.kohaerenz_ok[ia],
                     maske_b=pa_b.frf.kohaerenz_ok[ib],
+                    nan_a=np.isnan(pa_a.frf.kohaerenz[ia]),
+                    nan_b=np.isnan(pa_b.frf.kohaerenz[ib]),
                     delta_f_hz=df,
                     regel=a.annahmen.bandregel,
                     min_linien=schwellen2.frac_min_linien,
@@ -1363,8 +1434,11 @@ def vergleiche_messungen(
     if zuordnung.index_a.size == 0:
         hinweise.append(HINWEIS_KEINE_ZUORDNUNG)
     if phase:
-        auto_a = auto_mac([amp_a[g_a, :, s.k] for s in sp_a])
-        auto_b = auto_mac([amp_b[g_b, :, s.k] for s in sp_b])
+        auto_a, aus_a = _auto_mac_endlich([amp_a[g_a, :, s.k] for s in sp_a])
+        auto_b, aus_b = _auto_mac_endlich([amp_b[g_b, :, s.k] for s in sp_b])
+        for seite, anzahl in (("A", aus_a), ("B", aus_b)):
+            if anzahl:
+                hinweise.append(HINWEIS_AUTO_MAC.format(seite=seite, n=anzahl))
     else:
         auto_a = np.full((len(sp_a), len(sp_a)), np.nan)
         auto_b = np.full((len(sp_b), len(sp_b)), np.nan)

@@ -92,9 +92,14 @@ def test_langer_aber_normaler_aufruf_fuehrt_zu_geraet_unklar(
     assert fehler["methode"] == methode
     assert "dauerte 61.0 s (Grenze 60 s)" in str(fehler["text"])
     methoden = a.sim.aufgerufene_methoden()
-    assert methoden[-1] == methode  # danach kein Geräteaufruf mehr
-    assert ("starte_scan" in methoden) is (phase == "scan")
-    assert "stoppe" not in methoden
+    # Nutzerentscheid 2026-12-24 (KORR-SKRIPT M1): zurückgekehrt, nur zu langsam: im Scan einmal
+    # Stop, sonst kein Geräteaufruf mehr
+    if phase == "scan":
+        assert methoden[-1] == "stoppe" and methoden.count("stoppe") == 1
+        assert methoden[methoden.index("starte_scan") :].count(methode) >= 1
+    else:
+        assert methoden[-1] == methode and "starte_scan" not in methoden
+        assert "stoppe" not in methoden
     stand = a.steuerung.momentaufnahme()
     assert stand.geraet_verloren
     anzahl = len(a.sim.aufrufe)
@@ -167,7 +172,8 @@ def test_starte_scan_ueber_zeitlimit_fuehrt_zu_geraet_unklar(tmp_path: Path) -> 
     fehler = _fehler(a)
     assert fehler["methode"] == "starte_scan"
     assert "Grenze 50 s" in str(fehler["text"])
-    assert "stoppe" not in a.sim.aufgerufene_methoden()
+    # zurückgekehrt, nur zu langsam: einmal Stop (Nutzerentscheid 2026-12-24)
+    assert a.sim.aufgerufene_methoden().count("stoppe") == 1
 
 
 def test_langer_stop_fuehrt_zu_geraet_unklar(tmp_path: Path) -> None:

@@ -156,11 +156,15 @@ def test_p09_referenzstabilitaet() -> None:
 
 
 def test_p10_und_p11() -> None:
-    # M6 ist seit 2026-11-02 bestätigt (FG-02 11): ohne ungültige Punkte "ok"
-    assert p10_punktstatus(Annahmen(), 3).status == "ok"
-    offen6 = Annahmen(status={"M6": "Annahme"})
+    # Ohne Statuswerte der Datei und ohne Angabe wurde nichts geprüft: nie "ok" (FG-08 4.2)
+    ungeprueft = p10_punktstatus(Annahmen(), 3)
+    assert ungeprueft.status == "hinweis" and "ungeprüft" in ungeprueft.grund
+    alle_gueltig = (True, True, True)
+    # M6 ist seit 2026-11-02 bestätigt (FG-02 11): angegebene Gültigkeit, keine ungültig: "ok"
+    assert p10_punktstatus(Annahmen(gueltig=alle_gueltig), 3).status == "ok"
+    offen6 = Annahmen(status={"M6": "Annahme"}, gueltig=alle_gueltig)
     assert p10_punktstatus(offen6, 3).status == "hinweis"
-    bestaetigt = Annahmen(status={"M6": "bestätigt am 2026-11-02"})
+    bestaetigt = Annahmen(status={"M6": "bestätigt am 2026-11-02"}, gueltig=alle_gueltig)
     assert p10_punktstatus(bestaetigt, 3).status == "ok"
     p10 = p10_punktstatus(Annahmen(gueltig=(True, False, True)), 3)
     assert p10.status == "hinweis" and p10.wert == 1.0

@@ -57,6 +57,7 @@ from .auswahl import (
     Ebene,
     PaarCache,
     _standard_referenz,
+    g2_ohne_mittelung,
     waehle_ebene,
 )
 from .formate import zahl_kurz_text
@@ -194,6 +195,13 @@ class AnimationsDaten:
         ``amplitude_v`` und ``amplitude_anim`` stehen; ``None`` im Ursprungs-KS. Die Spalten
         X, Y, Z sind dann x', y', z'; die Kohärenz ist je lokaler Komponente nicht definiert
         (``kohaerenz`` NaN, ``kohaerenz_ok`` = alle drei Ursprungskomponenten kohärent).
+    kohaerenz_fehlt : numpy.ndarray or None
+        ``(P,)`` bool: γ² ist bei mindestens einer beteiligten Komponente nicht definiert (NaN,
+        ``n_d = 1``: Mittelungsart aus, Zeit, Peak Hold; FG-08 3.2). Solche Komponenten gelten
+        in ``kohaerenz_ok``, :attr:`status` und :attr:`bewegt` als **nicht widerlegt**, nie als
+        „unsicher“; der Punkt wird bewegt und in Legende und Tabelle als „nicht prüfbar“
+        genannt (:func:`g2_nicht_pruefbar`). Im lokalen KS: bei mindestens einer der drei
+        Ursprungskomponenten.
     """
 
     f_wahl_hz: float
@@ -230,6 +238,7 @@ class AnimationsDaten:
     hinweise: tuple[str, ...]
     annahmen: tuple[AnnahmeEintrag, ...]
     lokal: LokalesKs | None = None
+    kohaerenz_fehlt: BoolArray | None = None
 
     @property
     def anzahl_punkte(self) -> int:
@@ -376,6 +385,25 @@ class AnimationsDaten:
         if self.d_nn_min_m is None:
             return None
         return ueberhoehung_hinweis(ueberhoehung, self.d_ref, self.d_nn_min_m)
+
+
+def g2_nicht_pruefbar(daten: AnimationsDaten) -> BoolArray:
+    r"""Bewegte Punkte, deren :math:`\gamma^2` nicht vorliegt (NaN, :math:`n_d = 1`).
+
+    Bei Dateien ohne Blockmittelung ist die Kohärenz nicht definiert (FG-08 3.2): der Punkt ist
+    nicht „unter der Schwelle“, sondern **nicht prüfbar**, und wird wie ein kohärenter Punkt
+    bewegt. Punkte, die aus anderem Grund stehen (unsicher durch eine andere Komponente,
+    ungültig, ohne Wert) oder in Ruhe sind (Amplitude 0), zählen nicht.
+
+    Returns
+    -------
+    numpy.ndarray
+        Bool je Punkt.
+    """
+    if daten.kohaerenz_fehlt is None:
+        return np.zeros(daten.status.shape, dtype=bool)
+    bewegt = daten.status == BEWEGT  # Amplitude 0 (NULL) ist in Ruhe, nicht „bewegt“
+    return np.asarray(daten.kohaerenz_fehlt & bewegt, dtype=bool)
 
 
 @dataclass(frozen=True)
@@ -592,16 +620,23 @@ def animation_daten(
         cache.setze_groesse(len(KOMPONENTEN_3D))
     g2 = np.full((anzahl, 3), np.nan, dtype=np.float64)
     ok = np.ones((anzahl, 3), dtype=bool)
+    fehlt = np.zeros((anzahl, 3), dtype=bool)  # γ² nicht definiert wegen n_d = 1 (FG-08 3.2)
     g2_min: float | None = None
     # Mit lokalem KS hängt jede Komponente von allen drei Ursprungskomponenten ab
     for c in np.flatnonzero(np.ones(3, dtype=bool) if ks is not None else aktiv):
-        frf = cache.paar(KOMPONENTEN_3D[int(c)], ref).frf
+        paar_c = cache.paar(KOMPONENTEN_3D[int(c)], ref)
+        frf = paar_c.frf
         if ks is None:
             g2[:, c] = frf.kohaerenz[:, sf.linie]
-        ok[:, c] = frf.kohaerenz_ok[:, sf.linie]
+        # n_d = 1: γ² ist NaN, „nicht prüfbar“, nicht „unter der Schwelle“ (die Maske widerlegt
+        # nichts). NaN bei n_d != 1 (Autospektrum 0) bleibt unsicher: der Punkt steht (FG-04 A-1).
+        fehlt[:, c] = g2_ohne_mittelung(paar_c, sf.linie)
+        ok[:, c] = frf.kohaerenz_ok[:, sf.linie] | fehlt[:, c]
         g2_min = frf.kohaerenz_min
     if ks is not None:
         ok = np.repeat(np.all(ok, axis=1)[:, None], 3, axis=1)
+        fehlt = np.repeat(np.any(fehlt, axis=1)[:, None], 3, axis=1)
+    kohaerenz_fehlt = np.any(fehlt[:, aktiv], axis=1)
     gueltig = cache.gueltig()
 
     # --- Maske und Status (FG-04 3.6, A-1) --------------------------------------------------
@@ -633,9 +668,16 @@ def animation_daten(
             if bezug is not None:
                 bezug_idx = int(bezug)
             elif index is None:
-                bezug_idx = waehle_bezugspunkt_3d(v, bewegt)
+                bezug_idx = None
+                if np.any(bewegt & ~kohaerenz_fehlt):  # prüfbare Punkte zuerst (FG-04 3.6)
+                    bezug_idx = waehle_bezugspunkt_3d(v, bewegt & ~kohaerenz_fehlt)
+                if bezug_idx is None:
+                    bezug_idx = waehle_bezugspunkt_3d(v, bewegt)
             else:
-                bezug_idx = waehle_bezugspunkt(np.abs(v[:, index]), ok[:, index], gueltig)
+                betrag_c = np.abs(v[:, index])
+                bezug_idx = waehle_bezugspunkt(betrag_c, ok[:, index] & ~fehlt[:, index], gueltig)
+                if bezug_idx is None:
+                    bezug_idx = waehle_bezugspunkt(betrag_c, ok[:, index], gueltig)
             if bezug_idx is None:
                 raise DarstellungsFehler(TEXT_KEINE_PUNKTE)
         if index is None:
@@ -719,4 +761,5 @@ def animation_daten(
         hinweise=sf.hinweise,
         annahmen=sf.annahmen + (() if ks is not None else _m12_eintrag(annahmen2)),
         lokal=ks,
+        kohaerenz_fehlt=kohaerenz_fehlt,
     )

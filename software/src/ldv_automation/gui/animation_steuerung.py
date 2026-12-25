@@ -44,6 +44,7 @@ from ldv_automation.darstellung.animation_daten import (
     UNGUELTIG,
     UNSICHER,
     AnimationsDaten,
+    g2_nicht_pruefbar,
 )
 from ldv_automation.darstellung.formate import (
     frequenz_text,
@@ -670,6 +671,9 @@ def beschreibung_animation(
     ]
     if gekennzeichnet:
         teile.append(f"davon {gekennzeichnet} stehend und gekennzeichnet")
+    n_np = int(g2_nicht_pruefbar(daten).sum())
+    if n_np:
+        teile.append(f"{n_np} bewegt, γ² nicht prüfbar (keine Mittelung)")
     teile.extend(f"Kennzeichen: {t}" for t in kennzeichen_texte(daten, opt) if t)
     teile.append(zustand)
     return ". ".join(teile) + "."
@@ -710,6 +714,8 @@ def _status_text(daten: AnimationsDaten, punkt: int) -> str:
     status = int(daten.status[punkt])
     if status == NULL:
         return "in Ruhe (Amplitude 0)"
+    if bool(g2_nicht_pruefbar(daten)[punkt]):
+        return "bewegt, γ² nicht prüfbar (keine Mittelung)"
     if status == UNSICHER and bool(daten.grund_3d_unvollstaendig[punkt]):
         return "steht, 3D unvollständig"
     return _STATUS_TEXT.get(status, "bewegt")
@@ -747,13 +753,13 @@ def tabelle_auslenkungen(
         f"f = {frequenz_text(daten.f_hz, 3, dezimalkomma=komma)} · "
         f"reale Werte, ohne Überhöhung (im Bild: {bild})"
     )
+    # Im lokalen KS (R-070) heißen die Achsen wie im Bild x', y', z' (Orte und Komponenten).
+    achsen = ("x", "y", "z") if daten.lokal is None else ("x'", "y'", "z'")
     spalten = (
         "Punkt",
         "Status",
-        "x [mm]",
-        "y [mm]",
-        "z [mm]",
-        *(f"{name} {achse} [{einheit}]" for achse in "xyz"),
+        *(f"{achse} [mm]" for achse in achsen),
+        *(f"{name} {achse} [{einheit}]" for achse in achsen),
         f"Betrag [{einheit}]",
     )
 

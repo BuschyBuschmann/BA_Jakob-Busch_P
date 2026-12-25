@@ -1081,6 +1081,10 @@ def lies_parameter(spec: ParameterSpec, text: str) -> tuple[ParameterWert | None
     if not roh:
         return None, f"{symbol('fehler')} {name}: Wert fehlt."
     wert: ParameterWert
+    if spec.typ in ("int", "float") and ("_" in roh or not roh.isascii()):
+        # Python liest „1_000“ und fremde Ziffern als Zahl; im Eingabefeld sind sie ein Tippfehler.
+        erwartet = "Ganzzahl" if spec.typ == "int" else "Zahl"
+        return None, f"{symbol('fehler')} {name}: {erwartet} erwartet."
     if spec.typ == "int":
         try:
             wert = int(roh)
@@ -1151,6 +1155,7 @@ def definitionen(bild: Zustandsbild) -> tuple[tuple[object, ...], ...]:
             tuple(sorted(e.parameter.items())),
             e.zeitlimit_s,
             e.notiz,
+            e.dateiname,
         )
         for e in bild.eintraege
     )
@@ -1165,6 +1170,54 @@ def schliessen_entscheidung(bild: Zustandsbild, *, ungespeichert: bool) -> str:
     if ungespeichert and bild.eintraege:
         return "fragen"
     return "frei"
+
+
+SCHLIESSEN_HAELT_SPERRE = frozenset(
+    {Z.PAUSIERT, Z.WARTET_AUF_BESTAETIGUNG, Z.WARTET_AUF_ENTSCHEIDUNG}
+)
+"""Zustände im Pausenpunkt: Schließen erlaubt, doch Trennen scheitert (Durchgang läuft)."""
+
+
+def schliessen_laesst_sperre(bild: Zustandsbild) -> bool:
+    """Prüft, ob das Schließen die Betriebssperre (SK-2) gesetzt lässt (Nutzerentscheid 2026-12-24).
+
+    Zwei Fälle, jeweils mit eigener Sperre der Oberfläche: Im Pausenpunkt oder bei offener
+    Fehlerentscheidung lässt sich die Verbindung nicht trennen; und nach unklarem Gerätezustand
+    bleibt die Sperre auch im Ruhezustand (nach Betriebsartwechsel), bis an der PSV „gestoppt“ und
+    „Generator aus“ gelesen sind (``Zustandsbild.sperre_ungeklaert``, KORR-GUI-2 Befund 5). Die
+    Sperre gilt nach dem Beenden als verwaist (Aufheben nur mit ``python -m ldv_automation sperre
+    --aufheben``). Das Fenster nennt die Folge vor dem Schließen (Standard: offen lassen).
+    Im Zustand ``GERAET_UNKLAR`` selbst fragt das Fenster ohnehin „PSV vorher prüfen“.
+    """
+    if bild.sperre is None or bild.sperre.zustand != "eigene":
+        return False
+    if bild.durchgang in SCHLIESSEN_HAELT_SPERRE:
+        return True
+    return bild.sperre_ungeklaert and bild.durchgang is not Z.GERAET_UNKLAR
+
+
+def schliessen_sperre_text(bild: Zustandsbild) -> tuple[str, str]:
+    """Titel und Text der Warnung, wenn :func:`schliessen_laesst_sperre` gilt."""
+    folge = (
+        "ein Skript kann sich erst nach „python -m ldv_automation sperre --aufheben“ wieder "
+        "verbinden, und auch diese Oberfläche ist nach einem Neustart gesperrt („Verbinden“ "
+        "gesperrt)."
+    )
+    if bild.durchgang in SCHLIESSEN_HAELT_SPERRE:
+        return (
+            "Durchgang nicht beendet",
+            "Der Durchgang ist pausiert oder wartet. Die Betriebssperre bleibt gesetzt, wenn "
+            f"das Fenster jetzt schließt: {folge} Besser vorher abbrechen oder fortsetzen.",
+        )
+    return (
+        "Betriebssperre bleibt gesetzt",
+        "Der Gerätezustand war unklar. Die Betriebssperre bleibt gesetzt, solange das Fenster "
+        "offen ist, bis die PSV gestoppt und der Generator aus ist und der Zustand erneut gelesen "
+        "wurde. "
+        "Schließt das Fenster jetzt, bleibt die Sperre auch danach gesetzt und gilt als verwaist "
+        f"(sie endet nicht von selbst, auch nicht an der PSV): {folge} Besser vorher an der PSV "
+        "prüfen und erneut lesen.",
+    )
 
 
 def start_dialog(bild: Zustandsbild) -> str:

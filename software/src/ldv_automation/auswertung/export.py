@@ -26,6 +26,7 @@ import json
 import math
 import os
 import re
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
@@ -37,13 +38,15 @@ import numpy.typing as npt
 from ldv_automation.protokoll.version import BuildInfo, ermittle_build_info
 
 from .baender import Bandwert
+from .dateiangaben import ART_NAMEN, Dateiangaben
 from .daten import Herkunft, einheit_produkt, einheit_quadrat
 from .gesamt import Auswertung
 from .plausibilitaet import Pruefergebnis
+from .punktstatus import codetext, ist_gueltig, offene_bits
 from .spitzen import Spitze, Spitzenergebnis
 
 FORMAT = "ldv_automation.auswertung.export"
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 """Formatversion des Stufe-1-Exports.
 
 Version 1: Grundformat (Felder, Spitzen, Bandwerte, Herkunft). Die Messdatei-Angaben
@@ -51,6 +54,13 @@ Version 1: Grundformat (Felder, Spitzen, Bandwerte, Herkunft). Die Messdatei-Ang
 unter Version 1 hinzu (Paket K-2D).
 Version 2 (R-055): je Spitze ``daempfung`` mit ``zeta``, ``band_u_hz``, ``band_o_hz`` und
 ``methode`` sowie ``daempfung_beschreibung`` je Größe.
+Version 3 (FG-08): Block ``dateiangaben`` (Mittelungsart, ``n_set``, Zählwerte, Fenster je Kanal
+mit Quelle, Punktstatus-Codes mit Anzahl, Gegenproben); ``konventionen`` mit ``n_d_min``,
+``n_d_max``, ``n_d_unbekannt``, ``w_rbw_status``; ``n_d`` darf ``null`` enthalten (unbekannt); je
+Bandwert ``obergrenze``, ``fenster`` und ``status``. ``n_d_min``, ``n_d_max`` und
+``n_d_unbekannt`` zählen nur gültige Punkte (``n_d`` nennt alle); ``w_rbw`` und ``w_rbw_status``
+sind ``null``, wenn es kein für alle Kanäle gleiches W_RBW gibt (dann gelten die Werte je Kanal in
+``dateiangaben.fenster``).
 """
 
 ZEITKONVENTION = "exp(+i*omega*t)"
@@ -193,8 +203,46 @@ def _band(b: Bandwert) -> dict[str, Any]:
         "n_linien": b.n_linien,
         "w_rbw": b.w_rbw,
         "hinweise": list(b.hinweise),
+        "obergrenze": b.obergrenze,
+        "fenster": None if b.fenster is None else b.fenster.name,
+        "status": b.status or None,
         "kennzeichen": b.kennzeichen(),
         "skalierung_grundlage": "einseitige Spektren, Spitzenwert (M4)",
+    }
+
+
+def _dateiangaben(datei: Dateiangaben | None) -> dict[str, Any] | None:
+    """Angaben der Messdatei mit Quelle (FG-08 Abschnitt 7); ``None`` ohne Dateibezug."""
+    if datei is None:
+        return None
+    codes = None if datei.punktstatus is None else sorted(Counter(datei.punktstatus).items())
+    return {
+        "mittelungsart": datei.mittelungsart,
+        "mittelungsart_name": (
+            None if datei.mittelungsart is None else ART_NAMEN[datei.mittelungsart]
+        ),
+        "n_set": datei.n_set,
+        "mittelungen_je_punkt": None if datei.m_je_punkt is None else list(datei.m_je_punkt),
+        "kohaerenz_abweichung_max": datei.kohaerenz_abweichung,
+        "ueberlappung_prozent": datei.ueberlappung_prozent,
+        "punktstatus": (
+            None
+            if codes is None
+            else [
+                {
+                    "code": c,
+                    "text": codetext(c),
+                    "anzahl": n,
+                    "gueltig": ist_gueltig(c),
+                    "offen": bool(offene_bits(c)),
+                }
+                for c, n in codes
+            ]
+        ),
+        "fenster": {k: asdict(f) for k, f in datei.fenster.items()},
+        "w_dat": {k: list(v) for k, v in datei.w_dat.items()},
+        "achsprobe": datei.achsprobe_text or datei.achsprobe,
+        "hinweise": list(datei.hinweise),
     }
 
 
@@ -429,6 +477,9 @@ def baue_export(auswertung: Auswertung) -> tuple[dict[str, npt.NDArray[Any]], di
             "phase_gueltig": sf.phase_gueltig,
             "hinweise": list(sf.hinweise),
         }
+    n_d = a.n_d_je_punkt(d.anzahl_punkte)[a.gueltig_je_punkt(d.anzahl_punkte)]
+    bekannt = n_d[n_d > 0]
+    w_rbw = a.datei.w_rbw_einheitlich if a.datei is not None and a.datei.fenster else a.w_rbw
     meta: dict[str, Any] = {
         "format": FORMAT,
         "format_version": FORMAT_VERSION,
@@ -440,8 +491,12 @@ def baue_export(auswertung: Auswertung) -> tuple[dict[str, npt.NDArray[Any]], di
             "delta_f_hz": d.delta_f_hz,
             "k0": a.k0,
             "k0_status": a.status_von("M2"),
-            "w_rbw": a.w_rbw,
-            "n_d": a.n_d if isinstance(a.n_d, int) else list(a.n_d),
+            "w_rbw": w_rbw,
+            "w_rbw_status": None if w_rbw is None else a.status_von("M5", "w_rbw"),
+            "n_d": a.n_d if a.n_d is None or isinstance(a.n_d, int) else list(a.n_d),
+            "n_d_min": int(bekannt.min()) if bekannt.size else None,
+            "n_d_max": int(bekannt.max()) if bekannt.size else None,
+            "n_d_unbekannt": int(n_d.size - bekannt.size),
             "indizes": "0-basiert; Punktlabel getrennt",
             "komplex": "Real- und Imaginärteil getrennt als float64 (….re, ….im)",
             "vorverarbeitung": (
@@ -449,6 +504,7 @@ def baue_export(auswertung: Auswertung) -> tuple[dict[str, npt.NDArray[Any]], di
             ),
             "einheiten": dict(d.einheiten),
         },
+        "dateiangaben": _dateiangaben(a.datei),
         "annahmen": [asdict(e) for e in auswertung.annahmen_liste],
         "schwellen": asdict(auswertung.schwellen),
         "felder": s.katalog,

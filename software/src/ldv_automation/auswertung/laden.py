@@ -6,7 +6,9 @@
 1. SHA-256 der Datei (Herkunft im Export; die Datei wird nur lesend geöffnet),
 2. Leser :func:`~.svd_lesen.lese_svd` (W2),
 3. Adapter :func:`~.svd_adapter.aus_svd_messung` (Datenvertrag :class:`~.daten.Messdaten`),
-4. :class:`Dateieinstellungen` für die Parameterzeile der Oberfläche (UI-2).
+4. :class:`Dateieinstellungen` für die Parameterzeile der Oberfläche (UI-2),
+5. :class:`~.annahmen.Annahmen` dieser Datei (:func:`~.annahmen_datei.annahmen_aus_messung`,
+   FG-08): Mittelung, Punktstatus, Fenster und Status.
 
 :class:`~.daten.Messdaten` bleiben unverändert; die zusätzlichen Einstellungen reisen im
 eigenen Objekt, damit sich keine Exportformate ändern.
@@ -23,10 +25,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from .annahmen import Annahmen
+from .annahmen_datei import annahmen_aus_messung, protokoll_zur_messdatei
 from .daten import Messdaten
 from .export import sha256_datei
 from .svd_adapter import aus_svd_messung, elemente_aus_svd_messung
-from .svd_lesen import FENSTER_IN_DATEI_LESBAR, Mittelung, SvdMessung, lese_svd
+from .svd_lesen import (
+    FENSTER_IN_DATEI_LESBAR,
+    Mittelung,
+    SvdMessung,
+    lese_svd,
+)
 
 __all__ = [
     "FENSTER_IN_DATEI_LESBAR",
@@ -92,11 +101,17 @@ class Geladen:
         Elemente der Geometrie (Dreiecke/Vierecke, Punktindizes nach M14) für das lokale
         Koordinatensystem (R-070); leer, wenn die Datei keine Elemente liefert. Gehört nicht zu
         :class:`~.daten.Messdaten` (Hash und Export bleiben unberührt).
+    annahmen : Annahmen or None
+        Annahmen mit Werten und Status dieser Datei (FG-08); an :func:`~.gesamt.werte_aus`
+        weitergeben. ``annahmen.datei`` enthält die gelesenen Angaben samt Gegenprobe von Linien,
+        Δf und Obergrenze gegen ``BandInfo`` (``achsprobe``; Widerspruch = ``fehler`` in P-06).
+        ``None`` nur, wenn das Objekt nicht aus :func:`lade_svd` stammt.
     """
 
     messdaten: Messdaten
     einstellungen: Dateieinstellungen
     elemente: tuple[tuple[int, ...], ...] = ()
+    annahmen: Annahmen | None = None
 
 
 def referenzen_aus(daten: Messdaten) -> tuple[tuple[str, str], ...]:
@@ -139,7 +154,13 @@ def einstellungen_aus(messung: SvdMessung, daten: Messdaten) -> Dateieinstellung
     )
 
 
-def lade_svd(pfad: str | Path, *, leser: Callable[[Path], SvdMessung] = lese_svd) -> Geladen:
+def lade_svd(
+    pfad: str | Path,
+    *,
+    leser: Callable[[Path], SvdMessung] = lese_svd,
+    protokoll: str | Path | None = None,
+    fenster_nutzer: int | None = None,
+) -> Geladen:
     """Lädt eine ``.svd``-Datei (nur lesend) und bildet Messdaten und Dateieinstellungen.
 
     Parameters
@@ -149,6 +170,13 @@ def lade_svd(pfad: str | Path, *, leser: Callable[[Path], SvdMessung] = lese_svd
     leser : callable, optional
         Leser ``Path -> SvdMessung`` (für Tests austauschbar; Voreinstellung
         :func:`~.svd_lesen.lese_svd`).
+    protokoll : str or pathlib.Path, optional
+        Messprotokoll der eigenen Software. Ohne Angabe wird ``<name>.protokoll.json`` neben der
+        Messdatei verwendet, falls vorhanden. Es zählt nur mit passender SHA-256 (FG-08 5.2);
+        sonst wird es mit Hinweis ignoriert.
+    fenster_nutzer : int, optional
+        Fenstercode (``PTCWindowFunction``) laut Nutzer, falls weder Protokoll noch
+        Beispieldatei ihn belegen.
 
     Returns
     -------
@@ -167,6 +195,16 @@ def lade_svd(pfad: str | Path, *, leser: Callable[[Path], SvdMessung] = lese_svd
         pruefsumme = sha256_datei(datei)
         messung = leser(datei)
         daten = aus_svd_messung(messung, sha256=pruefsumme)
+        angaben, hinweise = protokoll_zur_messdatei(
+            datei, pruefsumme, None if protokoll is None else Path(protokoll)
+        )
+        annahmen = annahmen_aus_messung(
+            messung,
+            daten,
+            protokoll=angaben,
+            fenster_nutzer=fenster_nutzer,
+            hinweise=hinweise,
+        )
     except FileNotFoundError as exc:
         raise LadeFehler(f"{datei}: Datei nicht gefunden") from exc
     except (OSError, ValueError, TypeError, struct.error, zlib.error) as exc:
@@ -178,4 +216,5 @@ def lade_svd(pfad: str | Path, *, leser: Callable[[Path], SvdMessung] = lese_svd
         messdaten=daten,
         einstellungen=einstellungen_aus(messung, daten),
         elemente=elemente_aus_svd_messung(messung),
+        annahmen=annahmen,
     )

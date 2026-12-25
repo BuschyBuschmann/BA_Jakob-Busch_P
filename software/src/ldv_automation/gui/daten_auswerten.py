@@ -241,17 +241,26 @@ def baender_zeilen(
             wert = float(np.asarray(b.rms)[punkt])
             zusatz = f"Punkt {int(labels[punkt]) if labels is not None else punkt}"
         bezug = _bezug_text(b.art, b.kanal, zusatz)
+        if (b.obergrenze or b.peak_hold) and b.status:
+            # FG-08 5.3: W_RBW unbekannt (nur obere Grenze) bzw. Peak Hold; ``status`` enthält
+            # beides schon, der Zusatz darf nicht ein zweites Mal angehängt werden.
+            bezug = f"{bezug}, {b.status}"
+        if math.isfinite(wert):
+            text = f"{zahl_signifikant_text(wert, 4)} {b.einheit}"
+            text = f"≤ {text}" if b.obergrenze else text
+        else:  # kein Effektivwert definiert (z. B. Exponential, Force): kein Zahlenwert
+            text = NICHT_LESBAR
         nr = _band_nummer(b, grenzen)
         zeilen.append(
             TabellenZeile(
+                (str(nr + 1), _zahl(b.f_u_hz), _zahl(b.f_o_hz), text, bezug),
                 (
-                    str(nr + 1),
-                    _zahl(b.f_u_hz),
-                    _zahl(b.f_o_hz),
-                    f"{zahl_signifikant_text(wert, 4)} {b.einheit}",
+                    float(nr + 1),
+                    b.f_u_hz,
+                    b.f_o_hz,
+                    wert if math.isfinite(wert) else math.inf,
                     bezug,
                 ),
-                (float(nr + 1), b.f_u_hz, b.f_o_hz, wert, bezug),
                 nr,
             )
         )

@@ -58,7 +58,7 @@ import matplotlib
 import numpy as np
 from speicher_messen import rss_mib
 
-from ldv_automation.auswertung.annahmen import AnnahmenStufe2
+from ldv_automation.auswertung.annahmen import Annahmen, AnnahmenStufe2
 from ldv_automation.auswertung.daten import Messdaten
 from ldv_automation.auswertung.laden import Geladen, lade_svd
 from ldv_automation.darstellung.animation3d import (
@@ -178,8 +178,12 @@ def messe_daten(
     *,
     uhr: Zeit = time.perf_counter,
     rss: Callable[[], float] = rss_mib,
+    annahmen: Annahmen | None = None,
 ) -> tuple[list[Messwert], AnimationsDaten]:
     """M5: Zeit von :func:`animation_daten` mit drei Kanalpaaren, kalt und warm, und Speicher.
+
+    ``annahmen``: die der Datei (``Geladen.annahmen``, FG-08); ohne sie rechnet der Cache mit den
+    Voreinstellungen (n_d = 7, Rechteckfenster) und warnt bei einer Messdatei.
 
     Kalt: neuer :class:`PaarCache` je Wiederholung (Paare werden berechnet); warm: derselbe Cache
     (Paare im Cache, nur die Zusammenstellung). Der Speicherzuwachs ist der RSS-Unterschied
@@ -198,12 +202,12 @@ def messe_daten(
 
     def kalt(_i: int) -> None:
         vorher = rss()
-        cache = PaarCache(daten, groesse=3)
+        cache = PaarCache(daten, annahmen=annahmen, groesse=3)
         ergebnis.append(animation_daten(daten, cache, f_hz, annahmen2=annahmen2))
         speicher.append(rss() - vorher)
 
     kalt_s = _wiederhole(wiederholungen, kalt, uhr)
-    cache = PaarCache(daten, groesse=3)
+    cache = PaarCache(daten, annahmen=annahmen, groesse=3)
     animation_daten(daten, cache, f_hz, annahmen2=annahmen2)  # füllt den Cache
     warm_s = _wiederhole(
         wiederholungen, lambda _i: animation_daten(daten, cache, f_hz, annahmen2=annahmen2), uhr
@@ -477,7 +481,7 @@ def messe_alles(
     """Alle Messpunkte nacheinander (M5, M6, dann M1 bis M4); gibt Frequenz und Zeilen zurück."""
     daten = geladen.messdaten
     f = waehle_frequenz(daten) if f_hz is None else f_hz
-    zeilen, anim = messe_daten(daten, f, max(3, wiederholungen // 10))
+    zeilen, anim = messe_daten(daten, f, max(3, wiederholungen // 10), annahmen=geladen.annahmen)
     zeilen += messe_speichern(anim, stil, max(3, wiederholungen // 10))
     if mit_qt:  # pragma: no cover - nur mit Qt
         zeilen = messe_flaeche(anim, stil, wiederholungen, dauer_s) + zeilen

@@ -175,17 +175,22 @@ def in_messreihenfolge(ordner: Path) -> tuple[list[Path], list[Path]]:
 
 
 def schreibe_neu(pfad: Path, text: str) -> None:
-    """Schreibt eine neue Textdatei (UTF-8); wirft ``FileExistsError``, statt zu überschreiben."""
-    with open(pfad, "x", encoding="utf-8", newline="\n") as datei:
-        datei.write(text)
+    """Schreibt eine neue Textdatei (UTF-8); wirft ``FileExistsError``, statt zu überschreiben.
+
+    Kodiert wird vor dem Öffnen: Nicht kodierbarer Text hinterlässt keine leere Datei.
+    """
+    inhalt = text.encode("utf-8")
+    with open(pfad, "xb") as datei:
+        datei.write(inhalt)
 
 
 def haenge_an(pfad: Path, zeile: str) -> None:
     """Hängt eine Zeile an (legt die Datei bei Bedarf an); überschreibt nie."""
     if "\n" in zeile:
         raise ValueError("haenge_an: Zeile darf keinen Zeilenumbruch enthalten")
-    with open(pfad, "a", encoding="utf-8", newline="\n") as datei:
-        datei.write(zeile + "\n")
+    inhalt = (zeile + "\n").encode("utf-8")  # vor dem Öffnen: keine leere Datei bei Fehler
+    with open(pfad, "ab") as datei:
+        datei.write(inhalt)
 
 
 def sha256_datei(pfad: Path) -> str:

@@ -63,11 +63,14 @@ Wiederholung (`…_v2`) steht an der Stelle ihres Starts.
 | Schlüssel | Typ | Bereich |
 |---|---|---|
 | `fft.bandbreite_hz` | float | > 0 Hz, **nur eine von PSV gemeldete Stufe** (sonst lehnt der Start ab) |
-| `fft.linien` | int | ≥ 1 |
+| `fft.linien` | int | 1 … 2147483647 (Grenze des COM-Datentyps, kein Gerätewert; welche Stufen PSV annimmt, zeigt erst das Rücklesen) |
 | `mittelung.anzahl` | int | 3 … 10000 |
 | `mittelung.typ` | Text | `Off`, `Magnitude`, `Complex`, `Time`, `Peakhold` |
 
-Ungültige Werte werfen `ValueError` mit Schlüssel und Bereich. Das Speichern ergibt eine
+Ungültige Werte werfen `ValueError` mit Schlüssel und Bereich, ebenso Text mit ungültigem Unicode
+(einzelne Surrogate) in Name, Notiz, Pfad, Textparametern (z. B. `generator.signalform`) oder
+Pausenpunkt; ein ungültiger Durchgangsname (`messen(name)`) wird vor Freigabe und Betriebsartwechsel
+abgewiesen. Das Speichern ergibt eine
 `.warteschlange.json`, die die Oberfläche mit „Laden …“ öffnet (Variante „Datei-Übergabe“).
 
 ## 3. Durchgänge, Rückrufe, Bericht
@@ -155,7 +158,40 @@ stören sich nicht (auch nicht bei gehaltener PSV-Sperre).
 Ort: Benutzerordner (Windows `%LOCALAPPDATA%\ldv_automation`, ein Windows-Konto je Messrechner),
 nicht der Messdaten-Ordner. Endet ein Prozess ohne Freigabe (Absturz) oder ist der Gerätezustand beim
 Ende unklar, bleibt die Sperre **verwaist** und blockiert die PSV-Verbindung (fail-closed), bis sie
-gezielt aufgehoben wird, nachdem die PSV geprüft ist:
+gezielt aufgehoben wird, nachdem die PSV geprüft ist (Befehle unten).
+
+Nach `GERAET_UNKLAR` bleibt die Sperre auch über Gerätetausch und Betriebsartwechsel **im selben
+Prozess** gesetzt (Ereignis `sperre_ungeklaert`). Sie wird erst wieder normal freigegeben, wenn an der
+echten PSV „gestoppt“ und „Generator aus“ (`GeneratorsOn`) gelesen sind, beim Verbinden oder beim
+Zurücklesen der Einstellungen (Ereignis `sperre_geklaert`); nicht lesbar zählt nicht, und ein
+Simulator bestätigt nichts (am Gerät nicht bestätigt).
+
+**Ende des `with`:** Abbrechen wartet 15 s plus zweimal `stop_frist_s` (Stop-Phase und Nachlauf). Ist
+der Generator noch nicht als aus bestätigt, kommt die Aufrufgrenze (60 s) hinzu, damit ein langsamer
+Aufruf zurückkehren und der Nachlauf abschalten kann; das gilt auch, wenn die Anregung erst während
+des Wartens beginnt. Vor diesem langen Warten steht ein Hinweis mit der Frist auf `stderr`. Auf das
+Ende des Geräte-Threads wartet das Skript dann mindestens noch 5 s plus `stop_frist_s`. Mit den
+Standardwerten (`stop_frist_s` 10 s) sind das höchstens 95 s für das Abbrechen und rechnerisch bis
+etwa 115 s bis zum Ende der Threads (95 s, 5 s, 15 s), dazu gegebenenfalls die Frist der
+Benachrichtigung (`benachrichtigung_frist_s`).
+Bleibt der Generator unbestätigt, steht auf `stderr` „Der Generator gibt möglicherweise noch aus“:
+PSV am Gerät prüfen, Generator dort abschalten. Diese Warnung erscheint auch, wenn ein weiteres Strg+C
+das Warten beendet. **Nicht mit Strg+C abkürzen:** Endet der Prozess, bevor der Geräte-Thread
+abgeschaltet hat, gibt der Generator möglicherweise weiter aus. Die Warnung entfällt, sobald
+„gestoppt“ und „Generator aus“ wie bei der Betriebssperre (oben) an der echten PSV gelesen sind.
+
+**Restrisiko, falls `ScanEx` bis zum Scanende blockiert (am Gerät ungeklärt):** Die Wartezeit rechnet
+mit der Aufrufgrenze von 60 s, für `ScanEx` gilt aber das Zeitlimit der Messung (z. B. 300 s).
+Blockiert `ScanEx`, kann weder `Stop` noch das Abschalten dazwischen laufen: Der Nachlauf beginnt erst,
+wenn `ScanEx` zurückkehrt. Dauert der Scan länger als die Wartezeit, endet das Skript mit den Warnungen
+oben, **während der Generator noch läuft**; dann in PSV stoppen und den Generator dort abschalten. Ob
+`ScanEx` blockiert, wird vor dem ersten Gerätetest mit Anregung am Gerät geklärt
+(`pruefanleitung_skript_messen.md`, „Anregung im Messweg“).
+
+**Abbruch in der Vorbereitung:** Ein Abbruch oder das Ende des Geräte-Threads während der Vorbereitung
+(z. B. im langsamen `Settings.Load`) wird vor dem Anregungsfenster und unmittelbar vor `ScanEx`
+geprüft: Es startet kein Scan mehr, die Messung steht als `abgebrochen` im Protokoll. Ein noch
+wartendes „pause“ oder „fortsetzen“ ist damit überholt und wird ohne Warnung erledigt.
 
 ```
 python -m ldv_automation sperre              # Zustand anzeigen
@@ -325,7 +361,9 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
   abgelehnt; Trennen und Gerätetausch stoppen sie zuerst und werden verworfen, wenn der Generator
   nicht als aus bestätigt ist. Scheitert der Stopp, steht die Phase `fehler` (Alarm, Probe bleibt
   aktiv); hängt der Aufruf, wird das Gerät als verloren markiert (`ZeitlimitFehler` wird nie
-  verschluckt).
+  verschluckt). Kehrte der Aufruf zurück und war nur zu langsam, wird vorher einmal gestoppt und
+  abgeschaltet; Alarm und `GERAET_UNKLAR` bleiben, die Meldung nennt aber ein dabei gelesenes „aus“.
+  Ein Strg+C in diesem Abschaltversuch ändert daran nichts, das Gerät gilt als verloren.
 * **Strg+C und Threads:** `KeyboardInterrupt` trifft nur den Hauptthread, in dem das Skript läuft.
   `probe()` stößt darauf `probe_stopp` an; der Stoppweg selbst läuft im Geräte-Thread (Daemon).
   Ein zweites Strg+C beendet das Warten, nicht den Stoppweg. Stirbt der Prozess, bevor der Stoppweg
@@ -335,14 +373,14 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
   **nächsten** Messprotokoll derselben Verbindung (nur dann, Schema 4; sonst `null`).
 
 
-## 10. Zähler „Versuch“ und Nachweis-.set (Paket A7)
+## 10a. Zähler „Versuch“ und Nachweis-.set (Paket A7)
 
 * **Wiederholung:** `Messung.versuch` zählt jeden Lauf einer Messung (beginnt bei 1; „Wiederholen“ nach
   einem Fehler erhöht ihn). Jeder Lauf schreibt ein eigenes Protokoll und eine eigene Datei mit dem Suffix
   `_v<versuch>`; nichts wird überschrieben, deshalb zählen auch Fehlversuche mit. In Oberfläche und
   Meldungen heißt der zweite Lauf „Wiederholung 1“, der dritte „Wiederholung 2“ usw.
 * **Nachweis-.set:** Der Konfigurationsschlüssel `einstellungen_sichern` (Standard `true`) sichert je
-  Messung (auch im Trockenlauf) die PSV-Einstellung als `<nn>_<name>[_v<k>].einstellungen.set` im
+  Messung (auch im Trockenlauf) die PSV-Einstellung als `<Dateiname>[_v<k>].einstellungen.set` im
   Durchgangsordner. `false` schaltet das ab. **`Settings.Save` ist am Gerät unbestätigt** (U3 2-4 über
   die Oberfläche am Messrechner noch nicht erfolgreich beobachtet).
 * **Abgleich-Warnung (R-003b):** Im Modus `warnen` steht die Warnung zusätzlich im Hinweisband (solange
@@ -513,7 +551,7 @@ im Geräte-Thread ein zweites Mal, kurz vor dem Start):
    sind **keine** Bedingungen mehr; der Git-Stand steht als Hinweis im Messprotokoll
    (`git_dirty`, `einschraenkungen`).
 5. Vor **jedem** Scan ohne erklärte Anregung liest die Steuerung den Generatorstand: Nur „aus“
-   erlaubt den Scan (ADR-044, `ScanEx` startet einen in der `.set` aktiven Generator selbst). Aktiv,
+   erlaubt den Scan (ADR-044, gelesen nach dem Sichern der Einstellungen, direkt vor `ScanEx`; `ScanEx` startet einen in der `.set` aktiven Generator selbst). Aktiv,
    `GeneratorsOn`, mehr als ein Generator oder nicht lesbar: `verweigert`, Abbruch. Messungen mit
    Anregung gehen den Weg im Abschnitt „Anregung im Messweg“. `generator_amplitude_max_v` hat in
    keiner Konfiguration einen Wert.
@@ -549,12 +587,20 @@ bericht = s.messen(freigabe=freigabe)
   Konfigurationsgrenze gesetzt, gilt das Minimum. Die Grenze hat nirgends einen Standardwert.
 * **Ablauf je Messung mit Anregung:** `Settings.Load` und übrige Parameter zuerst, danach Fenster
   öffnen, Generator lesen (genau ein Generator, `GeneratorsOn` als aus gelesen), `Active = True` samt
-  Amplitude und Offset schreiben, frisch zurücklesen, `ScanEx`. Die Software ruft nie
+  Amplitude und Offset schreiben, zurücklesen, Einstellungen sichern (`Settings.Save`), noch einmal
+  frisch zurücklesen, `ScanEx`. Die Software ruft nie
   `GeneratorsOn = True`, nie `Start(Continuous)`, nie Laser oder Messpunkt.
 * **Nachlauf auf jedem Ausgang** (Fehler, Abbruch, Zeitlimit, Strg+C, Ausnahme): `Stop`, Generator
   als aus bestätigen (nötigenfalls abschalten), Gerät als gestoppt bestätigen, Fenster schließen. Kann
   das nicht bestätigt werden (oder hängt das Gerät): `GERAET_UNKLAR` und Alarmmeldung; PSV am Gerät
   prüfen.
+* **Zu langsam oder hängend:** Kehrt ein Geräteaufruf zurück, aber erst nach der Aufrufgrenze (60 s,
+  bei `ScanEx` das Zeitlimit der Messung), läuft der Nachlauf genau einmal (`Stop`, Generator aus).
+  Danach gilt das Gerät trotzdem als verloren: `GERAET_UNKLAR` und Alarm, auch wenn „aus“ gelesen
+  wurde. Kehrt der Aufruf nicht zurück, wird das Gerät nicht mehr angesprochen. Überschreitet ein
+  Aufruf im Nachlauf die Grenze, startet keine weitere Messung.
+* **Fehler von `ScanEx`:** Der Scan kann trotzdem laufen; deshalb wird `Stop` auch bei Messungen ohne
+  Anregung gesendet und auf „gestoppt“ gewartet, bevor der Fehler gemeldet wird.
 * **Trennen und Gerätetausch** werden während einer laufenden Messung verworfen (Zustandsprüfung vor
   dem Nachlauf); Scan und Anregungsfenster bleiben unberührt. Strg+C im synchronen Modus mit nicht
   als aus bestätigtem Generator endet wie im Thread-Betrieb in `GERAET_UNKLAR`, auch wenn das Strg+C
@@ -584,13 +630,13 @@ Sicherheitsarten (`geraet_unklar`, `geraet_nicht_bereit`, `verweigert`, `abweich
 werden nie wiederholt: bei `WIEDERHOLEN` und `ABBRECHEN` bricht der Durchgang ab. Bei
 `UEBERSPRINGEN` und `ANHALTEN` wartet der Durchgang dagegen auf eine Entscheidung
 (`EntscheidungNoetig`, `WARTET_AUF_ENTSCHEIDUNG`); das Gerät bleibt bis dahin belegt, also bis das
-Skript `bestaetige()`/`brich_ab()` wählt oder das `with` verlässt. Nach der Obergrenze: Abbruch, `DurchgangFehlgeschlagen`, Benachrichtigung (A6),
+Skript `wiederhole()`, `ueberspringe()` oder `brich_ab()` wählt oder das `with` verlässt. Nach der Obergrenze: Abbruch, `DurchgangFehlgeschlagen`, Benachrichtigung (A6),
 dann Aufräumen wie sonst (Abbrechen, Messfreigabe entziehen, trennen; bei `geraet_unklar` bleibt die
 Sperre verwaist). Die Wiederholungszählung hängt an der Messung; wer eine Messung entfernt und neu
 anlegt, beginnt bei null (absichtliches Umgehen, Versehensschutz endet hier).
 
 **Verworfener Start.** Die Sitzung prüft sofort, die Steuerung im Geräte-Thread noch einmal. Lehnt
-der Geräte-Thread den Start ab (z. B. weil sich Git-Stand, Messdaten-Ordner oder die erste Messung
+der Geräte-Thread den Start ab (z. B. weil sich Messdaten-Ordner oder die erste Messung
 inzwischen geändert haben), ist die Freigabe **trotzdem verbraucht**. Das Skript erfährt es auf zwei
 Wegen: `warte` wirft `SkriptFehler("Start verworfen: ...")` mit dem Zusatz „Die Skript-Freigabe ist
 verbraucht“, und das Ereignis `befehl_verworfen` (Text mit Grund) erscheint in `bei_ereignis`.
@@ -601,7 +647,10 @@ Betriebsart bleibt MESSEN, jeder weitere Start braucht ohnehin eine neue Freigab
 `durchgang_start` (`schema_version` bleibt 4): `aufbau_geprueft`, `bemerkung`, `messreihe_sha256`,
 `erste_messung_id`, `erteilt`, `git_hash`, `git_dirty`, `trockenlauf_durchgang_id`,
 `wiederholungen_max_je_messung`, `durchgang_start`, `anregung_erlaubt`, `anregung_amplitude_max_v`;
-dazu `quelle: "skript"` und `skript`.
+dazu `quelle: "skript"` und `skript`. `messreihe_sha256` ist eine Kennung der Messreihe **beim
+Erteilen**: SHA-256 über die interne Textdarstellung der Definitionen aller Einträge samt IDs, kein
+Hash einer Datei und deshalb nicht mit `sha256sum` nachrechenbar. Die Freigabe ist nur an die erste
+Messung gebunden; spätere Änderungen an anderen Einträgen lassen sie gültig und ändern den Wert nicht.
 
 **Probelauf im Simulator.** Mit `freigabe=...` gilt `STANDARD_POLITIK_MESSEN` auch gegen den Simulator;
 die Zeitlimit-Pflicht wird nur beim Start geprüft. Der Probelauf prüft weder die Generator-Prüfung

@@ -66,6 +66,24 @@ def _kurz(wert: object) -> str:
     return text if len(text) <= 30 else text[:27] + "..."
 
 
+def pruefe_unicode(text: str, bezeichnung: str) -> None:
+    """Weist Text ab, der sich nicht als UTF-8 schreiben lässt (einzelne Surrogate).
+
+    Sonst scheitert erst das Schreiben des Protokolls, wenn die Messung schon gelaufen ist.
+
+    Raises
+    ------
+    ValueError
+        Meldung nennt ``bezeichnung`` und den Text als ASCII-Darstellung.
+    """
+    if not isinstance(text, str):
+        raise ValueError(f"{bezeichnung}: muss Text sein, erhalten {type(text).__name__}")
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{bezeichnung}: ungültiges Unicode in {ascii(text)[:80]}") from None
+
+
 @dataclass(frozen=True, kw_only=True)
 class Messung:
     """Definition und Zustand einer Messung.
@@ -107,6 +125,7 @@ class Messung:
     ------
     ValueError
         Bei leerem Namen oder leerem Pfad der Einstellungsdatei (``None`` ist erlaubt),
+        Text, der kein gültiges Unicode ist (Name, Notiz, Pfad, Textparameter),
         ungültigem Dateinamen, ungültigem Zeitlimit, ungültigem Versuchszähler oder
         ungültigem Parameter (Meldung nennt Schlüssel und Bereich).
     """
@@ -124,6 +143,7 @@ class Messung:
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError(f"Messung: Name muss nicht leerer Text sein, erhalten {self.name!r}")
+        pruefe_unicode(self.name, "Messung: name")
         if self.einstellungsdatei is not None and (
             not isinstance(self.einstellungsdatei, str) or not self.einstellungsdatei.strip()
         ):
@@ -132,6 +152,9 @@ class Messung:
             )
         if not isinstance(self.notiz, str):
             raise ValueError(f"Messung '{self.name}': notiz muss Text sein")
+        pruefe_unicode(self.notiz, f"Messung '{self.name}': notiz")
+        if self.einstellungsdatei is not None:
+            pruefe_unicode(self.einstellungsdatei, f"Messung '{self.name}': einstellungsdatei")
         if self.dateiname is not None:
             try:
                 object.__setattr__(self, "dateiname", pruefe_dateiname(self.dateiname))
@@ -165,6 +188,9 @@ class Messung:
                 )
             object.__setattr__(self, "zeitlimit_s", zahl)
         geprueft = pruefe_messparameter(self.parameter)
+        for schluessel, wert in geprueft.items():
+            if isinstance(wert, str):  # z. B. generator.signalform
+                pruefe_unicode(wert, f"Messung '{self.name}': {schluessel}")
         object.__setattr__(self, "parameter", MappingProxyType(geprueft))
 
     @property
@@ -223,6 +249,7 @@ class Pausenpunkt:
             raise ValueError(
                 f"Pausenpunkt: Text muss nicht leerer Text sein, erhalten {self.text!r}"
             )
+        pruefe_unicode(self.text, "Pausenpunkt: text")
         if not isinstance(self.id, UUID):
             raise ValueError("Pausenpunkt: id muss eine UUID sein")
         if not isinstance(self.zustand, PausenpunktZustand):

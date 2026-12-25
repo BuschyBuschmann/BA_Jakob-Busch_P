@@ -48,7 +48,7 @@ UMBRUCH_BREITE_PX = 1250
 AUSSTEUERUNG_MIN_INTERVALL_S = 0.5
 """Höchstens zwei Aktualisierungen der Aussteuerung pro Sekunde (UI-28)."""
 STOPP_WARTEZEIT_S = 20.0
-"""Wartezeit beim Schließen auf den bestätigten Stopp (Stopp: bis 3 s plus Messzeit)."""
+"""Wartezeit beim Schließen auf den bestätigten Stopp (Stopp: bis zu 10 s plus Messzeit)."""
 KANAL_NAMEN = ("Top", "Left", "Right")
 
 TEXT_START = "Anregung starten (Laser fährt, Laser an)"
@@ -58,7 +58,7 @@ TEXT_WARNBAND = (
     "eingeschaltet. Stopp ist jederzeit bedienbar (Esc in der Leiste)."
 )
 TEXT_LAEUFT_GESPERRT = "Anregung läuft; zum Ändern stoppen und neu starten"
-TEXT_STOPPE = "Stoppe … (bis zu 3 s plus Messzeit)"
+TEXT_STOPPE = "Stoppe … (bis zu 10 s plus Messzeit)"  # Frist ``Anregung.stop_frist_s``
 TEXT_AUS_ZURUECKGELESEN = "Generator aus (zurückgelesen)"
 TEXT_ALARM = "Generator nicht bestätigt aus – Shaker prüfen"
 TEXT_FRAGE_SCHLIESSEN = "Anregung läuft – stoppen und schließen?"

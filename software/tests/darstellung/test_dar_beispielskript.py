@@ -65,6 +65,7 @@ def _lauf(
 
     class _Geladen:
         messdaten = daten if daten is not None else dd.synthetische_messdaten()
+        annahmen = None
 
     monkeypatch.setattr(skript, "lade_svd", lambda pfad: _Geladen())
     ziel = ausgabe if ausgabe is not None else tmp_path / "abb"
@@ -160,6 +161,7 @@ def test_main_liest_die_datei_ueber_lade_svd(
 
     class _Geladen:
         messdaten = md
+        annahmen = None
 
     monkeypatch.setattr(skript, "lade_svd", lambda pfad: _Geladen())
     monkeypatch.setattr(

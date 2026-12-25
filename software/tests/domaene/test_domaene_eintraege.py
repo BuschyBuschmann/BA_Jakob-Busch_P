@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from ldv_automation.domaene import Messung, MessungZustand, Pausenpunkt, PausenpunktZustand
+from ldv_automation.domaene.parameter import ParameterWert
 
 
 def _messung(**kw: object) -> Messung:
@@ -186,3 +187,27 @@ def test_r091_einstellungsdatei_ist_optional() -> None:
         Messung(name="x", einstellungsdatei="  ")
     with pytest.raises(ValueError, match="Einstellungsdatei"):
         Messung(name="x", einstellungsdatei=5)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("feld", ["name", "notiz", "einstellungsdatei"])
+def test_messung_weist_nicht_utf8_faehigen_text_ab(feld: str) -> None:
+    """Einzelnes Surrogat (z. B. aus Windows): vor dem Durchgang abweisen, nicht im Protokoll."""
+    werte = {"name": "M1", "notiz": "", "einstellungsdatei": "a.set", feld: "x\ud800y"}
+    with pytest.raises(ValueError, match=f"{feld}.*Unicode") as info:
+        Messung(**werte)  # type: ignore[arg-type]
+    str(info.value).encode("utf-8")  # die Meldung selbst ist ausgebbar
+
+
+def test_messung_weist_ungueltiges_unicode_in_textparametern_ab() -> None:
+    parameter: dict[str, ParameterWert] = {
+        "generator.amplitude_v": 1.0,
+        "generator.offset_v": 0.0,
+        "generator.signalform": "Sine\ud800",
+    }
+    with pytest.raises(ValueError, match=r"generator\.signalform.*Unicode"):
+        Messung(name="M1", einstellungsdatei="a.set", parameter=parameter)
+
+
+def test_pausenpunkt_weist_nicht_utf8_faehigen_text_ab() -> None:
+    with pytest.raises(ValueError, match="Unicode"):
+        Pausenpunkt(text="Halt \udfff")

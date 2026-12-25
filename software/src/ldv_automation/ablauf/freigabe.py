@@ -34,7 +34,7 @@ from dataclasses import dataclass
 
 from ldv_automation.ablauf.fehlerstrategie import FehlerArt
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
-from ldv_automation.domaene.eintraege import Messung
+from ldv_automation.domaene.eintraege import Messung, pruefe_unicode
 from ldv_automation.domaene.parameter import (
     AMPLITUDE_OBERGRENZE_V,
     ParameterWert,
@@ -124,6 +124,8 @@ class SkriptFreigabe:
                 f"SkriptFreigabe: bemerkung muss Text mit höchstens {BEMERKUNG_MAX_ZEICHEN} "
                 "Zeichen sein"
             )
+        if self.bemerkung is not None:
+            pruefe_unicode(self.bemerkung, "SkriptFreigabe: bemerkung")
         if self.anregung_erlaubt is not True and self.anregung_erlaubt is not False:
             raise ValueError("SkriptFreigabe: anregung_erlaubt muss True oder False sein")
         grenze = self.anregung_amplitude_max_v

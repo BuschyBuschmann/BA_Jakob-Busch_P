@@ -110,21 +110,21 @@ def test_lese_job_fehler_keine_psv_datei(ausfuehrer: ProzessAusfuehrer, tmp_path
     assert str(text) in info.value.meldung
 
 
-def test_pruef_job_im_prozess_liefert_45_pruefungen_und_9_annahmen(
+def test_pruef_job_im_prozess_liefert_47_pruefungen_und_10_annahmen(
     ausfuehrer: ProzessAusfuehrer,
 ) -> None:
-    """Stufe B an der Beispieldatei: 45 Prüfergebnisse (Plan P-AUSW: 36 ok, 8 nicht prüfbar,
-    1 Hinweis), 9 Annahmen; Rechenzeit etwa 10 s."""
+    """Stufe B an der Beispieldatei: 47 Prüfergebnisse (Plan P-AUSW: 36 ok, 8 nicht prüfbar,
+    1 Hinweis; dazu P-12 und P-13 ok, FG-08), 10 Annahmen (neu: M5 Mittelungsart)."""
     auftrag = ausfuehrer.starte(pruef_job, str(DATEI), SHA256_DATEI)
     laengste_abfrage = _warte(auftrag)
     ergebnis = auftrag.ergebnis()
     assert isinstance(ergebnis, PruefErgebnis)
     assert ergebnis.sha256 == SHA256_DATEI
-    assert len(ergebnis.pruefungen) == 45
+    assert len(ergebnis.pruefungen) == 47
     stati = [e.status for e in ergebnis.pruefungen]
-    assert (stati.count("ok"), stati.count("nicht_pruefbar"), stati.count("hinweis")) == (36, 8, 1)
+    assert (stati.count("ok"), stati.count("nicht_pruefbar"), stati.count("hinweis")) == (38, 8, 1)
     assert [e.id for e in ergebnis.pruefungen] == sorted(e.id for e in ergebnis.pruefungen)
-    assert len(ergebnis.annahmen) == 9
+    assert len(ergebnis.annahmen) == 10
     assert laengste_abfrage < 0.5  # UI-15: die Oberfläche blockiert während der Rechnung nicht
 
 

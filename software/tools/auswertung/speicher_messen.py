@@ -114,7 +114,7 @@ def messe(
         vorher = rss()
         geladen = lade(datei)
         nach_laden = rss()
-        cache = PaarCache(geladen.messdaten, groesse=max(paare, 1))
+        cache = PaarCache(geladen.messdaten, annahmen=geladen.annahmen, groesse=max(paare, 1))
         gewaehlt = list(geladen.messdaten.cp)[:paare]
         for antwort, referenz in gewaehlt:
             cache.paar(antwort, referenz)

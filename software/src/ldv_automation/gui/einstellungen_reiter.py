@@ -20,6 +20,7 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QFrame,
     QGridLayout,
@@ -139,6 +140,9 @@ class EinstellungenSeite(QWidget):
         self._lesen_nach_schreiben = False
         self._quelle_set = True
         self._bild: Zustandsbild = sitzung.zustandsbild()
+        self._verbindung_kennung: tuple[object, object] = self._kennung_verbindung(self._bild)
+        self._dialog_zurueckgelesen = False
+        self._psv_zuletzt = False
         self._anregung_laeuft = False
         self._intern = False
         self._baue()
@@ -500,6 +504,7 @@ class EinstellungenSeite(QWidget):
         pfad = self._pfad_speichern()
         if not pfad:
             return
+        self._dialog_zurueckgelesen = False  # die Sitzung meldet den Dialogstand des Speicherns
         try:
             self._leser.speichere_set_datei(Path(pfad))
         except ValueError as fehler:
@@ -562,10 +567,31 @@ class EinstellungenSeite(QWidget):
             aenderungen_offen=self.modell.anzahl_aenderungen() > 0,
         )
 
+    @staticmethod
+    def _kennung_verbindung(bild: Zustandsbild) -> tuple[object, object]:
+        """Verbindung und Betriebsart, zu denen ein gelesener Stand gehört (KORR-GUI #1)."""
+        return (bild.verbindung, bild.betriebsart)
+
+    def _pruefe_verbindung(self) -> None:
+        """Führt den Stand als „nicht gelesen“, sobald Verbindung oder Betriebsart wechseln.
+
+        Der gelesene Stand gehört zu einem Gerät und einer Betriebsart. Nach Trennen, Neuverbinden
+        oder Betriebsartwechsel wäre er ein veralteter „Ist“-Wert; offene Anfragen verfallen.
+        """
+        kennung = self._kennung_verbindung(self._bild)
+        if kennung == self._verbindung_kennung:
+            return
+        self._verbindung_kennung = kennung
+        self.modell.setze_ungelesen()
+        self._schreiben_nr = self._lesen_nr = self._busy = None
+        self._dialog_zurueckgelesen = False
+        self._meldung = None
+
     def aktualisiere(self, bild: Zustandsbild | None = None) -> None:
         """Holt Ergebnisse ab und zeigt den Stand (vom Hauptfenster im Takt gerufen)."""
         if bild is not None:
             self._bild = bild
+        self._pruefe_verbindung()
         self._poll()
         self._zeige()
 
@@ -584,6 +610,7 @@ class EinstellungenSeite(QWidget):
                 self._lesung(lesung)
 
     def _ergebnis(self, ergebnis: ErgebnisBild) -> None:
+        self._dialog_zurueckgelesen = False  # die Sitzung meldet den Dialogstand des Schreibens
         self.modell.wende_ergebnis(ergebnis)
         self._meldung = hinweis_ergebnis(ergebnis)
         if self._leser is not None and ergebnis.status != "abgelehnt":
@@ -597,9 +624,18 @@ class EinstellungenSeite(QWidget):
 
     def _lesung(self, lesung: LesungBild) -> None:
         if not lesung.ok:
+            self._dialog_zurueckgelesen = False
             self.modell.markiere_lesefehler()
             self._meldung = hinweis_lesefehler(lesung.meldung or "unbekannter Fehler")
             return
+        # Nutzerentscheid 2026-12-24 (KORR-GUI #2): ein gelungenes Lesen belegt, dass PSV die
+        # Einstellungen wieder freigibt. ANNAHME (am Messrechner zu prüfen, siehe
+        # docs/pruefanleitung_skript_messen.md): bei offenem PSV-Dialog scheitert das Lesen; der
+        # Simulator liest dagegen auch bei offenem Dialog. Die Sitzung hält ihren „Dialog offen“-
+        # Stand bis zum nächsten Schreiben, Laden oder Speichern; die Seite hebt die Sperre bis
+        # dahin selbst auf. Nur ein **erfolgreiches** Zurücklesen hebt sie auf (KORR-GUI-2
+        # Befund 2): meldet PSV einzelne Felder als gesperrt, bleibt die Sperre bestehen.
+        self._dialog_zurueckgelesen = not lesung.gesperrt
         self.modell.uebernimm_lesung(
             lesung, aus_set=self._lesen_aus_set, nach_schreiben=self._lesen_nach_schreiben
         )
@@ -618,6 +654,11 @@ class EinstellungenSeite(QWidget):
 
     def _sperre_jetzt(self) -> Gesamtsperre | None:
         psv = self._leser.psv_einstellungsdialog_offen() if self._leser is not None else None
+        if psv and not self._psv_zuletzt:
+            self._dialog_zurueckgelesen = False  # neuer „Dialog offen“-Stand der Sitzung gilt
+        self._psv_zuletzt = bool(psv)
+        if self._dialog_zurueckgelesen and psv:
+            psv = False
         sperre = gesamtsperre(
             self._bild,
             psv_dialog_offen=psv,
@@ -693,7 +734,8 @@ class EinstellungenSeite(QWidget):
             hinweis = hinweis_quelle_neu()
         else:
             hinweis = None
-        self.hinweisband.zeige(hinweis)
+        if self.hinweisband.zeige(hinweis) and hinweis is not None and hinweis.alarm:
+            QApplication.alert(self)  # Alarm (Generator nicht bestätigt aus) auch ohne Blick darauf
         setze_eigenschaft(self.lbl_stand, "art", "fehler" if self.modell.anzahl_fehler() else "")
         # Leiste nach Änderungen der Eingaben (nicht übernommen) neu bewerten.
         self._aktualisiere_leiste()

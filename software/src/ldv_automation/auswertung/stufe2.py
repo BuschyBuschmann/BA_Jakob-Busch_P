@@ -46,7 +46,7 @@ from .modenfit import ModenfitErgebnis, fitband_hz, schaetze_daempfung
 from .vergleich import Drift, SpitzenDaempfung, Vergleich, drift_aus
 
 FORMAT_STUFE2 = "ldv_automation.auswertung.export.stufe2"
-FORMAT_STUFE2_VERSION = 2
+FORMAT_STUFE2_VERSION = 3
 """Formatversion des Stufe-2-Exports.
 
 Version 1: Grundformat (B-1, B-5, B-8, Annahmen, Herkunft). Die Messdatei-Angaben
@@ -59,6 +59,8 @@ Im Block ``b5`` je Spitzenpaar ``daempfung_a``/``daempfung_b`` (``zeta`` = Media
 Zusammenfassung, ``band_u_hz``, ``band_o_hz`` = Fitband der Gruppe auf der Frequenzachse der
 jeweiligen Messung, ``methode``); ``null`` ohne B-1-Ergebnis der Spitze. ``delta_zeta`` bleibt;
 der Block ``drift`` (Frequenzdrift) trägt kein Dämpfungsobjekt.
+Version 3 (FG-08 Abschnitt 6): Schwellen der Stufe 2 mit ``unsicherheit_aufloesungsbegrenzt_df``;
+Unsicherheit der Spitzenpaare ohne B-1 je Messung aus deren eigenem Δf.
 """
 
 

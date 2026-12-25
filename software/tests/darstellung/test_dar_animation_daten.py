@@ -147,6 +147,20 @@ def test_rf_a7_ueberhoehung() -> None:
     assert z[1] / z[0] == pytest.approx(0.5, rel=1e-12)
 
 
+def test_g2_nicht_pruefbar_nur_bei_bewegten_punkten_ohne_kohaerenz() -> None:
+    """KORR-GUI-2: γ² NaN ist „nicht prüfbar“ und bewegt; unter der Schwelle bleibt „unsicher“."""
+    from ldv_automation.darstellung.animation_daten import g2_nicht_pruefbar
+
+    md = _a7()
+    cache = KohaerenzCache(
+        md, ok=[[1, 1, 1], [1, 1, 1], [1, 1, 0]], nan=[[0, 0, 0], [0, 0, 1], [0, 0, 0]]
+    )
+    daten = animation_daten(md, cache, 100.0, komponente="Z")
+    assert list(daten.status) == [BEWEGT, BEWEGT, UNSICHER]
+    assert list(daten.bewegt) == [True, True, False]
+    assert list(g2_nicht_pruefbar(daten)) == [False, True, False]  # nur Punkt 1 ohne γ²
+
+
 def test_rf_a8_unsicherer_punkt_steht_und_geht_nicht_in_d_ref_ein() -> None:
     md = _a7()
     cache = KohaerenzCache(md, ok=[[1, 1, 1], [1, 1, 1], [1, 1, 0]])

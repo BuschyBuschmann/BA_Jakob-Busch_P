@@ -19,10 +19,16 @@ Ausgabe        Formel                                                         Ei
 Quelle: Polytec Theory Manual Gl. 3.17 über I2 [H]; ``rms_psv`` und ``bandnorm`` an der
 Datei bestätigt (W2, FG-02 [D]). :math:`W_\mathrm{RBW} = N\sum w_n^2/(\sum w_n)^2`
 (Rechteck 1, Hann 1,5) ist Annahme M5. Exakt (Parseval) nur für Signalanteile auf Linien.
+
+Fenster je Datei und Kanal (FG-08 Abschnitt 5): Ist es unbekannt, wird mit W = 1 gerechnet und
+``rms`` ist wegen :math:`W \ge 1` eine **obere Grenze** (:attr:`Bandwert.obergrenze`). Für
+Exponential und Force gibt es kein W, ``rms`` ist NaN. „Wie PSV“ ist ``rms_psv`` nur für das
+Rechteckfenster belegt.
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal
 
@@ -30,11 +36,20 @@ import numpy as np
 import numpy.typing as npt
 
 from .annahmen import AnnahmeEintrag, Annahmen, Bandregel
+from .dateiangaben import ART_PEAK_HOLD, Fensterangabe
 from .daten import BoolArray, FloatArray, einheit_quadrat
 
 HINWEIS_LEER = "leeres Band"
 HINWEIS_ABGESCHNITTEN = "Band abgeschnitten"
 HINWEIS_BANDNORM = "Bandnorm der FRF: kein physikalischer Effektivwert"
+HINWEIS_OBERGRENZE = "Fenster unbekannt: rms ist eine obere Grenze (≤), gerechnet mit W_RBW = 1"
+HINWEIS_OBERGRENZE_PARAMETER = (
+    "Fensterparameter unbekannt: rms ist eine obere Grenze (≤), gerechnet mit W_RBW = 1"
+)
+HINWEIS_KEIN_W_RBW = "Fenster {name}: kein W_RBW definiert, rms NaN"
+HINWEIS_PEAK_HOLD = "Peak Hold: kein Effektivwert"
+STATUS_OBERGRENZE = "Obergrenze, Fenster unbekannt"
+STATUS_OBERGRENZE_PARAMETER = "Obergrenze, Fensterparameter unbekannt"
 
 #: Reserve der Bandgrenzen relativ zu Δf (FG-02 3.8).
 GRENZ_RESERVE = 1e-6
@@ -66,9 +81,9 @@ class Bandwert:
     n_linien : int
         Anzahl der Linien im Band.
     w_rbw : float
-        Verwendeter Bandbreitenfaktor (M5).
+        Verwendeter Bandbreitenfaktor (M5); NaN bei Fenstern ohne W_RBW.
     hinweise : tuple of str
-        „leeres Band“, „Band abgeschnitten“, Kennzeichnung der Bandnorm.
+        „leeres Band“, „Band abgeschnitten“, Kennzeichnung der Bandnorm, Fenster, Peak Hold.
     annahmen : tuple of AnnahmeEintrag
         Geltende Annahmen (P-11).
     art : str
@@ -78,6 +93,8 @@ class Bandwert:
         Kanal (``"Vib X"``) bzw. Kanalpaar (``"Vib X/Ref1"``); leer, wenn nicht gesetzt.
     mittel : bool
         ``True`` bei Bandwerten des Punktmittels (kein Wert je Punkt).
+    fenster : Fensterangabe or None
+        Fenster des Kanals mit Quelle; ``None`` ohne Dateiangaben und bei der Bandnorm.
     """
 
     f_u_hz: float
@@ -95,6 +112,35 @@ class Bandwert:
     art: str = ""
     kanal: str = ""
     mittel: bool = False
+    fenster: Fensterangabe | None = None
+
+    @property
+    def obergrenze(self) -> bool:
+        """``True``, wenn ``rms`` nur eine obere Grenze ist („≤ …“, FG-08 5.3)."""
+        return self.fenster is not None and self.fenster.obergrenze
+
+    @property
+    def status(self) -> str:
+        """Status des Bandwerts: „Obergrenze, Fenster unbekannt“ oder der Fensterstatus (M5).
+
+        Bei Peak Hold steht „Peak Hold: kein Effektivwert“ davor (nie „bestätigt …“ am Anfang).
+        Leer ohne Dateiangaben und bei der Bandnorm (hängt nicht vom Fenster ab).
+        """
+        teile = [HINWEIS_PEAK_HOLD] if self.peak_hold else []
+        if self.fenster is not None:
+            teile.append(self._status_fenster(self.fenster))
+        return "; ".join(teile)
+
+    @staticmethod
+    def _status_fenster(fenster: Fensterangabe) -> str:
+        if fenster.obergrenze:
+            return STATUS_OBERGRENZE if fenster.code is None else STATUS_OBERGRENZE_PARAMETER
+        return fenster.status
+
+    @property
+    def peak_hold(self) -> bool:
+        """``True``, wenn die Datei mit Peak Hold gemessen wurde (FG-08 3.2)."""
+        return HINWEIS_PEAK_HOLD in self.hinweise
 
     def kennzeichen(self) -> dict[str, dict[str, str]]:
         """Art (Effektivwert, quadratischer Mittelwert, Bandnorm) und Einheit je Ausgabe.
@@ -105,14 +151,26 @@ class Bandwert:
         e = self.einheit
         if self.groesse == "frf":
             return {"bandnorm": {"art": "Bandnorm √(Σ|H|²/2), kein Effektivwert", "einheit": e}}
-        psv = (
-            {"art": "quadratischer Mittelwert ΣAP/2 (PSV)", "einheit": einheit_quadrat(e)}
-            if self.groesse == "ap"
-            else {"art": "Effektivwert √(Σ|X|²/2) (PSV, ohne W_RBW)", "einheit": e}
-        )
+        wie_psv = self.fenster is None or self.fenster.ist_rechteck
+        if self.groesse == "ap":
+            text = "PSV" if wie_psv else "ohne W_RBW; wie PSV nur für Rechteck belegt"
+            name, formel, einheit_psv = "quadratischer Mittelwert", "ΣAP/2", einheit_quadrat(e)
+        else:
+            text = "PSV, ohne W_RBW" if wie_psv else "ohne W_RBW; wie PSV nur für Rechteck belegt"
+            name, formel, einheit_psv = "Effektivwert", "√(Σ|X|²/2)", e
+        art_psv = f"{name} {formel} ({text})"
+        if self.peak_hold:  # AP enthält Maxima statt Mittelwerte (FG-08 3.2)
+            art_psv = f"{formel} ({text}); {HINWEIS_PEAK_HOLD}"
+            art = f"{HINWEIS_PEAK_HOLD} (Maxima statt Mittelwerte)"
+        elif self.obergrenze:
+            art = f"obere Grenze (≤) des Effektivwerts, {self.status}"
+        elif math.isnan(self.w_rbw):
+            art = "Effektivwert nicht definiert (kein W_RBW)"
+        else:
+            art = f"Effektivwert mit W_RBW = {self.w_rbw:g}"
         return {
-            "rms": {"art": f"Effektivwert mit W_RBW = {self.w_rbw:g}", "einheit": e},
-            "rms_psv": psv,
+            "rms": {"art": art, "einheit": e},
+            "rms_psv": {"art": art_psv, "einheit": einheit_psv},
         }
 
 
@@ -184,13 +242,30 @@ def _band(
     delta_f_hz: float | None,
     bezug: str,
     einheit: str,
+    kanal: str = "",
 ) -> Bandwert:
     annahmen = annahmen if annahmen is not None else Annahmen()
     x = np.asarray(werte)
     maske, hinweise = band_linien(
         frequenz_hz, f_u_hz, f_o_hz, delta_f_hz=delta_f_hz, regel=annahmen.bandregel
     )
+    fenster = None if groesse == "frf" else annahmen.fenster_von(kanal)
     w_rbw = annahmen.w_rbw
+    if fenster is not None:
+        w_rbw = math.nan if fenster.w_rbw is None else fenster.w_rbw
+        if fenster.w_rbw is None:
+            hinweise = (*hinweise, HINWEIS_KEIN_W_RBW.format(name=fenster.name))
+        elif fenster.obergrenze:
+            hinweise = (
+                *hinweise,
+                HINWEIS_OBERGRENZE if fenster.code is None else HINWEIS_OBERGRENZE_PARAMETER,
+            )
+    if (
+        groesse != "frf"
+        and annahmen.datei is not None
+        and annahmen.datei.mittelungsart == ART_PEAK_HOLD
+    ):
+        hinweise = (*hinweise, HINWEIS_PEAK_HOLD)
     rms = rms_psv = bandnorm = None
     if groesse == "ap":
         if np.iscomplexobj(x):
@@ -219,6 +294,8 @@ def _band(
         w_rbw=w_rbw,
         hinweise=hinweise,
         annahmen=annahmen.eintraege(),
+        kanal=kanal,
+        fenster=fenster,
     )
 
 
@@ -232,6 +309,7 @@ def band_amplitude(
     delta_f_hz: float | None = None,
     bezug: str = "",
     einheit: str = "",
+    kanal: str = "",
 ) -> Bandwert:
     r"""Band-Effektivwert eines Amplitudenspektrums (CPH, ABS, √AP; Spitzenwerte).
 
@@ -249,6 +327,8 @@ def band_amplitude(
         Linienabstand; Voreinstellung aus der Achse.
     bezug, einheit : str
         Beschriftung.
+    kanal : str
+        Kanal, dessen Fenster gilt (FG-08 5.1); leer = nur bei gleichem Fenster aller Kanäle.
 
     Returns
     -------
@@ -265,6 +345,7 @@ def band_amplitude(
         delta_f_hz=delta_f_hz,
         bezug=bezug,
         einheit=einheit,
+        kanal=kanal,
     )
 
 
@@ -278,6 +359,7 @@ def band_ap(
     delta_f_hz: float | None = None,
     bezug: str = "",
     einheit: str = "",
+    kanal: str = "",
 ) -> Bandwert:
     """Band-Effektivwert aus einem Autospektrum: ``rms`` = √(ΣAP/(2W)), ``rms_psv`` = ΣAP/2."""
     return _band(
@@ -290,6 +372,7 @@ def band_ap(
         delta_f_hz=delta_f_hz,
         bezug=bezug,
         einheit=einheit,
+        kanal=kanal,
     )
 
 

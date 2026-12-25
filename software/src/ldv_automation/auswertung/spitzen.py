@@ -29,6 +29,7 @@ import numpy as np
 import numpy.typing as npt
 
 from .annahmen import AnnahmeEintrag, Annahmen, Schwellen
+from .dateiangaben import HINWEIS_FENSTER_ZETA
 from .daten import FloatArray
 
 GRENZE_VERFAHREN = (
@@ -261,6 +262,8 @@ def suche_spitzen(
         if delta_f_hz is not None
         else float((frequenz_hz[-1] - frequenz_hz[0]) / (anzahl - 1))
     )
+    if annahmen.datei is not None and not annahmen.datei.alle_rechteck:
+        hinweise.append(HINWEIS_FENSTER_ZETA)
     if g2 is None:
         hinweise.append(HINWEIS_OHNE_KOHAERENZ)
     roh: list[dict[str, float | int | bool]] = []

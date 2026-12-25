@@ -662,9 +662,10 @@ def test_synthetisch_band_info_status_und_uebersicht() -> None:
     st, _ = syn.messung_stroeme(linien=4)
     m = sl.lese_container(syn.FakeOle(st), Path("x"))
     assert m.band_info == sl.BAND_INFO_GEPRUEFT
-    assert f"Gegenprobe BandInfo-0 (Δf 0,625 Hz / Obergrenze): {sl.BAND_INFO_GEPRUEFT}" in (
-        sl.uebersicht(m)
-    )
+    assert (
+        f"Gegenprobe BandInfo-0 (Δf {m.fft.delta_f_hz:g} Hz / Obergrenze "
+        f"{m.fft.endfrequenz_hz:g} Hz): {sl.BAND_INFO_GEPRUEFT}"
+    ) in sl.uebersicht(m)
     bk = "Band_Data/Entire_Bandwidth/FB0/BandInfo-0"
     st[bk] = syn.band_info(4, 1.5625, 2500.0)
     m = sl.lese_container(syn.FakeOle(st), Path("x"))  # kein Abbruch

@@ -296,7 +296,7 @@ def test_werte_aus_gesamt() -> None:
     assert hoechste_spitze(pa.spitzen) is not None
     assert pa.mittel_h1.n_mittel.tolist()[0] == 3
     ids = [e.id for e in a.pruefungen]
-    assert ids == sorted(ids) and ids[-1] == "P-11"
+    assert ids == sorted(ids) and ids[-1] == "P-13"
     p08 = next(e for e in a.pruefungen if e.id == "P-08")
     assert p08.status == "ok" and p08.wert == 1.0
     assert a.schwingform is None

@@ -310,6 +310,17 @@ class EinstellungsLesung:
     stufen: GeraeteStufen | None = None
     geraetezustand: str | None = None
 
+    @property
+    def gesperrt(self) -> bool:
+        """``True``, wenn PSV die Lesung ganz oder bei einzelnen Feldern als gesperrt meldete.
+
+        Eine solche Lesung gilt für die Dialogsperre der Oberfläche **nicht** als erfolgreiches
+        Zurücklesen (KORR-GUI-2 Befund 2), auch wenn :attr:`ok` ``True`` ist.
+        """
+        return ist_einstellungen_gesperrt_text(self.meldung) or any(
+            ist_einstellungen_gesperrt_text(t) for t in self.nicht_lesbar.values()
+        )
+
     def als_dict(self) -> dict[str, object]:
         """JSON-fähige Form für Ereignis und Protokoll (Tupel werden zu Listen)."""
         stufen = self.stufen

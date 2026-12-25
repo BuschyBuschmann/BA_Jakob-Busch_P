@@ -63,6 +63,7 @@ from typing import Protocol, TypeVar, cast
 from ldv_automation.ablauf.einstellungen import Aufruf
 from ldv_automation.ablauf.geraetestand import generator_aus_stand
 from ldv_automation.ablauf.uhr import Uhr
+from ldv_automation.domaene.eintraege import pruefe_unicode
 from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, REL_TOL_ZURUECKLESEN
 from ldv_automation.geraet.schnittstelle import (
     Anregungssteuerung,
@@ -159,6 +160,11 @@ class AnregungsAuftrag:
         ``SteadyStateTime``; ``None``: unverändert.
     von_hz, bis_hz : float or None
         Anregungsband (FFT Von/Bis); beide oder keines. ``None``: unverändert.
+
+    Raises
+    ------
+    ValueError
+        Wenn ``signalform`` kein gültiges Unicode ist.
     """
 
     amplitude_v: float
@@ -167,6 +173,10 @@ class AnregungsAuftrag:
     einschwingzeit_s: float | None = None
     von_hz: float | None = None
     bis_hz: float | None = None
+
+    def __post_init__(self) -> None:
+        if self.signalform is not None:
+            pruefe_unicode(self.signalform, "Anregung: signalform")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -379,6 +389,7 @@ class Anregung:
         self._zustand = AnregungsZustand.AUS
         self._fenster_versucht = False
         self._ausgabe_versucht = False
+        self.letzter_stopp: StoppErgebnis | None = None  # seit dem letzten ``starte``
 
     # --- Zustand ------------------------------------------------------------------------
 
@@ -482,6 +493,7 @@ class Anregung:
             Hängender Geräteaufruf (Gerät unklar), nie verschluckt.
         """
         self._pruefe_vorab(auftrag)
+        self.letzter_stopp = None
         grenze = self._max
         assert grenze is not None
         g = self._g
@@ -698,7 +710,7 @@ class Anregung:
         Schritte nicht an: ``GeneratorsOn = False`` samt Rücklesen wird immer versucht. Ist der
         Generator danach nicht sicher aus, ist der Zustand ``FEHLER`` mit Alarm. Die Unterbrechung
         wird im Ergebnis vermerkt und erst vom Aufrufer weitergereicht. Meldet nie selbst eine
-        Ausnahme.
+        Ausnahme. Das Ergebnis steht danach in :attr:`letzter_stopp`.
         """
         if not self._fenster_versucht and not self._ausgabe_versucht:
             self._setze(AnregungsZustand.AUS)
@@ -731,6 +743,7 @@ class Anregung:
             zeitlimit=lauf.zeitlimit,
             unterbrechung=lauf.unterbrechung,
         )
+        self.letzter_stopp = ergebnis
         if ergebnis.ok:
             self._fenster_versucht = False
             self._ausgabe_versucht = False

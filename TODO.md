@@ -3,7 +3,7 @@
 Zentrale Übersicht über offene Aufgaben der Bachelorarbeit. Wird nach jedem Arbeitsschritt
 und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
-**Stand:** 2026-12-22 (Abschnitt 4b: Stand 21./22.12., nicht committet)
+**Stand:** 2026-12-25 (Abschnitt 4c: Gesamtreview und Korrekturen vom 24./25.12.; Abschnitt 4b: Stand 21./22.12.; alles nicht committet)
 **Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin 03.12. durchgeführt (Wheel 0.3.0, Build 01a0ef9; Laborbuch `2026-12-03_messrechner-skript-bandbreite`), Gespräch mit Florian (`2026-12-03_betreuergespraech-florian`), Entscheidungen (`2026-12-03_entscheidungen-anforderungen`). Daten vom 03.12. sichert Jakob am Montag 07.12.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
@@ -242,6 +242,24 @@ Laborbuch: `2026-12-21_a5-3-anregung-im-messweg`, `2026-12-21_set-datei-laden-un
 | ☐ | Betreuer-Paket vorbereiten: Funktionsliste, Auswertungsübersicht, Rohfassung der Thesis | Jakob, Orchestrator | nächster Betreuertermin | `in_progress/planung/` |
 | ☐ | Gegenlesen der Dokumente durch Jakob (Funktionsliste, Skript-Übersicht, Sperren-Inventar, ADR-051 bis ADR-053, Plan SET-PLAN-1) | Jakob | Sichtung | |
 | ☑ | Zuordnung von `lade_set_datei` zu einer Anforderungs-ID: R-080 (Nutzer 2026-12-22, keine neue ID); Rückfrage zur Trockenlauf-Pflicht der Oberfläche ebenfalls erledigt (entfällt, GUI-TL-1) | Jakob | – | Nachverfolgungsmatrix (R-080, R-091) |
+
+## 4c Stand 2026-12-25 (Gesamtreview der Software und Korrekturen; nichts committet, Basis f2109f2)
+
+Laborbuch: `2026-12-25_gesamtreview-software`; Befunde: `in_progress/planung/2026-12-24_gesamtreview_befunde.md`; ADR-033 und ADR-051 (Nachträge), FG-08 freigegeben. **Nichts davon ist am Gerät bestätigt.** Testzahlen: siehe Standardlauf (Orchestrator trägt nach).
+
+| | Aufgabe | Wer | Bis | Hinweis |
+|---|---|---|---|---|
+| ☑ | Gesamtreview REV-SKRIPT, REV-AUSW, REV-GUI (Opus), Nutzerentscheide, Korrekturen KORR-SKRIPT R1–R3, KORR-AUSW R1–R2, KORR-GUI bis -4, Re-Reviews und Fachabnahme (zuletzt FREIGABE bzw. FREIGABE MIT AUFLAGEN) | Orchestrator | – | Laborbuch 2026-12-25 |
+| ☐ | **REV-INT** (Integrationsblick über Skript, Auswertung, Oberfläche) nicht gestartet | Orchestrator, Jakob | nach Entscheidung | |
+| ☐ | MINOR A: Farbleiste verdeckt Text der kombinierten Zeichenerklärung (1366×768 bis 40 px, 1100×680 bis 90 px), `darstellung/schwingform.py:890–896` | software-engineer | nach Entscheidung | REV-GUI-4 |
+| ☐ | GUI #11 PSV-Prozessprüfung im GUI-Thread; GUI #13 Phase ±180° verschwindet in `darstellung/frf.py`; Nitpick „Speichern scheitert, weil Datei existiert → wieder ‚PSV-Dialog offen‘“ | software-engineer | nach Entscheidung | zurückgestellt |
+| ☐ | FG-08-Fragen N1 (ε bei komplex/Betrag mit γ² überall 1 bleibt 0, P-12-Warnung) und N3 (FRF-Vergleich ohne Kohärenz bleibt NaN); Stufe-2-Export; n_d-Text in P-11/Oberfläche zählt ungültige Punkte mit | strukturdynamik-experte, software-engineer | nach Entscheidung | FG-08 |
+| ☐ | Messrechner-Prüfliste (nur lesend): `MeasPoint.AverageCount` Label 288 (Soll 25); Prüfdateien mit Hanning und Betrag 10; „blockiert `ScanEx`?“ (M5) und `Acquisition.State` nach `ScanEx`; Lesen bei offenem PSV-Dialog (E1–E4) | Jakob | Messrechner, vor dem ersten Gerätetest | `software/docs/pruefanleitung_skript_messen.md`; Ergebnis per `/laborbuch` |
+| ☐ | ADR-Nachträge (033, 051) vom Nutzer gegenlesen | Jakob | Sichtung | am 25.12. angelegt |
+| ☐ | Rechercheaufträge: `literatur.bib` Schulungsunterlage 06; Prüfvermerke `polytec2015theory`, `polytec2022psvsoftware`, `polytec2022psvpresentationen` | literatur-rechercheur | – | |
+| ☐ | Thesis-Zahlen (Teststand, Befundzahlen, Auswertungsannahmen) nachführen | wissenschaftlicher-autor, Jakob | nach Abschluss der Tests | |
+| ☐ | KONVENTIONEN-Vorschläge aus den Berichten prüfen; Datei nicht ungefragt ändern | Jakob | Sichtung | |
+| ☐ | Diff vor dem Commit prüfen (86 geänderte, 21 neue Dateien laut `git status` am 25.12.), dann committen | Orchestrator, Jakob | vor Commit | |
 
 ## 5 Offene Fragen an den Betreuer (Auswahl)
 

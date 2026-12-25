@@ -279,15 +279,16 @@ def lade_warteschlange(pfad: Path) -> LadeErgebnis:
     FileNotFoundError
         Wenn die Datei nicht existiert.
     ValueError
-        Bei ungültigem JSON, falscher ``schema_version`` oder ``art``, unbekannten oder
+        Bei ungültigem UTF-8 oder JSON, falscher ``schema_version`` oder ``art``, unbekannten oder
         fehlenden Schlüsseln, Parametern außerhalb des Katalogs und doppelten IDs. Die
         Meldung beginnt mit dem Dateinamen und nennt den JSON-Pfad (z. B.
         ``$.eintraege[1].parameter.foo``).
     """
-    text = pfad.read_text(encoding="utf-8")
     try:
-        return _lade_aus_text(text)
-    except (_LadeError, json.JSONDecodeError) as exc:
+        return _lade_aus_text(pfad.read_text(encoding="utf-8"))
+    except RecursionError:
+        raise ValueError(f"{pfad.name}: JSON zu tief verschachtelt") from None
+    except ValueError as exc:  # auch ungültiges UTF-8 und übergroße Ganzzahlen
         raise ValueError(f"{pfad.name}: {exc}") from None
 
 

@@ -85,6 +85,8 @@ from ldv_automation.gui.anzeige import (
     offene_zustellfehler,
     protokolltext,
     schliessen_entscheidung,
+    schliessen_laesst_sperre,
+    schliessen_sperre_text,
     start_benachrichtigung_text,
     start_dialog,
     verbindung_text,
@@ -1195,8 +1197,19 @@ class Hauptfenster(QMainWindow):
     def _speichern(self) -> bool:
         if not self.act_speichern.isEnabled():
             return False
+        return self._speichere_warteschlange()
+
+    def _speichere_warteschlange(self, *, beim_schliessen: bool = False) -> bool:
+        """Speichert die Warteschlange in eine gewählte Datei; ``True`` bei Erfolg.
+
+        Unabhängig vom aktiven Reiter (die Aktion „Speichern“ ist nur im Reiter „Messen“ frei;
+        das Schließen darf davon nicht abhängen). Mit ``beim_schliessen`` nennt jeder Abbruch
+        den Grund, damit das offen bleibende Fenster kein stiller Fehlschlag ist.
+        """
         roh = self._pfad_speichern()
         if not roh:
+            if beim_schliessen:
+                self._hinweis_nicht_gespeichert("Es wurde keine Datei gewählt.")
             return False
         pfad = Path(roh)
         if not pfad.name.endswith(ENDUNG_WARTESCHLANGE):
@@ -1212,12 +1225,16 @@ class Hauptfenster(QMainWindow):
                 )
                 self._fuehre_aus(box)
                 if box.clickedButton() is not ja:
+                    if beim_schliessen:
+                        self._hinweis_nicht_gespeichert("Die vorhandene Datei wurde nicht ersetzt.")
                     return False
         try:
             self._sitzung.speichere_warteschlange(pfad, ueberschreiben=True)
         except (OSError, ValueError) as fehler:
             self._meldung(
-                QMessageBox.Icon.Critical, "Datei kann nicht gespeichert werden", str(fehler)
+                QMessageBox.Icon.Critical,
+                "Datei kann nicht gespeichert werden",
+                f"{fehler}" + ("\nDas Fenster bleibt offen." if beim_schliessen else ""),
             )
             return False
         self._dateiname = str(pfad)
@@ -1225,6 +1242,13 @@ class Hauptfenster(QMainWindow):
         self._gespeichert = definitionen(self._bild)
         self.protokolliere(f"Warteschlange gespeichert: {pfad}")
         return True
+
+    def _hinweis_nicht_gespeichert(self, grund: str) -> None:
+        self._meldung(
+            QMessageBox.Icon.Information,
+            "Warteschlange nicht gespeichert",
+            f"{grund} Das Fenster bleibt offen.",
+        )
 
     def _laden(self) -> None:
         if not self.act_laden.isEnabled():
@@ -1434,7 +1458,7 @@ class Hauptfenster(QMainWindow):
         )
 
     def _einstellungen(self) -> None:
-        def setze(pfad: Path, limit_s: int) -> tuple[str | None, str | None]:
+        def setze(pfad: Path, limit_s: float) -> tuple[str | None, str | None]:
             # Beides oder nichts; die Prüfung macht die Sitzung (B4, K-U5b).
             try:
                 self._sitzung.setze_einstellungen(pfad, float(limit_s))
@@ -1643,7 +1667,23 @@ class Hauptfenster(QMainWindow):
             if box.clickedButton() is not ja:
                 event.ignore()
                 return
-        elif entscheidung == "fragen":
+        if entscheidung != "unklar" and schliessen_laesst_sperre(self._bild):
+            titel, text = schliessen_sperre_text(self._bild)
+            box, ja = frage(
+                self,
+                titel,
+                text,
+                "Trotzdem schließen",
+                "Abbrechen",
+                ja_gefahr=True,
+                symbol=QMessageBox.Icon.Warning,
+            )
+            box.setObjectName("dialog_schliessen_sperre")
+            self._fuehre_aus(box)
+            if box.clickedButton() is not ja:
+                event.ignore()
+                return
+        if entscheidung == "fragen":
             box = QMessageBox(self)
             box.setObjectName("dialog_schliessen")
             box.setIcon(QMessageBox.Icon.Question)
@@ -1657,7 +1697,7 @@ class Hauptfenster(QMainWindow):
             self._fuehre_aus(box)
             geklickt = box.clickedButton()
             if geklickt is speichern:
-                if not self._speichern():
+                if not self._speichere_warteschlange(beim_schliessen=True):
                     event.ignore()
                     return
             elif geklickt is not verwerfen:

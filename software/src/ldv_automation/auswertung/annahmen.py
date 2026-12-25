@@ -18,6 +18,8 @@ from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
+from .dateiangaben import Dateiangaben, Fensterangabe
+
 ANNAHME = "Annahme"
 """Status eines nicht bestätigten Parameters."""
 
@@ -34,6 +36,16 @@ def ist_status_bestaetigt(status: str) -> bool:
 
 STATUS_BESTAETIGT_2026_11_02 = "bestätigt am 2026-11-02"
 """Status der am Messrechner bestätigten Annahmen (FG-02 Abschnitt 11, Stand 56dce6c)."""
+
+# Status je Datei (FG-08 Abschnitt 7).
+STATUS_NUR_BEISPIELDATEI = "Annahme (nur an Beispieldatei bestätigt)"
+STATUS_P07 = "bestätigt (P-07 dieser Datei)"
+STATUS_P07_WIDERSPRUCH = "offen (Widerspruch zu P-07 dieser Datei)"
+STATUS_ACHSE_DATEI = "bestätigt (Achsdaten der Datei)"
+STATUS_ACHSE_NICHT_PRUEFBAR = "Annahme (BandInfo nicht prüfbar)"
+STATUS_ACHSE_WIDERSPRUCH = "offen (Widerspruch in den Achsdaten)"
+STATUS_AUS_DATEI = "aus Datei gelesen (plausibel)"
+STATUS_NICHT_LESBAR = "offen (nicht lesbar)"
 
 #: Voreingestellter Status je (Annahmennummer, Parameter) nach FG-02 Abschnitt 11. Bestätigt:
 #: M1 (Golden File), M2 (PFA XAxis, Golden File), M4 (Golden File, Bandwerte), M5 nur das Fenster
@@ -117,8 +129,9 @@ class Annahmen:
     w_rbw : float
         Bandbreitenfaktor des Fensters :math:`W_\mathrm{RBW} \ge 1` (M5). Voreinstellung 1
         (Rechteck).
-    n_d : int or sequence of int
-        Mittelungsanzahl je Messung oder je Punkt (M5), ``>= 1``. Voreinstellung 7.
+    n_d : int, None or sequence of int or None
+        Mittelungsanzahl je Messung oder je Punkt (M5), ``>= 1``; ``None`` = unbekannt
+        (Zufallsfehler NaN, γ² bleibt; FG-08 3.2). Voreinstellung 7.
     gueltig : sequence of bool or None
         Gültigkeit je Punktindex (M6). ``None``: alle Punkte gültig (Voreinstellung).
     bandregel : {"geschlossen", "offen"}
@@ -129,37 +142,58 @@ class Annahmen:
     toleranzen : Toleranzen
         Toleranzen für den PSV-Vergleich (M11, FG-02 Abschnitt 8).
     status : Mapping[str, str]
-        Status je Annahmennummer (``"M1"`` …). Fehlende Nummern haben den Status
-        ``"Annahme"``.
+        Status je Annahmennummer (``"M1"`` …), geht jedem anderen Status vor. Fehlende Nummern
+        haben den Status aus ``status_parameter`` bzw. der Voreinstellung.
+    status_parameter : Mapping[tuple of str, str]
+        Status je ``(Nummer, Parameter)``, z. B. je Datei bestimmt (FG-08 Abschnitt 7).
+    datei : Dateiangaben or None
+        Angaben der Messdatei (Mittelung, Punktstatus, Fenster je Kanal). ``None``
+        (Voreinstellung): Parametersatz ohne Bezug zu einer Datei. Mit Fensterangaben gilt
+        :math:`W_\mathrm{RBW}` **je Kanal** (:meth:`fenster_von`); ``w_rbw`` muss dann dem
+        gemeinsamen Wert ``datei.w_rbw_gemeinsam`` gleichen.
 
     Raises
     ------
     ValueError
         Bei ungültigen Werten (z. B. ``w_rbw < 1``, ``n_d < 1``, Vorzeichen nicht ±1,
-        unbekannte Annahmennummer).
+        unbekannte Annahmennummer, ``w_rbw`` im Widerspruch zu ``datei``).
     """
 
     k0: int = 1
     konjugieren: bool = False
     vorzeichen_kanal: Mapping[str, int] = field(default_factory=dict)
     w_rbw: float = 1.0
-    n_d: int | Sequence[int] = 7
+    n_d: int | Sequence[int | None] | None = 7
     gueltig: Sequence[bool] | None = None
     bandregel: Bandregel = "geschlossen"
     skalierung: str = SKALIERUNG_SPITZENWERT
     toleranzen: Toleranzen = field(default_factory=lambda: Toleranzen())
     status: Mapping[str, str] = field(default_factory=dict)
+    status_parameter: Mapping[tuple[str, str], str] = field(default_factory=dict)
+    datei: Dateiangaben | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.k0, bool) or not isinstance(self.k0, int) or self.k0 < 0:
             raise ValueError(f"k0 muss eine ganze Zahl >= 0 sein, nicht {self.k0!r}")
         if not math.isfinite(self.w_rbw) or self.w_rbw < 1.0:
             raise ValueError(f"w_rbw muss endlich und >= 1 sein, nicht {self.w_rbw!r}")
-        n_d = (self.n_d,) if isinstance(self.n_d, int) else tuple(self.n_d)
-        if not n_d or any(isinstance(n, bool) or int(n) != n or n < 1 for n in n_d):
+        einzeln = self.n_d is None or isinstance(self.n_d, int)
+        n_d = (self.n_d,) if self.n_d is None or isinstance(self.n_d, int) else tuple(self.n_d)
+        if not n_d or any(
+            n is not None and (isinstance(n, bool) or int(n) != n or n < 1) for n in n_d
+        ):
             raise ValueError(f"n_d muss ganzzahlig und >= 1 sein, nicht {self.n_d!r}")
-        if not isinstance(self.n_d, int):
-            object.__setattr__(self, "n_d", tuple(int(n) for n in n_d))
+        if not einzeln:
+            object.__setattr__(self, "n_d", tuple(None if n is None else int(n) for n in n_d))
+        if (
+            self.datei is not None
+            and self.datei.fenster
+            and not math.isclose(self.w_rbw, self.datei.w_rbw_gemeinsam, rel_tol=1e-12)
+        ):
+            raise ValueError(
+                f"w_rbw = {self.w_rbw:g} widerspricht den Fensterangaben der Datei "
+                f"({self.datei.w_rbw_gemeinsam:g})"
+            )
         for kanal, s in self.vorzeichen_kanal.items():
             if s not in (1, -1):
                 raise ValueError(f"Vorzeichen des Kanals {kanal!r} muss +1 oder -1 sein: {s!r}")
@@ -174,12 +208,23 @@ class Annahmen:
             object.__setattr__(self, "gueltig", tuple(bool(g) for g in self.gueltig))
         if self.bandregel not in ("geschlossen", "offen"):
             raise ValueError(f"unbekannte Bandregel {self.bandregel!r}")
-        unbekannt = set(self.status) - set(ANNAHME_NUMMERN)
+        unbekannt = (set(self.status) | {nr for nr, _ in self.status_parameter}) - set(
+            ANNAHME_NUMMERN
+        )
         if unbekannt:
             raise ValueError(f"unbekannte Annahmennummern im Status: {sorted(unbekannt)}")
-        if any(not str(s).strip() for s in self.status.values()):
+        if any(
+            not str(s).strip() for s in (*self.status.values(), *self.status_parameter.values())
+        ):
             raise ValueError("Status darf nicht leer sein")
         object.__setattr__(self, "status", dict(self.status))
+        object.__setattr__(self, "status_parameter", dict(self.status_parameter))
+
+    def fenster_von(self, kanal: str) -> Fensterangabe | None:
+        """Fensterangabe des Kanals; ``None`` ohne Dateiangaben (dann gilt ``w_rbw``)."""
+        if self.datei is None or not self.datei.fenster:
+            return None
+        return self.datei.fenster_von(kanal)
 
     def vorzeichen(self, kanal: str) -> int:
         """Vorzeichen :math:`s_c` des Kanals (M8), Voreinstellung +1."""
@@ -189,31 +234,33 @@ class Annahmen:
         """Status der Annahme ``nr`` (ggf. des Parameters ``parameter``).
 
         Ein ausdrücklich gesetzter Status in ``status`` gilt für die ganze Nummer. Sonst gilt
-        die Voreinstellung :data:`STATUS_VORGABE`; ohne Parameter nur, wenn sie für alle
-        Parameter der Nummer gleich ist (M5: ``w_rbw`` bestätigt, ``n_d`` Annahme → ``"Annahme"``).
+        ``status_parameter`` und danach die Voreinstellung :data:`STATUS_VORGABE`; ohne Parameter
+        nur, wenn der Status für alle Parameter der Nummer gleich ist (M5: ``w_rbw`` bestätigt,
+        ``n_d`` Annahme → ``"Annahme"``).
         """
         if nr not in ANNAHME_NUMMERN:
             raise ValueError(f"unbekannte Annahmennummer {nr!r}")
         if nr in self.status:
             return self.status[nr]
+        geltend = {**STATUS_VORGABE, **self.status_parameter}
         if parameter is not None:
-            return STATUS_VORGABE.get((nr, parameter), ANNAHME)
-        werte = {v for (n, _), v in STATUS_VORGABE.items() if n == nr}
+            return geltend.get((nr, parameter), ANNAHME)
+        werte = {v for (n, _), v in geltend.items() if n == nr}
         if nr == "M5":  # n_d ist unbestätigt
             return ANNAHME
         return werte.pop() if len(werte) == 1 else ANNAHME
 
     def n_d_je_punkt(self, anzahl_punkte: int) -> npt.NDArray[np.int64]:
-        """Mittelungsanzahl als Feld der Form ``(P,)``.
+        """Mittelungsanzahl als Feld der Form ``(P,)``; 0 = unbekannt (``None``).
 
         Raises
         ------
         ValueError
             Wenn eine Folge angegeben ist, deren Länge nicht ``anzahl_punkte`` ist.
         """
-        if isinstance(self.n_d, int):
-            return np.full(anzahl_punkte, self.n_d, dtype=np.int64)
-        werte = np.asarray(self.n_d, dtype=np.int64)
+        if self.n_d is None or isinstance(self.n_d, int):
+            return np.full(anzahl_punkte, self.n_d or 0, dtype=np.int64)
+        werte = np.asarray([n or 0 for n in self.n_d], dtype=np.int64)
         if werte.shape != (anzahl_punkte,):
             raise ValueError(f"n_d hat {werte.size} Einträge, erwartet {anzahl_punkte} (P)")
         return werte
@@ -240,22 +287,49 @@ class Annahmen:
             vz += "; übrige +1"
         else:
             vz = "+1 für alle Kanäle"
-        if isinstance(self.n_d, int):
+        if self.n_d is None:
+            nd = "unbekannt"
+        elif isinstance(self.n_d, int):
             nd = str(self.n_d)
         else:
-            nd = f"je Punkt {min(self.n_d)} … {max(self.n_d)}"
+            bekannt = [n for n in self.n_d if n is not None]
+            if not bekannt:
+                nd = "unbekannt"
+            elif min(bekannt) == max(bekannt):
+                nd = f"je Punkt {min(bekannt)}"
+            else:
+                nd = f"je Punkt {min(bekannt)} … {max(bekannt)}"
+            if bekannt and len(bekannt) < len(self.n_d):
+                nd += f", {len(self.n_d) - len(bekannt)} unbekannt"
         gueltig = (
             "alle Punkte gültig"
             if self.gueltig is None
             else f"{sum(1 for g in self.gueltig if not g)} von {len(self.gueltig)} ungültig"
         )
+        w_rbw = f"{self.w_rbw:g}"
+        mittelung: tuple[tuple[str, str, str, str], ...] = ()
+        if self.datei is not None:
+            mittelung = (
+                ("M5", "mittelung", self.datei.mittelung_text(), "Mittelungsart und Anzahl"),
+            )
+            namen = {f.name for f in self.datei.fenster.values()}
+            if len(namen) == 1:
+                if self.datei.w_rbw_einheitlich is None:  # Exponential, Force
+                    w_rbw = "kein W_RBW"
+                w_rbw = f"{w_rbw} (Fenster {namen.pop()})"
+            elif namen:
+                w_rbw = "je Kanal: " + ", ".join(
+                    f"{k} {'NaN' if f.w_rbw is None else format(f.w_rbw, 'g')} ({f.name})"
+                    for k, f in self.datei.fenster.items()
+                )
         zeilen = (
             ("M1", "konjugieren", str(self.konjugieren), "Kreuzspektren konjugieren (PSV-Anzeige)"),
             ("M2", "k0", str(self.k0), "Frequenzachse f_k = (k + k0)·Δf"),
             ("M4", "skalierung", self.skalierung, "Skalierung der Spektren"),
-            ("M5", "w_rbw", f"{self.w_rbw:g}", "Bandbreitenfaktor des Fensters W_RBW"),
+            ("M5", "w_rbw", w_rbw, "Bandbreitenfaktor des Fensters W_RBW"),
+            *mittelung,
             ("M5", "n_d", nd, "Mittelungsanzahl (Blöcke je Punkt)"),
-            ("M6", "gueltig", gueltig, "Punktstatus (Statusbits nicht gedeutet)"),
+            ("M6", "gueltig", gueltig, "Deutung des Punktstatus (Bitmaske PTCScanStatus)"),
             ("M8", "vorzeichen_kanal", vz, "Vorzeichen s_c je Kanal (CP ← s_a·s_b·C(CP))"),
             ("M10", "bandregel", self.bandregel, "Bandgrenzen: Grenzlinien zählen mit"),
             (
@@ -593,6 +667,9 @@ class SchwellenStufe2:
         :math:`\Delta f_\mathrm{tol} = \text{Faktor}\cdot\Delta f` (4.2), 2.
     unsicherheit_ohne_b1_df : float
         Unsicherheit einer Spitzenfrequenz ohne B-1 in Δf (4.2, FG-02 3.9), 0,0508.
+    unsicherheit_aufloesungsbegrenzt_df : float
+        Dieselbe Unsicherheit bei Kennzeichen ``aufloesungsbegrenzt`` oder unbestimmter Breite
+        in Δf (FG-08 Abschnitt 6, F4), 0,5.
     signifikanz_faktor : float
         ``signifikant`` bei :math:`|\Delta f| > \text{Faktor}\sqrt{\sigma_A^2+\sigma_B^2}`, 2.
     achse_rtol : float
@@ -641,6 +718,7 @@ class SchwellenStufe2:
     d_tol_faktor: float = 0.5
     df_tol_faktor: float = 2.0
     unsicherheit_ohne_b1_df: float = 0.0508
+    unsicherheit_aufloesungsbegrenzt_df: float = 0.5
     signifikanz_faktor: float = 2.0
     achse_rtol: float = 1e-6
     frac_min_linien: int = 3
@@ -673,6 +751,7 @@ class SchwellenStufe2:
             "d_tol_faktor",
             "df_tol_faktor",
             "unsicherheit_ohne_b1_df",
+            "unsicherheit_aufloesungsbegrenzt_df",
             "signifikanz_faktor",
             "achse_rtol",
             "kollinear_min",

@@ -1,6 +1,6 @@
 # Prüfanleitung: echte Messung aus dem Skript ohne Person (R-081, Paket A5-2)
 
-Stand: 2026-12-16. Grundlage: `software/docs/skript.md` Abschnitt 13,
+Stand: 2026-12-25 (KORR-SKRIPT, KORR-SKRIPT-2, KORR-SKRIPT-3). Grundlage: `software/docs/skript.md` Abschnitt 13,
 `in_progress/planung/2026-12-16_A5_plan-skript-messung-ohne-person.md` (Abschnitt 8),
 `analysen/2026-12-01_SK-3_sicherheitskonzept-skript-messen.md`; ADR-042 bis ADR-044 (Kandidaten).
 
@@ -59,7 +59,7 @@ je Messung (Standard 300 s).
 | 5a | `--schritt messen --start-messen` (direkter Start in MESSEN, Generator aus) | wie Schritt 5, aber ohne Betriebsartwechsel: die Sitzung startet bereits in MESSEN |
 | 5b | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --start-messen --set <Datei>` (direkter Start in MESSEN, SPERR-UMB-1) | wie Schritt 8: `VERWEIGERT` („Generator nicht gelesen aus“), **kein Scan**; der Direktstart ersetzt die Generatorprüfung nicht (die Bedingungen werden beim Start des Durchgangs geprüft, nicht beim Öffnen) |
 | 6 | `--schritt vorpruefung` | M1 fertig; M2 (Einstellungsdatei fehlt) endet als Fehler `vorpruefung` **ohne** zweiten Versuch (`versuch = 1`), Durchgang abgebrochen, `DurchgangFehlgeschlagen`; es gibt höchstens den Scan von M1 |
-| 7 | `--schritt wiederholgrenze --zeitlimit-s 2` (Zeitlimit deutlich kürzer als der Scan) | Fehler `zeitlimit`, **zwei** Wiederholungen (`versuch` 1, 2, 3), danach Abbruch, nie ein vierter Versuch, `DurchgangFehlgeschlagen`; je Versuch wird der Scan gestoppt. **Zwei gleichwertige Soll-Varianten, keine gilt als bestanden:** (a) wie beschrieben, `ZEITLIMIT` dreimal; (b) blockiert `ScanEx` bis zum Scanende (unbestätigt, `geraet/schnittstelle.py:33`), endet der Schritt als Hänger: `GeraetUnklar` (`GERAET_UNKLAR`), keine Wiederholung, die Betriebssperre bleibt verwaist (siehe Sicherheitsrahmen: PSV prüfen, `sperre --aufheben` erst danach). Welche Variante eintrat, wörtlich notieren |
+| 7 | `--schritt wiederholgrenze --zeitlimit-s 2` (Zeitlimit deutlich kürzer als der Scan) | Fehler `zeitlimit`, **zwei** Wiederholungen (`versuch` 1, 2, 3), danach Abbruch, nie ein vierter Versuch, `DurchgangFehlgeschlagen`; je Versuch wird der Scan gestoppt. **Zwei gleichwertige Soll-Varianten, keine gilt als bestanden:** (a) wie beschrieben, `ZEITLIMIT` dreimal; (b) blockiert `ScanEx` bis zum Scanende (unbestätigt, `geraet/schnittstelle.py:33`), endet der Schritt als zu langsamer Aufruf: einmal `Stop` versucht, dann `GeraetUnklar` (`GERAET_UNKLAR`), keine Wiederholung, die Betriebssperre bleibt verwaist (siehe Sicherheitsrahmen: PSV prüfen, `sperre --aufheben` erst danach). Welche Variante eintrat, wörtlich notieren |
 | 8 | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --set <Datei>` | `VERWEIGERT` (Text „Generator nicht gelesen aus“), **kein Scan**, Durchgang abgebrochen; das Protokoll hat `aktiv=True` im Text |
 | 9 | Aufbau/`.set` **ohne** Generator (`Count = 0`), `--schritt messen --set <Datei>` | Erwartet (fail-closed): `VERWEIGERT` mit `aktiv=None, Anzahl=0`, kein Scan. Was tatsächlich passiert, wörtlich notieren: Misst er, ist das ein Befund zur Annahme; wird verweigert, ist Messen am Aufbau ohne Generator aus dem Skript gesperrt (Entscheidung für spätere Pakete) |
 | 10 | Wechsel unter der Sperre prüfen: während Schritt 5 in einem zweiten PowerShell-Fenster `python -m ldv_automation sperre` | Zustand „gehalten“ (Skript, Prozess-ID) vor, während und nach dem Wechsel; nach dem Ende frei; die Oberfläche lässt sich währenddessen nicht mit der PSV verbinden (`GeraetBelegt`) |
@@ -81,6 +81,12 @@ Simulator nachgebildet.
 - Probeteil oder Dummy-Last statt Prüfling; Hand am Nothalt; PSV-Meldungen für Automation aktiv.
 - Die feste Obergrenze ist 10 V; ein Wert darüber lehnt die Software ab (nicht auf dem Gerät prüfen).
 - Strg+C und die Zeitlimit-Stufe erst mit getrenntem Shaker.
+- **Vor dem ersten Gerätetest mit Anregung klären: Blockiert `ScanEx` bis zum Scanende?** (Offen,
+  unbestätigt.) Prüfen mit Generator aus, Shaker getrennt: Schritt 7 (Variante a: blockiert nicht,
+  Variante b: blockiert); Ergebnis und Dauer notieren. Blockiert `ScanEx`, gilt für diesen Aufruf das
+  Zeitlimit der Messung (Standard 300 s) statt der Aufrufgrenze von 60 s: Das Skript kann nach Strg+C
+  enden, **während der Generator noch läuft**, und abgeschaltet wird erst, wenn `ScanEx` zurückkehrt.
+  Dann Stufe 3 nicht beginnen und den Befund zuerst besprechen.
 
 **Stufen:**
 
@@ -100,8 +106,21 @@ Simulator nachgebildet.
 - Ob der Offset lesbar und stabil ist; ob PSV Werte still begrenzt oder ändert (Rücklesen weicht ab).
 - Ob `ScanEx` den Generator mit der geschriebenen Amplitude startet und am Scanende abschaltet; ob
   `ScanEx` blockiert.
+- **`Acquisition.State` direkt nach `ScanEx` am Gerät lesen und notieren** (Hypothese, nicht bestätigt:
+  Meldet PSV kurz nach `ScanEx` noch „gestoppt“, hält die Software den Scan für beendet und verliert
+  das Recht, ihn zu stoppen). **Ablesen:** Das Prüfskript gibt den Wert nicht aus, und das
+  Aufrufprotokoll nennt nur Zugriff und Dauer, nicht den gelesenen Wert. Am Messrechner mit dem
+  Anzeigewerkzeug lesen (**offen:** welches; vor dem Test festlegen, bis dahin gilt dieser Punkt als
+  nicht prüfbar). Wert und Zeit bis zum ersten „läuft“ notieren, zuerst mit Generator aus
+  (Schritt 5); im Protokoll nachsehen, ob die Messung verdächtig kurz „fertig“ oder `keine_datei` ist.
 - Verhalten bei **Abbruch** (Strg+C) und **Zeitlimit** (kurzes `--zeitlimit-s`): der Generator ist
   danach aus (`messanregung.nachlauf.ok = true`, `generator_aus_gelesen = true`), PSV „gestoppt“.
+  Strg+C nur **einmal** drücken und das Ende abwarten; auf `stderr` steht ein Hinweis mit der Frist
+  (höchstens 95 s mit den Standardwerten). Das ist nur die erste Wartephase: Danach wartet das Skript
+  noch auf das Ende der Threads (5 s, dann mindestens 15 s), rechnerisch insgesamt bis etwa 115 s,
+  dazu gegebenenfalls die Frist der Benachrichtigung. Bleibt der Generator unbestätigt oder blockiert
+  `ScanEx` länger, in PSV stoppen und den Generator dort abschalten. Trifft Strg+C noch die Vorbereitung, startet kein Scan
+  (Status `abgebrochen`, keine `.svd`).
 - Spannung am Ausgang (Oszilloskop oder Messgerät) gegen Soll; Verstärkerpegel; ob die Spannung am
   Prüfling vom eingestellten Wert abweicht (Verstärker und Abschlussimpedanz sind per COM nicht
   lesbar).
@@ -109,6 +128,9 @@ Simulator nachgebildet.
   anschließende Messung ohne Anregung und ohne `.set` wird verweigert, mit `.set` nicht.
 - Bei `GERAET_UNKLAR` oder Alarmmeldung: PSV am Gerät prüfen, Betriebssperre verwaist
   (`sperre --aufheben` erst nach der Prüfung).
+- Ende des Skripts bei laufender Anregung (nur mit getrenntem Shaker): Das `with` endet erst nach dem
+  Nachlauf; steht auf `stderr` „Der Generator gibt möglicherweise noch aus“, Generator in PSV
+  abschalten. Dauer und Meldung notieren.
 
 Der Probelauf mit `--simulator` lehnt eine Messung mit Anregung bewusst ab (Vorprüfung: Anregung nur
 im Messweg mit Freigabe gegen die echte PSV); nur `--trockenlauf-anregung` läuft dort.
@@ -143,6 +165,21 @@ Messpunktzahl und 3D-Abgleich in PSV notieren. Unbedingt notieren: Meldung wört
 Offen am Gerät: Wechsel NUR_LESEN nach TROCKENLAUF unter realer PSV (Trennen/Neuverbinden, Dauer,
 Dialoge), `Settings.Load` mit der Maske, Dauer gegen die Annahme von 300 s, Generatorzustand nach
 dem Laden.
+
+## Oberfläche, Reiter „Einstellungen“: Dialogsperre aufheben (KORR-GUI-2): Annahme am Gerät prüfen
+
+**Nicht am Gerät bestätigt.** Die Oberfläche hebt die Sperre „PSV-Einstellungsdialog ist offen“ auf,
+sobald „Aus PSV zurücklesen“ **vollständig** gelingt. Das beruht auf der **Annahme**, dass PSV das
+Lesen der Einstellungen bei offenem Dialog verweigert; belegt ist das nicht (die Sitzung kennt keine
+abfragbare Eigenschaft „Dialog offen“, der Simulator liest auch bei offenem Dialog). Das Ergebnis
+trägt der Nutzer über `/laborbuch` ein.
+
+| Nr | Schritt | Erwartung |
+|---|---|---|
+| E1 | In PSV den Einstellungsdialog offen lassen, in der Oberfläche eine Änderung „Übernehmen“ | Ablehnung mit „gesperrt“; Hinweis „PSV-Einstellungsdialog ist offen“, Eingaben gesperrt |
+| E2 | Bei **offenem** Dialog „Aus PSV zurücklesen“ | **Prüfen:** scheitert das Lesen (Annahme) oder gelingt es? Meldung wörtlich notieren. Gelingt es bei offenem Dialog, fällt die Sperre fälschlich: Annahme widerlegt, Rückmeldung an den Entwickler |
+| E3 | Dialog in PSV schließen, erneut „Aus PSV zurücklesen“ | Lesen gelingt, die Sperre fällt, Eingaben wieder frei |
+| E4 | Lesen gelingt, aber einzelne Felder melden „Einstellungen … gesperrt“ | Die Sperre bleibt bestehen (Teilfehler gilt nicht als erfolgreiches Zurücklesen); Felder notieren |
 
 ## Prüfskript `skript_messen_pruefung.py`
 

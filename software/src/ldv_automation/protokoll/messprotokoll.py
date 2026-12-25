@@ -113,7 +113,9 @@ Optionales Feld ``skript_freigabe`` (R-081, Paket A5-1, ADR-042; ``schema_versio
 nur ein Feld hinzukommt, das fehlen darf): steht nur bei einer echten Messung (``MESSEN``) aus dem
 Skript, die auf der Freigabe des Skripts beruht. Inhalt: ``aufbau_geprueft`` (immer ``true``),
 ``bemerkung`` (Freitext des Skripts oder ``null``), ``messreihe_sha256`` (Kennung der Messreihe
-beim Erteilen), ``erste_messung_id``, ``erteilt`` (Zeitpunkt), ``git_hash``, ``git_dirty``,
+beim Erteilen: SHA-256 über die interne Textdarstellung der Definitionen aller Einträge samt IDs,
+kein Hash einer Datei; geprüft wird nur die erste Messung, nicht dieser Wert),
+``erste_messung_id``, ``erteilt`` (Zeitpunkt), ``git_hash``, ``git_dirty``,
 ``trockenlauf_durchgang_id`` (Durchgang des Trockenlaufs der ersten Messung),
 ``wiederholungen_max_je_messung`` und ``durchgang_start`` (Zeitstempel). Dieselben Angaben stehen
 im Ereignis ``durchgang_start``. Es steht keine Person und kein Geheimnis darin; der Freitext

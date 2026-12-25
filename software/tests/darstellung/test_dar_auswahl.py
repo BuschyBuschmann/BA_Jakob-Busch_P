@@ -516,3 +516,21 @@ def test_punktzahl_in_den_beschriftungen_von_ansicht_2_und_3(daten: Messdaten) -
     ohne = dd.synthetische_messdaten(referenz=False)
     sl = spitzen_daten_spektrum(ohne, PaarCache(ohne), "Vib Z")
     assert sl.beschriftung.startswith(f"Leistungsmittel √AP über {dd.P} Punkte, Vib Z")
+
+
+def test_korr_gui_paarcache_ohne_annahmen_warnt_bei_messdatei_und_mit_annahmen_nicht() -> None:
+    """Keine stillen Voreinstellungen (n_d = 7, Rechteck) für eine echte Datei (FG-08)."""
+    import warnings
+    from dataclasses import replace
+
+    from ldv_automation.auswertung.annahmen import Annahmen
+    from ldv_automation.auswertung.daten import Herkunft
+
+    md = dd.synthetische_messdaten()
+    md = replace(md, herkunft=Herkunft(pfad="x.svd", sha256="0" * 64))
+    with pytest.warns(UserWarning, match="ohne Annahmen der Datei"):
+        PaarCache(md)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        PaarCache(md, annahmen=Annahmen())
+        PaarCache(replace(md, herkunft=None))  # synthetische Daten ohne Herkunft
