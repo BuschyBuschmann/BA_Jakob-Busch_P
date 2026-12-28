@@ -36,3 +36,7 @@ Text: `06_schluss.tex` (6.1 Zusammenfassung, 6.2 Ausblick). Nichts kompiliert, n
 Abschnittsnummern nach Stand K2.
 
 - Nur Verweisziel `sec:erprobung-vorgaben` durch `sec:aufbau-pruefling` ersetzt.
+
+## Nachtrag THESIS-FG08 (2026-12-28)
+
+- Tabelle Zielerreichung (Zeile Verifikation) und Fazit: statt 5244 (Standardlauf 23.12.) jetzt 5495 bestanden, 1 übersprungen, Lauf vom 25.12.2026 in Teilmengen ohne Gesamtlauf der Oberflächentests (LB 2026-12-25_gesamtreview-software „Verifikation“). Die Aussage zu den vier Darstellungstests (22.12. fehlgeschlagen, am 23.12. bestanden) bleibt. Abdeckung steht im Schlusskapitel nicht.

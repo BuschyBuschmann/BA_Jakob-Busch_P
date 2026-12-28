@@ -1,5 +1,6 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
 % K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
+% THESIS-FG08 (2026-12-28): Tabellen F.5/F.7 und Absatz zur Blockzahl je Punkt auf den Stand FG-08 gebracht.
 % Anhang F „Gerätestand und Konfiguration“ (Paket K1b, 2026-12-22): aus den Abschnitten 4.1 bis 4.4 und 4.6
 % ausgelagert, Wortlaut bis auf Überleitungen unverändert. Belegstellen: ../../anhang_f_belege.md.
 % Unterlagen: siehe Kopfkommentare der genannten Abschnittsdateien.
@@ -92,6 +93,7 @@ Dieses Feld ist als \texttt{float32} bitgleich mit dem entsprechenden Feld der G
 Drittens übernimmt er Einheit und Titel eines Kanals nur dann aus den Banddaten, wenn Kanalreihenfolge und Titelanfang zur Signalart passen.
 
 Tabelle~\ref{tab:daten-sicherheit} nennt die Einstufung der Ergebnisfelder nach dem Sicherheitsgrad aus Abschnitt~\ref{sec:daten-aufbau}.
+Der Grad \glqq offen\grqq{} für die Statusfelder der Punkte gilt im Leser für die roh durchgereichten Felder insgesamt, darunter Punktstatus und Blockzahl je Punkt; die Auswertung stützt sich daneben auf die Deutung des Punktstatus (Codes eins und drei) und auf die Blockzahl mit dem Status \glqq plausibel\grqq{} (Tabelle~\ref{tab:ausw-annahmen}).
 
 \begin{table}[H]
   \centering
@@ -135,7 +137,7 @@ Für die Beispieldatei lauten die Werte \SI{1000}{\hertz}, \num{1600} Linien, $\
 Als Referenzen gelten die zweiten Kanäle der Kreuzspektren.
 Die Einstellungen reisen in einem eigenen Objekt neben den Eingangsdaten, damit sich die Exportformate nicht ändern.
 
-Die an das Laden anschließende Plausibilitätsprüfung der geladenen Daten dauert \SI{6,28}{\second}.
+Am 23.~November 2026, vor Einführung der Prüfungen P-12 und P-13, dauert die an das Laden anschließende Plausibilitätsprüfung der geladenen Daten \SI{6,28}{\second}.
 Sie ergibt eine Warnung und einen Hinweis; sieben Prüfungen enden mit „nicht prüfbar“, 36 sind bestanden.
 Diese Plausibilitätsprüfung ist von den \num{73} Einzelprüfungen des Lesers (Abschnitt~\ref{sec:daten-absicherung}) zu unterscheiden.
 
@@ -145,6 +147,11 @@ Der Stream \texttt{Info/DAQ\_Settings\_Fft/Average} enthält vier ganze Zahlen m
 Die Beispieldatei enthält die Werte $[1, 2, 0, 7]$, also die Art \glqq komplex\grqq{} (Code~2 der Aufzählung \texttt{PTCAverageType} des Herstellers~\cite{polytecbem}; Themendatei \texttt{PTCAverageType} im Auszug der Herstellerdokumentation) und die Anzahl sieben.
 Beide Werte decken sich mit den Werten, die Polytec File Access am Messrechner aus derselben Datei liest (Art~2, Anzahl~7); sie sind damit eine vom eigenen Leser unabhängige Gegenprobe.
 Das dritte Feld ist in der Beispieldatei null und wird nicht gelesen.
+
+Die Zahl der gemittelten Blöcke steht nach bisheriger Deutung (Status \glqq plausibel\grqq) je Punkt im Punktfeld \texttt{feld\_3c}.
+Mit eingeschaltetem Signal Enhancement kommen zur eingestellten Anzahl weitere Blöcke hinzu; die Datei enthält \num{102} Punkte mit dem Wert sieben und \num{33} Punkte mit Werten von \num{8} bis \num{25}.
+Das Feld stimmt an sechs Punkten mit \texttt{MeasPoint.AverageCount} überein, an allen mit dem Wert sieben; das trennt die Deutungen nicht.
+Die direkte Gegenprobe an einem Punkt mit mehr als sieben Blöcken (Label 288, erwartet \num{25}) steht am Messrechner aus.
 
 Mit nur einer Datei lässt sich im Dateiinhalt kein Feld einem Fenster zuordnen; ein Vergleich der Streams zweier Dateien mit unterschiedlichem Fenster würde die Zuordnung ermöglichen, liegt aber nicht vor.
 
@@ -209,9 +216,9 @@ Tabelle~\ref{tab:daten-stand} ergänzt Abschnitt~\ref{sec:daten-stand}.
     Datei aus einer Messung der Software
       & nicht gelesen; eine echte Messung über die Warteschlange fand bisher nicht statt \\
     Mittelung
-      & plausibel, eine Datei, eine Einstellung \\
+      & Art und Anzahl plausibel, eine Datei, eine Einstellung; Zahl der Blöcke je Punkt (\texttt{feld\_3c}) plausibel, die Gegenprobe am Messrechner steht aus \\
     Fenster
-      & nicht lesbar; Prüfdateien nicht gemessen \\
+      & im Dateiinhalt nicht lesbar; Quelle ist das Messprotokoll oder die Beispieldatei, sonst unbekannt; Prüfdateien nicht gemessen \\
     Startfrequenz ungleich null (Zoom-FFT)
       & nicht geprüft; der Leser verlangt null und bricht sonst ab \\
     Andere PSV-Versionen und Messkonfigurationen
@@ -227,17 +234,17 @@ Tabelle~\ref{tab:ausw-annahmen} zeigt den Stand der Annahmen nach den Prüfungen
 \begin{table}[H]
   \centering
   % Quelle: Prüfbericht zu den Messrechnerprüfungen (versuche/2026-11-02_prototyp/ergebnisse_7b.md), siehe Belegliste.
-  \caption{Stand der Annahmen nach den Prüfungen vom 2.~November 2026 (Vergleich mit PSV an Kopien der Beispieldatei).}
+  \caption{Stand der Annahmen nach den Prüfungen vom 2.~November 2026 (Vergleich mit PSV an Kopien der Beispieldatei); M5 und M6 ergänzt nach dem Stand der Fachgrundlage FG-08 (Dezember 2026); die Zahlen je Punkt sind aus der Datei gerechnet.}
   \label{tab:ausw-annahmen}
-  \begin{tabularx}{\textwidth}{llX}
+  \begin{tabularx}{\textwidth}{lp{0.3\textwidth}X}
     \toprule
     Nr. & Annahme & Stand \\
     \midrule
     M1 & keine Konjugation & bestätigt: $H_1$ aus PSV gleich $\mathrm{CP}/\mathrm{AP}_\mathrm{Ref1}$ aus dem eigenen Leser, relativ $\le \num{5,8e-8}$ \\
     M2 & erste Linie bei $\Delta f$ & bestätigt; Achse $\SIrange{0,625}{1000}{\hertz}$ \\
     M4 & Skalierung auf den Spitzenwert & bestätigt innerhalb von PSV; absolute Kalibrierung nicht geprüft \\
-    M5 & Rechteckfenster, Mittelung über $n_d = 7$ Blöcke & Fenster und Anzahl laut Datei bestätigt; ob die Zahl der Mittelungen für jeden Punkt gilt, ist offen \\
-    M6 & alle Punkte gültig & bestätigt (PSV: \SI{13,3}{\percent} \glqq gültig\grqq, \SI{86,7}{\percent} \glqq optimal\grqq) \\
+    M5 & Fenster, Mittelung und $n_d$ je Punkt & Fenster der Beispieldatei bestätigt am 2.~November 2026, für andere Dateien nur über das Messprotokoll; Art und Anzahl aus der Datei, plausibel; $n_d$ je Punkt plausibel: \num{102} Punkte mit \num{7}, \num{33} Punkte mit \num{8} bis \num{25}; Gegenprobe an einem Punkt mit $n_d \ne 7$ offen \\
+    M6 & Deutung des Punktstatus & bestätigt am 2.~November 2026 für die Codes eins und drei (PSV: \SI{13,3}{\percent} \glqq gültig\grqq, \SI{86,7}{\percent} \glqq optimal\grqq; \num{18} Punkte mit Code eins, \num{117} mit Code drei); die Gültigkeit der Punkte ist ein Ergebnis je Datei; andere Codes liegen in keiner Datei vor \\
     M8 & $s_c = +1$ für Ref1 und Ref2 & \textbf{offen}: relative Polarität von Ref1 und Ref2 invertiert, welcher Kanal gedreht ist, ist nicht entschieden \\
     M10 & Band einschließlich beider Grenzlinien & bestätigt \\
     M11 & Modenfit gegen Peak-Fit von PSV & \textbf{offen}: keine Toleranz festgelegt (Abschnitt~\ref{sec:validierung-psv}) \\
@@ -338,4 +345,4 @@ Die Werte stammen aus der Beispieldatei und der Einstellungsdatei, die der Verfa
 
 Der Linienabstand folgt mit der Zahl $N$ der Abtastwerte je Block aus $\Delta f = f_\mathrm{s}/N = \SI{2500}{\hertz}/4000 = \SI{0,625}{\hertz}$.
 \belegfehlt{Kanalwerte Vib 3D (Empfindlichkeit, Messbereich): im Versuchsplan aus der Faktenliste des Verfassers übernommen, die Faktenliste selbst ist in dieser Rohfassung nicht gegengeprüft}
-\belegfehlt{Anzahl der in die Mittelung eingehenden Blöcke bei eingeschaltetem Signal Enhancement: Die Datei meldet je Punkt 7 bis 25 erfasste Blöcke; ob nur sieben gemittelt werden, ist offen}
+\belegfehlt{Gegenprobe der Zahl der gemittelten Blöcke bei eingeschaltetem Signal Enhancement an einem Punkt mit mehr als sieben Blöcken (Label 288, erwartet 25) am Messrechner; bis dahin stützt nur eine Schätzung aus der Streuung von $H_1$ zwischen Nachbarlinien, dass die zusätzlichen Blöcke mitgemittelt werden}

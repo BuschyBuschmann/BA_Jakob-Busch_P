@@ -130,3 +130,8 @@ Abschnittsnummern nach Stand K2.
 - Gerätestand nicht geändert. Die Testzahlen belegen nur die Software gegen Simulator, Attrappen und Referenzfälle.
 - Nicht geprüft: Der Lauf wurde nicht in einem Stück wiederholt; die Zahl stammt aus dem Lauf des Orchestrators und ist im Laborbuch noch nicht als Eintrag protokolliert (Laborbuch-Eintrag für 23.12. fehlt).
 - Korrektur Orchestrator (23.12.): Spalte „Oberfläche“ der Tabelle bedeutet den Lauf der Tests mit Oberflächen-Marker (rund 900, nicht ausgeführt, bekannte Einschränkung libEGL/Cloud); die 551 sind die Tests im Verzeichnis `tests/gui` ohne Marker und stehen im Standardlauf. Zelle daher „--“.
+
+## Nachtrag THESIS-FG08 (2026-12-28): Teststand 25.12.2026
+
+- Absatz 5.1.3: Lauf vom 25.12.2026 ergänzt (5495 bestanden, 1 übersprungen wegen root-Rechten, 935 GUI-markierte Tests abgewählt, ruff/mypy sauber, Abdeckung nicht neu gemessen). Beleg: LB 2026-12-25_gesamtreview-software „Verifikation“. Die 5244 vom 23.12. bleiben als Zeile der Reihe stehen.
+- Anzahl der Tabellenzeilen in `tab:verif-laeufe`: neun.

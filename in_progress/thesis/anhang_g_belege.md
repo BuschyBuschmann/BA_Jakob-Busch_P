@@ -25,3 +25,17 @@ Messdateien, Protokolle und Auswertung der Schritte R, A, B und T4 bis T6 (nicht
 Abschnittsnummern nach Stand K2.
 
 - G.9 um `schema_version`, `quelle` und das harte Beenden ergänzt (aus 4.2.4). Bildunterschrift von `tab:ansteuerung-stand` nennt die Ansteuerung statt „dieses Abschnitts“.
+
+## Nachtrag THESIS-FG08 (2026-12-28)
+
+- `tab:verif-laeufe`: neue Zeile „Gesamtreview, Teilmengen“, 25.12.2026, 5495 bestanden; Abdeckung „--“ (laut Laborbuch nicht neu gemessen), Oberfläche „--“ (935 Tests mit Oberflächen-Marker abgewählt, nicht ausgeführt), Quelle „Laborbuch“. Beleg: `in_progress/laborbuch/2026-12-25_gesamtreview-software.md`, Abschnitt „Verifikation“ (5495 bestanden, 1 übersprungen wegen root-Rechten; Aufteilung 1840 / 2075 / 490 + 523 / 567; ruff check, ruff format --check 401 Dateien, mypy --strict 394 Dateien sauber; sechs Testwarnungen in `tests/darstellung`).
+- Zählung der Tabelle: neun Zeilen (der Text sagte vorher „sieben“ bzw. in 5.1 „acht“; beides an die Tabelle angeglichen).
+- Wer den Lauf am 25.12. ausgeführt hat, nennt das Laborbuch nicht; Quelle daher „Laborbuch“.
+
+## Nachtrag THESIS-FG08-K (2026-12-28, Korrektur nach GUT-FG08)
+
+- Nr. 12: Testwarnungen: Stand 25.12.; Commit 8ee21c8 (28.12.2026) übergibt `annahmen` in `tests/darstellung` (Beleg: `git log -1 --format=%cd 8ee21c8` = Mon Dec 28 2026; `git show --stat 8ee21c8` nennt `test_dar_achsen_datei.py`, `test_dar_beispielskript.py`, `test_dar_datei.py`; Lauf danach nicht verzeichnet). Nr. 13: Bildunterschrift Strich „nicht gemessen oder nicht ausgeführt“.
+
+## Nachtrag THESIS-FG08-K2 (2026-12-28)
+
+- R1: Datum des Commits 8ee21c8 auf 28.12.2026 korrigiert, Beleg `git log`/`git show` (siehe oben). R5: Bildunterschrift „Ein Strich bedeutet: keine Angabe, nicht gemessen oder nicht ausgeführt.“

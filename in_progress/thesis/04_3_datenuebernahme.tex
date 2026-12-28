@@ -1,6 +1,7 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
 % K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 4.3 „Datenübernahme“ (Paket TH-4.3), Stand 2026-12-17
+% THESIS-FG08 (2026-12-28): Abschnitt „Fenster“ auf den Stand FG-08 (Fensterquellen, Obergrenze) gebracht; Quellen: FG-08 5.2, 5.3, Code annahmen_datei.py, laden.py.
 %
 % Verwendete Unterlagen (Details und Belegstellen: 04_3_datenuebernahme_belege.md):
 %   ADR-020 (eigener Leser als Hauptweg), ADR-023 (Leser im Hauptpaket);
@@ -126,10 +127,22 @@ Der Grad bleibt \glqq plausibel\grqq, weil nur eine Datei mit nur einer Einstell
 \paragraph{Fenster.}
 Für das Fenster hat der Leser kein Feld.
 Der Leser liefert daher keinen Wert, und die Parameterzeile zeigt \glqq –\grqq{} mit einem erklärenden Hinweis.
-Die Anforderung R-032 ist damit für das Fenster nicht erfüllt.
+Die Anforderung R-032 ist damit für das Fenster in der Parameterzeile nicht erfüllt.
 Dass die Beispieldatei mit einem Rechteckfenster aufgenommen wurde, ist durch Polytec File Access am Messrechner belegt (Code~0 der Aufzählung \texttt{PTCWindowFunction}~\cite{polytecbem}); der eigene Leser liest das Fenster nicht.
-Die Auswertung verwendet deshalb für den Rauschbandbreiten-Faktor nach Gl.~\eqref{eq:sv-wrbw} den Wert $W_\mathrm{RBW} = 1{,}0$ (Rechteckfenster) als Voreinstellung und führt ihn mit dem Status \glqq Annahme\grqq{} in der Liste der Annahmen (vgl.\ Abschnitt~\ref{sec:ausw-konventionen}).
-Wurde eine Datei mit anderem Fenster aufgenommen, erkennt der Leser das nicht, und die Annahme ist dann falsch.
+Die Auswertung bestimmt das Fenster deshalb je Datei und Kanal aus einer anderen Quelle, in dieser Reihenfolge:
+\begin{enumerate}
+  \item Das Messprotokoll der eigenen Software nennt je aktivem Kanal den vor der Messung am Gerät gelesenen Fenstercode (\texttt{k<i>.fensterfunktion}). Es gilt nur, wenn seine SHA-256-Prüfsumme der Messdatei zur Datei passt; der Status lautet \glqq bestätigt (Messprotokoll)\grqq.
+  \item Für die Beispieldatei (Prüfsumme der Datei) gilt das Rechteckfenster mit dem Status \glqq bestätigt am 2026-11-02\grqq; das gilt nur für diese Datei.
+  \item Die Angabe des Nutzers trägt den Status \glqq Angabe des Nutzers\grqq{} und nicht \glqq bestätigt\grqq. Sie ist nur über den Parameter \texttt{fenster\_nutzer} der Python-Funktion \texttt{lade\_svd} erreichbar; die Oberfläche bietet keine Eingabe dafür, und eine Datei ohne eigenes Messprotokoll, außer der Beispieldatei, zeigt deshalb dort immer \glqq $\le \dots$, Fenster unbekannt\grqq. Das ist eine Grenze des Stands.
+  \item Fehlt jede dieser Angaben, gilt das Fenster als unbekannt (Status \glqq Annahme (Fenster nicht aus der Datei lesbar)\grqq).
+\end{enumerate}
+Bei unbekanntem Fenster rechnet die Auswertung mit $W_\mathrm{RBW} = 1{,}0$ nach Gl.~\eqref{eq:sv-wrbw} und führt den Wert mit diesem Status in der Liste der Annahmen (vgl.\ Abschnitt~\ref{sec:ausw-konventionen}).
+Wegen $(\sum_n w_n)^2 \le N\sum_n w_n^2$ (Ungleichung von Cauchy-Schwarz) gilt $W_\mathrm{RBW} \ge 1$ für jedes Fenster; der so gerechnete Effektivwert eines Bandes ist daher eine obere Grenze, und die Software weist ihn als \glqq $\le \dots$, Fenster unbekannt\grqq{} aus.
+Frequenzgang, Kohärenz und Punktmittel hängen nicht vom Faktor $W_\mathrm{RBW}$ ab.
+Haben Antwort und Referenz verschiedene Fenster, kürzt sich der Fenstereinfluss im Frequenzgang nicht, und die Software warnt davor.
+Beim Fenster Tapered Hanning bleibt der Wert eine Obergrenze (Status \glqq Annahme (Fensterparameter unbekannt)\grqq), und für Exponential und Force gibt es keinen Effektivwert; er ist NaN.
+Halbwertsbreite und Dämpfung können bei unbekanntem oder nicht rechteckigem Fenster zu groß sein; die Software weist darauf hin, geprüft ist das nicht.
+Die Zuordnung über das Messprotokoll ist bisher nur in Tests mit synthetischen Protokollen geprüft; eine Datei aus einer Messung der eigenen Software mit passendem Protokoll liegt nicht vor.
 
 Der Versuchsplan sieht Prüfdateien vor, die das Fenster-Feld und das Mittelungs-Feld identifizieren sollen (Tabelle~\ref{tab:daten-pruefdateien} in Anhang~\ref{sec:app-geraet-fenster}); sie sind nicht gemessen.
 

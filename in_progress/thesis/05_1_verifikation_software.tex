@@ -85,7 +85,7 @@ Aus demselben Grund zeigen synthetische Referenzfälle eine falsche Rasterannahm
 \label{sec:verif-laeufe}
 
 Das Laborbuch hält zu jedem abgeschlossenen Paket fest, welche Prüfungen mit welchem Ergebnis liefen.
-Tabelle~\ref{tab:verif-laeufe} in Anhang~\ref{sec:app-pr-laeufe} gibt acht dieser Stände wieder.
+Tabelle~\ref{tab:verif-laeufe} in Anhang~\ref{sec:app-pr-laeufe} gibt neun dieser Stände wieder.
 Die Zahlen sind Angaben \emph{laut Laborbuch}; der Text wiederholt keinen Lauf.
 Die Zeilen stammen aus verschiedenen Läufen mit verschiedenem Umfang und teils verschiedenen Berichtenden und sind deshalb nicht als Messreihe lesbar.
 Insbesondere hängt die Abdeckung davon ab, welche Teile mitgemessen werden (Abschnitt~\ref{sec:verif-strategie}).
@@ -94,6 +94,9 @@ Der Standardlauf vom 23.~Dezember 2026 umfasst \num{5244} bestandene Tests, eine
 Er wurde in Abschnitten gefahren, weil ein Container-Neustart Läufe unterbrach; unterbrochene Abschnitte wurden vollständig wiederholt.
 Ursache der vier Fehlschläge ist eine Matplotlib-Einstellung des Entwicklungsrechners (\texttt{text.hinting: no\_hinting}) bei einem Test außerhalb des Stilkontexts der Software.
 Behoben ist das nur im Test; der Lauf vom 23.~Dezember 2026 besteht alle vier Darstellungstests (Anhang~\ref{sec:app-pr-laeufe}).
+Nach dem Gesamtreview der Software läuft die Suite am 25.~Dezember 2026 in Teilmengen und ohne Gesamtlauf der Tests mit Oberflächen-Marker: Im Lauf bestehen \num{5495} Tests, ein Test wird wegen root-Rechten übersprungen, und \num{935} Tests mit Oberflächen-Marker sind abgewählt und nicht ausgeführt.
+\texttt{ruff check}, \texttt{ruff format --check} und \texttt{mypy --strict} melden keinen Befund.
+Die Abdeckung ist in diesem Lauf nicht neu gemessen; der Wert von \SI{93,29}{\percent} gehört zum Lauf vom 23.~Dezember 2026.
 In zwei Paketen vom Dezember liegt die Abdeckung mit \SI{88,3}{\percent} unter der Mindestabdeckung, weil die Oberflächentests in der Cloud-Umgebung nicht laufen; Abweichungen zwischen Berichten nennt der Anhang.
 
 \subsection{Mutationsproben}

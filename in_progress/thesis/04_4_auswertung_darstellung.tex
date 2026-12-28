@@ -1,6 +1,7 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
 % K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
 % Abschnitt 4.4 „Auswertung und Darstellung“ (Paket T-4.4, Korrektur T-4.4-K, Erweiterung TH-4.4b), Stand 2026-12-17
+% THESIS-FG08 (2026-12-28): n_d je Punkt, Fenster je Datei, M5/M6-Status, γ² nicht prüfbar nach FG-08 und Laborbuch 2026-12-25_gesamtreview-software.
 % Die Validierung gegen PSV steht jetzt in 05_2_validierung_psv_rohfassung.tex (Abschnitt 5.2).
 % Überarbeitung OPUS-E (2026-12-18): Symbole an das Symbolverzeichnis angeglichen (Komponentenindex j, S_1/S_2), Tempus,
 %   Formatierung, interne Kennungen in Kommentare verschoben; Befunde: analyse_opus/OPUS-E_befunde.md.
@@ -49,14 +50,26 @@ Die Auswertung rechnet nicht aus Zeitdaten, sondern mit den Auto- und Kreuzspekt
 Die Größen $\mathrm{AP}$, $\mathrm{CP}$, $\mathrm{ABS}$ und $\mathrm{CPH}$, ihre Skalierung und die Zeitabhängigkeit $e^{+\mathrm{i}\omega t}$ legt Abschnitt~\ref{sec:sv-spektrum} fest.
 
 Die Frequenzachse kommt immer aus der Datei.
-Die Beispieldatei \texttt{20261012\_ref\_Mitte.svd} hat \num{1600} Linien bis \SI{1000}{\hertz} mit dem Linienabstand $\Delta f = \SI{0,625}{\hertz}$, ein Rechteckfenster und eine komplexe Mittelung über $n_d = 7$ Blöcke (Tabelle~\ref{tab:aufbau-parameter} in Anhang~\ref{sec:app-geraet-aufbau}).
+Die Beispieldatei \texttt{20261012\_ref\_Mitte.svd} hat \num{1600} Linien bis \SI{1000}{\hertz} mit dem Linienabstand $\Delta f = \SI{0,625}{\hertz}$, ein Rechteckfenster und eine komplexe Mittelung mit der eingestellten Anzahl sieben (Tabelle~\ref{tab:aufbau-parameter} in Anhang~\ref{sec:app-geraet-aufbau}).
+Bei eingeschaltetem Signal Enhancement ist die Zahl $n_d$ der gemittelten Blöcke eine Größe je Punkt.
+Die Software übernimmt sie nach bisheriger Deutung (Status \glqq plausibel\grqq) je Punkt aus dem Punktfeld \texttt{feld\_3c} der Datei; der Wert $-1$ steht für einen nicht gemessenen Punkt und gilt als unbekannt, und der Zufallsfehler ist dort NaN.
+Liegt der Wert über dem Fünffachen der eingestellten Anzahl, verwendet die Software die eingestellte Anzahl und meldet das als Warnung.
+In der Beispieldatei haben \num{102} Punkte $n_d = 7$ und \num{33} Punkte Werte von \num{8} bis \num{25}; der Status ist \glqq plausibel\grqq.
+Eine grobe Schätzung aus der Streuung von $H_1$ zwischen Nachbarlinien stützt, dass die zusätzlichen Blöcke mitgemittelt werden; die direkte Gegenprobe an einem Punkt mit $n_d \ne 7$ am Messrechner steht aus.
+Die Gewichtung der Blöcke bei Signal Enhancement steht nicht in der Datei; die Software vermerkt \glqq SE-Gewichtung nicht berücksichtigt\grqq.
+Mit dem Wert je Punkt ist der Zufallsfehler an den \num{33} Punkten gegenüber der eingestellten Anzahl kleiner, bis zum Faktor \num{1,89}.
 
 Zwei Parameter wirken auf alle Kreuzspektren: das Vorzeichen $s_c\in\{+1,-1\}$ je Kanal und die Option der komplexen Konjugation $\mathcal C$.
 Die Rohdaten werden vor jeder Rechnung zu $\mathrm{CP}_{ab} \leftarrow s_a s_b\,\mathcal C(\mathrm{CP}^\mathrm{roh}_{ab})$ umgesetzt; $\mathrm{AP}$ und $\mathrm{ABS}$ bleiben unverändert.
 Voreingestellt sind $s_c = +1$ und keine Konjugation.
 Beide Parameter und ihr Status (\glqq Annahme\grqq{} oder \glqq bestätigt am \dots\grqq) stehen in allen Ausgaben und Exporten.
 Tabelle~\ref{tab:ausw-annahmen} in Anhang~\ref{sec:app-geraet-annahmen} zeigt den Stand der Annahmen nach den Prüfungen am Messrechner vom 2.~November 2026 (Abschnitt~\ref{sec:validierung-psv}).
-Bestätigt sind die fehlende Konjugation (M1), die erste Linie bei $\Delta f$ (M2), die Gültigkeit aller Punkte (M6) und die Bandgrenzen (M10); mit Einschränkung bestätigt sind die Skalierung (M4, absolute Kalibrierung nicht geprüft) sowie Fenster und Mittelung (M5).
+Bestätigt sind die fehlende Konjugation (M1), die erste Linie bei $\Delta f$ (M2), die Deutung des Punktstatus (M6, nur die Codes eins und drei) und die Bandgrenzen (M10); mit Einschränkung bestätigt ist die Skalierung (M4, absolute Kalibrierung nicht geprüft).
+Bei der Mittelung (M5) sind Art und Anzahl aus der Datei gelesen und plausibel, und das Fenster ist nur für die Beispieldatei bestätigt.
+Die Gültigkeit der Punkte ist kein Annahmenstatus, sondern ein Ergebnis je Datei, das die Software aus dem Punktstatus rechnet.
+Die Status von M1, M2, M4 und M5 gelten je Datei: Die Software führt für jede Messung einen eigenen Satz und nennt dort als \glqq bestätigt\grqq{} nur, was an dieser Datei belegt ist.
+Die Bandregel (M10) gilt unabhängig von der Datei; die Deutung des Punktstatus (M6) ist nur für die Codes eins und drei bestätigt, bei anderen dokumentierten Codes gilt sie als Annahme, bei offenen Bits als offen.
+Das Fenster einer anderen Datei stammt aus dem Messprotokoll der eigenen Software oder ist unbekannt (Abschnitt~\ref{sec:daten-fenster-mittelung}).
 Bei den 3D-Komponenten (M12) ist nur die Übereinstimmung von Leser und PSV bestätigt; für den Bezug zum Koordinatensystem der Geometrie liegt nur ein Indiz vor.
 Offen sind das Vorzeichen der Referenzkanäle (M8) und der Vergleich des Modenfits mit PSV (M11).
 
@@ -85,6 +98,8 @@ Abbildungen mit Mittelwerten nennen die Mittelformel und die Punktzahl.
 Die Übertragungsfunktionen $H_1$ und $H_2$ und die Kohärenz $\gamma^2_{ab}$ berechnet die Software nach Gl.~\eqref{eq:sv-frf}.
 Ob diese Definitionen mit denen im Theory Manual des Herstellers übereinstimmen, ist nicht geprüft, weil die Formelbilder des Handbuchs nicht ausgewertet sind \cite{polytec2015theory}.
 Ohne Mittelung ($n_d = 1$) ist die Kohärenz stets eins und ohne Aussage; dann gibt die Software dafür NaN aus und nennt $H_1$ nur \glqq FRF\grqq.
+NaN heißt dabei \glqq nicht prüfbar\grqq{} und nicht \glqq unter der Schwelle\grqq; mit $\gamma^2 = 1$ ergäbe die Formel für den Zufallsfehler formal $\varepsilon = 0$, also scheinbar fehlerfreie Daten, und deshalb gibt die Software auch $\varepsilon$ als NaN aus.
+Ist $\gamma^2$ dagegen bei $n_d \ne 1$ NaN, etwa weil das Autospektrum null ist, liegt ein Datenmangel vor.
 Eine Kohärenzschwelle von $\gamma^2_\mathrm{min} = 0{,}9$ (einstellbar) kennzeichnet Linien mit geringerer Kohärenz in Spitzensuche, Prüfungen und Abbildungen; den zugehörigen Zufallsfehler nennt Abschnitt~\ref{sec:sv-zufall}.
 Die Linien bleiben im Datensatz, damit Spektren und FRF mit PSV vergleichbar bleiben.
 
@@ -132,7 +147,7 @@ Zwei Moden, die enger als etwa $B$ beieinander liegen, erscheinen als eine Spitz
 Ein Band $[f_u, f_o]$ ist geschlossen, beide Grenzlinien zählen mit (Annahme M10, am Messrechner bestätigt; der Vergleich steht in Abschnitt~\ref{sec:validierung-psv}).
 Die Software gibt drei Größen aus.
 Der physikalische Effektivwert ist $\sqrt{\sum_{k}\mathrm{AP}_k/(2W_\mathrm{RBW})}$ mit dem Rauschbandbreitenfaktor nach Gl.~\eqref{eq:sv-wrbw}; das ist eine eigene Herleitung \belegfehlt{Quelle für den Fensterfaktor $W_\mathrm{RBW}$ und den Effektivwert aus dem Autospektrum; das Theory Manual deckt diese Stelle nicht belegt ab}.
-\texttt{rms\_psv} entspricht den PSV-Banddaten der Datei, und die \texttt{bandnorm} $\sqrt{\sum\lvert H_k\rvert^2/2}$ ist für $H_1$ kein physikalischer Effektivwert und wird so gekennzeichnet.
+\texttt{rms\_psv} entspricht den PSV-Banddaten der Datei nur für das Rechteckfenster (belegt an der Beispieldatei); bei anderem oder unbekanntem Fenster darf der Wert nicht als PSV-Wert bezeichnet werden. Die \texttt{bandnorm} $\sqrt{\sum\lvert H_k\rvert^2/2}$ ist für $H_1$ kein physikalischer Effektivwert und wird so gekennzeichnet.
 Ein leeres Band ergibt NaN mit Hinweis, ein teilweise außerhalb der Achse liegendes Band den Hinweis \glqq Band abgeschnitten\grqq.
 Beim Rechteckfenster geht Energie eines Sinus zwischen den Linien außerhalb eines schmalen Bands verloren (\SI{-3,0}{\percent} bei $\pm$ drei Linien), beim Hann-Fenster ist der Fehler vernachlässigbar.
 
@@ -367,6 +382,8 @@ Jedes Bild nennt den Überhöhungsfaktor, $D_\mathrm{ref}$ mit Einheit, die Freq
 
 \paragraph{Ungültige Punkte und Annahmen.}
 Punkte mit $\gamma^2<\gamma^2_\mathrm{min}$, von PSV als ungültig markierte Punkte und Punkte mit nicht endlicher Amplitude stehen in der Ruhelage und tragen dasselbe Kennzeichen wie in der Phasenansicht; sie gehen nicht in $D_\mathrm{ref}$ ein.
+Ist $\gamma^2$ nur deshalb NaN, weil keine Mittelung vorliegt ($n_d = 1$), ist die Kohärenz nicht prüfbar: Der Punkt bewegt sich und wird in Legende und Tabelle als \glqq nicht prüfbar\grqq{} vermerkt.
+Bei NaN mit $n_d \ne 1$ (etwa Autospektrum null) steht der Punkt.
 \glqq Steht\grqq{} bedeutet dabei \glqq unbekannt\grqq{}, nicht \glqq Auslenkung null\grqq.
 Ein 3D-Punkt bewegt sich nur, wenn alle drei Komponenten gültig sind (Annahme der Fachgrundlage, vom Verfasser freigegeben).
 Ohne gültige Phase, also ohne Referenz, gibt es keine Animation; die Anfrage endet mit einem Fehler, und es werden keine Phasen erfunden.

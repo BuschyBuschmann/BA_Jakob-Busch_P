@@ -24,3 +24,16 @@ Release Notes PSV 10.4; Angaben zum Versuchsaufbau (Datenblätter, Blech, Signal
 Abschnittsnummern nach Stand K2.
 
 - F.2: zweifach beschriebener Trockenlauf zusammengelegt; Werte unverändert.
+
+## Nachtrag THESIS-FG08 (2026-12-28)
+
+- F.5: Absatz zur Blockzahl je Punkt (`feld_3c`, 102 Punkte mit 7, 33 mit 8 bis 25; an 6 Punkten mit `AverageCount` übereinstimmend, alle Wert 7; Gegenprobe Label 288 offen): FG-08 3.3; `\belegfehlt` zur SE-Mittelung entsprechend neu gefasst.
+- F.7 `tab:ausw-annahmen`, Zeilen M5 und M6 und Bildunterschrift: FG-08 4.1, 7 (M6 = Deutung der Codes 1 und 3, 18 × Code 1 und 117 × Code 3 laut FG-08 4.1; Gültigkeit je Datei gerechnet); M5 Fenster nur für die Beispieldatei bestätigt, sonst Messprotokoll oder unbekannt (FG-08 5.2). F.5 `tab:daten-stand`: Zeilen „Mittelung“ und „Fenster“.
+- Nicht geändert: Zeile „Plausibilitätsprüfung … sieben ‚nicht prüfbar‘, 36 bestanden“ (Lauf vom 23.11.2026, vor P-12/P-13 und den FG-08-Änderungen an P-10); Zahl müsste am aktuellen Stand neu gelesen werden.
+
+## Nachtrag THESIS-FG08-K (2026-12-28, Korrektur nach GUT-FG08)
+
+- Nr. 2: Tabelle F.5 `tab:ausw-annahmen`: Spalte „Annahme“ als `p{0.3\textwidth}`, M5-Annahmetext gekürzt („Fenster, Mittelung und n_d je Punkt“).
+- Nr. 6: `feld_3c` „nach bisheriger Deutung (plausibel)“. Nr. 8: Plausibilitätsprüfung mit Datum 23.11.2026 und „vor Einführung von P-12 und P-13“. Der Lauf am aktuellen Stand (47 Prüfungen, 38 ok, 8 nicht prüfbar, 1 Hinweis, 0 Warnungen laut Gutachten, ohne Antriebspunkt-Konfiguration) steht nur hier als Beleg im Gutachten GUT-FG08, nicht im Thesistext.
+- Nr. 10: Satz zum Grad „offen“ der Statusfelder (Code `SICHERHEIT["punkte.statusfelder"]`, `svd_lesen.py`), Code unverändert.
+- Nr. 9: In `anhang_c.tex` nur der Halbsatz „Stand am Termin; heutige Fassung in Tabelle F.5“ ergänzt.

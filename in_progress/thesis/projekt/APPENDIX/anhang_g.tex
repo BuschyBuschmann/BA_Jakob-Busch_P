@@ -91,10 +91,10 @@ Die Sollwerte stammen unverändert aus den Fachgrundlagen.
 \section{Dokumentierte Testläufe}
 \label{sec:app-pr-laeufe}
 
-Tabelle~\ref{tab:verif-laeufe} gibt sieben Stände \emph{laut Laborbuch} wieder; sie sind nicht als Messreihe lesbar (Abschnitt~\ref{sec:verif-laeufe}).
+Tabelle~\ref{tab:verif-laeufe} gibt neun Stände \emph{laut Laborbuch} wieder; sie sind nicht als Messreihe lesbar (Abschnitt~\ref{sec:verif-laeufe}).
 \begin{table}[H]
   \centering
-  \caption{Standardlauf, Abdeckung und Oberflächenlauf ausgewählter Stände \emph{laut Laborbuch}. Ein Strich bedeutet, dass der Eintrag keine Angabe enthält. Die letzte Spalte nennt, wer den Lauf ausgeführt bzw.\ gemeldet hat.}
+  \caption{Standardlauf, Abdeckung und Oberflächenlauf ausgewählter Stände \emph{laut Laborbuch}. Ein Strich bedeutet: keine Angabe, nicht gemessen oder nicht ausgeführt. Die letzte Spalte nennt, wer den Lauf ausgeführt bzw.\ gemeldet hat.}
   \label{tab:verif-laeufe}
   \small
   \setlength{\tabcolsep}{4pt}
@@ -110,13 +110,14 @@ Tabelle~\ref{tab:verif-laeufe} gibt sieben Stände \emph{laut Laborbuch} wieder;
     A5-3, voller Lauf & 21.12.2026 & \num{5232} & \SI{93,26}{\percent} & -- & Umsetzungsbericht \\
     A5-3, Teilläufe & 22.12.2026 & vier fehlgeschlagen & \SI{93}{\percent} & -- & Laborbuch \\
     A5-3, Standardlauf in Abschnitten & 23.12.2026 & \num{5244} & \SI{93,29}{\percent} & -- & Orchestrator \\
+    Gesamtreview, Teilmengen & 25.12.2026 & \num{5495} & -- & -- & Laborbuch \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 Für die Zeile Achsenabgleich nennt das Laborbuch die Abdeckung nur als \glqq mindestens \SI{90}{\percent}\grqq; die Zahlen stammen aus den Umsetzungsberichten und sind laut Eintrag nicht neu ausgeführt.
 Der Lauf vom 17.~Dezember 2026 deckt A5-3, den Direktstart und \texttt{lade\_set\_datei} nicht ab.
-Die Zeilen A8, A5-3 (voller Lauf) und A5-3 (23.~Dezember 2026) enthalten je einen übersprungenen Test; er prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026).
+Die Zeilen A8, A5-3 (voller Lauf), A5-3 (23.~Dezember 2026) und Gesamtreview (25.~Dezember 2026) enthalten je einen übersprungenen Test; er prüft Ordnerrechte und läuft als root nicht (Eintrag vom 11.~Dezember 2026; für den 25.~Dezember nennt das Laborbuch nur root-Rechte).
 Der volle Lauf vom 21.~Dezember 2026 liegt vor der letzten Nachbesserung (NACHB-1).
 Die Teilläufe vom 22.~Dezember 2026 (in Abschnitten, ohne Oberflächen-Marker) sind bis auf vier Darstellungstests grün.
 Diese vier schlugen auch auf dem Stand vor den Änderungen fehl.
@@ -125,6 +126,10 @@ Behoben ist dies am 22.~Dezember 2026 nur in der Testdatei (Layoutlauf im Stilko
 Der Standardlauf vom 23.~Dezember 2026 umfasst die Suite in Abschnitten (Ablauf, Skript, Sitzung, Gerät und Integration; übrige Bereiche; Auswertung; Darstellung; Oberflächenverzeichnis ohne die Tests mit Oberflächen-Marker, die in diesem Lauf nicht liefen) mit \num{5244} bestandenen Tests, einem übersprungenen Test und \SI{93,29}{\percent} Abdeckung.
 Alle vier Darstellungstests bestehen in diesem Lauf, ebenso die Prüfungen zur Anregung im Messweg (A5-3), zum Direktstart und zu \texttt{lade\_set\_datei}.
 Die Abschnitte sind nicht als ein zusammenhängender Lauf gefahren; die durch den Container-Neustart unterbrochenen Abschnitte wurden vollständig wiederholt.
+Der Lauf vom 25.~Dezember 2026 nach dem Gesamtreview der Software besteht aus Teilmengen ohne Gesamtlauf der Oberflächentests: Auswertung, Ablauf, Sitzung und Skript \num{1840}, übrige Pakete \num{2075}, Darstellung \num{490} und \num{523}, Oberfläche ohne Marker \num{567}; zusammen \num{5495} bestandene Tests und ein übersprungener Test.
+Die \num{935} Tests mit Oberflächen-Marker sind in diesem Lauf abgewählt und nicht ausgeführt, deshalb steht in der Spalte Oberfläche ein Strich; die Abdeckung ist nicht neu gemessen.
+\texttt{ruff check}, \texttt{ruff format --check} (\num{401} Dateien) und \texttt{mypy --strict} (\num{394} Dateien) melden keinen Befund.
+Das Laborbuch nennt sechs Testwarnungen in \texttt{tests/darstellung}, weil die Testdaten dort am 25.~Dezember 2026 noch keine Annahmen tragen; der Commit 8ee21c8 vom 28.~Dezember 2026 übergibt sie, ein Lauf danach ist hier nicht verzeichnet.
 Die Zahlen belegen die Software gegen Simulator, Attrappen und Referenzfälle; sie sagen nichts über den Gerätestand aus.
 
 Das Laborbuch benennt auch Abweichungen von der Mindestabdeckung von \SI{90}{\percent}.

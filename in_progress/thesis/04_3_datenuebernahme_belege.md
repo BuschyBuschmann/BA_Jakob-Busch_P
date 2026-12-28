@@ -66,7 +66,7 @@ Text: `in_progress/thesis/04_3_datenuebernahme.tex` (Rohfassung, nicht kompilier
 | Enum-Codes als Verweis | `polytecbem`, Themendateien `POLYPROPERTIESLib/PTCAverageType.md` und `PolyMathLib/PTCWindowFunction.md` (Auszug unter `analysen/polytec-chm-text/basic-engine-manual/`; Notiz `literatur/polytecbem.md`) (Herstellerdokumentation im Repo, CHM-Text unter `analysen/polytec-chm-text/basic-engine-manual/`; Prüfstand nicht „volltext“, nur Verweis) |
 | Grad „plausibel“, weil eine Datei | Code `svd_lesen.py` Kommentar zu `fft.mittelung`; LB T1 „Offene Punkte“ |
 | Fenster nicht lesbar (nicht in `SICHERHEIT`, Tabelle führt es als „nicht gelesen“), Parameterzeile „–“ | Code `FENSTER_IN_DATEI_LESBAR`; `laden.py` Docstring; Nachverfolgung R-032 |
-| W_RBW = N Σw²/(Σw)², Voreinstellung 1,0 als Annahme | FG-V1 1; FG-02 6.1 (`w_rbw`, [ANN M5]), 4 (P-11) |
+| W_RBW = N Σw²/(Σw)²; bei unbekanntem Fenster W_RBW = 1,0 mit Status „Annahme (Fenster nicht aus der Datei lesbar)“ und Bandwert als Obergrenze „≤ …, Fenster unbekannt“ (Stand THESIS-FG08, ersetzt „Voreinstellung 1,0 als Annahme“) | FG-V1 1; FG-02 6.1 (`w_rbw`, [ANN M5]), 4 (P-11); FG-08 5.2, 5.3 (freigegeben 2026-12-24, F2); Code `annahmen_datei.py` (`_fenster`), `dateiangaben.py` (`STATUS_FENSTER_*`, `FENSTER_UNBEKANNT`), `baender.py` (`HINWEIS_OBERGRENZE`) |
 | Dateiplan R/A/B | FG-V1 4 |
 | Sollwerte Hanning: W_RBW 1,5 (Theory Manual Tab. 5.1 laut FG-V1 2, S. 5-7); Rauschboden 1,5 (1,76 dB) nachgerechnet von FG-V1 (Skript nur im Scratchpad, nicht im Repo; FG-V1 Anhang); Text kürzt die übrigen Sollwerte und verweist auf den Versuchsplan | FG-V1 2 |
 | Abnahmekriterien Fenster/Mittelung | FG-V1 4 (letzter Absatz) |
@@ -124,3 +124,27 @@ Abschnittsnummern nach Stand K2.
 
 - 4.3.1 ist Vollfassung der Entscheidung ADR-020; Vergleichswerte und Bedeutung des Labels in 5.2.1.
 - 4.3.3: Achsenfehler vollständig in 5.4.1.
+
+## Nachtrag THESIS-FG08 (2026-12-28)
+
+Abschnitt „Fenster“ (4.3.5) auf den Stand FG-08 gebracht; vorher: „W_RBW = 1,0 als Voreinstellung, Status Annahme; bei anderem Fenster ist die Annahme dann falsch“.
+
+| Aussage | Beleg |
+|---|---|
+| Fensterquellen in der Reihenfolge Messprotokoll (`k<i>.fensterfunktion`, nur bei passender SHA-256 der Messdatei, Status „bestätigt (Messprotokoll)“), Beispieldatei (SHA-256, „bestätigt am 2026-11-02“), Angabe des Nutzers („Angabe des Nutzers“), sonst unbekannt | FG-08 5.2; Code `annahmen_datei.py` (`_fenster`, `lies_protokollangaben`), `dateiangaben.py` (`STATUS_FENSTER_PROTOKOLL`, `STATUS_FENSTER_NUTZER`) |
+| Fensterangabe des Nutzers nur über Parameter `fenster_nutzer` der Python-Funktion `lade_svd`; Oberfläche und Export reichen sie nicht durch (Entscheid „nur dokumentieren“) | Code `laden.py` (`lade_svd`); Nutzerentscheid 2026-12-27 laut Auftrag THESIS-FG08 (Rückfrage MINOR 2 im Review REV-INT; Laborbuch-Eintrag dazu in diesem Stand nicht gesichtet) |
+| Bandwert bei unbekanntem Fenster als obere Grenze (W ≥ 1 nach Cauchy-Schwarz, (Σw)² ≤ NΣw²); die PSD wird im Text nicht genannt (die Software gibt keine PSD aus, Korrektur GUT-FG08 Nr. 4) | FG-08 5.3 (F2); Code `baender.py` (`HINWEIS_OBERGRENZE`) |
+| H1, γ², Punktmittel unabhängig vom Fenster; B und ζ bei unbekanntem oder nicht rechteckigem Fenster ggf. zu groß, nicht geprüft | FG-08 5.1 („Nicht betroffen / Betroffen“); Code `dateiangaben.py` (`HINWEIS_FENSTER_ZETA`) |
+| Messprotokoll-Zuordnung nur mit synthetischen Protokollen im Test geprüft, keine echte Messdatei der Software | Test `test_aw_fg08_datei.py::test_rf_w4_protokoll_neben_der_messdatei`; FG-08 5.2 (Protokolle vom 2026-11-23 waren Trockenläufe ohne Messdatei) |
+| Parameterzeile zeigt für das Fenster weiter „–“ (R-032 für die Parameterzeile nicht erfüllt) | `laden.py` Docstring (`FENSTER_IN_DATEI_LESBAR`) |
+
+## Nachtrag THESIS-FG08-K (2026-12-28, Korrektur nach GUT-FG08)
+
+- Nr. 3: „nicht vom Faktor W_RBW“ (FG-08 5.1); Warnung bei verschiedenen Fenstern von Antwort und Referenz (`HINWEIS_FENSTER_VERSCHIEDEN`, `dateiangaben.py`).
+- Nr. 14/17: Satz zum Verfasserentscheid ersetzt durch die Grenze „Datei ohne eigenes Messprotokoll zeigt immer ‚≤ …, Fenster unbekannt‘“ (Beleg: Code `laden.py`); Statustext wörtlich „bestätigt am 2026-11-02“ (Code `STATUS_BESTAETIGT_2026_11_02`).
+- Nr. 15: Begründung W_RBW ≥ 1 per Cauchy-Schwarz (FG-08 5.3). `\belegfehlt` zu W_RBW in 04_4 bleibt; Quelle (Theory Manual Gl. 3.17) hat Prüfstand „metadaten“, offener Punkt für den Literaturrechercheur.
+- Nr. 18: Tapered Hanning (`STATUS_FENSTER_PARAMETER`) und Exponential/Force (kein W, rms NaN): FG-08 5.1, Code `fenster_aus_code`, `baender.py`.
+
+## Nachtrag THESIS-FG08-K2 (2026-12-28)
+
+- R3: „außer der Beispieldatei“ (Beispieldatei trägt „bestätigt am 2026-11-02“, FG-08 5.2).

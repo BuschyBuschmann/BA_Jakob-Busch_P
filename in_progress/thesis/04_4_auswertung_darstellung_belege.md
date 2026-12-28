@@ -206,3 +206,32 @@ Abschnittsnummern nach Stand K2.
 ## Korrektur K3-KORR (2026-12-22)
 
 - 67 von 114 Spitzen: Kanalpaar Vib Z/Ref1 (LB 2026-10-30_w5-auswertung-stufe1; Test `test_aw_stufe2.py::test_befunde_beispieldatei`, korrigierte Achse).
+
+## Nachtrag THESIS-FG08 (2026-12-28)
+
+Stand von FG-08 (freigegeben 2026-12-24, Nachtrag 3.2 vom 2026-12-25) in 4.4.1 und 4.4.2 eingearbeitet.
+
+| Aussage | Beleg |
+|---|---|
+| n_d je Punkt aus `feld_3c` (Signal Enhancement, Werte 7 bis 25, −1 unbekannt); Wert über 5·n_set: eingestellte Anzahl mit Warnung | FG-08 3.3 (F1); Code `dateiangaben.py` (`mittelungsregel`, `SE_FAKTOR_MAX`); Laborbuch 2026-12-25_gesamtreview-software |
+| Beispieldatei: 102 Punkte n_d = 7, 33 Punkte 8 bis 25; Status „plausibel“; Gegenprobe Label 288 (Soll 25) offen | FG-08 3.3 (Tabelle 7: 102; 8–10: 13; 11–15: 13; 16–25: 7 = 33), 10; Status laut FG-08 7 und Code `STATUS_AUS_DATEI` |
+| Schätzung aus der Streuung von H1 stützt Mitmitteln der Zusatzblöcke (grob) | FG-08 3.3 Nr. 4 [D, N] |
+| ε an den 33 Punkten bis Faktor 1,89 kleiner (√(25/7)) | FG-08 10 (F1), RF-A3 |
+| „SE-Gewichtung nicht berücksichtigt“ | FG-08 3.3; Code `HINWEIS_SE` |
+| γ² = NaN bei n_d = 1 „nicht prüfbar“, nicht „unter der Schwelle“, nicht ε = 0; bei n_d ≠ 1 (z. B. AP = 0) Datenmangel | FG-08 3.2 und Nachtrag 2026-12-25; Laborbuch 2026-12-25 (Nutzerentscheid); Code `darstellung/auswahl.py` (`g2_ohne_mittelung`), `animation_daten.py` |
+| Animation: n_d = 1 Punkt bewegt, in Legende/Tabelle „nicht prüfbar“; n_d ≠ 1 Punkt steht | Laborbuch 2026-12-25 (Zeile γ²); Code `animation_daten.py` (`g2_nicht_pruefbar`), `auswahl.py` |
+| Status je Datei: M6 = Deutung von `feld_04` (Codes 1 und 3, bestätigt 2026-11-02), Gültigkeit je Punkt Ergebnis je Datei; M5 Art/Anzahl „aus Datei gelesen (plausibel)“; Fenster nur für die Beispieldatei bestätigt | FG-08 4.1, 7; Code `annahmen_datei.py` (`_status_m6`, `status_parameter`), `annahmen.py` (`STATUS_AUS_DATEI`) |
+
+Zu σ im Vergleich (FG-08 6: eigenes Δf je Messung, Faktor 0,0508, 0,5 bei `aufloesungsbegrenzt`): kein Text in der Thesis, die Vergleichsansicht ist in 4.4 nur über R-078/Ausblick erwähnt; keine Änderung.
+
+## Nachtrag THESIS-FG08-K (2026-12-28, Korrektur nach GUT-FG08)
+
+- Nr. 1: NaN bei n_d = 1: formal ε = 0 (nicht γ² = 0), deshalb ε NaN (FG-08 3.2).
+- Nr. 5: `rms_psv` „wie PSV“ nur bei Rechteck/Beispieldatei (FG-08 5.4, 8; Code `baender.py` Modulkopf).
+- Nr. 6: n_d je Punkt „nach bisheriger Deutung (plausibel)“ (FG-08 1, 3.3).
+- Nr. 7: Je-Datei-Status auf M1, M2, M4, M5 beschränkt; M6 (Deutung) und M10 (Regel) allgemein (FG-08 7: M10 dateiunabhängig; `_status_m6`).
+- Offen: Herstellerquelle zu Signal Enhancement (SM 7-25, TM 13-7) nicht zitiert, Prüfstand der Einträge `polytec2022psvsoftware`, `polytec2015theory` ist „metadaten“.
+
+## Nachtrag THESIS-FG08-K2 (2026-12-28)
+
+- R2: M6 nur für Codes 1 und 3 bestätigt, andere dokumentierte Codes „Annahme (Code laut Doku, in Datei nicht bestätigt)“, offene Bits „offen“ (FG-08 4.1, 7; Code `_status_m6`); M10 dateiunabhängig (FG-08 7).

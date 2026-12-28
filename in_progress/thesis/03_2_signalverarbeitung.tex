@@ -69,7 +69,7 @@ Die Auflösung begrenzt, welche Resonanzbreiten sich noch bestimmen lassen; Absc
 Liegt eine Schwingungsfrequenz nicht auf einer Linie, verteilt sich ihre Energie auf Nachbarlinien (Leckeffekt); ein Fenster mindert ihn \cite[Abschn.~5.1, S.~5-1]{polytec2015theory}.
 Das Fenster verbreitert zugleich die Linie.
 Der Rauschbandbreitenfaktor $W_\mathrm{RBW}$ beschreibt diese Verbreiterung; er beträgt \num{1,0} für das Rechteckfenster und \num{1,5} für das Hann-Fenster (Gl.~\eqref{eq:sv-wrbw}, Tabelle~\ref{tab:sv-fenster}).
-Beim Lesen der Messdatei erkennt das Softwarepaket das verwendete Fenster nicht sicher; Abschnitt~\ref{sec:daten-fenster-mittelung} behandelt die Zuordnung.
+Beim Lesen der Messdatei erkennt das Softwarepaket das verwendete Fenster nicht aus der Datei; Abschnitt~\ref{sec:daten-fenster-mittelung} behandelt die Quellen des Fensters und den Umgang mit einem unbekannten Fenster.
 
 Die Erfassung mittelt über $n_d$ Blöcke.
 Der Hersteller mittelt Kreuzleistungen immer komplex; Frequenzgänge und Kohärenz hängen deshalb nicht von der gewählten Art der Mittelung ab \cite[Abschn.~6.4, S.~6-5]{polytec2015theory}.

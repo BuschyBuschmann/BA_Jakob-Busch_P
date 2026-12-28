@@ -51,3 +51,15 @@ Abschnittsnummern nach Stand K2.
 
 - Einstellungen von PSV: Linienzahl 800 und Mittelung Magnitude 10 „in PSV wie gesetzt“ (LB 2026-11-23, Test 1, Trockenlauf über die Oberfläche); Bandbreite, Von, Bis und Mittelung 5 Soll = Ist (LB 2026-12-03, Trockenlauf über das Skript). Einstellungsseite R-090/R-091: am Gerät nichts bestätigt (Matrix).
 - Fazit: vier fehlschlagende Darstellungstests ergänzt (LB 2026-12-21_a5-3, „Verifikation“; `TODO.md`); 22.12. nachgeführt: Ursache geklärt und im Test behoben, voller Lauf nach dem Fix offen (Analyse DAR-ROT-1, Fix DAR-ROT-2); 23.12. nachgeführt: Standardlauf in Abschnitten mit 5244 bestanden, 1 übersprungen, 93,29 %, alle vier Darstellungstests bestehen (Belegdatei 05_1, Nachtrag TH-ZAHL-1).
+
+## Nachtrag THESIS-FG08 (2026-12-28)
+
+- Fazit: Teststand auf Lauf vom 25.12.2026 nachgeführt (5495 bestanden, Teilmengen ohne Gesamtlauf der Oberflächentests). Beleg: LB 2026-12-25_gesamtreview-software „Verifikation“; Belegdatei 05_1, Nachtrag THESIS-FG08.
+
+## Nachtrag THESIS-FG08-K (2026-12-28)
+
+- Nr. 11: Fazit zur Oberfläche eingeschränkt: 935 Oberflächentests am 25.12. nicht ausgeführt, letzter Oberflächenlauf in `tab:verif-laeufe` vom 17.12. (Zeile A8, 900); Formulierung „Im Lauf … bestehen 5495 Tests“. Gleiches in `06_schluss.tex`.
+
+## Nachtrag THESIS-FG08-K2 (2026-12-28)
+
+- R4: Fazitsatz in drei Sätze geteilt (Verifikation, Einschränkung Oberfläche, Erprobung am Gerät), Inhalt unverändert.
