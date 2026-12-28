@@ -16,7 +16,7 @@ from ldv_automation.ablauf.steuerung import DurchgangErgebnis
 from ldv_automation.domaene import KATALOG, Parameterkatalog, ParameterSpec
 from ldv_automation.gui import anzeige as a
 from ldv_automation.gui import tokens
-from ldv_automation.sitzung import Betriebsart, SitzungsEreignis, Voraussetzung
+from ldv_automation.sitzung import Betriebsart, SitzungsEreignis, SperrBild, Voraussetzung
 
 # --- UI-9: Aktivierungstabelle 3.3 ------------------------------------------------------------
 
@@ -613,6 +613,26 @@ def test_ui_26_schliessen_entscheidung() -> None:
     assert a.schliessen_entscheidung(voll, ungespeichert=True) == "fragen"
     assert a.schliessen_entscheidung(voll, ungespeichert=False) == "frei"
     assert a.schliessen_entscheidung(bild(), ungespeichert=True) == "frei"
+
+
+def test_ui_26_schliessen_unklar_text_nennt_sperre_und_warteschlange() -> None:
+    """REV-INT MINOR 3: in GERAET_UNKLAR bleibt die Sperre verwaist, Änderungen gehen verloren."""
+    eigene = SperrBild(zustand="eigene", gesperrt=False, text="Oberfläche")
+    voll = bild(durchgang=Z.GERAET_UNKLAR, eintraege=[eintrag()], sperre=eigene)
+    assert a.schliessen_entscheidung(voll, ungespeichert=True) == "unklar"  # Schließen erlaubt
+    text = a.schliessen_unklar_text(voll, ungespeichert=True)
+    assert text.startswith("PSV vorher prüfen.")
+    assert "verwaist" in text and "sperre --aufheben" in text
+    assert "ungespeicherte Änderungen" in text and "verwirft" in text
+    # nur die zutreffenden Folgen werden genannt
+    ohne = a.schliessen_unklar_text(voll, ungespeichert=False)
+    assert "verwaist" in ohne and "ungespeichert" not in ohne
+    ohne_sperre = a.schliessen_unklar_text(
+        bild(durchgang=Z.GERAET_UNKLAR, eintraege=[eintrag()]), ungespeichert=True
+    )
+    assert "verwaist" not in ohne_sperre and "verwirft" in ohne_sperre
+    leer = bild(durchgang=Z.GERAET_UNKLAR)
+    assert a.schliessen_unklar_text(leer, ungespeichert=True) == "PSV vorher prüfen."
 
 
 def test_ui_15_start_dialog_je_betriebsart() -> None:

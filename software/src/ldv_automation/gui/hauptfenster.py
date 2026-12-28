@@ -87,6 +87,7 @@ from ldv_automation.gui.anzeige import (
     schliessen_entscheidung,
     schliessen_laesst_sperre,
     schliessen_sperre_text,
+    schliessen_unklar_text,
     start_benachrichtigung_text,
     start_dialog,
     verbindung_text,
@@ -1658,7 +1659,7 @@ class Hauptfenster(QMainWindow):
             box, ja = frage(
                 self,
                 "Gerätezustand unklar",
-                "PSV vorher prüfen.",
+                schliessen_unklar_text(self._bild, ungespeichert=self.ungespeichert()),
                 "Trotzdem schließen",
                 "Abbrechen",
                 symbol=QMessageBox.Icon.Warning,

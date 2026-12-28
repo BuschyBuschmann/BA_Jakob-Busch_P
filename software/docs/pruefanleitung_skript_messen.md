@@ -2,7 +2,7 @@
 
 Stand: 2026-12-25 (KORR-SKRIPT, KORR-SKRIPT-2, KORR-SKRIPT-3). Grundlage: `software/docs/skript.md` Abschnitt 13,
 `in_progress/planung/2026-12-16_A5_plan-skript-messung-ohne-person.md` (Abschnitt 8),
-`analysen/2026-12-01_SK-3_sicherheitskonzept-skript-messen.md`; ADR-042 bis ADR-044 (Kandidaten).
+`analysen/2026-12-01_SK-3_sicherheitskonzept-skript-messen.md`; ADR-042 bis ADR-044 (angenommen).
 
 **Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat.** Im Simulator ist alles
 automatisiert getestet; am Gerät ist **nichts** davon bestätigt. Neu am Gerät: der Wechsel

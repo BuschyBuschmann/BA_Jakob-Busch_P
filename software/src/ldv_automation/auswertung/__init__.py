@@ -16,7 +16,7 @@ Module (FG-02-Abschnitt in Klammern):
 - :mod:`.umrechnung` – Weg/Schnelle/Beschleunigung (3.7)
 - :mod:`.baender` – Band-Effektivwerte (3.8)
 - :mod:`.spitzen` – Spitzensuche, -3-dB-Breite (3.9)
-- :mod:`.plausibilitaet` – P-01 bis P-11 (4)
+- :mod:`.plausibilitaet` – P-01 bis P-13 (4)
 - :mod:`.gesamt` – Gesamtauswertung einer Messung
 - :mod:`.export` – Export npz + JSON (5)
 - :mod:`.svd_lesen` – Leser für PSV-Messdateien (``.svd``, W2)

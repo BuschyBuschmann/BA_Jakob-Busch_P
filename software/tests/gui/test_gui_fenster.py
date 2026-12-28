@@ -1571,6 +1571,30 @@ def test_ui_26_geraet_unklar_warnt(baue: Any) -> None:
     assert w.close()
 
 
+def test_rev_int_3_geraet_unklar_nennt_sperre_und_ungespeicherte_warteschlange(
+    baue: Any,
+) -> None:
+    """Design-Brief 3.13 (geändert 2026-12-27): Folgen vor dem Schließen nennen, Standard offen."""
+    s = AttrappenSitzung(
+        bild(
+            durchgang=Z.GERAET_UNKLAR,
+            eintraege=[eintrag()],
+            sperre=SperrBild(zustand="eigene", gesperrt=False, text="Oberfläche"),
+        )
+    )
+    w, dialoge = baue(s)
+    dialoge.aktionen.append(klicke("Abbrechen"))
+    assert not w.close()
+    box = dialoge.gesehen[-1]
+    assert isinstance(box, QMessageBox)
+    assert "PSV vorher prüfen." in box.text()
+    assert "verwaist" in box.text() and "sperre --aufheben" in box.text()
+    assert "ungespeicherte Änderungen" in box.text() and "verwirft" in box.text()
+    assert box.defaultButton().text() == "Abbrechen"
+    dialoge.aktionen.append(klicke("Trotzdem schließen"))
+    assert w.close()  # Schließen bleibt erlaubt
+
+
 # --- UI-28 und Stabilität -------------------------------------------------------------------
 
 

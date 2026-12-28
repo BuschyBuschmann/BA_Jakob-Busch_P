@@ -399,4 +399,5 @@ for lo, hi in ((.02, .3), (.1, .3)):
 
 | Datum | Änderung | Freigabe |
 |---|---|---|
-| 2026-12-24 | Erstfassung (Paket FG-ANN) | offen |
+| 2026-12-24 | Erstfassung (Paket FG-ANN) | freigegeben 2026-12-24 (Nutzer) |
+| 2026-12-25 | Nachtrag 3.2: γ² = NaN nur bei n_d = 1 „nicht prüfbar“; bei n_d ≠ 1 steht der Punkt (Nutzerentscheid) | Nutzerentscheid 2026-12-25 |

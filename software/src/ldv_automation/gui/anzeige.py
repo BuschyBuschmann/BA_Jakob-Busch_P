@@ -1187,7 +1187,8 @@ def schliessen_laesst_sperre(bild: Zustandsbild) -> bool:
     „Generator aus“ gelesen sind (``Zustandsbild.sperre_ungeklaert``, KORR-GUI-2 Befund 5). Die
     Sperre gilt nach dem Beenden als verwaist (Aufheben nur mit ``python -m ldv_automation sperre
     --aufheben``). Das Fenster nennt die Folge vor dem Schließen (Standard: offen lassen).
-    Im Zustand ``GERAET_UNKLAR`` selbst fragt das Fenster ohnehin „PSV vorher prüfen“.
+    Im Zustand ``GERAET_UNKLAR`` selbst nennt der eigene Dialog (:func:`schliessen_unklar_text`)
+    die Sperre und die Warteschlange.
     """
     if bild.sperre is None or bild.sperre.zustand != "eigene":
         return False
@@ -1218,6 +1219,27 @@ def schliessen_sperre_text(bild: Zustandsbild) -> tuple[str, str]:
         f"(sie endet nicht von selbst, auch nicht an der PSV): {folge} Besser vorher an der PSV "
         "prüfen und erneut lesen.",
     )
+
+
+def schliessen_unklar_text(bild: Zustandsbild, *, ungespeichert: bool) -> str:
+    """Text des Schließdialogs bei ``GERAET_UNKLAR`` (3.13, Nutzerentscheid 2026-12-27).
+
+    „PSV vorher prüfen.“; dazu, wenn zutreffend, die verwaiste Betriebssperre (SK-2, bleibt nach
+    unklarem Gerätezustand sicher gesetzt) und die ungespeicherte Warteschlange (wird beim
+    Schließen verworfen). Ohne beides bleibt es beim kurzen Satz.
+    """
+    teile = ["PSV vorher prüfen."]
+    if bild.sperre is not None and bild.sperre.zustand == "eigene":
+        teile.append(
+            "Die Betriebssperre bleibt auch nach dem Schließen gesetzt und gilt als verwaist; "
+            "ein Skript und diese Oberfläche verbinden sich erst nach „python -m ldv_automation "
+            "sperre --aufheben“ wieder."
+        )
+    if ungespeichert and bild.eintraege:
+        teile.append(
+            "Die Warteschlange hat ungespeicherte Änderungen; „Trotzdem schließen“ verwirft sie."
+        )
+    return " ".join(teile)
 
 
 def start_dialog(bild: Zustandsbild) -> str:

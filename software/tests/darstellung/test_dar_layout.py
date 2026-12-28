@@ -101,8 +101,8 @@ def _abstand_rechteck(bb: Bbox, xy: Floats) -> Floats:
 def datei_daten() -> tuple[Messdaten, PaarCache]:
     if not DATEI.is_file():
         pytest.skip("Messdatei nicht vorhanden")
-    md = lade_svd(DATEI).messdaten
-    return md, PaarCache(md)
+    g = lade_svd(DATEI)
+    return g.messdaten, PaarCache(g.messdaten, annahmen=g.annahmen)
 
 
 def _spitzen(datei: tuple[Messdaten, PaarCache], gewaehlt: int | None) -> SpitzenDaten:

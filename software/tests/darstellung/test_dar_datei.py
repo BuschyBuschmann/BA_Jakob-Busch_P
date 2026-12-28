@@ -53,7 +53,7 @@ def geladen() -> Geladen:
 
 @pytest.fixture(scope="module")
 def cache(geladen: Geladen) -> PaarCache:
-    return PaarCache(geladen.messdaten)
+    return PaarCache(geladen.messdaten, annahmen=geladen.annahmen)
 
 
 def test_ui1_spektrum_nach_dem_oeffnen(geladen: Geladen, cache: PaarCache) -> None:
@@ -126,8 +126,8 @@ def test_projektionsebene_der_beispieldatei_ist_xy(geladen: Geladen, cache: Paar
 
 def test_paarcache_gleich_werte_aus_an_der_datei(geladen: Geladen) -> None:
     """Identisch zur Gesamtauswertung (bitgleich), 2 Paare (Rechenzeit der Prüfungen ~10 s)."""
-    kern = werte_aus(geladen.messdaten)
-    c = PaarCache(geladen.messdaten)
+    kern = werte_aus(geladen.messdaten, annahmen=geladen.annahmen)
+    c = PaarCache(geladen.messdaten, annahmen=geladen.annahmen)
     for paar in (("Vib Z", "Ref1"), ("Ref2", "Ref1")):
         ist, soll = c.paar(*paar), kern.paare[paar]
         np.testing.assert_array_equal(ist.frf.h1, soll.frf.h1)
@@ -239,7 +239,7 @@ def test_thesis_spektrum_an_label_132_stimmt_mit_dem_psv_cph_ueberein(
     """A12 und A2: Kurven der Thesis-Abbildung gegen |PSV-CPH| (rtol 1e-5, atol 1e-6·max)."""
     d = geladen.messdaten
     info: dict[str, object] = {}
-    figuren = skript.erzeuge_figuren(d, punkt_label=132, info=info)
+    figuren = skript.erzeuge_figuren(d, punkt_label=132, info=info, annahmen=geladen.annahmen)
     z = figuren["spektrum"]
     for komp in ("X", "Y", "Z"):
         psv = np.abs(d.cph[(f"Vib {komp}", "Ref1")][0])

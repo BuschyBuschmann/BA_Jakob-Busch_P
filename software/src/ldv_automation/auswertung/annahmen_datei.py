@@ -82,6 +82,10 @@ STATUS_N_D_UNBEKANNT = "offen (keine Mittelungszahl je Punkt)"
 
 HINWEIS_PROTOKOLL_SHA = "Messprotokoll ignoriert: SHA-256 der Messdatei fehlt oder passt nicht"
 HINWEIS_PROTOKOLL_LESEN = "Messprotokoll nicht lesbar, ignoriert"
+HINWEIS_PROTOKOLL_OHNE_FENSTER = (
+    "Messprotokoll ohne erkannte Fensterangabe (kein aktiver Kanal mit k<i>.name und "
+    "k<i>.fensterfunktion), Fenster unbekannt"
+)
 HINWEIS_STATUS_FEHLT = "Punktstatus nicht lesbar: alle Punkte ungeprüft verwendet"
 
 
@@ -129,7 +133,8 @@ def protokoll_zur_messdatei(
     angaben : Protokollangaben or None
         ``None`` ohne (passendes, lesbares) Protokoll.
     hinweise : tuple of str
-        Grund der Ablehnung; leer, wenn es kein Protokoll gibt oder es passt.
+        Grund der Ablehnung oder Hinweis auf fehlende Fensterangaben im passenden Protokoll;
+        leer, wenn es kein Protokoll gibt oder alles erkannt wurde.
     """
     beilage = protokollpfad(messdatei) if protokoll is None else protokoll
     if protokoll is None and not beilage.is_file():
@@ -162,7 +167,9 @@ def lies_protokollangaben(pfad: Path, sha256: str) -> tuple[Protokollangaben | N
     angaben : Protokollangaben or None
         ``None``, wenn das Protokoll nicht lesbar ist oder zu einer anderen Datei gehört.
     hinweis : str
-        Grund der Ablehnung (Dateiname und Fehlertext, ohne Ordner), sonst leer.
+        Grund der Ablehnung (Dateiname und Fehlertext, ohne Ordner) oder, bei passendem
+        Protokoll ohne erkannte Fensterangabe, der Hinweis darauf (``angaben`` bleibt dann
+        gesetzt); sonst leer.
     """
     try:
         inhalt = json.loads(pfad.read_text(encoding="utf-8"))
@@ -200,15 +207,16 @@ def lies_protokollangaben(pfad: Path, sha256: str) -> tuple[Protokollangaben | N
             ueberlappung = math.inf
         if not math.isfinite(ueberlappung):
             return None, f"{HINWEIS_PROTOKOLL_LESEN} ({pfad.name}: Überlappung keine endliche Zahl)"
-    return (
-        Protokollangaben(
-            fenster_codes=codes,
-            mittelungsart=_ganzzahl(mittelung.get("typ")),
-            anzahl=_ganzzahl(mittelung.get("anzahl")),
-            ueberlappung_prozent=ueberlappung,
-        ),
-        "",
+    angaben = Protokollangaben(
+        fenster_codes=codes,
+        mittelungsart=_ganzzahl(mittelung.get("typ")),
+        anzahl=_ganzzahl(mittelung.get("anzahl")),
+        ueberlappung_prozent=ueberlappung,
     )
+    # Passende SHA-256, aber keine lesbare Fensterangabe (z. B. anderes Schlüsselschema, etwa
+    # das des Simulators): Angaben bleiben nutzbar, das Fenster aber wird gemeldet statt still
+    # „unbekannt“.
+    return angaben, "" if codes else f"{HINWEIS_PROTOKOLL_OHNE_FENSTER} ({pfad.name})"
 
 
 def _protokollcode(kanal: str, codes: Mapping[str, int]) -> int | None:

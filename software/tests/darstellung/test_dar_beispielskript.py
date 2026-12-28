@@ -227,8 +227,9 @@ def test_thesis_schwingform_hoehe_folgt_dem_datenaspekt_d_pt_mindestens_12_5(
     datei = Path(__file__).resolve().parents[3] / "Input" / "20261012_ref_Mitte.svd"
     if not datei.is_file():
         pytest.skip("Messdatei nicht vorhanden")
-    md = lade_svd(datei).messdaten
-    sf = schwingform_daten(md, PaarCache(md), 18.0, komponente="3D")
+    g = lade_svd(datei)
+    md = g.messdaten
+    sf = schwingform_daten(md, PaarCache(md, annahmen=g.annahmen), 18.0, komponente="3D")
     z, zoll = skript._schwingform_hochformat(sf, SchwingformOptionen())
     assert z.hilfsobjekte["d_pt"] >= skript.D_PT_MIN
     # eine zu knappe Obergrenze würde d_pt drücken: die Höhe wächst darüber hinaus

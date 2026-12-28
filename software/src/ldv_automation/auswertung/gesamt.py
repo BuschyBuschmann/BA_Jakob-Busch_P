@@ -119,7 +119,7 @@ class Auswertung:
     schwingform : Schwingform or None
         Betriebsschwingform, falls angefordert.
     pruefungen : tuple of Pruefergebnis
-        P-01 bis P-11.
+        P-01 bis P-13.
     annahmen_liste : tuple of AnnahmeEintrag
         Geltende Annahmen (P-11).
     """

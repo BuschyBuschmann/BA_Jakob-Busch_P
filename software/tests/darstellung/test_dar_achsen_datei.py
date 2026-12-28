@@ -31,7 +31,7 @@ def geladen() -> Geladen:
 def test_auto_werte_der_betragsachse_sind_lesbar_und_die_rundreise_ist_stabil(
     geladen: Geladen,
 ) -> None:
-    cache = PaarCache(geladen.messdaten)
+    cache = PaarCache(geladen.messdaten, annahmen=geladen.annahmen)
     sd = spektrum_daten(geladen.messdaten, cache, punkt=None)
     ax = zeichne_spektrum(Figure(), sd, SpektrumOptionen(), THESIS_STIL).achsen[0]
     unten, oben = (float(v) for v in ax.get_ylim())

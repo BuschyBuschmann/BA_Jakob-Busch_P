@@ -72,6 +72,11 @@ def test_weiteres_strg_c_beim_beenden_verschluckt_keine_warnung(
         assert fehler.index("Hinweis (Skript beenden): Warte bis zu") < fehler.index("Warnung")
     finally:
         frei.set()
+        # Der simulierte Hänger endet jetzt; die Threads sauber beenden (der Test hat
+        # ``beende_threads`` ggf. durch Strg+C ersetzt) und auf das Ende warten, damit
+        # Nachbartests (z. B. tests/ablauf/test_ablauf_probe.py) keinen lebenden
+        # ``ldv-geraet``-Thread sehen.
+        assert Sitzung.beende_threads(huelle.sitzung, 10.0)
 
 
 # --- #2: langsame Vorbereitung -------------------------------------------------------------------

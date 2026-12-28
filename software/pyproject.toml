@@ -79,7 +79,11 @@ testpaths = ["tests"]
 pythonpath = ["src", "tools/erkundung", "tools/build_info", "tools/svd_analyse", "tools/auswertung", "tools/beispiele", "tests/darstellung"]
 addopts = "-ra --strict-markers -m 'not hardware and not gui'"
 # Das Constrained Layout darf nie wegen zu kleiner Achsen aussetzen (Oberfläche und Zeichenfunktionen).
-filterwarnings = ["error:constrained_layout not applied:UserWarning"]
+# Eine Messdatei wird nie mit den Voreinstellungen statt ihrer Annahmen (FG-08) ausgewertet.
+filterwarnings = [
+    "error:constrained_layout not applied:UserWarning",
+    "error:PaarCache für eine Messdatei ohne Annahmen:UserWarning",
+]
 markers = [
     "hardware: braucht echte Hardware bzw. den Messrechner (standardmäßig abgewählt; `pytest -m hardware`)",
     "gui: Oberflächentest mit Qt (pytest-qt, `QT_QPA_PLATFORM=offscreen`, setzt Qt-Systembibliotheken voraus; standardmäßig abgewählt; `pytest -m gui`)",
