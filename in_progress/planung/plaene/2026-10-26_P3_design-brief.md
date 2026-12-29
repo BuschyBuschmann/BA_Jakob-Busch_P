@@ -251,6 +251,8 @@ Der Befehl wird erst nach der Bestätigung genau einmal an die Sitzung gegeben.
 
 Während `LAEUFT`, `PAUSE_ANGEFORDERT`, `ABBRUCH_LAEUFT` wird das Schließen verhindert (Hinweis: „Es läuft ein Durchgang. Bitte zuerst abbrechen oder warten.“). In `GERAET_UNKLAR` ist Schließen erlaubt, mit Warnung „PSV vorher prüfen.“ In allen anderen Zuständen: hat die Warteschlange ungespeicherte Änderungen (nicht leer, seit Speichern/Laden geändert), fragt ein Dialog `Speichern` / `Verwerfen` / `Abbrechen` (Standard `Abbrechen`).
 
+**Nachtrag 2026-12-27 (Nutzerentscheid nach REV-INT MINOR 3, umgesetzt in Commit 8ee21c8):** In `GERAET_UNKLAR` nennt der Dialog zusätzlich zur Warnung „PSV vorher prüfen.“ bei eigener Sperre die verwaiste Betriebssperre (`sperre --aufheben`) und, bei ungespeicherter Warteschlange, dass „Trotzdem schließen“ sie verwirft. Schließen bleibt erlaubt, Standardknopf und `Esc` sind „Abbrechen“.
+
 ---
 
 ### 4 Interaktion und Nebenläufigkeit

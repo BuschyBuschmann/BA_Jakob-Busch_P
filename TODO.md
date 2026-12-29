@@ -3,7 +3,7 @@
 Zentrale Übersicht über offene Aufgaben der Bachelorarbeit. Wird nach jedem Arbeitsschritt
 und jedem Betreuertermin aktualisiert. Details stehen in den verlinkten Dateien.
 
-**Stand:** 2026-12-25 (Abschnitt 4c: Gesamtreview und Korrekturen vom 24./25.12.; Abschnitt 4b: Stand 21./22.12.; Gesamtreview 24./25.12. committet in 328cc1f)
+**Stand:** 2026-12-29 (Abschnitt 4d: Pakete #13, Stufe-2-Export, #11 und Sammelkorrekturen, nicht committet; Abschnitt 4c: Gesamtreview und Korrekturen vom 24./25.12.; Abschnitt 4b: Stand 21./22.12.; Gesamtreview 24./25.12. committet in 328cc1f)
 **Nächster fester Termin:** noch nicht festgelegt. Messrechner-Termin 03.12. durchgeführt (Wheel 0.3.0, Build 01a0ef9; Laborbuch `2026-12-03_messrechner-skript-bandbreite`), Gespräch mit Florian (`2026-12-03_betreuergespraech-florian`), Entscheidungen (`2026-12-03_entscheidungen-anforderungen`). Daten vom 03.12. sichert Jakob am Montag 07.12.
 
 **Reihenfolge laut Florian/Jakob (03.12.):** 1. Messsoftware plus Skript fertigstellen (R-090 alle Messeinstellungen, R-092 Probe-Anregung, R-019 Fehlerverhalten, R-081 Skript-Messung), parallel 2. Auswertung (R-058 Vergleich bis 3 Messungen, R-075 Kennwerttabelle, R-076 MAC, dann R-070 lokales Koordinatensystem), 3. E-Mail/Webex (R-025), 4. Jupyter-Bericht (R-074), danach die Recherche-Ergänzungen (AW-F1).
@@ -254,14 +254,30 @@ Laborbuch: `2026-12-25_gesamtreview-software`; Befunde: `in_progress/planung/202
 | ☐ | REV-INT MINOR 2: Fensterangabe des Nutzers (`fenster_nutzer`) ist nur in `lade_svd` erreichbar, kein Aufrufer/Job reicht sie durch; Nutzerentscheid 27.12.: nur dokumentieren. Folge: Datei ohne eigenes Messprotokoll zeigt immer „≤ …, Fenster unbekannt“; FG-08 5.3 verlangt die Fensterangabe für Zahlen in der Thesis | Jakob | vor Thesis-Zahlen | Bei echten Messungen steht das Fenster im Messprotokoll (MINOR 1 sichert den Weg ab) |
 | ◐ | REV-INT MINOR 4: Thesis-Stellen auf FG-08-Stand (04_3, 04_4, 03_2, 05_1, 05_5, 06, Anhang C/F/G) am 28.12. überarbeitet, Gutachten GUT-FG08/-2 FREIGABE MIT AUFLAGEN, R1 bis R5 behoben (K2); **nicht committet**, Verfasser sichtet. Offen: Prüfvermerke `polytec2022psvsoftware`/`polytec2015theory` (Signal Enhancement, Gl. 3.17; `\belegfehlt` in 04_4), Pflegepaket Exponentialschreibweise (Nr. 16), Sichtprüfung PDF-Layout nach K2, Laborbuch `2026-12-28_rev-int-und-thesis-fg08.md` | wissenschaftlicher-autor, literatur-rechercheur, Jakob | vor Abgabe | Beispieldatei: 102 Punkte n_d = 7, 33 Punkte 8 bis 25 |
 | ☐ | MINOR A: Farbleiste verdeckt Text der kombinierten Zeichenerklärung (1366×768 bis 40 px, 1100×680 bis 90 px), `darstellung/schwingform.py:890–896` | software-engineer | nach Entscheidung | REV-GUI-4 |
-| ☐ | GUI #11 PSV-Prozessprüfung im GUI-Thread; GUI #13 Phase ±180° verschwindet in `darstellung/frf.py`; Nitpick „Speichern scheitert, weil Datei existiert → wieder ‚PSV-Dialog offen‘“ | software-engineer | nach Entscheidung | zurückgestellt |
-| ☐ | FG-08-Fragen N1 (ε bei komplex/Betrag mit γ² überall 1 bleibt 0, P-12-Warnung) und N3 (FRF-Vergleich ohne Kohärenz bleibt NaN); Stufe-2-Export; n_d-Text in P-11/Oberfläche zählt ungültige Punkte mit | strukturdynamik-experte, software-engineer | nach Entscheidung | FG-08 |
+| ◐ | GUI #11 und GUI #13 am 29.12. umgesetzt (siehe 4d, nicht committet); offen: Nitpick „Speichern scheitert, weil Datei existiert → wieder ‚PSV-Dialog offen‘“ | software-engineer | nach Entscheidung | Laborbuch 2026-12-29 |
+| ◐ | FG-08-Fragen N1 und N3: Nutzerentscheid 28.12. „so lassen“ (ε = 0 bei Kohärenz überall 1 mit P-12-Warnung; FRF-Vergleich ohne Kohärenz bleibt NaN). Stufe-2-Export am 29.12. umgesetzt (4d). Offen: n_d-Text in P-11/Oberfläche zählt ungültige Punkte mit | software-engineer | nach Entscheidung | FG-08 |
 | ☐ | Messrechner-Prüfliste (nur lesend): `MeasPoint.AverageCount` Label 288 (Soll 25); Prüfdateien mit Hanning und Betrag 10; „blockiert `ScanEx`?“ (M5) und `Acquisition.State` nach `ScanEx`; Lesen bei offenem PSV-Dialog (E1–E4) | Jakob | Messrechner, vor dem ersten Gerätetest | `software/docs/pruefanleitung_skript_messen.md`; Ergebnis per `/laborbuch` |
 | ☐ | ADR-Nachträge (033, 051) vom Nutzer gegenlesen | Jakob | Sichtung | am 25.12. angelegt |
-| ☐ | Rechercheaufträge: `literatur.bib` Schulungsunterlage 06; Prüfvermerke `polytec2015theory`, `polytec2022psvsoftware`, `polytec2022psvpresentationen` | literatur-rechercheur | – | |
+| ◐ | Rechercheaufträge: Schulungsunterlage 06 und Prüfvermerke am 28.12. erledigt (LIT-FG08). Offen: Volltext `harris1978windows` oder `brandt2011noise` (Priorität A) nach `Input/literatur/` legen; Theory Manual Abschn. 10.x, Software Manual 10.4, `.svd`-Formatdoku; PM-4-10-Wortlaut in `polytec2022psvpresentationen.md` nachtragen | Jakob, literatur-rechercheur | vor Abgabe | `in_progress/literatur/leseliste.md` |
 | ☐ | Thesis-Zahlen (Teststand, Befundzahlen, Auswertungsannahmen) nachführen | wissenschaftlicher-autor, Jakob | nach Abschluss der Tests | |
-| ☐ | KONVENTIONEN-Vorschläge aus den Berichten prüfen; Datei nicht ungefragt ändern | Jakob | Sichtung | |
+| ◐ | KONVENTIONEN: zwei Zeilen zu Annahmen je Datei am 28.12. aufgenommen (nicht committet). Weitere Vorschläge offen, siehe 4d | Jakob | Sichtung | |
 | ☐ | Diff vor dem Commit prüfen (86 geänderte, 21 neue Dateien laut `git status` am 25.12.), dann committen | Orchestrator, Jakob | vor Commit | |
+
+## 4d Stand 2026-12-29 (Pakete #13, Stufe-2-Export, #11, Sammelkorrekturen; **nichts committet**, Basis 7111235)
+
+Laborbuch `2026-12-29_rest-pakete-und-korrekturen`; KI-Register-Zeilen vom 28./29.12. **Nichts davon ist am Gerät bestätigt.** Selbst gelaufen (29.12.): `ruff`, `ruff format --check` (407), `mypy --strict` (399) sauber; `-m gui` dateiweise über `tests/gui`: 944 bestanden, keine Fehler. Der gemeinsame Standardlauf aller Teilmengen nach dem letzten Korrekturstand steht aus.
+
+| | Aufgabe | Wer | Bis | Hinweis |
+|---|---|---|---|---|
+| ☑ | GUI #13 Phase ±180°: `phasenlinie_grad`, alle Proben bleiben, Randpunkte; REV-REST-1 FREIGABE | software-engineer, reviewer | – | `ylim` bleibt exakt ±180° (Linie am Rand halb abgeschnitten, Nutzer: nicht ändern) |
+| ☑ | Stufe-2-Export Format 4 (`dateiangaben`, `b5.messung_a/b`, σ je Seite, Bindung SHA-256/Δf/Annahmen/M12/`schwellen2`); RE-REV-REST-2b FREIGABE | software-engineer, reviewer | – | Stufe 1 bleibt Version 3, bitgleich |
+| ◐ | Stufe 2 Reste (RE-REV-REST-2b), Kleinpaket KORR-REST-2c am 29.12. beauftragt: MINOR 1 Zahlentyp im Fingerabdruck (`np.float64`/`int` vs. `float`, `-0.0`), MINOR 2 Test aller Felder von `schwellen2`, NITPICK 1 Docstring/ADR „nicht erfasst“, NITPICK 2 Reihenfolge n_d | software-engineer | nach Entscheidung | Kein Produktivweg übergibt heute einen Vergleich an den Export |
+| ◐ | GUI #11 PSV-Prozessprüfung im Hintergrund umgesetzt (Frist 8 s, eine Prüfung, Dialog bei Zustandswechsel unterdrückt); REV-REST-3 FREIGABE MIT AUFLAGEN, in KORR-INT-2/-2b umgesetzt, kein weiteres Review. **Offen: Gerätetest** `software/docs/pruefanleitung_psv_prozesspruefung.md` (`tasklist`-Dauer, Windows-`spawn`); falls zu langsam: Alternative V2 | Jakob (Messrechner) | Messrechner | Skript prüft weiter zweimal (Nutzerentscheid: nur dokumentieren) |
+| ☑ | Sammelkorrektur KORR-INT/-2/-2b: Leser-Hinweis je Dateikanal, Warnfilter per `pytestmark`, Gefahr-Markierung „Trotzdem schließen“, `skript.md` | software-engineer | – | RE-REV-KORR-INT-2 NACHARBEIT NÖTIG (MAJOR: 61 rote GUI-Tests) → 2b, danach nur eigener `-m gui`-Lauf grün |
+| ☑ | FG-08-Quellenkorrektur freigegeben 28.12., Overrange (Code 4) bleibt eigene Regel; Thesis-Belege (THESIS-QUELLEN); Zahlenformat (`scientific-notation=false`) | strukturdynamik-experte, wissenschaftlicher-autor | – | Sichtprüfung PDF durch Jakob offen; Build-PDF nicht ins Repo |
+| ☐ | FG-08 Prüfliste Abschnitt 10 um Punkt 5 (Overrange-Datei, nur lesend); `\belegfehlt` für die W_RBW-Formel bleibt bis Harris/Brandt vorliegt; Overrange-Satz steht nur in Belegdatei, nicht im Text (4.4 „Ungültige Punkte und Annahmen“, ein Satz) | Jakob, wissenschaftlicher-autor | vor Abgabe | |
+| ☑ | ADR-054 bis ADR-057 (Phasenform, Hintergrundprüfung, Stufe-2-Schlüssel und Bindung, Hinweis je Dateikanal) auf Nutzerwunsch am 29.12. angelegt; KONVENTIONEN (a)–(e) aufgenommen | Orchestrator | – | Jakob gegenlesen |
+| ☐ | Diff vor dem Commit prüfen, dann committen (Build-PDF und `.coverage` ausgeschlossen) | Orchestrator, Jakob | vor Commit | |
 
 ## 5 Offene Fragen an den Betreuer (Auswahl)
 

@@ -53,6 +53,14 @@ uv run pytest --cov --cov-fail-under=90
   Ein-/Ausblenden, Wechsel in die kompakte Darstellung) ruft der Code `updateGeometry()` am
   umgebauten Widget auf, damit das Elternlayout keine veraltete Größe verwendet
   (Nutzerentscheidung 2026-11-18).
+- Hintergrundprüfungen der Oberfläche bleiben reine Warnung (nie Sperre); Fehler oder Frist
+  ergeben „nicht lesbar“, nie stilles Weiterlaufen. Ihre Ergebnisse werden gegen den Zustand
+  beim Klick ausgeführt; hat sich dieser geändert, erscheint kein Startdialog (ADR-055,
+  Nutzerentscheidung 2026-12-29).
+- Die Oberfläche importiert Sitzungs-nahe Typen nur über `ldv_automation.sitzung` (Re-Export).
+- Warnfilter-Ausnahmen in Tests stehen per `pytestmark` am jeweiligen Testmodul, nie
+  sitzungsweit in einer `conftest.py`; nach Änderung eines Filters laufen auch die
+  `gui`-markierten Module (Nutzerentscheidung 2026-12-29).
 
 ## Hardware
 - Zugriff auf das Vibrometer (COM) nur über eine abstrakte Schnittstelle.
@@ -89,6 +97,12 @@ uv run pytest --cov --cov-fail-under=90
 - ζ-Angaben in Beschriftungen, Oberfläche und Abbildungen tragen ebenfalls Methode, Bandgrenzen
   und vorhandene Warnkennzeichen (z. B. „auflösungsbegrenzt“); angezeigt mit 2 signifikanten
   Stellen. Frequenzen werden mit der angegebenen Zahl Nachkommastellen angezeigt.
+- Der Status „bestätigt“ einer Annahme gilt nur für die Datei, an der sie belegt wurde (SHA-256
+  oder zugehöriges Messprotokoll); siehe FG-08 (Nutzerentscheidung 2026-12-28).
+- Auswertungen und Abbildungen einer Messdatei verwenden immer `Geladen.annahmen`; `Annahmen()`
+  ohne Dateibezug nur für synthetische Daten (Nutzerentscheidung 2026-12-28).
+- Ein Export mit Vergleich verlangt beide Auswertungen und prüft ihre SHA-256, Δf und Annahmen
+  gegen den `Vergleich` (ADR-056, Nutzerentscheidung 2026-12-29).
 
 ## Verifikation
 - Jede Auswertefunktion wird gegen einen analytischen Referenzfall aus
@@ -127,6 +141,8 @@ uv run pytest --cov --cov-fail-under=90
 - Abbildungen mit Mittelwerten nennen Mittelformel (Betragsmittel, quadratisches oder
   arithmetisches Mittel) und Punktzahl im Bild bzw. in der Bildunterschrift
   (Nutzerentscheidung 2026-11-05).
+- Phasenlinien in Diagrammen lassen keine Probe weg: An einem Sprung über ±180° werden Randpunkte
+  mit NaN eingefügt, die Daten bleiben unverändert (ADR-054, Nutzerentscheidung 2026-12-29).
 - Phasenabbildungen kodieren die Phase immer zusätzlich durch einen lesbaren Winkel (Pfeil
   konstanter Länge), nie nur durch Helligkeit oder Farbe; Punkte unter γ²_min und von PSV als
   ungültig markierte Punkte bleiben im Bild und sind gekennzeichnet. Für Phasen nur zyklische,
