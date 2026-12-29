@@ -20,7 +20,9 @@ from ldv_automation.domaene import Eintrag, Messung, Pausenpunkt
 from ldv_automation.geraet.schnittstelle import GeraeteInfo, GeraeteZustand, Messgeraet
 from ldv_automation.geraet.simulator import DrehbuchEreignis, Simulator, SimulatorKonfiguration
 from ldv_automation.protokoll.version import BuildInfo
+from ldv_automation.psv_prozesse import ProzessEintrag, ProzessLeser, ProzessListeFehler
 from ldv_automation.sitzung import (
+    NICHT_UEBERGEBEN,
     Betriebsart,
     EintragBild,
     GeneratorStand,
@@ -30,6 +32,7 @@ from ldv_automation.sitzung import (
     StartVorschau,
     Voraussetzung,
     Zustandsbild,
+    _NichtUebergeben,
 )
 
 Z = DurchgangZustand
@@ -201,6 +204,25 @@ def _als_bild(e: Eintrag) -> EintragBild:
     return eintrag("pausenpunkt", e.zustand.value, id=e.id, text=e.text)
 
 
+class AttrappenLeser:
+    """Prozessleser der Attrappe: liefert den Stand ``sitzung.prozesse`` und zählt die Aufrufe.
+
+    Hält ein Ausführer den Auftrag zurück, bleibt ``aufrufe`` bei 0 (kein Aufruf im GUI-Thread).
+    """
+
+    def __init__(self, sitzung: AttrappenSitzung) -> None:
+        self.sitzung = sitzung
+        self.aufrufe = 0
+
+    def __call__(self) -> list[ProzessEintrag]:
+        self.aufrufe += 1
+        stand = self.sitzung.prozesse
+        assert stand is not None
+        if not stand.lesbar:
+            raise ProzessListeFehler(stand.grund)
+        return [(stand.prozessname, pid) for pid in stand.pids]
+
+
 class AttrappenSitzung:
     """Sitzungsattrappe: liefert ein einstellbares Zustandsbild und zeichnet Befehle auf.
 
@@ -218,6 +240,8 @@ class AttrappenSitzung:
         self.letzter_start: tuple[Betriebsart | None, str | None] | None = None
         self.letzter_haken: bool | None = None
         self.prozesse: ProzessStand | None = None
+        self.leser = AttrappenLeser(self)
+        self.letzter_psv_prozesse: ProzessStand | None = None
 
     # Hilfen für Tests
     def setze(self, **felder: Any) -> Zustandsbild:
@@ -314,8 +338,10 @@ class AttrappenSitzung:
     def trenne(self) -> None:
         self._befehl("trenne")
 
-    def pruefe_psv_prozesse(self) -> ProzessStand | None:
-        return self.prozesse
+    def psv_prozess_pruefung(self) -> tuple[ProzessLeser, str] | None:
+        if self.prozesse is None:
+            return None
+        return self.leser, self.prozesse.prozessname
 
     def starte(
         self,
@@ -325,7 +351,11 @@ class AttrappenSitzung:
         erwartete_betriebsart: Betriebsart | None = None,
         erwartete_kennung: str | None = None,
         bei_fehler_ueberspringen: bool = False,
+        psv_prozesse: ProzessStand | _NichtUebergeben | None = NICHT_UEBERGEBEN,
     ) -> None:
+        self.letzter_psv_prozesse = (
+            None if isinstance(psv_prozesse, _NichtUebergeben) else psv_prozesse
+        )
         self.letzter_start = (erwartete_betriebsart, erwartete_kennung)
         self.letzter_haken = bei_fehler_ueberspringen
         self._befehl("starte", name, messen_bestaetigt)

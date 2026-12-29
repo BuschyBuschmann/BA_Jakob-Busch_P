@@ -35,6 +35,7 @@ MAC = NaN mit Hinweis (FG-05 N7).
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -616,6 +617,12 @@ def ordne_punkte(
     )
 
 
+SIGMA_B1_FIT = "b1_fit"
+SIGMA_OHNE_B1 = "ohne_b1"
+SIGMA_OHNE_B1_AUFLOESUNG = "ohne_b1_aufloesungsbegrenzt"
+"""Werte von ``SpitzenPaar.sigma_quelle_a/b`` (Export Stufe 2, Version 4)."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class SpitzenPaar:
     r"""Ein Spitzenpaar A/B (FG-03 4.2).
@@ -634,6 +641,15 @@ class SpitzenPaar:
         :math:`\sqrt{\sigma_A^2 + \sigma_B^2}` in Hz.
     signifikant : bool
         :math:`|\Delta f| > 2\sigma`.
+    sigma_a_hz, sigma_b_hz : float
+        :math:`\sigma_A` und :math:`\sigma_B` je Seite in Hz (NaN, wenn nicht bekannt).
+    sigma_quelle_a, sigma_quelle_b : str
+        Herkunft der Unsicherheit je Seite: :data:`SIGMA_B1_FIT` (Fit-Standardabweichung aus B-1),
+        :data:`SIGMA_OHNE_B1` (:math:`c\,\Delta f`) oder :data:`SIGMA_OHNE_B1_AUFLOESUNG`
+        (:math:`c = 0{,}5`, auflösungsbegrenzt oder unbestimmte Breite); leer = unbekannt.
+    c_df_a, c_df_b : float
+        Faktor :math:`c` von :math:`\sigma = c\,\Delta f` je Seite; NaN bei B-1-Fit oder
+        unbekanntem Faktor.
     """
 
     index_a: int
@@ -645,6 +661,12 @@ class SpitzenPaar:
     delta_zeta: float
     sigma_hz: float
     signifikant: bool
+    sigma_a_hz: float = math.nan
+    sigma_b_hz: float = math.nan
+    sigma_quelle_a: str = ""
+    sigma_quelle_b: str = ""
+    c_df_a: float = math.nan
+    c_df_b: float = math.nan
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -676,6 +698,52 @@ def _optional(werte: npt.ArrayLike | None, anzahl: int) -> FloatArray:
     return feld
 
 
+def _quellen(quellen: Sequence[str] | None, anzahl: int) -> tuple[str, ...] | None:
+    if quellen is None:
+        return None
+    if len(quellen) != anzahl:
+        raise ValueError(f"{len(quellen)} Quellen passen nicht zu {anzahl} Spitzen")
+    return tuple(quellen)
+
+
+def _quelle_ohne_b1(quellen: tuple[str, ...] | None, i: int, sigma_hz: float) -> str:
+    """Angegebene Quelle; ohne Angabe :data:`SIGMA_OHNE_B1` bei endlichem Sigma, sonst leer."""
+    if quellen is not None:
+        return quellen[i]
+    return SIGMA_OHNE_B1 if math.isfinite(sigma_hz) else ""
+
+
+def sigma_ohne_b1_detail(
+    spitzen: Sequence[Spitze], delta_f_hz: float, schwellen2: SchwellenStufe2
+) -> tuple[FloatArray, FloatArray, tuple[str, ...]]:
+    r"""Unsicherheit ohne B-1 mit Faktor und Quelle je Spitze (FG-08 Abschnitt 6).
+
+    :math:`\sigma = c\,\Delta f` mit dem Δf **dieser** Messung; c = 0,0508, bei
+    ``aufloesungsbegrenzt`` oder unbestimmter Breite 0,5 (Voreinstellungen von ``schwellen2``).
+
+    Returns
+    -------
+    sigma_hz, c : numpy.ndarray
+        :math:`\sigma` in Hz und :math:`c` je Spitze.
+    quelle : tuple of str
+        :data:`SIGMA_OHNE_B1` bzw. :data:`SIGMA_OHNE_B1_AUFLOESUNG` je Spitze.
+    """
+    begrenzt = [
+        AUFLOESUNGSBEGRENZT in s.kennzeichen or not math.isfinite(s.breite_3db_hz) for s in spitzen
+    ]
+    c: FloatArray = np.asarray(
+        [
+            schwellen2.unsicherheit_aufloesungsbegrenzt_df
+            if b
+            else schwellen2.unsicherheit_ohne_b1_df
+            for b in begrenzt
+        ],
+        dtype=np.float64,
+    )
+    quelle = tuple(SIGMA_OHNE_B1_AUFLOESUNG if b else SIGMA_OHNE_B1 for b in begrenzt)
+    return c * delta_f_hz, c, quelle
+
+
 def sigma_ohne_b1(
     spitzen: Sequence[Spitze], delta_f_hz: float, schwellen2: SchwellenStufe2
 ) -> FloatArray:
@@ -683,15 +751,9 @@ def sigma_ohne_b1(
 
     :math:`\sigma = c\,\Delta f` mit dem Δf **dieser** Messung; c = 0,0508, bei
     ``aufloesungsbegrenzt`` oder unbestimmter Breite 0,5 (Voreinstellungen von ``schwellen2``).
+    Faktor und Quelle je Spitze: :func:`sigma_ohne_b1_detail`.
     """
-    c = [
-        schwellen2.unsicherheit_aufloesungsbegrenzt_df
-        if AUFLOESUNGSBEGRENZT in s.kennzeichen or not math.isfinite(s.breite_3db_hz)
-        else schwellen2.unsicherheit_ohne_b1_df
-        for s in spitzen
-    ]
-    ergebnis: FloatArray = np.asarray(c, dtype=np.float64) * delta_f_hz
-    return ergebnis
+    return sigma_ohne_b1_detail(spitzen, delta_f_hz, schwellen2)[0]
 
 
 def paare_spitzen(
@@ -705,6 +767,10 @@ def paare_spitzen(
     zeta_b: npt.ArrayLike | None = None,
     sigma_ohne_b1_hz: npt.ArrayLike = math.nan,
     sigma_ohne_b1_b_hz: npt.ArrayLike | None = None,
+    c_df_ohne_b1_a: npt.ArrayLike | None = None,
+    c_df_ohne_b1_b: npt.ArrayLike | None = None,
+    quelle_ohne_b1_a: Sequence[str] | None = None,
+    quelle_ohne_b1_b: Sequence[str] | None = None,
     signifikanz_faktor: float = 2.0,
 ) -> Spitzenpaarung:
     r"""Paart Spitzen als gegenseitig nächste Nachbarn (FG-03 4.2).
@@ -725,6 +791,13 @@ def paare_spitzen(
         ``(S_A,)``; ohne ``sigma_ohne_b1_b_hz`` (nur als Skalar) auch für B.
     sigma_ohne_b1_b_hz : array_like, optional
         Dieselbe Größe für B, Skalar oder ``(S_B,)``.
+    c_df_ohne_b1_a, c_df_ohne_b1_b : array_like, optional
+        Faktor :math:`c` je Spitze von A ``(S_A,)`` bzw. B ``(S_B,)`` (nur Nachweis im
+        Ergebnis, ändert :math:`\sigma` nicht); ohne Angabe NaN.
+    quelle_ohne_b1_a, quelle_ohne_b1_b : sequence of str, optional
+        Quelle der Unsicherheit ohne B-1 je Spitze (:data:`SIGMA_OHNE_B1`, …); ohne Angabe
+        :data:`SIGMA_OHNE_B1` bei endlichem Sigma, sonst leer (unbekannt). Spitzen mit B-1-Fit
+        tragen :data:`SIGMA_B1_FIT`.
     signifikanz_faktor : float
         Faktor der Signifikanzgrenze (2).
     """
@@ -736,8 +809,14 @@ def paare_spitzen(
         if np.ndim(sigma_ohne_b1_hz):
             raise ValueError("sigma_ohne_b1_hz je Spitze braucht auch sigma_ohne_b1_b_hz")
         sigma_ohne_b1_b_hz = sigma_ohne_b1_hz
-    sa = np.where(np.isfinite(sa), sa, np.asarray(sigma_ohne_b1_hz, dtype=np.float64))
-    sb = np.where(np.isfinite(sb), sb, np.asarray(sigma_ohne_b1_b_hz, dtype=np.float64))
+    fit_a = np.isfinite(sa)
+    fit_b = np.isfinite(sb)
+    sa = np.where(fit_a, sa, np.asarray(sigma_ohne_b1_hz, dtype=np.float64))
+    sb = np.where(fit_b, sb, np.asarray(sigma_ohne_b1_b_hz, dtype=np.float64))
+    c_a = _optional(c_df_ohne_b1_a, fa.shape[0])
+    c_b = _optional(c_df_ohne_b1_b, fb.shape[0])
+    q_a = _quellen(quelle_ohne_b1_a, fa.shape[0])
+    q_b = _quellen(quelle_ohne_b1_b, fb.shape[0])
     za = _optional(zeta_a, fa.shape[0])
     zb = _optional(zeta_b, fb.shape[0])
     paare: list[SpitzenPaar] = []
@@ -758,6 +837,16 @@ def paare_spitzen(
                         delta_zeta=float(zb[j] - za[i]),
                         sigma_hz=sigma,
                         signifikant=bool(abs(df) > signifikanz_faktor * sigma),
+                        sigma_a_hz=float(sa[i]),
+                        sigma_b_hz=float(sb[j]),
+                        sigma_quelle_a=SIGMA_B1_FIT
+                        if fit_a[i]
+                        else _quelle_ohne_b1(q_a, i, float(sa[i])),
+                        sigma_quelle_b=SIGMA_B1_FIT
+                        if fit_b[j]
+                        else _quelle_ohne_b1(q_b, j, float(sb[j])),
+                        c_df_a=math.nan if fit_a[i] else float(c_a[i]),
+                        c_df_b=math.nan if fit_b[j] else float(c_b[j]),
                     )
                 )
     return Spitzenpaarung(
@@ -1221,6 +1310,16 @@ class Vergleich:
     daempfung_a, daempfung_b : tuple of SpitzenDaempfung or None
         Je Spitzenpaar (gleiche Reihenfolge wie ``spitzen.paare``) ζ mit Fitband der Spitze
         in A bzw. B; ``None`` ohne B-1-Ergebnis der Spitze. Leer, wenn nicht gebildet.
+    sha256_a, sha256_b : str or None
+        SHA-256 der Messdateien von A und B (aus ``daten.herkunft``); ``None`` ohne Herkunft.
+        Bindet den Vergleich an seine Auswertungen (Export Stufe 2 prüft das).
+    delta_f_a_hz, delta_f_b_hz : float
+        Δf der Messungen A und B in Hz (NaN, wenn der Vergleich von Hand gebaut wurde).
+    annahmen_sha_a, annahmen_sha_b : str or None
+        Fingerabdruck der Annahmenliste M1–M11 von A und B (:func:`annahmen_fingerabdruck`),
+        mit der der Vergleich gerechnet wurde; ``None``, wenn von Hand gebaut.
+    stufe2_sha : str or None
+        Fingerabdruck von M12 und ``schwellen2`` (:func:`stufe2_fingerabdruck`).
     """
 
     paar: tuple[str, str]
@@ -1235,6 +1334,91 @@ class Vergleich:
     hinweise: tuple[str, ...]
     daempfung_a: tuple[SpitzenDaempfung | None, ...] = ()
     daempfung_b: tuple[SpitzenDaempfung | None, ...] = ()
+    sha256_a: str | None = None
+    sha256_b: str | None = None
+    delta_f_a_hz: float = math.nan
+    delta_f_b_hz: float = math.nan
+    annahmen_sha_a: str | None = None
+    annahmen_sha_b: str | None = None
+    stufe2_sha: str | None = None
+
+
+def _wert(x: object) -> str:
+    """Kanonischer Text eines Werts (``repr``, locale-unabhängig).
+
+    Zahlen werden vorher auf ``float`` gebracht (``np.float64(0.3)`` = ``0.3``, ``2`` = ``2.0``,
+    ``-0.0`` = ``0.0``); Wahrheitswerte bleiben ``bool``.
+    """
+    if isinstance(x, np.generic):
+        x = x.item()
+    if isinstance(x, bool) or x is None or isinstance(x, str):
+        return repr(x)
+    if isinstance(x, int | float):
+        return repr(float(x) + 0.0)  # + 0.0: aus -0.0 wird 0.0
+    if isinstance(x, Sequence):
+        return "(" + ",".join(_wert(v) for v in x) + ")"
+    return repr(x)
+
+
+def _feld_text(werte: dict[str, object]) -> str:
+    return "\n".join(f"{k}={_wert(v)}" for k, v in sorted(werte.items()))
+
+
+def annahmen_fingerabdruck(auswertung: Auswertung) -> str:
+    """SHA-256 über die Annahmen M1–M11 und die Schwellen der Stufe 1 einer Auswertung.
+
+    Erfasst (jeweils mit ``repr``, deterministisch und unabhängig von der Locale):
+
+    - Nummer, Parameter, Wert (Anzeigetext) und Status aller Annahmen M1–M11
+      (Fenster und W_RBW, Mittelungsart, Status „bestätigt“ usw.);
+    - die Werte selbst: ``konjugieren``, ``k0``, ``w_rbw``, Skalierung, Bandregel, ``n_d`` **je
+      Punkt**, Gültigkeit M6 **je Punkt**, Kanalvorzeichen (ein ausdrückliches ``+1`` gilt wie
+      ein fehlender Eintrag), Toleranzen M11 und die Fenster der Dateiangaben;
+    - alle Felder von :class:`~.annahmen.Schwellen` der Auswertung.
+
+    Nicht erfasst (beschreibende Dateiangaben, ohne Wirkung auf den Vergleich): Hinweistexte,
+    ``w_dat``, ``ueberlappung_prozent``, ``kohaerenz_abweichung``, ``achsprobe_text``,
+    ``m_je_punkt`` und ``punktstatus`` der Dateiangaben sowie die Annahmen M12–M15 (siehe
+    :func:`stufe2_fingerabdruck`).
+    """
+    a = auswertung.annahmen
+    n = auswertung.daten.anzahl_punkte
+    liste = "\n".join(
+        f"{e.nr}|{e.parameter}|{'' if e.parameter == 'vorzeichen_kanal' else e.wert}|{e.status}"
+        for e in auswertung.annahmen_liste
+    )
+    werte: dict[str, object] = {
+        "konjugieren": a.konjugieren,
+        "k0": a.k0,
+        "w_rbw": a.w_rbw,
+        "skalierung": a.skalierung,
+        "bandregel": a.bandregel,
+        "n_d": a.n_d_je_punkt(n).tolist(),
+        "gueltig": a.gueltig_je_punkt(n).tolist(),
+        "vorzeichen": sorted((k, int(v)) for k, v in a.vorzeichen_kanal.items() if int(v) != 1),
+        "toleranzen": sorted(dataclasses.asdict(a.toleranzen).items()),
+        "fenster": []
+        if a.datei is None
+        else sorted((k, sorted(dataclasses.asdict(f).items())) for k, f in a.datei.fenster.items()),
+        "schwellen": sorted(dataclasses.asdict(auswertung.schwellen).items()),
+    }
+    text = liste + "\n" + _feld_text(werte)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def stufe2_fingerabdruck(annahmen2: AnnahmenStufe2, schwellen2: SchwellenStufe2) -> str:
+    """SHA-256 über M12 (Drehung der Komponenten, Status) und alle Felder von ``schwellen2``.
+
+    Das sind die Größen, mit denen :func:`vergleiche_messungen` rechnet. M13 bis M15 (Bezugs-
+    richtung, Indexbasis der Elemente, Zeitstempelfeld) gehen nicht in den Vergleich ein und
+    sind **nicht** erfasst.
+    """
+    werte: dict[str, object] = {
+        "M12": annahmen2.drehung_komponenten,
+        "M12_status": annahmen2.status_von("M12"),
+        "schwellen2": sorted(dataclasses.asdict(schwellen2).items()),
+    }
+    return hashlib.sha256(_feld_text(werte).encode("utf-8")).hexdigest()
 
 
 def phasenkonvention_gleich(
@@ -1361,6 +1545,8 @@ def vergleiche_messungen(
     sp_b = pa_b.spitzen.spitzen
     fa, sda, za = _b1_werte(b1_a, len(sp_a), [s.f_sp_hz for s in sp_a])
     fb, sdb, zb = _b1_werte(b1_b, len(sp_b), [s.f_sp_hz for s in sp_b])
+    sigma_a_ohne = sigma_ohne_b1_detail(sp_a, df, schwellen2)
+    sigma_b_ohne = sigma_ohne_b1_detail(sp_b, b.daten.delta_f_hz, schwellen2)
     paarung = paare_spitzen(
         fa,
         fb,
@@ -1369,8 +1555,12 @@ def vergleiche_messungen(
         sd_b_hz=sdb,
         zeta_a=za,
         zeta_b=zb,
-        sigma_ohne_b1_hz=sigma_ohne_b1(sp_a, df, schwellen2),
-        sigma_ohne_b1_b_hz=sigma_ohne_b1(sp_b, b.daten.delta_f_hz, schwellen2),
+        sigma_ohne_b1_hz=sigma_a_ohne[0],
+        sigma_ohne_b1_b_hz=sigma_b_ohne[0],
+        c_df_ohne_b1_a=sigma_a_ohne[1],
+        c_df_ohne_b1_b=sigma_b_ohne[1],
+        quelle_ohne_b1_a=sigma_a_ohne[2],
+        quelle_ohne_b1_b=sigma_b_ohne[2],
         signifikanz_faktor=schwellen2.signifikanz_faktor,
     )
     gleich = achsen_gleich(a.daten.frequenz_hz, b.daten.frequenz_hz, df, schwellen2.achse_rtol)
@@ -1459,4 +1649,11 @@ def vergleiche_messungen(
         daempfung_b=_spitzen_daempfung(
             b1_b, b.daten.frequenz_hz, [p.index_b for p in paarung.paare]
         ),
+        sha256_a=None if a.daten.herkunft is None else a.daten.herkunft.sha256,
+        sha256_b=None if b.daten.herkunft is None else b.daten.herkunft.sha256,
+        delta_f_a_hz=float(a.daten.delta_f_hz),
+        delta_f_b_hz=float(b.daten.delta_f_hz),
+        annahmen_sha_a=annahmen_fingerabdruck(a),
+        annahmen_sha_b=annahmen_fingerabdruck(b),
+        stufe2_sha=stufe2_fingerabdruck(annahmen2, schwellen2),
     )

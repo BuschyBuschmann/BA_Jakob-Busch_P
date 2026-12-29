@@ -13,7 +13,10 @@ from ldv_automation.darstellung.animation_daten import animation_daten
 from ldv_automation.darstellung.auswahl import PaarCache
 from ldv_automation.gui.plotstil import baue_plotstil
 
-pytestmark = pytest.mark.gui
+pytestmark = [
+    pytest.mark.gui,
+    pytest.mark.filterwarnings("ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"),
+]
 
 
 def test_messe_flaeche_liefert_m1_bis_m4_mit_zeiten(

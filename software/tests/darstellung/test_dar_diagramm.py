@@ -133,8 +133,9 @@ def test_phase_in_grad_wie_ansicht_2_und_beim_mittel_nicht_darstellbar(
     phase_rad = frf_daten(cache, *PAAR, punkt=0).phase_rad
     assert phase_rad is not None
     ref = np.degrees(phase_rad)
-    gueltig = np.isfinite(s.y)
-    assert np.allclose(s.y[gueltig], ref[gueltig], rtol=1e-12, atol=0.0)  # Umbrüche sind NaN
+    assert np.allclose(
+        s.y, ref, rtol=1e-12, atol=0.0
+    )  # Daten ohne NaN; Randpunkte nur beim Zeichnen
     assert s.einheit == "°" and s.phase_unbestaetigt and np.nanmax(np.abs(s.y)) <= 180.0
     with pytest.raises(DarstellungsFehler, match="Phase beim Mittel"):
         loese_serie_auf(SerienSpec(1, None, "phase", kanalpaar=PAAR), daten, cache, kurz)

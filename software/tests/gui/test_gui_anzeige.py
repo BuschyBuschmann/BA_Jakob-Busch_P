@@ -10,8 +10,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from gui_hilfen import Z, bild, eintrag, fortschritt, zusammenfassung
+from gui_hilfen import Z, bild, eintrag, fortschritt, vorschau_zu, zusammenfassung
 
+from ldv_automation.ablauf.geraetestand import GeneratorStand, GeraeteStand
 from ldv_automation.ablauf.steuerung import DurchgangErgebnis
 from ldv_automation.domaene import KATALOG, Parameterkatalog, ParameterSpec
 from ldv_automation.gui import anzeige as a
@@ -633,6 +634,59 @@ def test_ui_26_schliessen_unklar_text_nennt_sperre_und_warteschlange() -> None:
     assert "verwaist" not in ohne_sperre and "verwirft" in ohne_sperre
     leer = bild(durchgang=Z.GERAET_UNKLAR)
     assert a.schliessen_unklar_text(leer, ungespeichert=True) == "PSV vorher prüfen."
+
+
+@pytest.mark.parametrize("zustand", ["frei", "fremd", "verwaist", "unklar"])
+def test_ui_26_schliessen_unklar_text_nennt_sperre_nur_bei_eigener_sperre(zustand: str) -> None:
+    """REV-KORR-INT MINOR 3: reiner Simulatorbetrieb (``"frei"``) hält keine Sperre."""
+    sperre = SperrBild(zustand=zustand, gesperrt=zustand != "frei", text="x")
+    text = a.schliessen_unklar_text(
+        bild(durchgang=Z.GERAET_UNKLAR, eintraege=[eintrag()], sperre=sperre), ungespeichert=True
+    )
+    assert "verwaist" not in text and "sperre --aufheben" not in text
+    assert "verwirft" in text  # die Warteschlange wird weiter genannt
+
+
+GERAETESTAND = GeraeteStand(
+    messpunkte=None,
+    generator=GeneratorStand(generatoren_an=False, aktiv=False, amplitude_v=0.0, anzahl=1),
+    quelle="beim Verbinden",
+    zeit=datetime(2026, 12, 29, tzinfo=UTC),
+)
+
+
+def _klick_und_jetzt(**aenderung: Any) -> tuple[Any, Any]:
+    m = eintrag(name="A")
+    basis: dict[str, Any] = {
+        "betriebsart": Betriebsart.MESSEN,
+        "eintraege": [m],
+        "start_vorschau": vorschau_zu([m]),
+        "geraete_stand": GERAETESTAND,
+    }
+    return bild(**basis), bild(**{**basis, **aenderung})
+
+
+@pytest.mark.parametrize(
+    "feld", ["betriebsart", "kennung", "verbindung", "start_vorschau", "geraete_stand"]
+)
+def test_start_stand_unveraendert_je_vergleichsfeld(feld: str) -> None:
+    """#11 MINOR 2: jedes der fünf Felder allein macht den Klick-Stand ungültig."""
+    andere = eintrag(name="B")
+    aenderung: dict[str, dict[str, Any]] = {
+        "betriebsart": {"betriebsart": Betriebsart.SIMULATOR},
+        "kennung": {"warteschlangen_kennung": "andere"},
+        "verbindung": {"verbindung": None},
+        "start_vorschau": {"start_vorschau": vorschau_zu([andere])},
+        "geraete_stand": {"geraete_stand": None},
+    }
+    klick, jetzt = _klick_und_jetzt(**aenderung[feld])
+    assert not a.start_stand_unveraendert(klick, jetzt)
+
+
+def test_start_stand_unveraendert_nur_revision_geaendert() -> None:
+    klick, jetzt = _klick_und_jetzt(revision=99)
+    assert klick.revision != jetzt.revision
+    assert a.start_stand_unveraendert(klick, jetzt)
 
 
 def test_ui_15_start_dialog_je_betriebsart() -> None:

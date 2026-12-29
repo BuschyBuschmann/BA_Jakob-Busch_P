@@ -46,7 +46,10 @@ from ldv_automation.gui.animationsflaeche import (
     AnimationsFlaeche,
 )
 
-pytestmark = pytest.mark.gui
+pytestmark = [
+    pytest.mark.gui,
+    pytest.mark.filterwarnings("ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"),
+]
 
 TEMPO_HZ = 0.25  # Perioden je Sekunde: nach 1 s steht θ bei 90°
 ATOL_RAD = 1e-9  # Rundung von θ aus der Uhr (Fließkomma, kein Modellfehler)

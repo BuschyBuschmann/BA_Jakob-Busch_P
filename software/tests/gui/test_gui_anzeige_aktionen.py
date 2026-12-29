@@ -18,6 +18,12 @@ from ldv_automation.darstellung.schwingform import SchwingformOptionen
 from ldv_automation.gui import anzeige_aktionen as ak
 from ldv_automation.gui import anzeige_auswerten as aa
 
+# Dieses Modul baut ``PaarCache`` mit Testdaten bewusst ohne Annahmen; die Warnung ist hier
+# aus, der Fehlerfilter aus ``pyproject.toml`` gilt in allen übrigen Testmodulen.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"
+)
+
 Zustand = aa.AuswertenZustand
 
 

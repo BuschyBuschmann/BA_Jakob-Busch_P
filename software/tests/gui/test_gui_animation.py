@@ -56,7 +56,10 @@ from ldv_automation.gui.anzeige_auswerten import AuswertenZustand
 from ldv_automation.gui.auswerten_reiter import AuswertenReiter
 from ldv_automation.gui.plotflaeche import NEUZEICHNEN_MS
 
-pytestmark = pytest.mark.gui
+pytestmark = [
+    pytest.mark.gui,
+    pytest.mark.filterwarnings("ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"),
+]
 
 ATOL_GRAD = 1e-9  # Winkel: nur Gleitkomma-Rundung der Uhr (Plan 8)
 RTOL = 1e-12  # Skalierung ↔ Überhöhung: Gleitkomma-Rundung einer Multiplikation/Division

@@ -35,7 +35,7 @@ import traceback
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import StrEnum
+from enum import Enum, StrEnum
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 from uuid import UUID
@@ -108,6 +108,7 @@ from ldv_automation.psv_prozesse import (
     STANDARD_PROZESSNAME,
     ProzessLeser,
     ProzessStand,
+    pruefe_psv_job,
     pruefe_psv_prozesse,
 )
 from ldv_automation.sperre import Betriebssperre, SperreBelegt, SperrStand, SperrZustand
@@ -132,6 +133,7 @@ __all__ = [
     "KanalBild",
     "ProbeMoeglich",
     "ProbeStatus",
+    "ProzessLeser",
     "ProzessStand",
     "Sitzung",
     "SitzungsEreignis",
@@ -143,6 +145,7 @@ __all__ = [
     "Zustandsbild",
     "ZustellStatus",
     "Zustellung",
+    "pruefe_psv_job",
 ]
 """Öffentliche Namen; die Oberfläche importiert nur diese (Importregel ``gui -> sitzung``)."""
 
@@ -406,6 +409,15 @@ class BenachrichtigungsBild:
     frist_s: float = 0.0
     speicherbar: bool = False
     """``True``, wenn das Adressbuch aus einer Datei stammt (Standard speicherbar)."""
+
+
+class _NichtUebergeben(Enum):
+    """Marke „Argument nicht angegeben“ (``None`` ist bei ``psv_prozesse`` ein gültiger Wert)."""
+
+    WERT = 0
+
+
+NICHT_UEBERGEBEN = _NichtUebergeben.WERT
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -1141,6 +1153,20 @@ class Sitzung:
         if leser is None or not self._sperre_pflicht(self.betriebsart):
             return None
         return pruefe_psv_prozesse(leser, self._prozessname)
+
+    def psv_prozess_pruefung(self) -> tuple[ProzessLeser, str] | None:
+        """Leser und Prozessname für eine Prüfung außerhalb des Aufrufer-Threads (R-002, #11).
+
+        Dieselbe Bedingung wie :meth:`pruefe_psv_prozesse`: nur mit gesetztem Prozessleser und
+        einer Betriebsart, die die echte PSV nutzt; sonst ``None`` (kein Prozess, keine Prüfung).
+        Die Oberfläche führt die Prüfung im Hintergrundprozess aus
+        (:func:`ldv_automation.psv_prozesse.pruefe_psv_job`) und übergibt das Ergebnis an
+        :meth:`starte` (``psv_prozesse``). Nur lesend, hält keine Sitzungssperre.
+        """
+        leser = self._prozess_leser
+        if leser is None or not self._sperre_pflicht(self.betriebsart):
+            return None
+        return leser, self._prozessname
 
     def _sperre_noetig(self) -> bool:
         """Prüft, ob das aktuelle Gerät die echte PSV ist und die Sperre braucht."""
@@ -2113,6 +2139,7 @@ class Sitzung:
         quelle: str = QUELLE_OBERFLAECHE,
         skript: Mapping[str, object] | None = None,
         bei_fehler_ueberspringen: bool = False,
+        psv_prozesse: ProzessStand | _NichtUebergeben | None = NICHT_UEBERGEBEN,
     ) -> None:
         """Startet einen Durchgang, auch direkt aus ``BEENDET`` (B7).
 
@@ -2144,6 +2171,11 @@ class Sitzung:
             übersprungen und die nächste startet. ``GERAET_UNKLAR``, Gerätehänger und
             Verweigerungen/Abweichungen halten immer an. Gilt für diesen Durchgang und steht im
             Messprotokoll (``fehlerstrategie``).
+        psv_prozesse : ProzessStand or None
+            Ergebnis einer bereits (im Hintergrund) ausgeführten Prozessprüfung (R-002, #11):
+            Es wird übernommen (Warnung, Ereignis, Messprotokoll), die Liste wird **nicht**
+            erneut gelesen. ``None``: nicht geprüft. Ohne Angabe (Standard, Skript) prüft die
+            Sitzung selbst im aufrufenden Thread wie bisher.
 
         Raises
         ------
@@ -2212,7 +2244,12 @@ class Sitzung:
         ):
             raise ValueError("Start nicht möglich: keine wartende Messung")
         startangaben = tuple(_startangabe(v) for v in self.zustandsbild().start_vorschau)
-        prozesse = self.pruefe_psv_prozesse()  # R-002: nur Warnung, der Start bleibt möglich
+        # R-002: nur Warnung, der Start bleibt möglich; ein übergebenes Ergebnis wird übernommen
+        prozesse = (
+            self.pruefe_psv_prozesse()
+            if isinstance(psv_prozesse, _NichtUebergeben)
+            else psv_prozesse
+        )
         warnung = prozesse.warntext() if prozesse is not None else None
         with self._sperre:
             self._prozess_warnung = warnung

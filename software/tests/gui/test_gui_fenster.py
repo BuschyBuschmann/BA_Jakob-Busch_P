@@ -1595,6 +1595,35 @@ def test_rev_int_3_geraet_unklar_nennt_sperre_und_ungespeicherte_warteschlange(
     assert w.close()  # Schließen bleibt erlaubt
 
 
+def test_geraet_unklar_ohne_sperre_nennt_die_sperre_im_dialog_nicht(baue: Any) -> None:
+    """REV-KORR-INT MINOR 3: bei ``SperrBild("frei")`` (Simulator) kein Satz zur Sperre."""
+    s = AttrappenSitzung(
+        bild(
+            durchgang=Z.GERAET_UNKLAR,
+            eintraege=[eintrag()],
+            sperre=SperrBild(zustand="frei", gesperrt=False, text="Keine Sperre gehalten."),
+        )
+    )
+    w, dialoge = baue(s)
+    dialoge.aktionen.append(klicke("Abbrechen"))
+    assert not w.close()
+    box = dialoge.gesehen[-1]
+    assert isinstance(box, QMessageBox)
+    assert "verwaist" not in box.text() and "Betriebssperre" not in box.text()
+    assert "ungespeicherte Änderungen" in box.text()
+
+
+def test_trotzdem_schliessen_im_unklar_dialog_ist_als_gefahr_markiert(baue: Any) -> None:
+    """NITPICK REV-KORR-INT: wie im Sperrdialog trägt der Knopf die Gefahr-Markierung."""
+    w, dialoge = baue(AttrappenSitzung(bild(durchgang=Z.GERAET_UNKLAR)))
+    dialoge.aktionen.append(klicke("Abbrechen"))
+    assert not w.close()
+    box = dialoge.gesehen[-1]
+    assert isinstance(box, QMessageBox)
+    ja = next(b for b in box.buttons() if b.text() == "Trotzdem schließen")
+    assert ja.property("art") == "gefahr"  # siehe ``dialoge.frage``
+
+
 # --- UI-28 und Stabilität -------------------------------------------------------------------
 
 

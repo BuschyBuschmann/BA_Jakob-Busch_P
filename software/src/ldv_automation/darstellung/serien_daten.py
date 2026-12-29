@@ -29,7 +29,6 @@ from .auswahl import (
     spektrum_daten,
 )
 from .formate import grad
-from .frf import ohne_umbruch
 
 __all__ = [
     "GROESSEN",
@@ -143,7 +142,8 @@ class DiagrammSerie:
     komponenten_text : str
         Komponente (z. B. ``"Vib X"``) bzw. Kanalpaar (``"Vib X / Ref1"``).
     frequenz_hz, y : numpy.ndarray
-        Eigene Frequenzachse der Messung und Kurve (Phase in Grad, mit NaN an den Umbrüchen).
+        Eigene Frequenzachse der Messung und Kurve (Phase in Grad, ohne zusätzliches NaN;
+        Randpunkte an ±180° entstehen erst beim Zeichnen).
     einheit : str
         Einheit der Größe (aus der Datei bzw. Quotient der Einheiten, ``"1"`` bei γ², ``"°"``).
     groesse_name : str
@@ -317,7 +317,7 @@ def loese_serie_auf(
     else:
         if fd.phase_rad is None:
             raise DarstellungsFehler(GRUND_PHASE_MITTEL)
-        y, name, einheit = ohne_umbruch(grad(fd.phase_rad)), "Phase", "°"
+        y, name, einheit = grad(fd.phase_rad), "Phase", "°"
     return DiagrammSerie(
         spec=spec,
         kurzname=kurzname,

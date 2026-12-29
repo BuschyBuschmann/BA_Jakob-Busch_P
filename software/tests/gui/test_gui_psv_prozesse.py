@@ -1,7 +1,9 @@
 """R-002 (B3a): Prozesswarnung im Startdialog (Messen) und im Trockenlauf-Dialog (Qt).
 
 Ausführen: ``QT_QPA_PLATFORM=offscreen uv run pytest -o addopts="" -m gui`` mit dieser Datei.
-Die Warnung blockiert den Start nie.
+Die Warnung blockiert den Start nie. Die Prüfung läuft im Hintergrund (#11); diese Tests nutzen
+den ``DirektAusfuehrer`` (synchron), die Zustandsübergänge stehen in
+``test_gui_psv_hintergrund.py``.
 """
 
 from __future__ import annotations
@@ -9,6 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from gui_ausw_hilfen import DirektAusfuehrer
 from gui_hilfen import AttrappenSitzung, bild, eintrag, vorschau_zu
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -58,7 +61,7 @@ def test_startdialog_zeigt_prozesswarnung_nur_bei_bedarf_und_blockiert_nicht(
     baue: Any, qtbot: QtBot, prozesse: ProzessStand | None, sichtbar: bool, teil: str
 ) -> None:
     s = _messen(prozesse)
-    w, dialoge = baue(s)
+    w, dialoge = baue(s, ausfuehrer=DirektAusfuehrer())
     gesehen: dict[str, Any] = {}
 
     def bestaetigen(d: QDialog) -> None:
@@ -79,7 +82,7 @@ def test_startdialog_zeigt_prozesswarnung_nur_bei_bedarf_und_blockiert_nicht(
 def test_trockenlauf_dialog_nennt_die_warnung_und_startet_trotzdem(baue: Any, qtbot: QtBot) -> None:
     s = AttrappenSitzung(bild(betriebsart=Betriebsart.TROCKENLAUF, eintraege=[eintrag()]))
     s.prozesse = ZWEI
-    w, dialoge = baue(s)
+    w, dialoge = baue(s, ausfuehrer=DirektAusfuehrer())
     dialoge.aktionen.append(klicke("Trockenlauf starten"))
     QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
     box = dialoge.gesehen[-1]
@@ -91,7 +94,7 @@ def test_trockenlauf_dialog_nennt_die_warnung_und_startet_trotzdem(baue: Any, qt
 def test_trockenlauf_dialog_ohne_warnung_hat_keinen_zusatztext(baue: Any, qtbot: QtBot) -> None:
     s = AttrappenSitzung(bild(betriebsart=Betriebsart.TROCKENLAUF, eintraege=[eintrag()]))
     s.prozesse = EIN
-    w, dialoge = baue(s)
+    w, dialoge = baue(s, ausfuehrer=DirektAusfuehrer())
     dialoge.aktionen.append(klicke("Abbrechen"))
     QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
     box = dialoge.gesehen[-1]
@@ -101,6 +104,6 @@ def test_trockenlauf_dialog_ohne_warnung_hat_keinen_zusatztext(baue: Any, qtbot:
 def test_simulator_fragt_keine_prozesse_ab(baue: Any, qtbot: QtBot) -> None:
     s = AttrappenSitzung(bild(eintraege=[eintrag()]))
     s.prozesse = ZWEI
-    w, dialoge = baue(s)
+    w, dialoge = baue(s, ausfuehrer=DirektAusfuehrer())
     QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
     assert dialoge.gesehen == [] and s.befehle == [("starte", "simulator", False)]

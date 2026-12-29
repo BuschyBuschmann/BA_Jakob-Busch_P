@@ -31,6 +31,12 @@ from ldv_automation.gui.serien import (
     unmoeglich_text,
 )
 
+# Dieses Modul baut ``PaarCache`` mit Testdaten bewusst ohne Annahmen; die Warnung ist hier
+# aus, der Fehlerfilter aus ``pyproject.toml`` gilt in allen übrigen Testmodulen.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"
+)
+
 PAAR = ("Vib X", "Ref1")
 
 

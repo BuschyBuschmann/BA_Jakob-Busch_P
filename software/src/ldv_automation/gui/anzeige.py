@@ -1242,6 +1242,29 @@ def schliessen_unklar_text(bild: Zustandsbild, *, ungespeichert: bool) -> str:
     return " ".join(teile)
 
 
+TEXT_START_ZUSTAND_GEAENDERT = (
+    "Der Zustand hat sich während der Prüfung geändert. Bitte den Start erneut auslösen."
+)
+"""Meldung statt Startdialog, wenn sich der Stand seit dem Klick auf „Start“ geändert hat (#11)."""
+
+
+def start_stand_unveraendert(klick: Zustandsbild, jetzt: Zustandsbild) -> bool:
+    """Prüft, ob der Stand des Klicks auf „Start“ noch gilt (#11, MINOR 1 aus REV-REST-3).
+
+    Die PSV-Prüfung läuft im Hintergrund, das Fenster bleibt bedienbar. Der Startdialog zeigt
+    Startvorschau und Gerätestand vom Klick; er darf nur erscheinen, wenn Betriebsart,
+    Warteschlangenkennung, Verbindung, Startvorschau und Gerätestand seitdem gleich geblieben
+    sind. Die Revision zählt nicht (sie steigt mit jedem Bild).
+    """
+    return (
+        klick.betriebsart is jetzt.betriebsart
+        and klick.warteschlangen_kennung == jetzt.warteschlangen_kennung
+        and klick.verbindung == jetzt.verbindung
+        and klick.start_vorschau == jetzt.start_vorschau
+        and klick.geraete_stand == jetzt.geraete_stand
+    )
+
+
 def start_dialog(bild: Zustandsbild) -> str:
     """Dialog vor dem Start (3.9): ``"messen"``, ``"trockenlauf"`` oder ``"keiner"``."""
     if bild.betriebsart is Betriebsart.MESSEN:

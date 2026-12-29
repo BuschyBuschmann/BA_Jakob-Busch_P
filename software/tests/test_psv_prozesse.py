@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 
 import pytest
 
@@ -178,3 +179,37 @@ def test_konfig_prozessname_konfigurierbar() -> None:
 def test_konfig_prozessname_ungueltig(wert: object) -> None:
     with pytest.raises(KonfigFehler, match=r"\$\.psv_prozessname"):
         pruefe_konfig({**ART, "psv_prozessname": wert})
+
+
+# --- Job für den Hintergrundprozess der Oberfläche (#11) --------------------------------------
+
+
+def test_job_ist_picklebar_und_liefert_das_ergebnis_der_synchronen_pruefung() -> None:
+    import pickle
+
+    leser = _liste(*ANDERE, ("PSV.exe", 1), ("PSV.exe", 2))
+    assert pp.pruefe_psv_job(leser, "PSV.exe") == pruefe_psv_prozesse(leser, "PSV.exe")
+    # Funktion, echter Leser und Ergebnis überqueren die Prozessgrenze (spawn: Pickle)
+    funktion, echt = pickle.loads(pickle.dumps((pp.pruefe_psv_job, pp.lies_prozessliste)))
+    stand = funktion(echt, "PSV.exe")
+    assert pickle.loads(pickle.dumps(stand)) == stand
+
+
+def test_job_im_echten_hintergrundprozess_nie_ein_wurf() -> None:
+    import time
+
+    from ldv_automation.hintergrund import ProzessAusfuehrer
+
+    ausf = ProzessAusfuehrer()
+    try:
+        auftrag = ausf.starte(pp.pruefe_psv_job, pp.lies_prozessliste, "PSV.exe")
+        ende = time.monotonic() + 20
+        while not auftrag.fertig() and time.monotonic() < ende:
+            time.sleep(0.01)
+        stand = auftrag.ergebnis()
+    finally:
+        ausf.beende()
+    if sys.platform == "win32":
+        assert stand.lesbar in (True, False)
+    else:
+        assert not stand.lesbar and "nur unter Windows" in stand.grund

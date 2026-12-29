@@ -41,7 +41,7 @@ from ldv_automation.darstellung.frf import (
     HOEHEN_OHNE_PHASE,
     PLATZHALTER_PHASE_MITTEL,
     FrfOptionen,
-    ohne_umbruch,
+    phasenlinie_grad,
     zeichne_frf,
 )
 from ldv_automation.darstellung.schwingform import (
@@ -223,7 +223,9 @@ def test_frf_mit_phase_in_grad_und_hoehenverhaeltnis(daten: Messdaten, cache: Pa
     assert fd.phase_rad is not None
     ist = z.linien["phase"].get_ydata()
     assert np.nanmax(np.abs(ist)) <= 180.0
-    np.testing.assert_array_equal(ist, ohne_umbruch(np.degrees(fd.phase_rad)))  # Anzeige in Grad
+    soll_x, soll_y = phasenlinie_grad(fd.frequenz_hz, np.degrees(fd.phase_rad))  # Anzeige in Grad
+    np.testing.assert_array_equal(ist, soll_y)
+    np.testing.assert_array_equal(z.linien["phase"].get_xdata(), soll_x)
     assert [t for t in _tick_texte(phase, "y") if t] == [
         f"{MINUS}180", f"{MINUS}90", "0", "90", "180"
     ]  # fmt: skip
@@ -289,23 +291,6 @@ def test_frf_kennzeichen_unbestaetigt_nur_mit_text(daten: Messdaten, cache: Paar
     assert f"{UI_STIL.warn_symbol} {text}" in mit.alle_texte()  # Symbol plus Wort
     ohne = zeichne_frf(Figure(), fd, FrfOptionen(phase=True), UI_STIL)  # ist_annahme False → None
     assert not any("unbestätigt" in t for t in ohne.alle_texte())
-
-
-def test_ohne_umbruch_unterbricht_nur_an_spruengen() -> None:
-    ergebnis = ohne_umbruch(np.array([170.0, 175.0, -175.0, -170.0, 0.0]))
-    assert np.isnan(ergebnis[2]) and np.isfinite(ergebnis[[0, 1, 3, 4]]).all()
-    glatt = np.array([0.0, 10.0, 20.0])
-    np.testing.assert_array_equal(ohne_umbruch(glatt), glatt)
-    assert ohne_umbruch(np.array([1.0])).shape == (1,)
-
-
-def test_ohne_umbruch_laesst_die_erste_probe_nach_dem_sprung_entfallen() -> None:
-    """Je Sprung wird die Probe i+1 NaN (Doku): die Linie bricht ab und setzt bei i+2 neu an."""
-    eingang = np.array([100.0, 170.0, -170.0, -160.0, 150.0, 160.0])
-    ergebnis = ohne_umbruch(eingang)
-    assert np.isnan(ergebnis[2]) and np.isnan(ergebnis[4])  # Sprünge bei 1→2 und 3→4
-    np.testing.assert_array_equal(ergebnis[[0, 1, 3, 5]], eingang[[0, 1, 3, 5]])
-    assert eingang[2] == -170.0  # die Eingabe bleibt unverändert (Kopie)
 
 
 # --- Ansicht 3 --------------------------------------------------------------------------------

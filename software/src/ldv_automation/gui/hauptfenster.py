@@ -63,6 +63,7 @@ from ldv_automation.gui.anzeige import (
     FEHLERSTRATEGIE_VERMERK,
     FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN,
     RUHE_ZUSTAENDE,
+    TEXT_START_ZUSTAND_GEAENDERT,
     UEBERSPRINGEN_KASTEN,
     UEBERSPRINGEN_TOOLTIP,
     WARTEND,
@@ -90,6 +91,7 @@ from ldv_automation.gui.anzeige import (
     schliessen_unklar_text,
     start_benachrichtigung_text,
     start_dialog,
+    start_stand_unveraendert,
     verbindung_text,
     voraussetzung_zeilen,
     zeilen,
@@ -113,15 +115,18 @@ from ldv_automation.gui.editor import HINWEIS_OFFLINE, HINWEIS_STUFEN_NICHT_LESB
 from ldv_automation.gui.einstellungen_reiter import EinstellungenSeite
 from ldv_automation.gui.fassade import BenachrichtigungsKern, EinstellungenKern, SitzungsFassade
 from ldv_automation.gui.hinweisband import Hinweisband
+from ldv_automation.gui.psv_pruefung import PSV_PRUEFUNG_TAKT_MS, PSV_PRUEFUNG_TEXT, PsvPruefung
 from ldv_automation.gui.stil import schrift, setze_eigenschaft
 from ldv_automation.gui.tabelle import Warteschlangentabelle
 from ldv_automation.hintergrund import Ausfuehrer, ProzessAusfuehrer
 from ldv_automation.sitzung import (
+    NICHT_UEBERGEBEN,
     BenachrichtigungsBild,
     Betriebsart,
     DurchgangZustand,
     EinstellungsFehler,
     Fehlerentscheidung,
+    ProzessStand,
     SperreBelegt,
     Zustandsbild,
 )
@@ -258,6 +263,9 @@ class Hauptfenster(QMainWindow):
         self._ben_dialoge: list[BenachrichtigungDialog] = []
         self._ben_geschlossen = False
         self._start_dialog: DurchgangStartenDialog | None = None
+        # Laufende Hintergrundprüfung der PSV-Prozesse (R-002, #11) samt Schnappschuss des Klicks
+        self._psv_pruefung: PsvPruefung | None = None
+        self._psv_klick: tuple[Zustandsbild, str] | None = None
 
         self.setMinimumSize(t.FENSTER_MIN_BREITE_PX, t.FENSTER_MIN_HOEHE_PX)
         self.resize(1366, 768)
@@ -272,6 +280,10 @@ class Hauptfenster(QMainWindow):
         self._timer.timeout.connect(self.aktualisiere)
         if takt_ms is not None:
             self._timer.start(takt_ms)
+        self._psv_timer = QTimer(self)
+        self._psv_timer.setObjectName("psv_pruefung")
+        self._psv_timer.setInterval(PSV_PRUEFUNG_TAKT_MS)
+        self._psv_timer.timeout.connect(self._psv_abfrage)
         self.aktualisiere()
 
     # --- Aufbau ----------------------------------------------------------------------------
@@ -885,6 +897,8 @@ class Hauptfenster(QMainWindow):
             knopf = k[name]
             if gesperrt and knopf.aktiv:
                 knopf = Knopf(False, "Befehl wird ausgeführt …", knopf.text)
+            elif name == "start" and self._psv_pruefung is not None and knopf.aktiv:
+                knopf = Knopf(False, PSV_PRUEFUNG_TEXT, knopf.text)
             self._setze_aktion(aktion, knopf, kuerzel)
         self.act_bestaetigen.setEnabled(z is Z.WARTET_AUF_BESTAETIGUNG and not gesperrt)
         if self.reiter.currentIndex() != REITER_MESSEN:
@@ -931,7 +945,9 @@ class Hauptfenster(QMainWindow):
             if fa.wert is not None:
                 self.fortschritt_balken.setValue(fa.wert)
         self.fortschritt_balken.setEnabled(fa.aktiv)
-        self.fortschritt_text.setText(fa.text)
+        self.fortschritt_text.setText(
+            PSV_PRUEFUNG_TEXT if self._psv_pruefung is not None else fa.text
+        )
 
     @staticmethod
     def _setze_knopf(knopf: QWidget, k: Knopf) -> None:
@@ -1300,15 +1316,61 @@ class Hauptfenster(QMainWindow):
         return True
 
     def _start(self) -> None:
-        if not self.act_start.isEnabled():
-            return
+        if not self.act_start.isEnabled() or self._psv_pruefung is not None:
+            return  # gesperrt oder die Prüfung dieses Klicks läuft noch: kein zweiter Start
         # Schnappschuss beim Klick (K-U4): Die Sitzung startet nur, wenn Betriebsart und
         # Warteschlange danach unverändert sind, auch direkt aus BEENDET (B7).
         bild = self._bild
         art = start_dialog(bild)
-        bestaetigt = False
         # R-002 (B3a): vor dem Start laufende PSV-Prozesse zählen; nur Warnung, nie Sperre.
-        prozesse = self._sitzung.pruefe_psv_prozesse() if art != "keiner" else None
+        # Die Prüfung läuft im Hintergrundprozess (#11); Dialog und Start folgen nach dem Ergebnis.
+        pruefung = self._sitzung.psv_prozess_pruefung() if art != "keiner" else None
+        if pruefung is None:
+            self._start_weiter(bild, art, None)
+            return
+        if self._ausfuehrer is None:
+            self._ausfuehrer = ProzessAusfuehrer()
+        leser, prozessname = pruefung
+        self._psv_pruefung = PsvPruefung(self._ausfuehrer, leser, prozessname)
+        self._psv_klick = (bild, art)
+        self.act_start.setEnabled(False)  # sofort, nicht erst im nächsten Zustandsbild
+        self.fortschritt_text.setText(PSV_PRUEFUNG_TEXT)
+        self._psv_timer.start()
+        self._psv_abfrage()  # z. B. Direktausführung: kein Warten auf den ersten Takt
+
+    def _psv_abfrage(self) -> None:
+        """Nimmt das Ergebnis der Prüfung entgegen und setzt den Start fort (nicht blockierend)."""
+        pruefung, klick = self._psv_pruefung, self._psv_klick
+        if pruefung is None or klick is None:
+            self._psv_timer.stop()
+            return
+        if QApplication.activeModalWidget() is not None:
+            return  # ein anderer Dialog ist offen: danach fortsetzen, nie einen darüber stapeln
+        stand = pruefung.abfrage()
+        if stand is None:
+            return
+        self._psv_pruefung = None
+        self._psv_klick = None
+        self._psv_timer.stop()
+        self.aktualisiere()  # Statuszeile und Start-Aktion zurücksetzen
+        if not start_stand_unveraendert(klick[0], self._bild):
+            # Das Fenster war während der Prüfung bedienbar: Der Dialog würde veraltete Angaben
+            # zeigen. Kein Dialog und kein Start; die Bindung des Starts bleibt der Klick.
+            self._warnung(TEXT_START_ZUSTAND_GEAENDERT)
+            return
+        self._start_weiter(klick[0], klick[1], stand)
+
+    def _psv_abbrechen(self) -> None:
+        """Verwirft eine laufende Prüfung samt noch nicht begonnenem Start (Fenster schließt)."""
+        self._psv_timer.stop()
+        pruefung, self._psv_pruefung = self._psv_pruefung, None
+        self._psv_klick = None
+        if pruefung is not None:
+            pruefung.abbrechen()
+
+    def _start_weiter(self, bild: Zustandsbild, art: str, prozesse: ProzessStand | None) -> None:
+        """Dialog (je Betriebsart) und Start mit dem Ergebnis der Prozessprüfung vom Klick."""
+        bestaetigt = False
         prozess_warnung = prozesse.warntext() if prozesse is not None else None
         if art == "messen":
             dialog = DurchgangStartenDialog(
@@ -1334,6 +1396,10 @@ class Hauptfenster(QMainWindow):
             self._fuehre_aus(box)
             if box.clickedButton() is not ja:
                 return
+        # Ohne Prüfung (Simulator, Attrappe) liest die Sitzung selbst; mit Prüfung übernimmt sie
+        # das Ergebnis vom Klick und liest die Liste nicht erneut.
+        # Ohne Ergebnis (``None``) wird das Argument weggelassen: die Sitzung prüft dann selbst.
+        # ``None`` hieße dort „nicht geprüft“.
         self._befehl(
             lambda: self._sitzung.starte(
                 bild.durchgangsname,
@@ -1341,6 +1407,7 @@ class Hauptfenster(QMainWindow):
                 erwartete_betriebsart=bild.betriebsart,
                 erwartete_kennung=bild.warteschlangen_kennung,
                 bei_fehler_ueberspringen=self.chk_ueberspringen.isChecked(),
+                psv_prozesse=NICHT_UEBERGEBEN if prozesse is None else prozesse,
             )
         )
 
@@ -1662,6 +1729,7 @@ class Hauptfenster(QMainWindow):
                 schliessen_unklar_text(self._bild, ungespeichert=self.ungespeichert()),
                 "Trotzdem schließen",
                 "Abbrechen",
+                ja_gefahr=True,
                 symbol=QMessageBox.Icon.Warning,
             )
             self._fuehre_aus(box)
@@ -1704,6 +1772,7 @@ class Hauptfenster(QMainWindow):
             elif geklickt is not verwerfen:
                 event.ignore()
                 return
+        self._psv_abbrechen()  # kein Dialog und kein Start mehr aus einer laufenden Prüfung
         self._timer.stop()  # kein Abholen mehr, während die Benachrichtigung abgeschlossen wird
         self._schliesse_benachrichtigung()
         if self._auswerten is not None:

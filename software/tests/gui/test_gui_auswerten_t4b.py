@@ -25,7 +25,10 @@ from ldv_automation.gui import auswerten_reiter, tokens
 from ldv_automation.gui.auswerten_reiter import AuswertenReiter
 from ldv_automation.gui.pruefdialog import PruefDialog
 
-pytestmark = pytest.mark.gui
+pytestmark = [
+    pytest.mark.gui,
+    pytest.mark.filterwarnings("ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"),
+]
 
 
 @pytest.fixture

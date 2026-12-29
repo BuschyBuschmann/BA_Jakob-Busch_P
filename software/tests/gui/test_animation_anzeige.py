@@ -54,6 +54,12 @@ from ldv_automation.gui.anzeige_aktionen import (
 from ldv_automation.gui.anzeige_auswerten import unbestaetigte_annahmen
 from ldv_automation.gui.plotstil import baue_plotstil
 
+# Dieses Modul baut ``PaarCache`` mit Testdaten bewusst ohne Annahmen; die Warnung ist hier
+# aus, der Fehlerfilter aus ``pyproject.toml`` gilt in allen übrigen Testmodulen.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"
+)
+
 STIL = baue_plotstil()
 RTOL = 1e-12
 

@@ -20,6 +20,7 @@ gebildet und kann dem Export beigegeben werden.
 from __future__ import annotations
 
 import datetime as dt
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -36,6 +37,8 @@ from .export import (
     KREUZSPEKTRUM,
     ZEITKONVENTION,
     Sammler,
+    dateiangaben_block,
+    dateibezug_konventionen,
     messdatei_angaben,
     paar_schluessel,
     pruefe_ziel,
@@ -43,10 +46,17 @@ from .export import (
 )
 from .gesamt import Auswertung
 from .modenfit import ModenfitErgebnis, fitband_hz, schaetze_daempfung
-from .vergleich import Drift, SpitzenDaempfung, Vergleich, drift_aus
+from .vergleich import (
+    Drift,
+    SpitzenDaempfung,
+    Vergleich,
+    annahmen_fingerabdruck,
+    drift_aus,
+    stufe2_fingerabdruck,
+)
 
 FORMAT_STUFE2 = "ldv_automation.auswertung.export.stufe2"
-FORMAT_STUFE2_VERSION = 3
+FORMAT_STUFE2_VERSION = 4
 """Formatversion des Stufe-2-Exports.
 
 Version 1: Grundformat (B-1, B-5, B-8, Annahmen, Herkunft). Die Messdatei-Angaben
@@ -61,7 +71,22 @@ jeweiligen Messung, ``methode``); ``null`` ohne B-1-Ergebnis der Spitze. ``delta
 der Block ``drift`` (Frequenzdrift) trägt kein Dämpfungsobjekt.
 Version 3 (FG-08 Abschnitt 6): Schwellen der Stufe 2 mit ``unsicherheit_aufloesungsbegrenzt_df``;
 Unsicherheit der Spitzenpaare ohne B-1 je Messung aus deren eigenem Δf.
+Version 4 (FG-08 Abschnitt 7, Annahmen je Datei): ``dateiangaben`` und ``konventionen`` mit
+``k0``, ``k0_status``, ``w_rbw``, ``w_rbw_status``, ``n_d``, ``n_d_min``, ``n_d_max``,
+``n_d_unbekannt`` wie in Stufe 1; ``hinweise`` (ohne Dateibezug ``dateiangaben`` = ``null`` mit
+Hinweis); im Block ``b5`` je Messung ``messung_a``/``messung_b`` (SHA-256, Δf, ``konventionen``,
+``annahmen``, ``dateiangaben``, ``hinweise``) und ``sha256_a``/``sha256_b``; je Spitzenpaar
+``sigma_a_hz``, ``sigma_b_hz``, ``sigma_quelle_a``/``sigma_quelle_b`` (``b1_fit``, ``ohne_b1``,
+``ohne_b1_aufloesungsbegrenzt``) und ``c_df_a``/``c_df_b`` (Faktor c in sigma = c·Δf; ``null`` bei
+B-1-Fit). Mit Vergleich ist die Auswertung von B Pflicht und muss zu ihm gehören (SHA-256, Δf,
+Annahmensatz M1–M11 mit Werten je Punkt und Schwellen der Stufe 1, M12 und ``schwellen2`` per
+Fingerabdruck, Spitzenzahl).
 """
+
+HINWEIS_OHNE_DATEIBEZUG = (
+    "Annahmen ohne Dateibezug (keine Angaben der Messdatei): Stati nur Voreinstellung, "
+    "dateiangaben = null"
+)
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)
@@ -294,7 +319,102 @@ def _paar_daempfung(liste: Sequence[SpitzenDaempfung | None], n: int) -> dict[st
     }
 
 
-def _vergleich(s: Sammler, v: Vergleich) -> dict[str, Any]:
+def _messung_block(auswertung: Auswertung) -> dict[str, Any]:
+    """Annahmen und Dateiangaben einer Messung (FG-08 Abschnitt 7, eigener Satz je Messung)."""
+    herkunft = auswertung.daten.herkunft
+    datei = auswertung.annahmen.datei
+    return {
+        "messdatei_sha256": None if herkunft is None else herkunft.sha256,
+        "delta_f_hz": auswertung.daten.delta_f_hz,
+        "konventionen": dateibezug_konventionen(auswertung),
+        "annahmen": [asdict(e) for e in auswertung.annahmen_liste],
+        "dateiangaben": dateiangaben_block(datei),
+        "hinweise": [HINWEIS_OHNE_DATEIBEZUG] if datei is None else [],
+    }
+
+
+def pruefe_bindung(
+    ergebnis: Stufe2Ergebnis, vergleich: Vergleich | None, vergleich_auswertung: Auswertung | None
+) -> None:
+    """Prüft, dass der Vergleich zu den übergebenen Auswertungen A und B gehört.
+
+    Raises
+    ------
+    ValueError
+        Bei Vergleich ohne ``vergleich_auswertung``, abweichender SHA-256 der Messdatei von A
+        oder B (auch ``None`` gegen einen Wert), abweichendem Δf, abweichendem Annahmensatz
+        M1–M11 mit Schwellen der Stufe 1 (:func:`.vergleich.annahmen_fingerabdruck`),
+        abweichendem M12 oder ``schwellen2`` (:func:`.vergleich.stufe2_fingerabdruck`),
+        abweichender Spitzenzahl bzw. fehlendem Kanalpaar (Prüfung auch ohne Herkunft) oder
+        einem nicht über :func:`.vergleich.vergleiche_messungen` erzeugten Vergleich (fehlende
+        Bindungsfelder). M13 bis M15 gehen nicht in den Vergleich ein und sind nicht gebunden.
+    """
+    if vergleich is None:
+        return
+    if vergleich_auswertung is None:
+        raise ValueError("vergleich_auswertung ist Pflicht, sobald ein Vergleich übergeben wird")
+    if (
+        vergleich.annahmen_sha_a is None
+        or vergleich.annahmen_sha_b is None
+        or vergleich.stufe2_sha is None
+        or not math.isfinite(vergleich.delta_f_a_hz)
+        or not math.isfinite(vergleich.delta_f_b_hz)
+    ):
+        raise ValueError(
+            "Vergleich trägt keinen Annahmen-Fingerabdruck und/oder kein Δf; "
+            "bitte über vergleiche_messungen erzeugen"
+        )
+    if vergleich.stufe2_sha != stufe2_fingerabdruck(ergebnis.annahmen2, ergebnis.schwellen2):
+        raise ValueError(
+            "Vergleich wurde mit anderen Annahmen M12 und/oder Schwellen der Stufe 2 gerechnet "
+            "als das Stufe-2-Ergebnis"
+        )
+    for seite, aw, sha, auto_mac, df, a_sha in (
+        (
+            "A",
+            ergebnis.auswertung,
+            vergleich.sha256_a,
+            vergleich.auto_mac_a,
+            vergleich.delta_f_a_hz,
+            vergleich.annahmen_sha_a,
+        ),
+        (
+            "B",
+            vergleich_auswertung,
+            vergleich.sha256_b,
+            vergleich.auto_mac_b,
+            vergleich.delta_f_b_hz,
+            vergleich.annahmen_sha_b,
+        ),
+    ):
+        herkunft = aw.daten.herkunft
+        ist = None if herkunft is None else herkunft.sha256
+        if ist != sha:
+            raise ValueError(
+                f"Vergleich gehört nicht zur Auswertung {seite}: SHA-256 {sha!r} im Vergleich, "
+                f"{ist!r} in der Auswertung"
+            )
+        if df != aw.daten.delta_f_hz:
+            raise ValueError(
+                f"Vergleich gehört nicht zur Auswertung {seite}: Δf {df!r} Hz im Vergleich, "
+                f"{aw.daten.delta_f_hz!r} Hz in der Auswertung"
+            )
+        if a_sha != annahmen_fingerabdruck(aw):
+            raise ValueError(
+                f"Vergleich gehört nicht zur Auswertung {seite}: andere Annahmen (M1–M11) als "
+                "bei der Rechnung des Vergleichs"
+            )
+        if vergleich.paar not in aw.paare:
+            raise ValueError(f"Kanalpaar {vergleich.paar} fehlt in der Auswertung {seite}")
+        n = len(aw.paare[vergleich.paar].spitzen.spitzen)
+        if auto_mac.shape[0] != n:
+            raise ValueError(
+                f"Vergleich gehört nicht zur Auswertung {seite}: {auto_mac.shape[0]} Spitzen "
+                f"im Vergleich, {n} in der Auswertung"
+            )
+
+
+def _vergleich(s: Sammler, v: Vergleich, aw_a: Auswertung, aw_b: Auswertung) -> dict[str, Any]:
     z = v.zuordnung
     s.reell("b5.index_a", z.index_a, groesse="Punktindex A", einheit="1")
     s.reell("b5.index_b", z.index_b, groesse="Punktindex B", einheit="1")
@@ -335,15 +455,29 @@ def _vergleich(s: Sammler, v: Vergleich) -> dict[str, Any]:
         "spitzen_ohne_partner_a": list(v.spitzen.ohne_partner_a),
         "spitzen_ohne_partner_b": list(v.spitzen.ohne_partner_b),
         "df_tol_hz": v.spitzen.df_tol_hz,
-        "frf_hinweise": [list(b.hinweise) for b in v.frf],
+        "frf_hinweise": [list(band.hinweise) for band in v.frf],
         "hinweise": list(v.hinweise),
+        "sha256_a": v.sha256_a,
+        "sha256_b": v.sha256_b,
+        "messung_a": _messung_block(aw_a),
+        "messung_b": _messung_block(aw_b),
     }
 
 
 def baue_export_stufe2(
-    ergebnis: Stufe2Ergebnis, vergleich: Vergleich | None = None
+    ergebnis: Stufe2Ergebnis,
+    vergleich: Vergleich | None = None,
+    vergleich_auswertung: Auswertung | None = None,
 ) -> tuple[dict[str, npt.NDArray[Any]], dict[str, Any]]:
-    """Felder und Metadaten des Stufe-2-Exports (ohne Herkunftsangaben der Software)."""
+    """Felder und Metadaten des Stufe-2-Exports (ohne Herkunftsangaben der Software).
+
+    Raises
+    ------
+    ValueError
+        Wenn ein Vergleich ohne ``vergleich_auswertung`` übergeben wird oder nicht zu den
+        Auswertungen A und B gehört (:func:`pruefe_bindung`).
+    """
+    pruefe_bindung(ergebnis, vergleich, vergleich_auswertung)
     s = Sammler()
     a = ergebnis.auswertung
     meta: dict[str, Any] = {
@@ -356,8 +490,11 @@ def baue_export_stufe2(
             "modellform": "Y = sum i w R_r/(w_r^2 - w^2 + 2 i zeta_r w_r w) + C (Mobilität)",
             "indizes": "0-basiert",
             "delta_f_hz": a.daten.delta_f_hz,
+            **dateibezug_konventionen(a),
             "einheiten": dict(a.daten.einheiten),
         },
+        "dateiangaben": dateiangaben_block(a.annahmen.datei),
+        "hinweise": [HINWEIS_OHNE_DATEIBEZUG] if a.annahmen.datei is None else [],
         "annahmen": [asdict(e) for e in ergebnis.annahmen_liste],
         "schwellen": asdict(a.schwellen),
         "schwellen_stufe2": asdict(ergebnis.schwellen2),
@@ -367,7 +504,11 @@ def baue_export_stufe2(
         },
         "drift": [asdict(d) for d in ergebnis.drift],
         "b8": None if ergebnis.komponenten is None else _komponenten(s, ergebnis.komponenten),
-        "b5": None if vergleich is None else _vergleich(s, vergleich),
+        "b5": (
+            None
+            if vergleich is None or vergleich_auswertung is None
+            else _vergleich(s, vergleich, a, vergleich_auswertung)
+        ),
     }
     s.reell("frequenz_hz", a.daten.frequenz_hz, groesse="Frequenz", einheit="Hz")
     s.reell("punkte.label", a.daten.punkte.label.astype(np.int64), groesse="Label", einheit="1")
@@ -399,12 +540,24 @@ def exportiere_stufe2(
     vergleich : Vergleich, optional
         B-5-Vergleich mit einer Messung B.
     vergleich_auswertung : Auswertung, optional
-        Stufe-1-Auswertung von B (Herkunft im Export).
+        Stufe-1-Auswertung von B (Herkunft, Annahmen und Dateiangaben im Export); **Pflicht**,
+        sobald ``vergleich`` übergeben wird. Der Vergleich muss zu A und B gehören: SHA-256 der
+        Messdateien, Δf, Annahmen M1–M11 mit Werten je Punkt und Schwellen der Stufe 1
+        (Fingerabdruck), Kanalpaar, Spitzenzahl sowie M12 und ``schwellen2`` des Ergebnisses
+        (:func:`pruefe_bindung`). M13 bis M15 sind nicht gebunden.
     build_info, jetzt, ueberschreiben
         Wie :func:`.export.exportiere`.
+
+    Raises
+    ------
+    ValueError
+        Wenn ``vergleich`` ohne ``vergleich_auswertung`` übergeben wird oder nicht zu A und B
+        gehört (:func:`pruefe_bindung`); vor dem Schreiben, die Messdatei bleibt unberührt.
+    FileExistsError
+        Wenn das Ziel existiert und ``ueberschreiben`` nicht gesetzt ist.
     """
     pruefe_ziel(basis, ueberschreiben)
-    felder, meta = baue_export_stufe2(ergebnis, vergleich)
+    felder, meta = baue_export_stufe2(ergebnis, vergleich, vergleich_auswertung)
     herkunft = ergebnis.auswertung.daten.herkunft
     messdatei: dict[str, Any] = messdatei_angaben(herkunft)
     if vergleich_auswertung is not None:

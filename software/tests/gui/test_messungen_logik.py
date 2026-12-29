@@ -21,6 +21,12 @@ from ldv_automation.gui.messungen import (
     pruefe_kurzname,
 )
 
+# Dieses Modul baut ``PaarCache`` mit Testdaten bewusst ohne Annahmen; die Warnung ist hier
+# aus, der Fehlerfilter aus ``pyproject.toml`` gilt in allen übrigen Testmodulen.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"
+)
+
 
 def bereit(liste: Messungen, pfad: str = "C:\\m\\a.svd", **kw: object) -> Messung:
     """Legt eine Messung an und macht sie bereit."""

@@ -15,6 +15,12 @@ from ldv_automation.darstellung import spitzen as dar_spitzen
 from ldv_automation.darstellung.auswahl import PaarCache, gesamtband, kanalpaare
 from ldv_automation.gui import daten_auswerten as da
 
+# Dieses Modul baut ``PaarCache`` mit Testdaten bewusst ohne Annahmen; die Warnung ist hier
+# aus, der Fehlerfilter aus ``pyproject.toml`` gilt in allen übrigen Testmodulen.
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:PaarCache für eine Messdatei:UserWarning:(test_|gui_).*"
+)
+
 
 def spitze(**felder: object) -> Spitze:
     werte: dict[str, object] = {

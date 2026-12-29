@@ -92,20 +92,65 @@ class FrfOptionen:
             raise ValueError(f"unbekannte Skala {self.skala!r}")
 
 
-def ohne_umbruch(phase_grad: np.ndarray) -> np.ndarray:
-    """Fügt NaN an den ±180°-Umbrüchen ein, damit keine senkrechten Linien entstehen (Anzeige).
+def phasenlinie_grad(f_hz: np.ndarray, phase_grad: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Linienpunkte der Phase in Grad mit Randpunkten an den ±180°-Umbrüchen (nur Anzeige).
 
-    Zwischen zwei Linien mit Sprung über 180° wird die Kurve unterbrochen; die Daten bleiben
-    sonst unverändert. Die Länge ändert sich nicht: Je Sprung zwischen den Linien ``i`` und
-    ``i + 1`` wird die **erste Probe nach dem Sprung** (Index ``i + 1``) auf NaN gesetzt; sie
-    entfällt in der gezeichneten Linie (eine Probe je Umbruch), die Linie bricht davor ab und
-    beginnt mit Probe ``i + 2`` neu. Nur die Anzeigekopie ist betroffen; ein Cursor liest aus
-    ``FrfDaten.phase_rad`` (nicht aus den ydata der Linie), dort fehlt keine Probe.
+    Jede Eingabeprobe bleibt unverändert und in Reihenfolge erhalten. Springt die Phase
+    zwischen den Proben ``i`` und ``i + 1`` um mehr als 180° (|Δ| > 180°), läuft die Kurve über
+    den kürzesten Winkelweg (Δ ∓ 360°) durch ±180°. Dort werden ``(f*, ±180)``, ``NaN``,
+    ``(f*, ∓180)`` eingefügt: Die Linie endet am Rand und setzt am gegenüberliegenden Rand
+    fort, es entsteht keine senkrechte Linie und keine Probe fällt weg. ``f*`` ist die linear
+    interpolierte Frequenz des Durchgangs (ist der Winkelweg 0, also genau ±180° auf beiden
+    Seiten, gilt die Intervallmitte). Je Sprung wächst die Länge um 3.
+
+    Gilt nur für die Zeichnung; Daten (``FrfDaten.phase_rad``, ``DiagrammSerie.y``) bleiben
+    unverändert. Ein Cursor liest daher aus den Daten, nicht aus diesen Linienarrays (Länge
+    ungleich Frequenzraster). NaN-Proben erzeugen keinen Sprung.
+
+    Parameters
+    ----------
+    f_hz : numpy.ndarray
+        Frequenzen in Hz, gleiche Länge wie ``phase_grad``.
+    phase_grad : numpy.ndarray
+        Phase in Grad im Bereich [-180, 180].
+
+    Returns
+    -------
+    tuple of numpy.ndarray
+        ``(x, y)`` als neue float64-Arrays gleicher Länge ``n + 3 · (Anzahl Sprünge)``.
+
+    Raises
+    ------
+    ValueError
+        Die Längen von ``f_hz`` und ``phase_grad`` stimmen nicht überein.
     """
-    ergebnis = np.array(phase_grad, dtype=np.float64, copy=True)
-    sprung = np.flatnonzero(np.abs(np.diff(ergebnis)) > 180.0)
-    ergebnis[sprung + 1] = np.nan
-    return ergebnis
+    f = np.asarray(f_hz, dtype=np.float64).ravel()
+    p = np.asarray(phase_grad, dtype=np.float64).ravel()
+    if f.shape != p.shape:
+        raise ValueError(f"Länge von f_hz ({f.size}) und phase_grad ({p.size}) verschieden.")
+    n = p.size
+    d = np.diff(p)
+    sprung = np.flatnonzero(np.abs(d) > 180.0)  # NaN-Vergleiche sind False
+    k = sprung.size
+    x = np.empty(n + 3 * k, dtype=np.float64)
+    y = np.empty(n + 3 * k, dtype=np.float64)
+    neu_idx = np.arange(n) + 3 * np.searchsorted(sprung, np.arange(n), side="left")
+    x[neu_idx] = f
+    y[neu_idx] = p
+    if k:
+        dj = d[sprung]
+        weg = dj - 360.0 * np.sign(dj)  # kürzester Winkelweg (|weg| < 180)
+        links = -180.0 * np.sign(dj)  # Austritt am Rand: steigend (Δ>0) läuft nach -180
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = np.where(weg != 0.0, (links - p[sprung]) / weg, 0.5)
+        t = np.clip(t, 0.0, 1.0)
+        f_stern = f[sprung] + t * (f[sprung + 1] - f[sprung])
+        pos = sprung + 3 * np.arange(k) + 1  # erster Einfügeindex je Sprung
+        x[pos] = x[pos + 1] = x[pos + 2] = f_stern
+        y[pos] = links
+        y[pos + 1] = np.nan
+        y[pos + 2] = -links
+    return x, y
 
 
 def _phase_bereich(ax: Axes, bereich: Bereich) -> None:
@@ -181,9 +226,10 @@ def zeichne_frf(fig: Figure, daten: FrfDaten, opt: FrfOptionen, stil: Plotstil) 
             if daten.phase_rad is None:
                 z.texte.append(platzhalter_anbringen(ax_phase, stil, PLATZHALTER_PHASE_MITTEL))
             else:
+                x_phase, y_phase = phasenlinie_grad(f, grad(daten.phase_rad))
                 (linie,) = ax_phase.plot(
-                    f,
-                    ohne_umbruch(grad(daten.phase_rad)),
+                    x_phase,
+                    y_phase,
                     linestyle=stil.linienart(0),
                     color=stil.haupt,
                     linewidth=stil.linienbreite_pt,

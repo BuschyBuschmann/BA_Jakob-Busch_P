@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from ldv_automation.ablauf.steuerung import DurchgangErgebnis
 from ldv_automation.ablauf.uhr import Testuhr
 from ldv_automation.domaene.eintraege import Messung
@@ -16,7 +18,13 @@ from ldv_automation.protokoll.messprotokoll import (
     lese_messprotokoll,
 )
 from ldv_automation.protokoll.version import BuildInfo
-from ldv_automation.psv_prozesse import ProzessEintrag, ProzessLeser, ProzessListeFehler
+from ldv_automation.psv_prozesse import (
+    ProzessEintrag,
+    ProzessLeser,
+    ProzessListeFehler,
+    ProzessStand,
+    pruefe_psv_prozesse,
+)
 from ldv_automation.sitzung import Betriebsart, Sitzung
 
 GIT = BuildInfo(paket_version="0.1.0", git_hash="c" * 40, git_dirty=False, quelle="test")
@@ -202,3 +210,70 @@ def test_protokoll_enthaelt_nur_name_und_zahlen(tmp_path: Path) -> None:
     s.verarbeite()
     text = json.dumps(_protokoll(s)["psv_prozesse"])
     assert "jakob" not in text and "Users" not in text
+
+
+# --- GUI #11: Prüfung im Hintergrund, Ergebnis wird übernommen ------------------------------
+
+
+def test_psv_prozess_pruefung_liefert_leser_und_namen_nur_mit_echter_psv(tmp_path: Path) -> None:
+    """S8: ohne Leser oder ohne Sperrpflicht (Simulator) gibt es keine Prüfung, keinen Prozess."""
+    leser = Zaehler(ZWEI)
+    s = _sitzung(tmp_path / "a", leser, name="PSV2.exe")
+    assert s.psv_prozess_pruefung() == (leser, "PSV2.exe")
+    assert _sitzung(tmp_path / "b", None).psv_prozess_pruefung() is None
+    assert _sitzung(tmp_path / "c", leser, pflicht=False).psv_prozess_pruefung() is None
+    assert leser.aufrufe == 0  # die Abfrage selbst liest nie
+
+
+def test_starte_mit_ergebnis_liest_die_liste_nicht_erneut_pids_vom_klick(tmp_path: Path) -> None:
+    """S3: Das übergebene Ergebnis (PIDs vom Klick) steht im Protokoll; der Leser läuft nicht."""
+    leser = Zaehler([("PSV.exe", 111)])  # würde „1 Prozess“ liefern
+    s = _sitzung(tmp_path, leser)
+    klick = pruefe_psv_prozesse(Zaehler(ZWEI), "PSV.exe")  # Ergebnis der Prüfung vom Klick
+    s.hole_ereignisse()
+    s.starte("d", psv_prozesse=klick)
+    ereignisse = [e for e in s.hole_ereignisse() if e.art == "psv_prozesse_warnung"]
+    assert len(ereignisse) == 1 and "2 PSV-Prozesse (PIDs 8932, 9992)" in ereignisse[0].text
+    s.verarbeite()
+    assert leser.aufrufe == 0
+    feld = _protokoll(s)["psv_prozesse"]
+    assert feld == {"prozessname": "PSV.exe", "pids": [8932, 9992], "lesbar": True, "grund": None}
+
+
+def test_starte_ohne_parameter_prueft_wie_bisher_genau_einmal(tmp_path: Path) -> None:
+    leser = Zaehler(ZWEI)
+    s = _sitzung(tmp_path, leser)
+    s.starte("d")
+    s.verarbeite()
+    assert leser.aufrufe == 1
+    assert _protokoll(s)["psv_prozesse"]["pids"] == [8932, 9992]  # type: ignore[index]
+
+
+def test_starte_mit_none_gilt_als_nicht_geprueft_kein_feld_kein_lesen(tmp_path: Path) -> None:
+    leser = Zaehler(ZWEI)
+    s = _sitzung(tmp_path, leser)
+    s.starte("d", psv_prozesse=None)
+    s.verarbeite()
+    assert leser.aufrufe == 0 and "psv_prozesse" not in _protokoll(s)
+
+
+def test_nicht_lesbares_ergebnis_vom_klick_warnt_und_blockiert_nicht(tmp_path: Path) -> None:
+    s = _sitzung(tmp_path, Zaehler(ZWEI))
+    stand = ProzessStand(prozessname="PSV.exe", lesbar=False, grund="Prüfung nicht rechtzeitig")
+    s.hole_ereignisse()
+    s.starte("d", psv_prozesse=stand)
+    ereignisse = [e for e in s.hole_ereignisse() if e.art == "psv_prozesse_warnung"]
+    assert len(ereignisse) == 1 and "nicht lesbar (Prüfung nicht rechtzeitig)" in ereignisse[0].text
+    s.verarbeite()
+    assert s.zustandsbild().ergebnis is DurchgangErgebnis.VOLLSTAENDIG
+    assert _protokoll(s)["psv_prozesse"]["lesbar"] is False  # type: ignore[index]
+
+
+def test_s6_abweichende_betriebsart_verwirft_den_start_auch_mit_ergebnis(tmp_path: Path) -> None:
+    """S6: Der Schnappschuss des Klicks gilt weiter; es startet nichts und nichts wird gelesen."""
+    leser = Zaehler(ZWEI)
+    s = _sitzung(tmp_path, leser)
+    klick = pruefe_psv_prozesse(Zaehler(ZWEI), "PSV.exe")
+    with pytest.raises(ValueError, match="Start verworfen: Betriebsart"):
+        s.starte("d", psv_prozesse=klick, erwartete_betriebsart=Betriebsart.TROCKENLAUF)
+    assert leser.aufrufe == 0 and s.zustandsbild().durchgangsordner is None

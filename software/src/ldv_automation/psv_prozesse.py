@@ -195,3 +195,13 @@ def pruefe_psv_prozesse(leser: ProzessLeser, prozessname: str) -> ProzessStand:
     gesucht = prozessname.casefold()
     pids = sorted({pid for name, pid in eintraege if name.casefold() == gesucht})
     return ProzessStand(prozessname=prozessname, pids=tuple(pids))
+
+
+def pruefe_psv_job(leser: ProzessLeser, prozessname: str) -> ProzessStand:
+    """Auftrag für den Hintergrundprozess der Oberfläche (R-002, #11): wie die Prüfung, wirft nie.
+
+    Funktion auf Modulebene mit picklebaren Argumenten (``hintergrund``); der echte Leser
+    :func:`lies_prozessliste` ist picklebar, das Ergebnis :class:`ProzessStand` ebenso. Der Job
+    liest nur die Prozessliste und greift nie auf das Gerät zu.
+    """
+    return pruefe_psv_prozesse(leser, prozessname)

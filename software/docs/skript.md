@@ -467,9 +467,23 @@ eingetragen; bei falschem Namen zählt die Software 0 Prozesse (siehe „Hinweis
 
 **Erkennung:** Das Windows-Bordmittel `tasklist /FO CSV /NH` wird nur lesend, ohne Shell und mit absolutem Pfad
 (`%SystemRoot%\System32\tasklist.exe`, Rückfall `C:\Windows`) aufgerufen (keine neue Abhängigkeit,
-kein Zugriff auf die PSV). Die Abfrage ist synchron (Vorprüfung und Start je höchstens 5 s). Ist die Liste nicht lesbar (kein Windows, `tasklist` fehlt,
+kein Zugriff auf die PSV). Ist die Liste nicht lesbar (kein Windows, `tasklist` fehlt,
 Zeitgrenze 5 s überschritten, Ausgabe nicht auswertbar), erscheint der Hinweis „PSV-Prozessliste nicht lesbar
 (Grund)“ statt einer Behauptung „0 Prozesse“; nichts stürzt ab, nichts wird blockiert.
+
+**Ablauf je Zugang:**
+
+- **Skript** (`starte_messung()`, `starte_trockenlauf()`, `messen()`, `trockenlauf()`): Die Abfrage ist synchron
+  (je Prüfung höchstens 5 s, Zeitgrenze von `tasklist`). Das Skript prüft **zweimal**: einmal für die Zeile
+  `Warnung (PSV-Prozesse): …` vor dem Start, danach erneut in `Sitzung.starte()`; im ungünstigen Fall dauert das
+  2 × 5 s.
+- **Oberfläche:** Die Prüfung läuft beim Klick auf „Start“ in einem Hintergrundprozess, das Fenster bleibt
+  bedienbar (Statuszeile „Prüfe PSV-Prozesse …“, Start-Knopf gesperrt). Die Gesamtfrist beträgt 8 s
+  (`PSV_PRUEFUNG_FRIST_S`); danach gilt die Liste als nicht lesbar, der Start bleibt möglich. Hier wird
+  **eine** Prüfung je Start ausgeführt (nicht zwei wie im Skript): Das Ergebnis vom Klick geht in den Startdialog und in das
+  Messprotokoll. Hat sich der Zustand (Betriebsart, Warteschlange, Verbindung, Startvorschau, Gerätestand)
+  während der Prüfung geändert, erscheint statt des Startdialogs nur die Meldung „Der Zustand hat sich während
+  der Prüfung geändert. Bitte den Start erneut auslösen.“; der Start wird nicht ausgeführt.
 
 **Wo die Warnung erscheint:**
 

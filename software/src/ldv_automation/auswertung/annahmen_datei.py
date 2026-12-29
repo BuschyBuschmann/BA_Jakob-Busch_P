@@ -83,8 +83,12 @@ STATUS_N_D_UNBEKANNT = "offen (keine Mittelungszahl je Punkt)"
 HINWEIS_PROTOKOLL_SHA = "Messprotokoll ignoriert: SHA-256 der Messdatei fehlt oder passt nicht"
 HINWEIS_PROTOKOLL_LESEN = "Messprotokoll nicht lesbar, ignoriert"
 HINWEIS_PROTOKOLL_OHNE_FENSTER = (
-    "Messprotokoll ohne erkannte Fensterangabe (kein aktiver Kanal mit k<i>.name und "
-    "k<i>.fensterfunktion), Fenster unbekannt"
+    "Messprotokoll nennt für diese Dateikanäle keine bekannte Fensterfunktion "
+    "(aktiver Kanal mit k<i>.name und k<i>.fensterfunktion im Schema der Software)"
+)
+HINWEIS_PROTOKOLL_FENSTER_MEHRDEUTIG = (
+    "Messprotokoll nennt für diese Dateikanäle verschiedene Fensterfunktionen, die Zuordnung "
+    "ist nicht eindeutig"
 )
 HINWEIS_STATUS_FEHLT = "Punktstatus nicht lesbar: alle Punkte ungeprüft verwendet"
 
@@ -133,8 +137,9 @@ def protokoll_zur_messdatei(
     angaben : Protokollangaben or None
         ``None`` ohne (passendes, lesbares) Protokoll.
     hinweise : tuple of str
-        Grund der Ablehnung oder Hinweis auf fehlende Fensterangaben im passenden Protokoll;
-        leer, wenn es kein Protokoll gibt oder alles erkannt wurde.
+        Grund der Ablehnung; leer, wenn es kein Protokoll gibt oder es passt. Fehlende
+        Fensterangaben je Dateikanal meldet erst :func:`annahmen_aus_messung`, die die
+        Dateikanäle kennt.
     """
     beilage = protokollpfad(messdatei) if protokoll is None else protokoll
     if protokoll is None and not beilage.is_file():
@@ -167,9 +172,10 @@ def lies_protokollangaben(pfad: Path, sha256: str) -> tuple[Protokollangaben | N
     angaben : Protokollangaben or None
         ``None``, wenn das Protokoll nicht lesbar ist oder zu einer anderen Datei gehört.
     hinweis : str
-        Grund der Ablehnung (Dateiname und Fehlertext, ohne Ordner) oder, bei passendem
-        Protokoll ohne erkannte Fensterangabe, der Hinweis darauf (``angaben`` bleibt dann
-        gesetzt); sonst leer.
+        Grund der Ablehnung (Dateiname und Fehlertext, ohne Ordner); sonst leer. Fehlt bei
+        passendem Protokoll die Fensterangabe einzelner oder aller Kanäle, bleibt ``angaben``
+        gesetzt (ohne diese Codes); der Hinweis je Dateikanal kommt aus
+        :func:`annahmen_aus_messung`.
     """
     try:
         inhalt = json.loads(pfad.read_text(encoding="utf-8"))
@@ -213,14 +219,11 @@ def lies_protokollangaben(pfad: Path, sha256: str) -> tuple[Protokollangaben | N
         anzahl=_ganzzahl(mittelung.get("anzahl")),
         ueberlappung_prozent=ueberlappung,
     )
-    # Passende SHA-256, aber keine lesbare Fensterangabe (z. B. anderes Schlüsselschema, etwa
-    # das des Simulators): Angaben bleiben nutzbar, das Fenster aber wird gemeldet statt still
-    # „unbekannt“.
-    return angaben, "" if codes else f"{HINWEIS_PROTOKOLL_OHNE_FENSTER} ({pfad.name})"
+    return angaben, ""
 
 
-def _protokollcode(kanal: str, codes: Mapping[str, int]) -> int | None:
-    """Fenstercode eines Dateikanals; ``None``, wenn das Protokoll ihn nicht eindeutig nennt.
+def _protokollcodes(kanal: str, codes: Mapping[str, int]) -> set[int]:
+    """Alle Fenstercodes, die das Protokoll einem Dateikanal zuordnet (leer, eindeutig, mehrere).
 
     Zuordnung der Namen (Protokolle vom 2026-11-23, Beispieldatei): „Vibrometer 3D“ → ``Vib X``,
     ``Vib Y``, ``Vib Z``; „Reference n“ → ``Refn``.
@@ -231,7 +234,13 @@ def _protokollcode(kanal: str, codes: Mapping[str, int]) -> int | None:
         nummer = re.fullmatch(r"Ref ?(\d+)", kanal)
         namen = () if nummer is None else (f"Reference {nummer[1]}", f"Referenz {nummer[1]}")
         treffer = {c for name, c in codes.items() if name in namen}
-    return treffer.pop() if len(treffer) == 1 else None
+    return treffer
+
+
+def _protokollcode(kanal: str, codes: Mapping[str, int]) -> int | None:
+    """Fenstercode eines Dateikanals; ``None``, wenn das Protokoll ihn nicht eindeutig nennt."""
+    treffer = _protokollcodes(kanal, codes)
+    return next(iter(treffer)) if len(treffer) == 1 else None
 
 
 def _fenster(
@@ -413,6 +422,22 @@ def annahmen_aus_messung(
 
     kanaele = list(dict.fromkeys([*daten.ap, *daten.betrag, *(k for q in daten.cp for k in q)]))
     fenster = _fenster(kanaele, sha, protokoll, fenster_nutzer)
+    if protokoll is not None:
+        # Je Dateikanal: ein passendes Protokoll, das für diesen Kanal keinen bekannten Code
+        # nennt (Kanal fehlt oder inaktiv, Feld ``None``, Namen des Simulators oder „Vib 1“,
+        # Code außerhalb der Tabelle), wird gemeldet. Der Hinweis betrifft nur das Protokoll;
+        # das Fenster kann danach noch Beispieldatei oder Nutzerangabe festlegen.
+        mehrdeutig = [k for k in kanaele if len(_protokollcodes(k, protokoll.fenster_codes)) > 1]
+        ohne = [
+            k
+            for k in kanaele
+            if k not in mehrdeutig
+            and _protokollcode(k, protokoll.fenster_codes) not in FENSTER_TABELLE
+        ]
+        if ohne:
+            meldungen.append(f"{HINWEIS_PROTOKOLL_OHNE_FENSTER}: {', '.join(ohne)}")
+        if mehrdeutig:
+            meldungen.append(f"{HINWEIS_PROTOKOLL_FENSTER_MEHRDEUTIG}: {', '.join(mehrdeutig)}")
     status_beispiel = STATUS_BESTAETIGT_2026_11_02 if ist_beispiel else STATUS_NUR_BEISPIELDATEI
     datei = Dateiangaben(
         mittelungsart=art,

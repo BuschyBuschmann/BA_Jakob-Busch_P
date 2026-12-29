@@ -42,7 +42,7 @@ from .achsen import (
     wende_y_gruppe_an,
 )
 from .formate import achsentitel
-from .frf import HINWEIS_PHASE_VORZEICHEN
+from .frf import HINWEIS_PHASE_VORZEICHEN, phasenlinie_grad
 from .serien_daten import (
     GROESSEN,
     GROESSEN_NAMEN,
@@ -292,9 +292,14 @@ def zeichne_diagramm(
             gruppen_y.setdefault(schluessel_y, []).append(ax)
             rollen.append(teil.groesse)
             for s in teil.serien:
+                x_linie, y_linie = (
+                    phasenlinie_grad(s.frequenz_hz, s.y)
+                    if s.spec.groesse == "phase"
+                    else (s.frequenz_hz, s.y)
+                )
                 (linie,) = ax.plot(
-                    s.frequenz_hz,
-                    s.y,
+                    x_linie,
+                    y_linie,
                     linestyle=stil.linienart(s.slot),
                     color=stil.serienfarbe(s.slot),
                     linewidth=stil.linienbreite_pt,

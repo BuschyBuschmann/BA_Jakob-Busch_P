@@ -82,11 +82,12 @@ def baue(qtbot, monkeypatch):  # type: ignore[no-untyped-def]
 def pytest_configure(config):  # type: ignore[no-untyped-def]
     """``PaarCache`` ohne ``annahmen`` für eine Messdatei warnt (FG-08, KORR-GUI-2 Befund 6).
 
-    Testmodule bauen den Cache mit Testdaten (die eine ``herkunft`` tragen) bewusst ohne Annahmen:
-    dort ist die Warnung ausgeschaltet. Im Code der Oberfläche (``ldv_automation.gui``) ist sie
-    ein Fehler: vergisst ein Aufrufer ``Geladen.annahmen``, schlagen die Tests an. Die Testdaten
-    der Oberfläche (``synth_geladen``) tragen deshalb Annahmen.
+    Im Code der Oberfläche (``ldv_automation.gui``) ist sie ein Fehler: vergisst ein Aufrufer
+    ``Geladen.annahmen``, schlagen die Tests an. Die Testdaten der Oberfläche (``synth_geladen``)
+    tragen deshalb Annahmen. Der allgemeine Fehlerfilter steht in ``pyproject.toml`` und gilt für
+    allen Testcode; Module, die den Cache bewusst ohne Annahmen bauen, schalten die Warnung
+    selbst per ``pytestmark`` aus (nicht sitzungsweit hier, sonst wirkte der Filter in
+    anderen Ordnern nicht, sobald ``tests/gui`` mit eingesammelt wird).
     """
     meldung = "PaarCache für eine Messdatei"
-    config.addinivalue_line("filterwarnings", f"ignore:{meldung}:UserWarning:(test_|gui_).*")
     config.addinivalue_line("filterwarnings", rf"error:{meldung}:UserWarning:ldv_automation\.gui")

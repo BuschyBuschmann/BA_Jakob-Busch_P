@@ -15,15 +15,18 @@ from uuid import UUID
 from ldv_automation.domaene import Eintrag
 from ldv_automation.gui.einstellungen_modell import ErgebnisBild, LesungBild
 from ldv_automation.sitzung import (
+    NICHT_UEBERGEBEN,
     AnregungsAuftrag,
     BenachrichtigungsBild,
     Betriebsart,
     Fehlerentscheidung,
+    ProzessLeser,
     ProzessStand,
     SitzungsEreignis,
     Voraussetzung,
     Zustandsbild,
     Zustellung,
+    _NichtUebergeben,
 )
 
 
@@ -69,8 +72,11 @@ class SitzungsFassade(Protocol):
     def trenne(self) -> None:
         """Verbindung trennen."""
 
-    def pruefe_psv_prozesse(self) -> ProzessStand | None:
-        """Laufende PSV-Prozesse zählen (R-002); ``None``: keine Prüfung (nur Warnung)."""
+    def psv_prozess_pruefung(self) -> tuple[ProzessLeser, str] | None:
+        """Leser und Prozessname der PSV-Prozessprüfung (R-002); ``None``: keine Prüfung.
+
+        Die Oberfläche führt sie im Hintergrund aus und übergibt das Ergebnis an :meth:`starte`.
+        """
 
     def starte(
         self,
@@ -80,8 +86,15 @@ class SitzungsFassade(Protocol):
         erwartete_betriebsart: Betriebsart | None = None,
         erwartete_kennung: str | None = None,
         bei_fehler_ueberspringen: bool = False,
+        psv_prozesse: ProzessStand | _NichtUebergeben | None = NICHT_UEBERGEBEN,
     ) -> None:
-        """Durchgang starten (auch aus ``BEENDET``), gebunden an den Schnappschuss."""
+        """Durchgang starten (auch aus ``BEENDET``), gebunden an den Schnappschuss.
+
+        ``psv_prozesse``: Ergebnis der Prozessprüfung vom Klick (kein erneutes Lesen). Drei
+        Fälle: weggelassen (``NICHT_UEBERGEBEN``) = die Sitzung prüft selbst, wie im Skript;
+        ``None`` = „nicht geprüft“ (kein Protokollfeld, keine Warnung); ein ``ProzessStand`` =
+        dieses Ergebnis wird übernommen.
+        """
 
     def setze_standard_zeitlimit(self, zeitlimit_s: float) -> None:
         """Standard-Zeitlimit in s setzen."""
