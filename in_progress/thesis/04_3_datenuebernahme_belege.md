@@ -142,9 +142,13 @@ Abschnitt „Fenster“ (4.3.5) auf den Stand FG-08 gebracht; vorher: „W_RBW =
 
 - Nr. 3: „nicht vom Faktor W_RBW“ (FG-08 5.1); Warnung bei verschiedenen Fenstern von Antwort und Referenz (`HINWEIS_FENSTER_VERSCHIEDEN`, `dateiangaben.py`).
 - Nr. 14/17: Satz zum Verfasserentscheid ersetzt durch die Grenze „Datei ohne eigenes Messprotokoll zeigt immer ‚≤ …, Fenster unbekannt‘“ (Beleg: Code `laden.py`); Statustext wörtlich „bestätigt am 2026-11-02“ (Code `STATUS_BESTAETIGT_2026_11_02`).
-- Nr. 15: Begründung W_RBW ≥ 1 per Cauchy-Schwarz (FG-08 5.3). `\belegfehlt` zu W_RBW in 04_4 bleibt; Quelle (Theory Manual Gl. 3.17) hat Prüfstand „metadaten“, offener Punkt für den Literaturrechercheur.
+- Nr. 15: Begründung W_RBW ≥ 1 per Cauchy-Schwarz (FG-08 5.3). `\belegfehlt` zu W_RBW in 04_4 bleibt (nur für die Formel von W_RBW, Fachquelle Harris/Brandt steht aus); Stand THESIS-QUELLEN 2026-12-28: Theory Manual Gl. 3.17 und Tab. 5.1 sind gelesen (`polytec2015theory`, Prüfstand volltext teilweise), der Prüfstand „metadaten“ ist veraltet.
 - Nr. 18: Tapered Hanning (`STATUS_FENSTER_PARAMETER`) und Exponential/Force (kein W, rms NaN): FG-08 5.1, Code `fenster_aus_code`, `baender.py`.
 
 ## Nachtrag THESIS-FG08-K2 (2026-12-28)
 
 - R3: „außer der Beispieldatei“ (Beispieldatei trägt „bestätigt am 2026-11-02“, FG-08 5.2).
+
+## Nachtrag THESIS-QUELLEN (2026-12-28)
+
+- Prüfstand von `polytec2015theory` ist „volltext teilweise“ (LIT-TM, LIT-K23, LIT-FG08): Abschn. 6.4 (S. 6-5), Gl. 3.14 bis 3.17 und Tab. 5.1 (S. 3-7, 3-8, 5-7) gelesen; die Formel W = N Σw²/(Σw)² steht nicht im Theory Manual (eigene Herleitung, FG-08 5.1). Der Text dieses Abschnitts wurde in diesem Paket nicht geändert.

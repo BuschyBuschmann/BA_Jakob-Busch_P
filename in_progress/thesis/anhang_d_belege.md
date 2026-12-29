@@ -26,7 +26,7 @@ Text: `in_progress/thesis/projekt/APPENDIX/anhang_d.tex`. Pfade relativ zu `in_p
 |---|---|
 | W_RBW-Formel; Rechteck 1,0; Hanning 1,5; Amplitudenfehler −36 % / −15 % | FG-02 3.8; FG-V1 Abschnitt 2; `polytec2015theory` Tab. 5.1, S. 5-7 (Werte laut Quellentabelle gegen FG-V1 geprüft; Fehler −36/−15 % aus I2 3.2) |
 | Amplitudenfehler gilt zwischen zwei Linien | I2 3.2 (Bin-Versatz 0,5, eigene Nachrechnung); Definition in Tab. 5.1 nicht gelesen → `\belegfehlt` |
-| Band-RMS √(ΣAP/(2W_RBW)), Parseval für Anteile auf Linien | FG-02 3.8 (TM Gl. 3.17 über I2) |
+| Band-RMS √(ΣAP/(2W_RBW)), Parseval für Anteile auf Linien | `polytec2015theory` Gl. 3.17, S. 3-8 (gelesen, THESIS-QUELLEN 2026-12-28); Parseval: FG-02 3.8 |
 
 ## D.1.4 Schätzer, Rauschmodell und Umrechnung
 
@@ -78,3 +78,9 @@ Text: `in_progress/thesis/projekt/APPENDIX/anhang_d.tex`. Pfade relativ zu `in_p
 ## Nicht belegt
 
 Es gelten unverändert die Listen „Nicht belegt / Nutzer muss PDF liefern“ und die Nachträge TH-23-K1 der beiden Belegdateien zu 3.2 und 3.3. Alle Nachrechnungen (Monte-Carlo, Diskretisierung, Frequenzgangarten) liegen ohne Skript im Repository vor; der Text nennt das bei Monte-Carlo und Diskretisierung ausdrücklich.
+
+## Nachtrag THESIS-QUELLEN (2026-12-28)
+
+- Gl. `eq:sv-wrbw` ist als eigene Herleitung gekennzeichnet (FG-08 5.1): Das Theory Manual nennt W_RBW nur „Window factor“ (Gl. 3.14, Tab. 5.1); die Werte der Tabelle stimmen mit der Formel überein. `\belegfehlt` zu Harris 1978 bleibt und nennt nun auch die Fachquelle für die Formel.
+- Effektivwert eines Bandes: `polytec2015theory` Gl. 3.17, S. 3-8 zitiert.
+- Gl. 3.6 bis 3.13 bleiben ungelesen (`\belegfehlt` in Abschnitt D.1.1 unverändert).

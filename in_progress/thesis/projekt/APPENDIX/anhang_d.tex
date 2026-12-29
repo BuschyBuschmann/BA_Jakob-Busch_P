@@ -63,6 +63,7 @@ Der Rauschbandbreitenfaktor
   \label{eq:sv-wrbw}
 \end{equation}
 beschreibt die Verbreiterung der Linie durch das Fenster; die Auflösungsbandbreite ist $W_\mathrm{RBW}\,\Delta f$.
+Die Gleichung ist eine eigene Herleitung; das Theory Manual nennt $W_\mathrm{RBW}$ nur \glqq Window factor\grqq{} und gibt keine Formel an \cite[Gl.~3.14 und Tab.~5.1]{polytec2015theory}.
 Tabelle~\ref{tab:sv-fenster} zeigt die Werte der beiden Fenster, die die Arbeit verwendet.
 Das periodische Hann-Fenster ist $w_n = 0{,}5 - 0{,}5\cos(2\pi n/N)$.
 
@@ -82,8 +83,8 @@ Das periodische Hann-Fenster ist $w_n = 0{,}5 - 0{,}5\cos(2\pi n/N)$.
 
 Aus Gl.~\eqref{eq:sv-wrbw} folgt $W_\mathrm{RBW} = 1$ für das Rechteckfenster und $W_\mathrm{RBW} = 1{,}5$ für das Hann-Fenster; die Werte stimmen mit der Tabelle überein.
 Der Amplitudenfehler gilt für Frequenzen zwischen zwei Linien.
-Der Effektivwert eines Bandes ist $\sqrt{\sum_k \mathrm{AP}_k/(2W_\mathrm{RBW})}$ mit der Summe über die Linien $k$ des Bandes; für Signalanteile auf den Linien ist das nach Parseval exakt (Abschnitt~\ref{sec:ausw-konventionen}).
-\belegfehlt{Allgemeine Fenstertheorie (Harris 1978) und Definition des Amplitudenfehlers in Tab.~5.1: nicht gelesen; die Werte sind Herstellerangaben}
+Der Effektivwert eines Bandes ist $\sqrt{\sum_k \mathrm{AP}_k/(2W_\mathrm{RBW})}$ mit der Summe über die Linien $k$ des Bandes \cite[Gl.~3.17, S.~3-8]{polytec2015theory}; für Signalanteile auf den Linien ist das nach Parseval exakt (Abschnitt~\ref{sec:ausw-konventionen}).
+\belegfehlt{Fachquelle für die Formel von $W_\mathrm{RBW}$, allgemeine Fenstertheorie (Harris 1978) und Definition des Amplitudenfehlers in Tab.~5.1: nicht gelesen; die Werte sind Herstellerangaben}
 
 \subsection{Schätzer, Rauschmodell und Umrechnung}
 \label{sec:fg-schaetzer}

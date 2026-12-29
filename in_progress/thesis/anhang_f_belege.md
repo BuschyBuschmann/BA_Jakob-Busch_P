@@ -37,3 +37,7 @@ Abschnittsnummern nach Stand K2.
 - Nr. 6: `feld_3c` „nach bisheriger Deutung (plausibel)“. Nr. 8: Plausibilitätsprüfung mit Datum 23.11.2026 und „vor Einführung von P-12 und P-13“. Der Lauf am aktuellen Stand (47 Prüfungen, 38 ok, 8 nicht prüfbar, 1 Hinweis, 0 Warnungen laut Gutachten, ohne Antriebspunkt-Konfiguration) steht nur hier als Beleg im Gutachten GUT-FG08, nicht im Thesistext.
 - Nr. 10: Satz zum Grad „offen“ der Statusfelder (Code `SICHERHEIT["punkte.statusfelder"]`, `svd_lesen.py`), Code unverändert.
 - Nr. 9: In `anhang_c.tex` nur der Halbsatz „Stand am Termin; heutige Fassung in Tabelle F.5“ ergänzt.
+
+## Nachtrag THESIS-QUELLEN (2026-12-28)
+
+- F.5, Absatz zur Blockzahl: Obergrenze Fünffaches der eingestellten Anzahl (`polytec2022psvsoftware` S. 7-25, `polytec2015theory` S. 13-7) und Gewichtung nach Rauschpegel (TM S. 13-7; 1/Rauschpegel² nach `polytec2023messeinstellungen` Folie 15) zitiert. Dass die Zahl in `feld_3c` steht, bleibt „nach bisheriger Deutung (plausibel)“ und ist nicht zitiert. `\belegfehlt` zu Label 288 unverändert.

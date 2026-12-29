@@ -44,7 +44,7 @@ Text: `in_progress/thesis/04_4_auswertung_darstellung.tex`. Pfade relativ zu `in
 | 67 von 114 Spitzen `aufloesungsbegrenzt` | FG-03 3.1 Punkt 1 (W5-1) [D] |
 | Zwei Moden enger als ≈ B ein Peak; 0,5 B → +52 % | FG-02 3.9 „Grenze“ (RF-M1) [N] |
 | Band geschlossen; 50,4776 vs. 50,48 mm/s/N, neun Linien | FG-02 9.9 (Golden File); ergebnisse_7b.md M10 |
-| rms, rms_psv, bandnorm; W_RBW; leeres Band, abgeschnittenes Band; −3,0 % beim Rechteckfenster | FG-02 3.8; Theory Manual Gl. 3.17 nur über FG-02 („TM … über I2“) |
+| rms, rms_psv, bandnorm; W_RBW; leeres Band, abgeschnittenes Band; −3,0 % beim Rechteckfenster | FG-02 3.8; Effektivwert aus AP: `polytec2015theory` Gl. 3.17, S. 3-8 (gelesen, THESIS-QUELLEN 2026-12-28); W_RBW-Werte Rechteck 1,00, Hanning 1,50, Flat Top 3,77: Tab. 5.1, S. 5-7; Formel für W_RBW: eigene Herleitung (FG-08 5.1), Fachquelle Harris/Brandt steht aus → `\belegfehlt` nur dafür |
 | Modenfit: Variablenprojektion + Levenberg-Marquardt; exakt ab B/Δf = 0,64; Rauschen 1,35 % / 4,2 %; Zwei-Moden-Fit gegen +106 % | FG-03 3.1, 3.2, 3.6 [N] (RF-F1 bis RF-F3) |
 | n_fit = 6, 13 Linien, Gruppe < 3B, n_max = 4, ≥ 4n+3 Linien, ρ_max = 0,10, σ-Grenzen, n_P = 20, Median/IQR | FG-03 3.3, 3.4, 3.5; Code `annahmen.py` `SchwellenStufe2` [Code, nur Felder gelesen, Werte der Voreinstellung nicht im Detail abgeglichen] |
 | ζ_Fit +8,8 % / +5,0 % über PSV (Label 132, 160,7 Hz / 247,7 Hz); beide PSV-Spitzen `aufloesungsbegrenzt`; keine Toleranz | FG-02 Abschnitt 8 (M11-Tabelle); FG-03 11 (M11); ergebnisse_7b.md M11 | **[Dämpfungsvergleich entfernt 2026-12-21, wird am Messrechner neu geprüft]**
@@ -230,8 +230,22 @@ Zu σ im Vergleich (FG-08 6: eigenes Δf je Messung, Faktor 0,0508, 0,5 bei `auf
 - Nr. 5: `rms_psv` „wie PSV“ nur bei Rechteck/Beispieldatei (FG-08 5.4, 8; Code `baender.py` Modulkopf).
 - Nr. 6: n_d je Punkt „nach bisheriger Deutung (plausibel)“ (FG-08 1, 3.3).
 - Nr. 7: Je-Datei-Status auf M1, M2, M4, M5 beschränkt; M6 (Deutung) und M10 (Regel) allgemein (FG-08 7: M10 dateiunabhängig; `_status_m6`).
-- Offen: Herstellerquelle zu Signal Enhancement (SM 7-25, TM 13-7) nicht zitiert, Prüfstand der Einträge `polytec2022psvsoftware`, `polytec2015theory` ist „metadaten“.
+- (erledigt in THESIS-QUELLEN 2026-12-28, siehe unten) Herstellerquelle zu Signal Enhancement (SM 7-25, TM 13-7) nicht zitiert, Prüfstand der Einträge `polytec2022psvsoftware`, `polytec2015theory` war „metadaten“.
 
 ## Nachtrag THESIS-FG08-K2 (2026-12-28)
 
 - R2: M6 nur für Codes 1 und 3 bestätigt, andere dokumentierte Codes „Annahme (Code laut Doku, in Datei nicht bestätigt)“, offene Bits „offen“ (FG-08 4.1, 7; Code `_status_m6`); M10 dateiunabhängig (FG-08 7).
+
+## Nachtrag THESIS-QUELLEN (2026-12-28)
+
+| Aussage im Text | Beleg |
+|---|---|
+| Effektivwert √(ΣAP/(2W_RBW)) | `polytec2015theory` Gl. 3.17, S. 3-8 (am Seitenbild gelesen) |
+| W_RBW Rechteck 1,00, Hanning 1,50, Flat Top 3,77 | `polytec2015theory` Tab. 5.1, S. 5-7; das Handbuch nennt W_RBW nur „Window factor“, keine Formel |
+| Formel von W_RBW (Gl. `eq:sv-wrbw`) = eigene Herleitung | FG-08 5.1; `\belegfehlt` bleibt nur für die Fachquelle (Harris 1978, Brandt 2011; stehen aus) |
+| Obergrenze Fünffaches der eingestellten Anzahl bei SE | `polytec2022psvsoftware` S. 7-25 (Stufe Best bis fünffach, Defaults bis dreifach); `polytec2015theory` S. 13-7 („up to five times“) |
+| Gewichtung nach Rauschpegel; 1/Rauschpegel² | `polytec2015theory` Abschn. 13.6, S. 13-7 (Wortlaut: nach Rauschpegel gewichtet, niedriger Pegel höher); `polytec2023messeinstellungen` Folie 15 (1/Rauschpegel²; Herstellerfolie, Schulungsunterlage 06) |
+| Dass die Zahl der Blöcke in `feld_3c` steht | nicht belegt, bleibt „nach bisheriger Deutung (plausibel)“; keine Quelle zitiert |
+| „Punkte, deren Status nach der Regel der Software nicht gültig ist“ (Phasenansicht, Verformung) | FG-08 4.1: Overrange-Ausschluss ist eine eigene Regel der Software; PSV-Verhalten nicht belegt (`polytec2022psvpresentationen` S. 3-37 gilt nur als Merge-Kriterium); Text vorher „von PSV als ungültig markierte Punkte“ (ungenau) |
+
+Prüfstand der Quellen: `polytec2015theory`, `polytec2022psvsoftware`, `polytec2022psvpresentationen` „volltext teilweise“, `polytec2023messeinstellungen` „volltext“ (jeweils Herstellerangabe, nicht begutachtet).

@@ -396,3 +396,20 @@ Neu in `literatur.bib`: `polytec2023physgrundlagen` (Polytec Schulungsunterlage 
 | B | schwarz1999ods (UNSICHER) oder anderes Standardwerk zu Betriebsschwingformen | 3.3: Definition der Betriebsschwingform | Existenz/Autoren am Original prüfen; sonst Ersatz nennen lassen |
 | B | NASA-Norm(en) zu Schwingprüfung (Titel/Nummer vom Nutzer) | 2.1: gewünschter Normenvergleich ECSS/NASA | Nutzer nennt Titel oder gibt NASA-Host frei; ohne Nennung kein Eintrag |
 | C | Luftfahrt-Richtlinie GVT | 2.1: bestehende Lücke | Hinweis vom Betreuer erbeten |
+
+# Nachtrag Paket LIT-FG08 (Stand 2026-12-28): Prüfvermerke zu FG-08
+
+Neu in `literatur.bib`: `polytec2023messeinstellungen` (Schulungsunterlage 06, im Repo, gelesen). Prüfstand angehoben bzw. präzisiert: `polytec2015theory`, `polytec2022psvsoftware`, `polytec2022psvpresentationen` (jeweils volltext teilweise; Notizen `polytec2015theory.md`, `polytec2022psvsoftware.md`, `polytec2022psvpresentationen.md`, `polytec2023messeinstellungen.md`).
+
+## Volltext benötigt (LIT-FG08)
+
+| Priorität | bibkey / Angabe | Grund | Ablage |
+|---|---|---|---|
+| A | harris1978windows (Harris, F. J.: On the Use of Windows for Harmonic Analysis with the Discrete Fourier Transform. Proc. IEEE 66(1), 1978, S. 51-83) oder brandt2011noise | Das Theory Manual nennt W_RBW nur „Window factor“ (Tab. 5.1) und definiert es nicht. Die Gleichsetzung W = N·Σw²/(Σw)² (äquivalente Rauschbandbreite) braucht eine Fachquelle, sonst bleibt sie in FG-08 5.1 als eigene Herleitung gekennzeichnet. | `Input/literatur/` |
+| B | Polytec Theory Manual zu PSV 10.x (liegt nur als Stand 9.1 vor), ggf. Hilfe im Help-Menü der Messrechner-Software 10.4 | Ob Gl. 3.17, Tab. 5.1 und die SE-Beschreibung (S. 13-7) in 10.4 unverändert gelten; Gewichtungsformel 1/Rauschpegel² steht nur in der Schulungsunterlage | `Input/literatur/polytec/Handbuecher/` |
+| B | Polytec Software Manual PSV 10.4 (Messrechner) | Stufenbezeichnungen der SE (7-25: „Defaults“, „Standard“, „Best“, 7-6 „Fast … Excellent“) und Seitenzahlen für 10.4 | wie oben |
+| C | Polytec Dokumentation des `.svd`-Formats (Punktfeld +0x3C, `feld_04`) | Keine der gelesenen Handbuchstellen beschreibt das Dateiformat; die Zuordnung `feld_3c` = Blockzahl stützt sich nur auf `MeasPoint.AverageCount` (BEM) und Datenprüfung. Vermutlich nicht öffentlich; Anfrage beim Hersteller nur über den Nutzer | – |
+
+## Lücken (LIT-FG08)
+- Keine belastbare Quelle, die ausdrücklich sagt, dass Overrange-Punkte aus dem Mittel über alle Punkte entfallen (`polytec2022psvpresentationen`, 3-24 und 3-37 reichen nur für Schlussfolgerung).
+- Keine Quelle für die Koeffizienten von Blackman-Harris und Flat Top in PSV.

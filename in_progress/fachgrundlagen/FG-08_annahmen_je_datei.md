@@ -1,6 +1,6 @@
 <!-- Fachgrundlage FG-08: Annahmen je Datei (Mittelung, Punktstatus, Fenster, σ im Vergleich). Paket FG-ANN, strukturdynamik-experte, 2026-12-24. -->
 
-> **Status: freigegeben 2026-12-24 (Nutzer)** (Entscheidungen F1 bis F5 in Abschnitt 10). Ergänzt FG-02 (3.3, 3.4, 3.8, 4, 11) und FG-03 (4.2); die dortigen Texte sind unverändert, nötige Nachträge stehen in Abschnitt 8. Nichts wurde für diese Fachgrundlage am Gerät geprüft.
+> **Status: freigegeben 2026-12-24 (Nutzer)**; die Quellenkorrektur vom 2026-12-28 (Paket FG-08-QUELLEN; betroffen: 1, 2, 3.3, 4.1, 4.2 Spalte „Beleg“, 5.1, 5.3, 7, 10, 11) ist **freigegeben 2026-12-28 (Nutzer)**. Regeln, Zahlen und Referenzfälle sind davon nicht berührt. (Entscheidungen F1 bis F5 in Abschnitt 10). Ergänzt FG-02 (3.3, 3.4, 3.8, 4, 11) und FG-03 (4.2); die dortigen Texte sind unverändert, nötige Nachträge stehen in Abschnitt 8. Nichts wurde für diese Fachgrundlage am Gerät geprüft.
 > Kennzeichen: **[Q]** in der Quelle gelesen (Abschnitt 11) · **[D]** aus der Beispieldatei gerechnet · **[G]** am Gerät gelesen (Berichte vom 2026-11-02 und 2026-11-23) · **[A]** eigene Herleitung · **[N]** numerisch nachgerechnet (Anhang) · **[H]** Hypothese · **[V]** Vorschlag, Entscheidung des Nutzers.
 
 # FG-08 – Annahmen je Messdatei
@@ -12,8 +12,8 @@ Werte, die an einer einzigen Datei (`20261012_ref_Mitte.svd`, PSV 10.4) bestäti
 **Kernaussagen**
 
 1. Die Mittelungsart entscheidet, ob ε definiert ist: bei „komplex“ und „Betrag“ ja, bei „aus“, „Zeit“ und „Peak Hold“ nein (NaN).
-2. Bei aktivem Signal Enhancement ist die Zahl der gemittelten Blöcke **je Punkt** verschieden. Sie steht sehr wahrscheinlich im Punktfeld +0x3C. Die eingestellte Anzahl (7) ist dann nur der Mindestwert.
-3. `feld_04` ist eine Bitmaske (`PTCScanStatus`). Gültig sind nach PSV nur „Gültig“ und „Optimal“.
+2. Bei aktivem Signal Enhancement ist die Zahl der gemittelten Blöcke **je Punkt** verschieden. Dass sie im Punktfeld +0x3C steht, ist **plausibel**, aber von keiner Herstellerquelle belegt (3.3). Die eingestellte Anzahl (7) ist dann nur der Mindestwert.
+3. `feld_04` ist eine Bitmaske (`PTCScanStatus`). Als gültig verwendet werden nur „Gültig“ und „Optimal“. Das ist eine eigene Regel, gestützt auf Handbuchstellen, aber keine allgemeine Definition von PSV (4.1).
 4. Ohne bekanntes Fenster ist der Effektivwert mit $W_\mathrm{RBW}=1$ eine **obere Grenze**, kein bestätigter Wert.
 5. σ ohne B-1 kommt je Messung aus dem **eigenen** Δf.
 
@@ -24,7 +24,7 @@ Unverändert aus FG-02 Abschnitt 2: Zeitabhängigkeit $e^{+i\omega t}$; einseiti
 | Zeichen | Bedeutung | Einheit |
 |---|---|---|
 | $n_\mathrm{set}$ | eingestellte Mittelungsanzahl (Stream `Average`, 4. `int32`) | 1 |
-| $m_p$ | Mittelungen des Punkts p (Punktfeld +0x3C, `feld_3c`) | 1 |
+| $m_p$ | Mittelungen des Punkts p (Punktfeld +0x3C, `feld_3c`; Zuordnung plausibel, 3.3) | 1 |
 | $n_{d,p}$ | in den Formeln verwendete Mittelungsanzahl | 1 |
 | $W_c$ | Fensterfaktor $W_\mathrm{RBW}$ des Kanals c | 1 |
 
@@ -67,9 +67,11 @@ Zusätze:
 
 ### 3.3 Mittelungsanzahl je Punkt
 
-PSV verlangt $3\le n_\mathrm{set}\le10000$ [Q] BEM. Ist **Signal Enhancement (SE) aktiv**, kommen je nach Rauschen weitere Mittelungen dazu: „Fast“ keine, „Defaults“ bis 3-fach, „Best“ bis 5-fach [Q] SM 7-25, TM 13-7. Die Zahl ist also eine Punktgröße.
+PSV verlangt $3\le n_\mathrm{set}\le10000$ [Q] BEM. Ist **Signal Enhancement (SE) aktiv**, kommen je nach Rauschen weitere Mittelungen dazu: „Fast“ keine, „Defaults“ bis 3-fach, „Best“ bis 5-fach [Q] SM 7-25; TM 13-7 nennt „up to five times the manually set averages“ und vergleicht dafür den Rauschpegel **jedes Scanpunkts** mit den vorherigen. Die Zahl ist also eine Punktgröße, höchstens $5\,n_\mathrm{set}$. Blöcke mit Overrange werden nicht mitgemittelt, außer wenn bis dahin nur solche vorliegen [Q] SM 7-6, 7-25.
 
-**Belege, dass $m_p$ (`feld_3c`) die Zahl der gemittelten Blöcke ist:**
+**Quellenlage zu `feld_3c`:** Belegt sind die Wirkung von SE und die Obergrenze (oben). **Nicht belegt** ist, dass die Zahl in der `.svd` steht und dass +0x3C dieses Feld ist; keines der gelesenen Handbücher beschreibt das Dateiformat. Die Zuordnung ist ein Schluss aus `MeasPoint.AverageCount` und der Datenprüfung, Status **„plausibel“**. Welche SE-Stufe die Beispieldatei nutzt, ist ebenfalls nicht belegt.
+
+**Gründe, dass $m_p$ (`feld_3c`) die Zahl der gemittelten Blöcke ist:**
 
 1. `MeasPoint.AverageCount` ist „the number of averages that contributed to the measurement result at this measurement point“ und kann bei SE von der Einstellung abweichen [Q] BEM (`MeasPoint`, `DataPoint`).
 2. `feld_3c` stimmt an 6 Punkten mit `AverageCount` überein, allerdings überall mit dem Wert 7, also ohne Trennschärfe [G]. Im selben Satz ist `feld_08` an diesen 6 Punkten bitgleich mit `MeasPoint.Sigma` [G, D]; das stützt die Zuordnung des Satzaufbaus.
@@ -83,9 +85,9 @@ PSV verlangt $3\le n_\mathrm{set}\le10000$ [Q] BEM. Ist **Signal Enhancement (SE
 | 11–15 | 13 | 12,5 | 12,3 [10,4; 14,2] |
 | 16–25 | 7 | 19,3 | 17,8 [13,4; 22,3] |
 
-Würde PSV immer nur 7 Blöcke mitteln, stünde in jeder Zeile etwa 7 (Kontrollrechnung mit $n=7$: 6,1 bis 7,1). Das ist widerlegt. Das Verfahren ist eine grobe Schätzung (Kontrollrechnung: je nach wahrem γ² bis etwa 25 % Abweichung) und **kein** Ersatz für $m_p$. **Die in FG-02 M5 offene Frage ist damit für die Beispieldatei beantwortet: die zusätzlichen Blöcke werden mitgemittelt.** Offen bleibt die direkte Gegenprobe an einem Punkt mit $m_p\ne7$ (Label 288, Punktindex 72, `feld_3c` = 25).
+Würde PSV immer nur 7 Blöcke mitteln, stünde in jeder Zeile etwa 7 (Kontrollrechnung mit $n=7$: 6,1 bis 7,1). Das ist widerlegt. Das Verfahren ist eine grobe Schätzung (Kontrollrechnung: je nach wahrem γ² bis etwa 25 % Abweichung) und **kein** Ersatz für $m_p$. **Die in FG-02 M5 offene Frage ist damit für die Beispieldatei beantwortet: die zusätzlichen Blöcke werden mitgemittelt** (Datenprüfung [D, N], im Einklang mit TM 13-7; die Zuordnung des Felds bleibt „plausibel“)**.** Offen bleibt die direkte Gegenprobe an einem Punkt mit $m_p\ne7$ (Label 288, Punktindex 72, `feld_3c` = 25).
 
-**Gewichtung bei SE.** PSV mittelt mit Gewichten 1/Rauschpegel² [Q] TM 13-7, S06 Folie 15. Mit $\sum w_b=1$ und Rauschvarianz $\sigma_b^2$ je Block folgt [A]
+**Gewichtung bei SE.** PSV gewichtet bei aktivem SE mit 1/Rauschpegel² [Q] S06 Folie 15 (Schulungsunterlage, Herstellerangabe); TM 13-7 sagt nur, dass nach dem Rauschpegel gewichtet wird und rauscharme Messungen mehr zählen. Mit $\sum w_b=1$ und Rauschvarianz $\sigma_b^2$ je Block folgt [A]
 
 $$n_\mathrm{eff}=\frac{\sum_bw_b\sigma_b^2}{\sum_bw_b^2\sigma_b^2}.$$
 
@@ -120,21 +122,28 @@ Die Formeln setzen unabhängige Blöcke voraus, also Überlappung 0. Im Leser gi
 - `MeasPoint.ScanStatus` ist eine Bitmaske; die Werte stehen in `PTCScanStatus` [Q] BEM, identisch in PFA.
 - `feld_04` ist dieses Feld: Label 132, 133, 134, 348, 349, 350 haben COM-Wert 3 und Dateiwert 3 [G]; 1 an 18 und 3 an 117 Punkten ergeben die von PSV angezeigten 13,3 % „Gültig“ und 86,7 % „Optimal“ [D, G].
 - 3 = Gültig (1) + Optimal (2). „Optimal“ gibt es nur mit SE und heißt: vergleichsweise geringes Rauschen. PSV kann am Scanende zwischen beiden wechseln [Q] SM 8-5, TM 13-7. „Gültig“ ist also **nicht** schlecht, und Optimal ist keine Aussage über die absolute Datenqualität.
-- **Was PSV „gültig“ nennt:** „Valid data (Scan status Valid or Optimal)“ gegenüber „invalid data (Not Measured, Overrange, Invalidate, Disabled, Not Reachable or VT Failed)“ [Q] PM 3-37. Das gemittelte Spektrum entsteht „from the amplitude spectra of the valid scan points“ [Q] PM 3-24; ungültige Punkte bleiben dort weg [Q] PM 4-7, S11 Folie 31. Der Ausschluss von Overrange aus dem Mittel folgt aus beiden Stellen zusammen; ausdrücklich steht er nicht da.
+- **Was die Handbücher zu „gültig“ sagen.** Eine allgemeine Definition für die Auswertung steht in keiner gelesenen Quelle. Belegt sind vier Einzelstellen:
+  - **Zusammenführen von Einzelmessungen** (Abschnitt „Merging Individual Measurements“): „Valid data (Scan status Valid or Optimal) have priority over invalid data (Scan status Not Measured, Overrange, Invalidate, Disabled, Not Reachable or VT Failed)“ [Q] PM 3-37. Das ist ein Auswahlkriterium für diesen Vorgang.
+  - **Interpolationsstatus:** „Valid“ für Punkte mit Scanstatus Valid oder Optimal, „Invalid“ für Not Measured, Overrange, Invalidated, Disabled, Not Reachable, Hidden und VT Failed [Q] PM 4-10. Dieselbe Seite umschreibt gültige Daten beim Status „Interpolate Valid“ ausdrücklich: „although valid measurement data is available (i.e. scan status Valid or Optimal)“ [Q] PM 4-10. Das ist der deutlichste Beleg für „gültig = Valid oder Optimal“, steht aber ebenfalls nur im Abschnitt zur Interpolation.
+  - **Gemitteltes Spektrum:** „calculated from the amplitude spectra of the valid scan points“ [Q] PM 3-24. Was „valid“ dort umfasst, sagt die Stelle nicht.
+  - **Von Hand auf „Ungültig“ gesetzte Punkte:** Das gemittelte Spektrum wird entsprechend korrigiert [Q] PM 4-7; ungültige Punkte werden darin nicht berücksichtigt [Q] S11 Folie 31.
+- **Overrange im Mittel über alle Punkte [A]:** Dass PSV Overrange-Punkte dort weglässt, ist **nirgends ausdrücklich belegt**. Es ist ein Schluss aus PM 3-24 zusammen mit der Einteilung in PM 3-37 und 4-10, die für andere Vorgänge gilt. Der Ausschluss in 4.2 ist deshalb eine eigene Regel und kein nachgewiesenes PSV-Verhalten; sie bleibt bestehen (Nutzerentscheid 2026-12-28). Die Beispieldatei enthält keinen Overrange-Punkt, kann den Schluss also nicht prüfen.
 
 **Gültigkeit über die Beispieldatei hinaus:** Die Bitwerte sind dokumentiert und nicht dateiabhängig. Feldposition und Kodierung sind nur für `MeasPoints` Version 7 und nur für die Werte 1 und 3 bestätigt. Wert 0 wurde über COM an nicht gemessenen Punkten gelesen [G], nicht in einer `.svd`. Alle anderen Werte sind in Dateien **nie beobachtet**. „M6 bestätigt“ darf deshalb nur die Deutung des Felds meinen. „Alle Punkte gültig“ ist ein Ergebnis je Datei.
 
 ### 4.2 Regel (Ausschluss geht vor)
 
+Eigene Regel [A]. Die Spalte „Beleg“ nennt die Stellen, auf die sie sich stützt; PM 3-37 gilt dabei nur für das Zusammenführen, PM 4-10 nur für den Interpolationsstatus (4.1).
+
 $$\text{gültig}_p=\big(s_p\,\&\,3\ne0\big)\ \wedge\ \big(s_p\,\&\,\lnot(3\,|\,14336)=0\big),\qquad 14336=2048+4096+8192.$$
 
 | Bit | Name | Folge | Beleg |
 |---|---|---|---|
-| 0 (kein Bit) | nicht gemessen | ausschließen | [Q] PM 3-37 |
-| 1, 2 | Gültig, Optimal | verwenden | [Q] PM 3-37 |
-| 4 | Overrange | ausschließen; Daten vorhanden, Pegel kann trotzdem richtig sein (Reserve 25 % bzw. 100 %) [Q] PM 4-3 | [Q] PM 3-37 |
-| 8, 16, 64, 256 | Ungültig, Gesperrt, Nicht erreichbar, VT fehlgeschlagen | ausschließen | [Q] PM 3-37 |
-| 128 | Verdeckt | ausschließen | [Q] PM 4-3 (für mindestens einen Strahl nicht erreichbar); in PM 3-37 nicht genannt, daher [V] |
+| 0 (kein Bit) | nicht gemessen | ausschließen | [A], gestützt auf PM 3-37, 4-10 |
+| 1, 2 | Gültig, Optimal | verwenden | [A], gestützt auf PM 3-37, 4-10 |
+| 4 | Overrange | ausschließen; Daten vorhanden, Pegel kann trotzdem richtig sein (Reserve 25 % bzw. 100 %) [Q] PM 4-3 | [A], Schluss aus PM 3-24, 3-37, 4-10; PSV-Verhalten im Mittel nicht belegt (4.1) |
+| 8, 16, 64, 256 | Ungültig, Gesperrt, Nicht erreichbar, VT fehlgeschlagen | ausschließen | [A], gestützt auf PM 3-37, 4-10; für „Ungültig“ (von Hand gesetzt) [Q] PM 4-7, S11 Folie 31 |
+| 128 | Verdeckt | ausschließen | [Q] PM 4-3 (für mindestens einen Strahl nicht erreichbar); in PM 3-37 nicht genannt, in PM 4-10 unter „Invalid“; Entscheidung F5 [V] |
 | 32 | ungültige Frames (nur MultiFrame) | ausschließen, **offen** melden | Wirkung auf FFT-Daten nicht dokumentiert [V] |
 | 512, 1024 | Interpolieren, Interpolation fehlgeschlagen | ausschließen, **offen** melden | Punkt soll durch Nachbarwerte ersetzt werden; Verhalten im PSV-Mittel für „Interpolate Valid“ nicht belegt [V] |
 | 2048, 4096, 8192 | Zuordnungen (nur MPV-Dateien) | Bit ändert die Gültigkeit nicht, **offen** melden | nur Zuordnung, in `.svd` nicht zu erwarten |
@@ -149,7 +158,14 @@ $$\text{gültig}_p=\big(s_p\,\&\,3\ne0\big)\ \wedge\ \big(s_p\,\&\,\lnot(3\,|\,1
 
 $$X_\mathrm{RMS}=\sqrt{\frac{\sum_{k\in\mathrm{Band}}\mathrm{AP}_k}{2W_c}}\ [a],\qquad W_c=\frac{N\sum_nw_n^2}{(\sum_nw_n)^2}\ [1],\qquad \mathrm{PSD}_k=\frac{\mathrm{AP}_k}{2W_c\Delta f}\ [a]^2/\mathrm{Hz}.$$
 
-Quelle: TM Gl. 3.17 (S. 3-8, Formelbild gelesen) und Gl. 3.15 [Q]; Herleitung FG-02 3.8, AW-F1.
+**Quellenlage, je Formel getrennt:**
+
+- **$X_\mathrm{RMS}$ [Q]:** TM Gl. 3.17 (S. 3-8), $\mathrm{RMS}=\sqrt{\sum_n\mathrm{AP}_n/(2W_\mathrm{RBW})}$. Über die gesamte Bandbreite zählt ein Gleichanteil nicht mit (Summe ab n = 1), bei Frequenzbändern zählen nur die Linien innerhalb der Bandgrenzen.
+- **PSD [Q]:** TM Gl. 3.14 und 3.15 (S. 3-7), $\mathrm{RBW}=\Delta f\,W_\mathrm{RBW}$ und $\mathrm{PSD}=\mathrm{AP}/(2\,\mathrm{RBW})$.
+- **Zahlenwerte $W_\mathrm{RBW}$ [Q]:** TM Tab. 5.1 (S. 5-7).
+- **$W_c=N\sum w_n^2/(\sum w_n)^2$ [A]:** eigene Herleitung, **kein Handbuchzitat**. Das Theory Manual nennt $W_\mathrm{RBW}$ nur „Window factor for the resolution bandwidth“ und verweist auf die Tabelle. Eine Fachquelle für die Gleichsetzung mit der äquivalenten Rauschbandbreite steht aus (`harris1978windows`, `brandt2011noise`: nur Metadaten, Volltext auf der Leseliste, Priorität A).
+
+**Herleitung von $W_c$ [A].** Mit $\hat X_k=\frac{2}{\sum w_n}\sum_nw_nx_ne^{-2\pi ikn/N}$ gilt für ein stationäres Zufallssignal mit einseitiger PSD $G$ (breitbandig, in $[a]^2/\mathrm{Hz}$) $\mathrm E[\mathrm{AP}_k]=\frac{4}{(\sum w_n)^2}\sum w_n^2\cdot\frac G2f_s=2\,\frac{N\sum w_n^2}{(\sum w_n)^2}\,\Delta f\,G$ (ausführlich in AW-F1 5.1). Die Summe über das Band ist damit $2W_cX_\mathrm{RMS}^2$. Für einen Sinus mit Amplitude $A$ auf einer Linie liefert Parseval $\sum_k\mathrm{AP}_k=A^2W_c$, also ebenfalls $2W_cX_\mathrm{RMS}^2$. In beiden Fällen steht $W_c$ genau dort, wo Gl. 3.17 $W_\mathrm{RBW}$ setzt. Die Rechnung stimmt mit den Werten aus Tab. 5.1 überein (Tabelle unten); das stützt die Gleichsetzung, ersetzt aber keine Fachquelle.
 
 | Code (`PTCWindowFunction`) | Fenster | $W_c$ laut TM Tab. 5.1 | eigene Rechnung [N] | $X_\mathrm{RMS}$ mit $W=1$ zu groß um |
 |---|---|---|---|---|
@@ -163,7 +179,7 @@ Quelle: TM Gl. 3.17 (S. 3-8, Formelbild gelesen) und Gl. 3.15 [Q]; Herleitung FG
 | 7 | Hanning | 1,50 | 1,5 | 22,5 % |
 | 8 | Tapered Hanning | 1,08 **nur für Parameter 10** | 1,0802 (je 10 % Flanke) | 3,9 % |
 
-- Verwendet werden Rechteck 1, Hanning 1,5, Bartlett 4/3 exakt und sonst die Tabellenwerte. Welche Koeffizienten PSV für Blackman-Harris und Flat Top nutzt, ist nicht belegt; die Übereinstimmung gilt auf zwei Nachkommastellen.
+- Verwendet werden Rechteck 1, Hanning 1,5, Bartlett 4/3 exakt und sonst die Tabellenwerte. Rechteck, Hanning und Bartlett sind damit auch durch die Tabelle gedeckt (1,00; 1,50; 1,33). Welche Koeffizienten PSV für Blackman-Harris und Flat Top nutzt, ist nicht belegt; die Übereinstimmung gilt auf zwei Nachkommastellen.
 - **Exponential und Force** sind für ausklingende Signale gedacht und stehen deshalb nicht in der Tabelle [Q] TM 5-7. Für sie gibt es keinen `rms`: NaN mit Hinweis.
 - **Gültigkeit:** Die Korrektur mit $W_c$ gilt für Signale, deren Leistung gleichmäßig über den Block verteilt ist. Bei Burst-Anregung mit Hanning hängt das Ergebnis von der Lage im Block ab (FG-V1 Abschnitt 2: Faktor 1,5 bis 3,75 statt 1,5).
 - Das Fenster ist eine **Kanaleigenschaft** [Q] BEM. $W_c$ gehört also zum Kanal. Haben Antwort und Referenz verschiedene Fenster, kürzt sich der Fenstereinfluss in $H_1$ nicht: Warnung.
@@ -178,7 +194,7 @@ Quelle: TM Gl. 3.17 (S. 3-8, Formelbild gelesen) und Gl. 3.15 [Q]; Herleitung FG
 
 ### 5.3 Regel bei unbekanntem Fenster [V, F2]
 
-Nach Cauchy-Schwarz ist $(\sum w_n)^2\le N\sum w_n^2$, also immer $W_c\ge1$ [A]. Deshalb gilt
+Nach Cauchy-Schwarz ist $(\sum w_n)^2\le N\sum w_n^2$, also immer $W_c\ge1$ [A] (mit $W_c$ nach der Herleitung in 5.1). Für alle Fenster der TM Tab. 5.1 folgt $W_\mathrm{RBW}\ge1$ auch unmittelbar aus den Tabellenwerten [Q]. Deshalb gilt
 
 $$X_\mathrm{RMS}\le\sqrt{\tfrac12\textstyle\sum\mathrm{AP}_k},\qquad\text{für die Fenster der Tabelle auch}\quad X_\mathrm{RMS}\ge\sqrt{\tfrac12\textstyle\sum\mathrm{AP}_k/3{,}77}.$$
 
@@ -221,7 +237,7 @@ Ein Status beginnt nur mit „bestätigt“, wenn er an **dieser** Datei belegt 
 | M2 | Achse, $k_0$ | Stream `Fft`; Gegenprobe `BandInfo` und P-06 | „bestätigt (Achsdaten der Datei)“ | Widerspruch: `fehler`, nicht nur Konsole; `BandInfo` nicht prüfbar: „Annahme“ |
 | M4 | 0-to-peak | Formatregel | nur Beispieldatei „bestätigt am 2026-11-02“ | „Annahme (nur an Beispieldatei bestätigt)“ |
 | M5 | Mittelungsart, $n_\mathrm{set}$ | Stream `Average` | „aus Datei gelesen (plausibel)“; mit passendem Messprotokoll „bestätigt (Messprotokoll)“ | „offen (nicht lesbar)“, ε NaN |
-| M5 | $n_{d,p}$ | `feld_3c`, 3.3 | „aus Datei gelesen (plausibel)“ bis zur Gegenprobe an Label 288 | $n_\mathrm{set}$ bzw. NaN |
+| M5 | $n_{d,p}$ | `feld_3c`, 3.3 (Zuordnung nicht durch Herstellerquelle belegt) | „aus Datei gelesen (plausibel)“ bis zur Gegenprobe an Label 288 | $n_\mathrm{set}$ bzw. NaN |
 | M5 | $W_c$ | 5.2 | „bestätigt (Messprotokoll)“ bzw. Beispieldatei | „Annahme (Fenster nicht aus der Datei lesbar)“, Wert als „≤“ |
 | M6 | Deutung `feld_04` | Bitmaske, `MeasPoints` Version 7 | nur Codes 1 und 3: „bestätigt am 2026-11-02 (Codes 1 und 3)“ | andere dokumentierte Codes: „Annahme (Code laut Doku, in Datei nicht bestätigt)“; offene Bits: „offen“ |
 | M6 | Gültigkeit je Punkt | gerechnet nach 4.2 | Ergebnis der Datei, kein Annahmenstatus | – |
@@ -281,20 +297,23 @@ Toleranz: rtol 1e-9 für geschlossene Formeln (nur Rundung), sonst halbe Einheit
 | F4 | c = 0,5 statt 0,0508 bei `aufloesungsbegrenzt`? | **ja** | weniger Meldungen `signifikant` bei schmalen Spitzen ohne B-1 |
 | F5 | „Verdeckt“ und „Interpolieren“ ausschließen? | **ja**, mit Meldung | nur Dateien mit diesen Codes |
 
-**Am Messrechner zu klären (lesend, nicht blockierend):** (1) `MeasPoint.AverageCount` für Label 288 (Soll 25), 162 (22) und 310 (19) in der Beispieldatei; (2) Prüfdatei A mit Hanning: $W_\mathrm{dat}$ und Fensterfeld; (3) Prüfdatei B mit Betrag 10: Stream `Average`, CPH; (4) eine Datei mit absichtlich ungültig gesetztem und mit gesperrtem Punkt (Kopie, in PSV geändert): Codes in `feld_04` und Wirkung auf das gemittelte Spektrum.
+**Am Messrechner zu klären (lesend, nicht blockierend):** (1) `MeasPoint.AverageCount` für Label 288 (Soll 25), 162 (22) und 310 (19) in der Beispieldatei; (2) Prüfdatei A mit Hanning: $W_\mathrm{dat}$ und Fensterfeld; (3) Prüfdatei B mit Betrag 10: Stream `Average`, CPH; (4) eine Datei mit absichtlich ungültig gesetztem und mit gesperrtem Punkt (Kopie, in PSV geändert): Codes in `feld_04` und Wirkung auf das gemittelte Spektrum; (5) eine Datei mit mindestens einem Overrange-Punkt, falls vorhanden (der Status entsteht beim Messen): Code in `feld_04` (erwartet: Bit mit Wert 4 gesetzt) und Vergleich des von PSV gemittelten Spektrums mit dem eigenen Betragsmittel **mit** und **ohne** diesen Punkt. Das prüft den Schluss „Overrange-Punkte fehlen im PSV-Mittel“ (4.1); „Interpolate Points“ dabei ausschalten.
 
-**Nicht belegt:** ob das Feld „Anzahl“ bei „aus“ erhalten bleibt (unerheblich, da $n_d=1$); SE-Zustand in der Datei; Lehrbuchbeleg für 3.1 (`bendat2010random` nur Metadaten; hier hergeleitet und nachgerechnet); Verhalten von PSV 10.4 (Handbücher: Stand 9.1 bzw. 10.1).
+**Nicht belegt:** dass PSV Overrange-Punkte aus dem Mittel über alle Punkte weglässt (4.1); dass die Blockzahl je Punkt in der `.svd` steht und `feld_3c` sie enthält (3.3); Fachquelle für $W_c$ als äquivalente Rauschbandbreite (5.1); ob das Feld „Anzahl“ bei „aus“ erhalten bleibt (unerheblich, da $n_d=1$); SE-Zustand und SE-Stufe in der Datei; Lehrbuchbeleg für 3.1 (`bendat2010random` nur Metadaten; hier hergeleitet und nachgerechnet); Verhalten von PSV 10.4 (Handbücher: Stand 9.1 bzw. 10.1).
 
 ## 11 Quellen
 
-| Kürzel | Quelle | gelesen (2026-12-24) |
+Gelesen am 2026-12-24; Fundstellen zu TM, SM, PM und S06 am 2026-12-28 im Paket LIT-FG08 geprüft (Literaturnotizen `in_progress/literatur/<bibkey>.md`). Alle Polytec-Unterlagen sind Herstellerangaben, keine begutachteten Fachquellen.
+
+| Kürzel | Quelle | Stellen |
 |---|---|---|
-| TM | Polytec Theory Manual, `polytec2015theory` | S. 3-4 bis 3-8 (Gl. 3.17 als Bild), 5-7 (Tab. 5.1), 6-1 bis 6-7, 13-7 |
-| SM | Software Manual PSV Acquisition 10.1, `polytec2022psvsoftware` | S. 7-3 bis 7-6, 7-25, 8-4 bis 8-6 |
-| PM | Software Manual PSV Presentation 10.1, `polytec2022psvpresentationen` | S. 3-24, 3-37, 4-2, 4-3, 4-6, 4-7 |
+| TM | Polytec Theory Manual, `polytec2015theory` | S. 3-4 bis 3-8 (Gl. 3.14 bis 3.17 als Bild), 5-7 (Tab. 5.1), 6-1 bis 6-7, 13-7. Stand Software 9.1. Belegt nicht: Definition von $W_\mathrm{RBW}$, Gewicht 1/Rauschpegel² |
+| SM | Software Manual PSV Acquisition 10.1, `polytec2022psvsoftware` | S. 7-3 bis 7-6, 7-25, 8-4 bis 8-6. Belegt nicht: Blockzahl in der `.svd` |
+| PM | Software Manual PSV Presentation 10.1, `polytec2022psvpresentationen` | S. 3-24, 3-37 (nur Zusammenführen), 4-2, 4-3, 4-6, 4-7, 4-10 (Interpolationsstatus). Belegt nicht: Overrange im Mittel über alle Punkte |
 | BEM / PFA | Basic Engine Manual `polytecbem`, File Access Reference `polytecpfa` | `PTCScanStatus`, `PTCAverageType`, `PTCWindowFunction`, `AverageAcqPropertiesContainer`, `MeasPoint`, `DataPoint` (Textauszug im Repository) |
-| S06 | Schulungsunterlage 06 „Optimale Messeinstellungen“, 05.04.2023, Folie 15 | kein Eintrag in `literatur.bib` (Rechercheauftrag) |
+| S06 | Schulungsunterlage 06 „Optimale Messeinstellungen“, 05.04.2023, `polytec2023messeinstellungen` | Folie 15 (Gewichtung 1/Rauschpegel² bei aktivem SE) |
 | S11 | Schulungsunterlage 11 „PSV Auswertung“, `polytec2023psvauswertung` | Folie 31 |
+| – | `harris1978windows`, `brandt2011noise` (äquivalente Rauschbandbreite) | **nicht gelesen**, nur Metadaten; Volltext ausstehend (Leseliste, Priorität A). Hier nicht als Beleg verwendet |
 | [G] | `in_progress/versuche/erkundung/erkundung_BEOWOLF_2026-11-02_161125` und `…_2026-11-23_154125` (`bericht.json`); `ergebnisse_7b.md`; Messprotokolle 2026-11-23 | – |
 
 ## Anhang: Prüfskript
@@ -401,3 +420,5 @@ for lo, hi in ((.02, .3), (.1, .3)):
 |---|---|---|
 | 2026-12-24 | Erstfassung (Paket FG-ANN) | freigegeben 2026-12-24 (Nutzer) |
 | 2026-12-25 | Nachtrag 3.2: γ² = NaN nur bei n_d = 1 „nicht prüfbar“; bei n_d ≠ 1 steht der Punkt (Nutzerentscheid) | Nutzerentscheid 2026-12-25 |
+| 2026-12-28 | Quellenkorrektur nach den Prüfvermerken LIT-FG08 (Paket FG-08-QUELLEN). 5.1, 5.3: $W_c$-Definition als eigene Herleitung [A], TM nur für Gl. 3.14, 3.15, 3.17 und Tab. 5.1. 1, 4.1, 4.2: PM 3-37 nur als Kriterium beim Zusammenführen, PM 4-10 ergänzt, Ausschlussregel als eigene Regel [A], Overrange im PSV-Mittel nicht belegt. 1, 2, 3.3, 7: Wirkung und Obergrenze von SE belegt, `feld_3c` „plausibel“, Gewichtung aus S06 Folie 15. 10, 11 nachgeführt. Regeln, Zahlen und Referenzfälle unverändert | freigegeben 2026-12-28 (Nutzer) |
+| 2026-12-28 | Overrange-Ausschluss (Code 4) bleibt als eigene Regel [A]; 10: Prüfpunkt (5) Overrange im PSV-Mittel ergänzt; 4.1: Wortlaut PM 4-10 ergänzt | Nutzerentscheid 2026-12-28 |

@@ -20,7 +20,7 @@ Text: `in_progress/thesis/03_2_signalverarbeitung.tex`. Pfade relativ zu `in_pro
 | Leckeffekt, Fensterung (5.1, S. 5-1) | `polytec2015theory` Abschn. 5.1 (Quellentabelle 3.2) |
 | W_RBW-Formel; Rechteck 1,0; Hanning 1,5; Amplitudenfehler −36 % / −15 % | FG-02 3.8; FG-V1 Abschnitt 2; `polytec2015theory` Tab. 5.1, S. 5-7 (Werte laut Quellentabelle gegen FG-V1 geprüft; Fehler −36/−15 % aus I2 3.2) |
 | Amplitudenfehler gilt zwischen zwei Linien | I2 3.2 (Bin-Versatz 0,5, eigene Nachrechnung); Definition in Tab. 5.1 nicht gelesen → `\belegfehlt` |
-| Band-RMS √(ΣAP/(2W_RBW)), Parseval für Anteile auf Linien | FG-02 3.8 (TM Gl. 3.17 über I2) |
+| Band-RMS √(ΣAP/(2W_RBW)), Parseval für Anteile auf Linien | `polytec2015theory` Gl. 3.17, S. 3-8 (gelesen, THESIS-QUELLEN 2026-12-28); Parseval: FG-02 3.8 |
 | Leser erkennt das Fenster nicht sicher | `04_3_datenuebernahme.tex` (Abschnitt `sec:daten-fenster-mittelung`) |
 | Kreuzleistungen immer komplex gemittelt, H1/H2/COH unabhängig von Mittelungsart | `polytec2015theory` Abschn. 6.4, S. 6-5 |
 | Phase nur mit Referenz oder Trigger | `polytec2015theory` Tab. 6.1 (Quellentabelle: gelesen; keine Seitenangabe geprüft) |
@@ -36,7 +36,7 @@ Text: `in_progress/thesis/03_2_signalverarbeitung.tex`. Pfade relativ zu `in_pro
 
 1. **Bendat/Piersol, Random Data** (`bendat2010random`): Herleitung H1/H2/Kohärenz, Zufallsfehlerformeln (Priorität A). Aktuell nur über FG-02 (Experte, nicht Literatur) belegt.
 2. **Brandt, Noise and Vibration Analysis** (`brandt2011noise`), **Harris 1978** (`harris1978windows`): allgemeine Fenstertheorie, Definition des Amplitudenfehlers.
-3. **Theory Manual Bildformeln** (Gl. 3.6 bis 3.13, 3.17): nicht im Bild gelesen; die Übereinstimmung der Definitionen beruht auf I2 3.4.
+3. **Theory Manual Bildformeln** (Gl. 3.6 bis 3.13): nicht im Bild gelesen; die Übereinstimmung der Definitionen beruht auf I2 3.4. Gl. 3.14 bis 3.17 und Tab. 5.1 sind seit LIT-FG08 (2026-12-28) gelesen.
 4. Die Seitenangabe zu Tab. 6.1 (Phasenbezug) ist nicht einzeln geprüft.
 
 ## Hinweise
@@ -65,3 +65,7 @@ Abschnittsnummern nach Stand K2.
 - 3.2.1 ist Vollfassung der Dateigrößen: ABS, CPH und Einheiten aus `tab:ausw-groessen` (4.4.1, entfallen) übernommen (FG-02 2.2, 3.1).
 - Frequenzachsenfehler nur noch Verweis auf 5.4.1 (`sec:fehler-achse`).
 - Gültigkeit der Zufallsfehlerformeln aus 4.4.2 ergänzt (kleines n_d, Leckage, Auflösungsbias, Nichtlinearität; FG-02).
+
+## Nachtrag THESIS-QUELLEN (2026-12-28)
+
+- Gl. 3.17 (Effektivwert aus AP, S. 3-8) und Tab. 5.1 (S. 5-7) sind am Seitenbild gelesen (`polytec2015theory`, volltext teilweise); Gl. 3.6 bis 3.13 sind nicht gelesen. Die Formel von W_RBW ist keine Handbuchformel (eigene Herleitung, FG-08 5.1). Der Text dieses Abschnitts wurde in diesem Paket nicht geändert.
