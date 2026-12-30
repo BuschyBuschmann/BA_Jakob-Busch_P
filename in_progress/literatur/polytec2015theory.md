@@ -19,3 +19,10 @@
 
 ## Grenzen
 Stand Software 9.1, älter als das genutzte PSV 10.x (Theory Manual für 10.x liegt nicht vor). Herstellerangabe. Fenster-Tabelle und Gleichungen als Bild; Formeln visuell gelesen, nicht maschinell geprüft.
+
+## Nachtrag FINAL-LIT (2026-12-29): Bildformeln als gerenderte Seiten gelesen
+- **S. 3-4, Gl. 3.2 bis 3.6:** AP = |S|², CP_RV = R*·V, FRF_VR = CP_RV/AP_RR (ohne Mittelung).
+- **S. 3-5, Gl. 3.7 bis 3.11:** H1 = CP_RV/AP_RR, H2 = AP_VV/CP_VR, COH = H1/H2 (gemittelte Größen); H1 = H(1 − N_R²/AP_RR), H2 = H(1 + N_V²/AP_VV) für kleine Rauschanteile.
+- **S. 3-6, Gl. 3.12, 3.13:** COH ≈ 1 − (N_R²/AP_RR + N_V²/AP_VV); Beispiel 0,99 entspricht rund 0,01 Summe der Rauschanteile.
+- **S. 12-1 f., Gl. 12.1 bis 12.5:** I = A cos Δφ, Q = A sin Δφ, Δφ = atan(Q/I), Δφ = (4π/λ)Δx.
+- **S. 11-2, Gl. 11.1, 11.2:** gilt für das UHF-System (Bragg-Zelle 615 MHz), nicht für das PSV QTec 3D (40 MHz, `polytec2023qtec3d`, S. 3-2).

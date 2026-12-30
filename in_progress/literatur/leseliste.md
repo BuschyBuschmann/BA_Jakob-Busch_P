@@ -195,7 +195,7 @@ Bericht: `in_progress/analysen/2026-10-29_W1_auswertung-heute.md`. Neu in `liter
 | polytec2023psvauswertung, polytec2021signalprozessor, polytec2021fileaccessmatlab | Schulungsfolien 11, 11.1, 11.2 | Herstellerfolien (graue Lit.) | Auswerteablauf, Band-RMS-Rechenweg, PFA-Matlab | Repo | im Repo |
 | polytecbem, polytecpfa | CHM: Basic Engine Manual, PFA Object Model Reference | Herstellerdok. | Datenzugriff, PeakFit/SignalProcessing | Repo | im Repo; Version/Jahr fehlen in der CHM |
 | schwarz1999ods | Schwarz, Richardson 1999, Introduction to Operating Deflection Shapes | Konferenzvortrag (graue Lit.) | ODS vs. Mode Shape | Issuu-Kopie, Herkunft unklar | benötigt (B); Metadaten am Original klären |
-| imecpolytec | GitHub imec-int/PolytecController | Software | Beispiel für .svd-Lesen über PFA in Python | frei (MIT) | Quellcode nicht geprüft (C) |
+| imecpolytec | GitHub imec-int/PolytecController | Software | Einzelscan und Dateizugriff für PSV aus Python (2.3/2.4) | frei (MIT) | Quellcode ausgewertet 2026-12-29, siehe `imecpolytec.md` |
 | pyuff, sdypyema | pyuff, pyEMA/sdypy-EMA | Software | UFF lesen, Modalanalyse in Python | frei (PyPI) | Dokumentation der festgelegten Version lesen (B) |
 | scipycoherence, mathworksmodalfit, mathworkstfestimate | SciPy- und MathWorks-Dokumentation | Softwaredok. | Kohärenz, H1/H2, Modalfit | frei | Seitentext der verwendeten Version lesen (B) |
 | siemenstestlabpolytec | Siemens KB-Artikel Testlab und Polytec | Herstellerangabe | Testlab-Anbindung scannender Vibrometer | frei | Original lesen (C) |
@@ -413,3 +413,28 @@ Neu in `literatur.bib`: `polytec2023messeinstellungen` (Schulungsunterlage 06, i
 ## Lücken (LIT-FG08)
 - Keine belastbare Quelle, die ausdrücklich sagt, dass Overrange-Punkte aus dem Mittel über alle Punkte entfallen (`polytec2022psvpresentationen`, 3-24 und 3-37 reichen nur für Schlussfolgerung).
 - Keine Quelle für die Koeffizienten von Blackman-Harris und Flat Top in PSV.
+
+# Nachtrag Paket FINAL-LIT (Stand 2026-12-29)
+
+Vollständige Zuordnung: `2026-12-29_belegliste_final.md`. Entschärft durch frei gelesene Quellen: `goege2007gvt` (Rolle des GVT jetzt über `volkmar2025ama`, `tang2024flutter` belegt), `duff2017orthonormal`/`frisvad2012orthonormal` (jetzt `pharr2023pbrt`), Lehrbuch zu Verifikation und Validierung (jetzt `ecss2023glossary`). [MS-CFB] hat jetzt den Eintrag `microsoft2024mscfb` (metadaten).
+
+| Priorität | bibkey / Angabe | Grund | Beschaffung |
+|---|---|---|---|
+| A | bendat2010random | Zufallsfehler von Phase und Kohärenz, Herleitung H1/H2 | Bibliothek |
+| A | rothberg2017ldvreview | begutachtete Übersicht zu Heterodyn- und Scanning-LDV | RWTH-Zugang |
+| A | rothberg2012framework, rohe2020alignment | Unsicherheit der 3D-Zerlegung | RWTH-Zugang |
+| B | harris1978windows oder brandt2011noise | Primärbeleg der Rauschbandbreite | RWTH-Zugang, Bibliothek |
+| B | allemang2003mac | hermitesche MAC-Form als Primärbeleg | RWTH-Zugang |
+| B | ewins2000modal | Definition der Betriebsschwingform, Dämpfung | Bibliothek |
+| B | PCB 288D01 Datenblatt, Kalibrierscheine von Impedanzkopf und Vibrometer | Vorzeichen, Empfindlichkeit, Unsicherheit | Institut, Hersteller |
+| B | Polytec Release Notes PSV 10.4 | `/regserver` | Messrechner bzw. USB-Stick |
+| C | nasa2014hdbk7008, faa2024ac25629 | frei im Netz, aber Host in der Sitzung nicht freigegeben | selbst herunterladen nach `Input/literatur/` |
+
+**Ohne Quelle geblieben:** Zufallsniveau 1/N des MAC; Zuordnung der VDD-Demodulation zum PSV QTec 3D; Verhalten von `ScanEx` bei aktivem Generator.
+
+# Nachtrag Paket FINAL-LIT-2 (Stand 2026-12-29)
+
+| Priorität | bibkey / Angabe | Grund | Beschaffung |
+|---|---|---|---|
+| A | rohe2015polytecscripts (SAND2015-7121R, OSTI 1213303) | Python-Skripte zum Einrichten von 3D-Messungen mit Polytec; berührt die Lücke in 2.4 unmittelbar | frei bei OSTI, Host in der Sitzung nicht freigegeben; herunterladen nach `Input/literatur/` |
+| B | Polytec, Broschüre „Automation“ (OM_PB_Automation_E_52167) und RoboVib (OM_PB_RoboVib_E_52214) | Umfang der Automatisierung, die der Hersteller selbst anbietet | frei auf polytec.com, Host nicht freigegeben |

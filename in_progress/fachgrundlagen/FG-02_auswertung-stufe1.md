@@ -324,6 +324,37 @@ feiner Auflösung findet das Kriterium breite Spitzen nicht mehr (geprüft [N]: 
 B = 2 Hz → keine Spitze). Eine Angabe in Hz oder in Vielfachen von B ist eine Alternative
 für W5 (offener Punkt 5).
 
+> **Nachtrag 2026-12-29 (Paket FINAL-FG-KORR, vom Nutzer noch nicht freigegeben): größte auffindbare Breite.**
+> Die Voreinstellung $p_\mathrm{min}=2$, $W=20$ bleibt **unverändert**; ergänzt wird nur die Grenze [A, N].
+>
+> Aus $\lvert Y\rvert^{-2} = c^2+(k/\omega-m\omega)^2$ (siehe unten, Herleitung der Gültigkeit) folgt mit $B=2\zeta f_n$
+> im Abstand $w$ von der Resonanz näherungsweise ($w\ll f_n$)
+> $$\frac{\lvert Y(f_n\pm w)\rvert}{\lvert Y\rvert_\mathrm{max}} \approx \frac{1}{\sqrt{1+(2w/B)^2}} .$$
+> Bei einer isolierten Mode liegt das Minimum je Seite am Fensterrand $w=W\,\Delta f$ [Hz]. Die Bedingung
+> $y_k\ge p_\mathrm{min}\cdot\max(\dots)$ verlangt dort $1+(2W\Delta f/B)^2\ge p_\mathrm{min}^2$, also für $p_\mathrm{min}>1$
+> $$\boxed{B \le B_\mathrm{max} \approx \frac{2\,W\,\Delta f}{\sqrt{p_\mathrm{min}^2-1}}}\qquad (p_\mathrm{min}=2,\ W=20:\ B_\mathrm{max}\approx 23{,}1\,\Delta f).$$
+> Ohne die Näherung entscheidet die obere Seite (höheres Minimum):
+> $B_\mathrm{max}=\dfrac{w\,(2f_n+w)}{(f_n+w)\sqrt{p_\mathrm{min}^2-1}}$. Das gilt für die Mobilität und eine Resonanz auf einer Linie.
+>
+> | $\Delta f$ [Hz] | $W$ | $B_\mathrm{max}$ numerisch [Hz] ($f_n=500$ Hz) | Näherung [Hz] |
+> |---|---|---|---|
+> | 0,05 | 20 | 1,154 | 1,155 |
+> | 0,5 | 20 | 11,43 | 11,55 |
+> | 0,625 | 20 | 14,26 | 14,43 |
+> | 0,625 | 40 | 28,18 | 28,87 |
+>
+> Numerik und exakte Formel stimmen in allen Fällen auf vier Nachkommastellen überein (Skript im Anhang). Eine Mode mit
+> B = 12 Hz bei Δf = 0,5 Hz wird also übersehen; der oben genannte Fall Δf = 0,05 Hz, B = 2 Hz ebenfalls.
+>
+> **Beispieldatei** (Betragsmittel |H1|, Vib Z/Ref1) [N]: 114 Spitzen bei W = 20, 127 bei W = 40; keine der 114 fällt weg.
+> Die Zahl der Spitzen hängt damit von der Einstellung ab. Die 13 zusätzlichen Maxima sind nicht zwingend breite
+> Einzelmoden, sie können auch flach sein oder dicht neben anderen liegen. Größte bestimmte Breite: 9,4 Δf.
+>
+> **Gültigkeit:** isolierte Mode ohne Rauschen; Nachbarmoden, Rauschen und die Lage zwischen zwei Linien verschieben die
+> Grenze. **Für die Ausgabe:** Die Spitzenliste ist nicht vollständig; Fenster (Linien und Hz), $p_\mathrm{min}$ und
+> $B_\mathrm{max}$ nennen, berechnet aus den verwendeten Schwellen. Ohne Prominenzauswahl oder bei
+> $p_\mathrm{min}\le1$ entfällt die Angabe.
+
 **Schritt 2 – Frequenz und Höhe** durch eine Parabel durch drei Linien [A]:
 $$\delta = \frac{1}{2}\,\frac{y_{k-1}-y_{k+1}}{y_{k-1}-2y_k+y_{k+1}},\quad
 f_\mathrm{sp} = f_k + \delta\,\Delta f,\quad
@@ -1032,6 +1063,34 @@ B/Δf 0,89 und 247,605 Hz / 0,897 Hz / 1,811·10⁻³ / 1,44; B-1 160,563 Hz / 1
 
 ---
 
+## Anhang zum Nachtrag 2026-12-29: Prüfskript auffindbare Breite (3.9)
+
+```python
+"""FG-02 Nachtrag 3.9: groesste auffindbare Breite B_max (Bisektion gegen geschlossene Formel)."""
+import numpy as np
+
+FN, P_MIN = 500.0, 2.0  # Hz, 1
+
+
+def gefunden(b, df, w):
+    """Prominenzbedingung 3.9 Schritt 1 fuer die Mobilitaet eines Einmassenschwingers."""
+    f = np.arange(1, int(1000 / df) + 1) * df
+    y = 1 / np.sqrt(1 + ((FN / f - f / FN) * FN / b) ** 2)
+    k = int(y.argmax())
+    return y[k] >= P_MIN * max(y[k - w : k].min(), y[k + 1 : k + w + 1].min())
+
+
+for df in (0.05, 0.5, 0.625):
+    for w in (20, 40):
+        lo, hi = 1e-3, 200 * df
+        for _ in range(60):
+            m = (lo + hi) / 2
+            lo, hi = (m, hi) if gefunden(m, df, w) else (lo, m)
+        d = w * df
+        exakt = d * (2 * FN + d) / (FN + d) / np.sqrt(P_MIN**2 - 1)
+        print(f"df={df} W={w}: B_max={lo:.4f} Hz, exakt {exakt:.4f}, Naeherung {2*d/np.sqrt(P_MIN**2-1):.4f}")
+```
+
 ## Änderungsprotokoll
 
 | Datum | Änderung | Freigabe |
@@ -1040,3 +1099,4 @@ B/Δf 0,89 und 247,605 Hz / 0,897 Hz / 1,811·10⁻³ / 1,44; B-1 160,563 Hz / 1
 | 2026-10-30 | K1 eingearbeitet, Nutzerfreigabe (`FG-02_korrekturvorschlag-K1.md`). K1-1: Vorzeichen je Kanal $s_a s_b$ (2.4, 3.6, 4 P-11, 5, 6.1, 9.2 RF-H8, 11 M8). K1-2: RF-P5-Grenze (9.4). K1-3: Tabelle Diskretisierungsfehler in voller Stellenzahl (3.9). K1-4: „höchstens +5,21 %“ (3.9, 8). K1-5: Linienauswahl P-09 und Datei-Wert 0,0108 (4). K1-6: Fehlerband unten bei 0 begrenzt und gekennzeichnet (3.4, 6.3, RF-U7). K1-7: γ² des Punktmittels für die Spitzensuche, Hinweis bei vollständig NaN-γ² (3.9, 6.3). K1-8: PSV-Vergleich auch bei reinem `gueltigkeit_offen_m7` (8) | Nutzer, 2026-10-30 |
 | 2026-11-02 | **Korrektur K-ACHSE** (KA-7 bis KA-11, Fachanalyse P0b; Korrekturliste vom Nutzer am 2026-11-02 freigegeben). KA-7: Frequenzachse der Beispieldatei Δf = 0,625 Hz, BW 1000 Hz, f_s 2500 Hz, T 1,6 s, M2 bestätigt, Belege (2.3). KA-8: Fensterbreite ±12,5 Hz (3.9); Kennzeichen `gueltigkeit_offen_m7` entfällt (3.9). KA-9: P-08-Beleg achsunabhängig (4), P-09-Bandangabe (4), P-11 ohne M7 (4), Gültigkeit (7), Abschnitt 11 mit Ergebnissen des Termins 2026-11-02 (M1, M2, M4, M5, M6, M7, M10 bestätigt bzw. erledigt; M8 offen, $s_c$ unverändert; M11 teilweise), offene Punkte 1, 6, 7 (12). KA-10: Abschnitt 8 ohne M7-Bezug und ohne K1-8, Annahme „bei B < 3 Δf nur Bericht“ für B/ζ, Anzeigerundung, M11-Ergebnis. KA-11: Testdaten in 9 als synthetisch gekennzeichnet, Golden-File-Sollwerte in 9.9 | **offen** (Freigabe durch den Nutzer ausstehend) |
 | 2026-11-02 | Nachtrag K-ACHSE-b aus FA-K-ACHSE, vom Nutzer am 2026-11-02 freigegeben: widersprüchlicher Satz im Absatz „Annahme [ANN K-ACHSE]“ (8) gestrichen; die Frequenztoleranz ≤ 0,5 Δf bleibt Prüfgrenze | Nutzer, 2026-11-02 |
+| 2026-12-29 | Nachtrag zu 3.9 (Paket FINAL-FG-KORR): größte auffindbare Breite $B_\mathrm{max}\approx 2W\Delta f/\sqrt{p_\mathrm{min}^2-1}$ mit Herleitung, Zahlen und Prüfskript. Voreinstellung und Referenzfälle unverändert | offen |
