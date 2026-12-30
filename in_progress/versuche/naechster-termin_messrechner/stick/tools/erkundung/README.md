@@ -273,6 +273,21 @@ bzw. Spektren eines Scanpunkts.
 - Tests: `tests/tools/erkundung/test_daten_lesen.py`, `test_einstellungen_lesen.py`
   (Fake-COM, `fake_polyfile.py`).
 
+## Werkzeug `psv_einstellungen_erkunden.py` (PSV-Einstellungen, nur lesen; M0 von PL-090)
+
+Liest die Einstellungs-Properties der laufenden PSV-Instanz (Kanäle, Fenster, Trigger, SE,
+Frequenz, Generator-Properties, beide Vibrometerwege) und die ProgIDs `PolyDigitalFilters.*`
+und `PolyWaveforms.*` aus der Registry. Ausgabe: JSON und Markdown im mit `--out` gewählten
+Ordner (nicht unter `PyCharmProject`; nie überschrieben), je Property Wert oder Fehlertext.
+
+- Dokumentierte Ausnahme: nutzt den Whitelist-Proxy von `erkundung.py` **nicht**, sondern die
+  Klasse `Lesend` (Default deny, nur Lesen, `Item` nur mit Index, `GetApplication` nur mit `False`,
+  jede Zuweisung verweigert) plus statischen Quelltext-Test. Kein `Save`/`Load`/`Start`/`Validate`.
+- Legt `PSV.AcquisitionInstance` nur an, wenn ein PSV-Prozess läuft (Exit 3 sonst).
+- Exit-Codes: 0 gelesen, 2 Aufruffehler, 3 PSV nicht bereit, 4 Fehler, 130 Strg+C.
+- Prüfanleitung: `in_progress/versuche/naechster-termin_messrechner/pruefanleitung_einstellungen_lesen.md`.
+- Tests: `tests/tools/erkundung/test_psv_einstellungen_erkunden.py` (Fake-PSV, ohne Hardware).
+
 ## Entwicklung
 
 Aus `software/`: `uv run pytest` (Tests gegen Fake-PSV, laufen ohne Windows), dazu

@@ -1,0 +1,6 @@
+Version: 0.4.0
+Git-Hash: 47f4519f1eafb20c0ae082b3a187e334955e8d55
+git_dirty: false
+Wheel: ldv_automation-0.4.0-py3-none-any.whl
+SHA-256: ba705ab47cc07a32540277ad85b6df3b93f7cff5570463bd64bc8d075597f652
+Gebaut (UTC): 2026-12-30T13:05:32+00:00

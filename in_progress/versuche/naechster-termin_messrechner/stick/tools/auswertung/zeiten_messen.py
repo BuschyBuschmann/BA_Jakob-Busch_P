@@ -27,7 +27,7 @@ Gemessen werden (je ``--wiederholungen`` Läufe, ausgegeben als Minimum / Median
 ``schwingform``
     ``schwingform_aus`` in der Mitte der Frequenzachse, erster und zweiter Aufruf.
 ``pruef_job``
-    Plausibilitätsprüfung im Prozess (8 bis 13 s auf dem Container); mit ``--ohne-pruefung``
+    Plausibilitätsprüfung im Prozess (etwa 1 s auf dem Container); mit ``--ohne-pruefung``
     ausgelassen.
 ``import_matplotlib``
     Import von matplotlib in einem frischen Prozess (erster Lauf baut den Schrift-Cache).
@@ -197,7 +197,7 @@ def messe(
     ausfuehrer_fabrik : callable
         Erzeugt den Ausführer (Voreinstellung ``ProzessAusfuehrer``; Tests: ``DirektAusfuehrer``).
     mit_pruefung : bool
-        ``pruef_job`` mitmessen (8 bis 13 s).
+        ``pruef_job`` mitmessen (etwa 1 s auf dem Container).
     mit_matplotlib : bool
         Import von matplotlib in einem frischen Prozess mitmessen.
     uhr, schlafe : callable

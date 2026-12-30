@@ -12,6 +12,7 @@ Gemessen werden (Median und Maximum von ``--wiederholungen`` Wiederholungen, Vor
 ``M1``
     Zeit je Bild: voll (Teilaktualisierung mit Achsen, Panes, Ticks), mit vereinfachten Achsen,
     Drehschritt (``view_init`` und Zeichnen), vereinfacht und voll. Wahl der Stufe L0 bis L2.
+    Dazu das Folgebild der Wiedergabe: nur bewegte Punkte und Winkelzeile auf festem Hintergrund.
 ``M2``
     Effektive Bildrate der Wiedergabe bei Soll 5, 10 und 20 Bildern/s (``--dauer`` s je Rate) und
     Zahl der ausgelassenen Bilder (Voreinstellung der Bildrate).
@@ -58,7 +59,7 @@ import matplotlib
 import numpy as np
 from speicher_messen import rss_mib
 
-from ldv_automation.auswertung.annahmen import AnnahmenStufe2
+from ldv_automation.auswertung.annahmen import Annahmen, AnnahmenStufe2
 from ldv_automation.auswertung.daten import Messdaten
 from ldv_automation.auswertung.laden import Geladen, lade_svd
 from ldv_automation.darstellung.animation3d import (
@@ -178,8 +179,12 @@ def messe_daten(
     *,
     uhr: Zeit = time.perf_counter,
     rss: Callable[[], float] = rss_mib,
+    annahmen: Annahmen | None = None,
 ) -> tuple[list[Messwert], AnimationsDaten]:
     """M5: Zeit von :func:`animation_daten` mit drei Kanalpaaren, kalt und warm, und Speicher.
+
+    ``annahmen``: die der Datei (``Geladen.annahmen``, FG-08); ohne sie rechnet der Cache mit den
+    Voreinstellungen (n_d = 7, Rechteckfenster) und warnt bei einer Messdatei.
 
     Kalt: neuer :class:`PaarCache` je Wiederholung (Paare werden berechnet); warm: derselbe Cache
     (Paare im Cache, nur die Zusammenstellung). Der Speicherzuwachs ist der RSS-Unterschied
@@ -198,12 +203,12 @@ def messe_daten(
 
     def kalt(_i: int) -> None:
         vorher = rss()
-        cache = PaarCache(daten, groesse=3)
+        cache = PaarCache(daten, annahmen=annahmen, groesse=3)
         ergebnis.append(animation_daten(daten, cache, f_hz, annahmen2=annahmen2))
         speicher.append(rss() - vorher)
 
     kalt_s = _wiederhole(wiederholungen, kalt, uhr)
-    cache = PaarCache(daten, groesse=3)
+    cache = PaarCache(daten, annahmen=annahmen, groesse=3)
     animation_daten(daten, cache, f_hz, annahmen2=annahmen2)  # füllt den Cache
     warm_s = _wiederhole(
         wiederholungen, lambda _i: animation_daten(daten, cache, f_hz, annahmen2=annahmen2), uhr
@@ -340,6 +345,14 @@ def messe_flaeche(  # pragma: no cover - braucht Qt und ein Fenster (Test: pytes
         zeilen.append(_zeile("M1", name, zeiten_m1))
     zeichnung = flaeche.zeichne(daten, basis)  # zurück in den Ausgangszustand (voll)
 
+    def folgebild(i: int) -> None:
+        aktualisiere_animation(zeichnung, daten, replace(basis, theta_rad=winkel[i]), stil)
+        if not canvas.zeichne_folgebild():
+            raise RuntimeError("Folgebild ohne Hintergrund: Messpunkt M1 nicht messbar")
+
+    zeiten_folge = _wiederhole(wiederholungen, folgebild, uhr, aufwaermen=True)
+    zeilen.append(_zeile("M1", "Folgebild der Wiedergabe (nur Winkel neu)", zeiten_folge))
+
     # M2: effektive Bildrate
     for rate in bildraten:
         flaeche.setze_bildrate(float(rate))
@@ -350,6 +363,7 @@ def messe_flaeche(  # pragma: no cover - braucht Qt und ein Fenster (Test: pytes
         QTimer.singleShot(round(dauer_s * _MS), schleife.quit)
         schleife.exec()
         median_s = flaeche.bildzeit_median_s
+        langsam = flaeche.langsam  # vor dem Anhalten lesen: ``pausiere`` setzt den Hinweis zurück
         flaeche.pausiere()
         flaeche.phase_geaendert.disconnect()
         effektiv = gezaehlt[0] / dauer_s
@@ -363,7 +377,7 @@ def messe_flaeche(  # pragma: no cover - braucht Qt und ein Fenster (Test: pytes
                 gezaehlt[0],
                 f"effektiv {_zahl(effektiv)} Bilder/s, {ausgelassen} von {round(rate * dauer_s)} "
                 f"Bildern ausgelassen; Median = Zeichenzeit je Bild; "
-                f"„langsam“ gemeldet: {'ja' if flaeche.langsam else 'nein'}",
+                f"„langsam“ gemeldet: {'ja' if langsam else 'nein'}",
             )
         )
 
@@ -477,7 +491,7 @@ def messe_alles(
     """Alle Messpunkte nacheinander (M5, M6, dann M1 bis M4); gibt Frequenz und Zeilen zurück."""
     daten = geladen.messdaten
     f = waehle_frequenz(daten) if f_hz is None else f_hz
-    zeilen, anim = messe_daten(daten, f, max(3, wiederholungen // 10))
+    zeilen, anim = messe_daten(daten, f, max(3, wiederholungen // 10), annahmen=geladen.annahmen)
     zeilen += messe_speichern(anim, stil, max(3, wiederholungen // 10))
     if mit_qt:  # pragma: no cover - nur mit Qt
         zeilen = messe_flaeche(anim, stil, wiederholungen, dauer_s) + zeilen
