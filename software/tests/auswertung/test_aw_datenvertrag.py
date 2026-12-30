@@ -6,6 +6,7 @@ Die Testdaten (z. B. Δf = 1,5625 Hz) sind synthetisch, nicht die Beispieldatei 
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import aw_referenz as ref
 import numpy as np
@@ -79,6 +80,25 @@ def test_voreinstellungen_nach_fg02() -> None:
     assert s.nachbar_faktor == 3.0 and s.p07_min_spitzen == 10
 
 
+@pytest.mark.parametrize(
+    ("n_d", "gueltig", "text"),
+    [
+        ([7, 12, 25], None, "je Punkt 7 … 25"),
+        ([7, 12, 25], [True, True, False], "je Punkt 7 … 12"),
+        ([7, None, None], [True, True, False], "je Punkt 7, 1 unbekannt"),
+        ([7, None], [False, True], "unbekannt"),
+        ([7, 25], [False, False], "kein gültiger Punkt"),
+        (7, [False, False], "7"),  # ein Wert für die ganze Datei, nicht je Punkt
+        (None, None, "unbekannt"),
+    ],
+)
+def test_n_d_text_zaehlt_nur_gueltige_punkte(
+    n_d: Any, gueltig: list[bool] | None, text: str
+) -> None:
+    a = Annahmen(n_d=n_d, gueltig=gueltig)
+    assert {(e.nr, e.parameter): e.wert for e in a.eintraege()}[("M5", "n_d")] == text
+
+
 def test_annahmen_status_und_werte_im_text() -> None:
     a = Annahmen(
         vorzeichen_kanal={"Ref2": -1},
@@ -90,7 +110,7 @@ def test_annahmen_status_und_werte_im_text() -> None:
     assert texte[("M1", "konjugieren")].status == "bestätigt am 2026-11-02"
     assert not texte[("M1", "konjugieren")].ist_annahme
     assert texte[("M8", "vorzeichen_kanal")].wert == "Ref2: -1; übrige +1"
-    assert texte[("M5", "n_d")].wert == "je Punkt 7 … 25"
+    assert texte[("M5", "n_d")].wert == "je Punkt 7"  # der ungültige Punkt (25) zählt nicht mit
     assert texte[("M6", "gueltig")].wert == "1 von 2 ungültig"
     assert not [nr for nr, _ in texte if nr == "M7"]
     assert a.n_d_je_punkt(2).tolist() == [7, 25]

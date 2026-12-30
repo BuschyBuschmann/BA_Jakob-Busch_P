@@ -21,6 +21,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from ldv_automation.ausgabe import mache_ausgabe_robust
 from ldv_automation.skript import GeraetBelegt, PausenPolitik, Politik, SkriptFehler, oeffne
 
 
@@ -55,6 +56,7 @@ def lauf(messdaten: Path, einstellungsdatei: Path) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Einstieg des Beispiels (Rückgabe 0: vollständig, 1: Fehler, 2: Gerät belegt)."""
+    mache_ausgabe_robust()  # umgeleitete Ausgabe unter Windows (cp1252) bricht nicht ab
     parser = argparse.ArgumentParser(description="Beispiel: Trockenlauf aus einem Skript")
     parser.add_argument("--messdaten", type=Path, help="Messdaten-Ordner (Standard: temporär)")
     parser.add_argument("--set", type=Path, help="Einstellungsdatei (Standard: Platzhalter)")

@@ -52,6 +52,7 @@ from .kennwerte import (
 from .laden import Geladen, LadeFehler, lade_svd
 from .lokal_ks import LokalesKs, ks_schluessel
 from .plausibilitaet import Antriebsart, Pruefergebnis
+from .qualitaet import AntriebspunktMasse, antriebspunkt_masse
 from .vergleich import MAC_WARN_N
 
 __all__ = [
@@ -80,11 +81,15 @@ class PruefErgebnis:
         Geltende Annahmen (``Auswertung.annahmen_liste``).
     sha256 : str
         SHA-256 der geprüften Datei (gleich der aus Stufe A).
+    antriebspunkt : AntriebspunktMasse or None
+        Kennzahlen des Antriebspunkts (R-079, FG-09 3.2), reine Werte ohne Status; ``None`` ohne
+        Antriebspunkt-Paar.
     """
 
     pruefungen: tuple[Pruefergebnis, ...]
     annahmen: tuple[AnnahmeEintrag, ...]
     sha256: str
+    antriebspunkt: AntriebspunktMasse | None = None
 
 
 def _lade_unveraendert(pfad: str, sha256_erwartet: str | None) -> Geladen:
@@ -160,6 +165,11 @@ def pruef_job(
         pruefungen=auswertung.pruefungen,
         annahmen=auswertung.annahmen_liste,
         sha256=herkunft.sha256,
+        antriebspunkt=(
+            antriebspunkt_masse(auswertung, antriebspunkt=antriebspunkt)
+            if antriebspunkt is not None
+            else None
+        ),
     )
 
 

@@ -155,6 +155,7 @@ def test_ui_28_gui_kennt_nur_sitzung_und_domaene() -> None:
         "ldv_automation.auswertung",
         "ldv_automation.darstellung",
         "ldv_automation.hintergrund",
+        "ldv_automation.bericht.jobs",  # nur der Hintergrundauftrag „Bericht …“ (R-074)
     )
     for pfad, baum in _gui_baeume():
         for knoten in ast.walk(baum):

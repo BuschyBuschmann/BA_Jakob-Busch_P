@@ -694,6 +694,7 @@ class PsvComGeraet:
         self._app = self._acq = self._info = None
         self._kontext.messfreigabe = False
         self._kontext.eigene_messung_aktiv = False
+        self._kontext.scan_anlauf_ziel = None
         self._anregung.setze_zurueck()
         if self._thread_initialisiert:
             self._thread_initialisiert = False
@@ -701,10 +702,18 @@ class PsvComGeraet:
 
     @_geraeteaufruf
     def zustand(self) -> GeraeteZustand:
-        """Liest ``Acquisition.State`` (vergröbert). Beendet ggf. das Flag „eigene Messung“."""
-        zustand = self._lies_zustand_roh()
+        """Liest ``Acquisition.State`` (vergröbert). Beendet ggf. das Flag „eigene Messung“.
+
+        Das Flag endet nach einem ``ScanEx`` erst, wenn ein Scan-Zustand gelesen wurde (M5) oder die
+        Steuerung das Scanende bestätigt (:meth:`bestaetige_scanende`): Kehrt ``ScanEx`` sofort
+        zurück und meldet PSV noch ``Stopped``, muss der danach anlaufende Scan gestoppt werden
+        können. Ob PSV sich so verhält, ist unbekannt.
+        """
+        zustand, geklaert = self._lies_zustand_und_anlauf()
+        if zustand is not AcqState.STOPPED:
+            self._kontext.start_offen = False
         if zustand is AcqState.STOPPED:
-            if self._kontext.anregung_phase != ANREGUNG_AUSGABE:
+            if geklaert and self._kontext.anregung_phase != ANREGUNG_AUSGABE:
                 # In Phase AUSGABE bleibt das Flag: Ein verzögert anlaufendes ``Start`` muss
                 # noch gestoppt werden können (Stop braucht „eigene Messung“).
                 self._kontext.eigene_messung_aktiv = False
@@ -712,6 +721,34 @@ class PsvComGeraet:
         if zustand in SCAN_ZUSTAENDE:
             return GeraeteZustand.SCANNT
         return GeraeteZustand.BESCHAEFTIGT
+
+    def _lies_zustand_und_anlauf(self) -> tuple[AcqState, bool]:
+        """Zustand und ob **kein** Scanstart offen ist (ein Scan-Zustand wurde gelesen).
+
+        Eine vorhandene Messdatei genügt hier nicht: PSV könnte sie schon beim Start anlegen. Ob
+        sie fertig ist, beurteilt die Steuerung (:meth:`bestaetige_scanende`).
+        """
+        zustand = self._lies_zustand_roh()
+        if self._kontext.scan_anlauf_ziel is not None and zustand not in SCAN_ZUSTAENDE:
+            return zustand, False
+        self._kontext.scan_anlauf_ziel = None
+        return zustand, True
+
+    @_geraeteaufruf
+    def bestaetige_scanende(self) -> bool:
+        """Gibt das Stop-Recht zurück, wenn ``State == Stopped`` ist (M5, Steuerung).
+
+        Returns
+        -------
+        bool
+            ``False``: Das Gerät ist nicht gestoppt; das Recht am eigenen Scan bleibt bestehen.
+        """
+        if self._lies_zustand_roh() is not AcqState.STOPPED:
+            return False
+        self._kontext.scan_anlauf_ziel = None
+        if self._kontext.anregung_phase != ANREGUNG_AUSGABE:
+            self._kontext.eigene_messung_aktiv = False
+        return True
 
     def setze_messfreigabe(self, freigegeben: bool) -> None:
         """Setzt bzw. entzieht die Messfreigabe des Durchgangs (M7).
@@ -894,6 +931,8 @@ class PsvComGeraet:
             werte["__fehler"] = "Item(1) lieferte nichts"
             return werte
         werte.update(self._lies_felder(gen, (("Active", "aktiv"), ("Amplitude", "amplitude_v"))))
+        if werte["aktiv"] is True:  # nur dann nötig (Startdialog: Amplitude und Offset)
+            werte.update(self._lies_felder(gen, (("Offset", "offset_v"),)))
         try:
             form: WhitelistProxy | None = gen.Waveform
             werte["signalform_typ"] = None if form is None else _einstellungswert(form.Type)
@@ -1046,9 +1085,12 @@ class PsvComGeraet:
         settings: WhitelistProxy = app.Settings
         settings.Save(pfad)
 
-    @_geraeteaufruf
     def starte_scan(self, zieldatei: str) -> None:
         """M7/M8: Freigabe, ``State``, ``ScanFileName`` setzen und zurücklesen, ``ScanEx``.
+
+        Endet ``ScanEx`` selbst mit einem Fehler oder einer Unterbrechung, kann der Scan trotzdem
+        angenommen sein: Der Anlauf gilt dann als offen, das Stop-Recht bleibt (M5). Fehler, bei
+        denen ``ScanEx`` nicht aufgerufen wurde, tragen ``vor_start = True``.
 
         Raises
         ------
@@ -1061,6 +1103,24 @@ class PsvComGeraet:
             Zurückgelesener ``ScanFileName`` weicht ab (kein ``ScanEx``).
         """
         methode = "starte_scan"
+        try:
+            with _uebersetze(methode):
+                acq = self._bereite_scan_vor(zieldatei, methode)
+        except GeraeteFehler as exc:
+            exc.vor_start = True
+            raise
+        # Vor dem Aufruf: Ob ``ScanEx`` blockiert oder trotz Fehler annimmt, ist unbekannt (M5)
+        self._kontext.scan_anlauf_ziel = zieldatei
+        try:
+            with _uebersetze(methode):
+                acq.ScanEx(int(ScanMode.ALL), int(ScanCaps.NONE))
+        except VerweigertFehler as exc:  # Richtlinie lehnte ab: nichts wurde gesendet
+            self._kontext.scan_anlauf_ziel = None
+            exc.vor_start = True
+            raise
+
+    def _bereite_scan_vor(self, zieldatei: str, methode: str) -> WhitelistProxy:
+        """Alles vor ``ScanEx`` (M7); liefert ``Acquisition`` mit frisch gelesenem ``Stopped``."""
         if not self._kontext.messen_erlaubt:
             raise VerweigertFehler(
                 f"Betriebsart {self.betriebsart.value} erlaubt keinen Scan", methode=methode
@@ -1085,7 +1145,7 @@ class PsvComGeraet:
         if not isinstance(ist, str) or not _gleicher_pfad(ist, zieldatei):
             raise AbweichungFehler("Acquisition.ScanFileName", zieldatei, str(ist))
         self._verlange_gestoppt(methode)  # unmittelbar vor ScanEx (S7)
-        acq.ScanEx(int(ScanMode.ALL), int(ScanCaps.NONE))
+        return acq
 
     @_geraeteaufruf
     def stoppe(self) -> bool:
@@ -1103,13 +1163,20 @@ class PsvComGeraet:
         seit dem letzten Polling von selbst geendet haben). Ist der Zustand ``Stopped`` oder
         keiner der Scan-Zustände (dann läuft eine andere, fremde Aktivität), wird das Flag
         „eigene Messung“ gelöscht und ``False`` geliefert.
+
+        Ausnahme (M5): Ist nach ``ScanEx`` nicht nachgewiesen, dass der Scan gelaufen ist, wird
+        ``Stop`` auch bei ``Stopped`` gesendet, und das Flag bleibt für einen weiteren ``Stop``
+        bestehen. Bei fremder Aktivität wird auch dann nichts gesendet.
         """
         if not self._kontext.eigene_messung_aktiv or not self._kontext.messen_erlaubt:
             return False
         _, acq, _ = self._verbunden()
-        if self._lies_zustand_roh() not in SCAN_ZUSTAENDE:
+        zustand, geklaert = self._lies_zustand_und_anlauf()
+        if geklaert and zustand not in SCAN_ZUSTAENDE:
             self._kontext.eigene_messung_aktiv = False
             return False
+        if not geklaert and zustand is not AcqState.STOPPED:
+            return False  # fremde Aktivität; das Recht bleibt für den eigenen Scan bestehen
         acq.Stop()
         return True
 

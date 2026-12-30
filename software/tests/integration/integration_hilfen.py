@@ -116,16 +116,10 @@ class Aufbau:
     wurzel: Path
 
 
-def laser_frei(_nr: int) -> str | None:
-    """Prüf-Haken, der jeden Punkt freigibt (Test-Haken, keine Aussage über echte Laserregeln)."""
-    return None
-
-
 def baue(
     tmp_path: Path,
     *,
     grenze: float | None = GRENZE_V,
-    laser: Callable[[int], str | None] | None = laser_frei,
     sperre_pflicht: bool = True,
     build: BuildInfo = GIT_SAUBER,
     threads: bool = False,
@@ -161,7 +155,6 @@ def baue(
         konfiguration=konf,
         betriebssperre=sperre,
         sperre_pflicht=lambda _art: sperre_pflicht,
-        probe_laserpruefung=laser,
         **sitzung,  # type: ignore[arg-type]
     )
     aufbau = Aufbau(s, fabrik, uhr, sperre, sperrdatei, wurzel)

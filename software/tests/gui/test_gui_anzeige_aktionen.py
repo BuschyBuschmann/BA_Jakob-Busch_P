@@ -17,6 +17,7 @@ from ldv_automation.darstellung.frf import FrfOptionen
 from ldv_automation.darstellung.schwingform import SchwingformOptionen
 from ldv_automation.gui import anzeige_aktionen as ak
 from ldv_automation.gui import anzeige_auswerten as aa
+from ldv_automation.gui.anzeige import Knopf
 
 # Dieses Modul baut ``PaarCache`` mit Testdaten bewusst ohne Annahmen; die Warnung ist hier
 # aus, der Fehlerfilter aus ``pyproject.toml`` gilt in allen übrigen Testmodulen.
@@ -281,3 +282,30 @@ def test_erste_auffaellige_zeile() -> None:
     assert ak.erste_auffaellige_zeile(tuple(reversed(p))) == 1  # P-02 ist die Warnung
     assert ak.erste_auffaellige_zeile(p[:1]) is None
     assert ak.erste_auffaellige_zeile(()) is None
+
+
+# --- Bericht (R-074) und Antriebspunkt (R-079) ------------------------------------------------
+
+
+def test_bericht_vorschlag_und_endung() -> None:
+    assert ak.bericht_vorschlag("C:\\m\\Platte 1.svd") == "C:\\m\\Platte 1_bericht.ipynb"
+    assert ak.bericht_endung("/x/a") == "/x/a.ipynb"
+    assert ak.bericht_endung("/x/a.IPYNB") == "/x/a.IPYNB"
+    assert ak.bericht_endung("/x/a.json") == "/x/a.json.ipynb"  # nichts still ersetzen
+
+
+def test_bedienbarkeit_waehrend_bericht_und_export() -> None:
+    basis = aa.bedienbarkeit_auswerten(Zustand.GELADEN)
+    assert basis["bericht"].aktiv
+    for bericht, grund in ((True, ak.TEXT_BERICHT_LAEUFT), (False, ak.TEXT_EXPORT_LAEUFT)):
+        neu = ak.bedienbarkeit_aktionen(
+            basis, export_laeuft=not bericht, bericht_laeuft=bericht, bild_grund=None
+        )
+        assert neu["export"] == neu["bericht"] == Knopf(False, grund)
+        assert neu["bild"].aktiv
+
+
+def test_wertezeilen_ohne_status() -> None:
+    zeilen = ak.wertezeilen((("Antriebspunkt", "Ref2/Ref1"), ("Vorzeichen", "0,03 %")))
+    assert zeilen == (("–", "Wert", "Vorzeichen", "Ref2/Ref1", "0,03 %"),)
+    assert ak.wertezeilen(()) == ()

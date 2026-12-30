@@ -4,7 +4,8 @@
 „…“) und hält den Volltext für Tooltip und Hilfsmittel bereit. ``PruefLabel`` zeigt
 „Prüfung: 9 ok, 1 Warnung“ in Wörtern (nie nur Farbe), ist per Tab erreichbar und öffnet mit
 Klick, Enter oder Leertaste den Dialog. ``PruefDialog`` listet
-P-01 bis P-13 (Nummer, Ergebnis, Prüfung, Bezug, Text) schreibgeschützt; Esc schließt ihn
+P-01 bis P-13 (Nummer, Ergebnis, Prüfung, Bezug, Text) schreibgeschützt, danach die Kennzahlen des
+Antriebspunkts als reine Werte ohne Status (R-079); Esc schließt ihn
 (UI-23, Brief K-AUSW Abschnitt 6).
 
 Dünnes Qt-Modul (Abdeckung nur mit ``pytest -m gui``); die Zeilen entstehen Qt-frei in

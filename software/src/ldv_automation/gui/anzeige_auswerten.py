@@ -44,6 +44,8 @@ __all__ = [
     "TEXT_KEINE_FRF",
     "TEXT_KEINE_SPITZEN",
     "TEXT_KEINE_SPITZENSUCHE",
+    "TEXT_KOHAERENZ_KEINE_REFERENZ",
+    "TEXT_KOHAERENZ_URSPRUNGS_KS",
     "TEXT_NAECHSTE_LINIE",
     "TEXT_NICHT_LESBAR",
     "TEXT_PHASE_EINZELKOMPONENTE",
@@ -117,6 +119,12 @@ TEXT_PHASE_KEINE_REFERENZ = "Phase nicht verfügbar: keine Referenz."
 """Ansicht 4: Option „Phase“ deaktiviert (UI-10; Wortlaut wie in ``darstellung.schwingform``)."""
 TEXT_PHASE_EINZELKOMPONENTE = "Phase nur für eine Einzelkomponente (X, Y oder Z), nicht für 3D."
 """Ansicht 4: Option „Phase“ deaktiviert bei 3D."""
+TEXT_KOHAERENZ_KEINE_REFERENZ = "Kohärenz nicht verfügbar: keine Referenz."
+"""Ansicht 4: Option „Kohärenz“ deaktiviert (R-079)."""
+TEXT_KOHAERENZ_URSPRUNGS_KS = (
+    "Kohärenz der Messkomponente im Ursprungs-KS (im lokalen KS nicht bestimmbar)"
+)
+"""Ansicht 4: Kohärenzkarte einer Einzelkomponente bei eingeschaltetem lokalen KS."""
 TEXT_SPITZE_WAEHLEN = "Spitze in der Tabelle wählen; ihre Angaben erscheinen hier."
 """Hinweis in der Auswahlspalte von Ansicht 3, wenn Spitzen da sind, aber keine gewählt ist."""
 TEXT_NAECHSTE_LINIE = "nächste Linie: {f}"
@@ -213,18 +221,27 @@ class ParameterZelle:
 
 
 def _n_d_text(annahmen: Annahmen) -> tuple[str, str]:
-    """``n_d`` als Kurztext („n_d 7 … 25“) und als Erklärung für den Tooltip."""
+    """``n_d`` als Kurztext („n_d 7 … 25“) und als Erklärung für den Tooltip.
+
+    Ungültige Punkte zählen nicht mit (wie im Export und in P-11).
+    """
     n_d = annahmen.n_d
     if n_d is None:
         return "n_d unbekannt", "Mittelungszahl n_d der Datei unbekannt (Zufallsfehler NaN)."
     if isinstance(n_d, int):
         return f"n_d {n_d}", f"Mittelungszahl n_d = {n_d} für alle Punkte."
-    bekannt = [n for n in n_d if n is not None]
+    zaehlend = annahmen.n_d_gueltig() or ()
+    if not zaehlend:
+        return "n_d: kein gültiger Punkt", "Kein gültiger Punkt: keine Mittelungszahl n_d."
+    bekannt = [n for n in zaehlend if n is not None]
     if not bekannt:
         return "n_d unbekannt", "Mittelungszahl n_d der Datei unbekannt (Zufallsfehler NaN)."
-    unbekannt = len(n_d) - len(bekannt)
+    unbekannt = len(zaehlend) - len(bekannt)
     kurz = f"n_d {min(bekannt)}" + (f" … {max(bekannt)}" if min(bekannt) != max(bekannt) else "")
-    tipp = f"Mittelungszahl n_d je Punkt aus der Datei: {min(bekannt)} bis {max(bekannt)}."
+    tipp = (
+        f"Mittelungszahl n_d je Punkt aus der Datei (nur gültige Punkte): {min(bekannt)} bis "
+        f"{max(bekannt)}."
+    )
     if unbekannt:
         tipp += f" {unbekannt} Punkte ohne Angabe."
     return kurz, tipp
@@ -395,8 +412,8 @@ def ansicht_zugang(ansicht: int, zustand: AuswertenZustand) -> Knopf:
 def bedienbarkeit_auswerten(zustand: AuswertenZustand) -> dict[str, Knopf]:
     """Aktivierungstabelle der Bedienelemente des Reiters (Brief K-AUSW Abschnitt 6).
 
-    Schlüssel: ``oeffnen``, ``export``, ``bild``, ``auswahl`` (Zone AD) und ``ansicht_1`` bis
-    ``ansicht_4``. Deaktivierte Elemente tragen den Grund für den Tooltip.
+    Schlüssel: ``oeffnen``, ``export``, ``bericht``, ``bild``, ``auswahl`` (Zone AD) und
+    ``ansicht_1`` bis ``ansicht_4``. Deaktivierte Elemente tragen den Grund für den Tooltip.
 
     Parameters
     ----------
@@ -408,6 +425,7 @@ def bedienbarkeit_auswerten(zustand: AuswertenZustand) -> dict[str, Knopf]:
         tabelle = {
             "oeffnen": Knopf(True),
             "export": _gesperrt(grund),
+            "bericht": _gesperrt(grund),
             "bild": _gesperrt(grund),
             "auswahl": _gesperrt(grund),
         }
@@ -415,6 +433,7 @@ def bedienbarkeit_auswerten(zustand: AuswertenZustand) -> dict[str, Knopf]:
         tabelle = {
             "oeffnen": _gesperrt(TEXT_LAEDT),
             "export": _gesperrt(TEXT_LAEDT),
+            "bericht": _gesperrt(TEXT_LAEDT),
             "bild": _gesperrt(TEXT_LAEDT),
             "auswahl": _gesperrt(TEXT_LAEDT),
         }
@@ -422,6 +441,7 @@ def bedienbarkeit_auswerten(zustand: AuswertenZustand) -> dict[str, Knopf]:
         tabelle = {
             "oeffnen": Knopf(True),
             "export": Knopf(True) if EXPORT_FREIGESCHALTET else _gesperrt(TEXT_FOLGT),
+            "bericht": Knopf(True),
             "bild": Knopf(True) if BILD_FREIGESCHALTET else _gesperrt(TEXT_FOLGT),
             "auswahl": Knopf(True),
         }

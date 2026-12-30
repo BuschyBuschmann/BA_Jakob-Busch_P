@@ -21,6 +21,8 @@ from ldv_automation.auswertung.daten import Herkunft
 from ldv_automation.auswertung.export import exportiere, lese_export
 from ldv_automation.auswertung.jobs import PruefErgebnis, export_job, lese_job, pruef_job
 from ldv_automation.auswertung.laden import Dateieinstellungen, Geladen, LadeFehler
+from ldv_automation.auswertung.plausibilitaet import Antriebsart
+from ldv_automation.auswertung.qualitaet import antriebspunkt_masse
 from ldv_automation.hintergrund import AuftragFehler, DirektAusfuehrer
 
 SHA = "ab" * 32
@@ -89,6 +91,16 @@ def test_pruef_job_ohne_erwartete_summe_und_mit_antriebspunkt(daten: Messdaten) 
     mit = pruef_job(PFAD, SHA, ("Ref2", "Ref1", "akzeleranz"))
     p08_mit = next(e for e in mit.pruefungen if e.id == "P-08")
     assert p08_mit.status != "nicht_pruefbar"
+
+
+def test_pruef_job_liefert_die_werte_des_antriebspunkts(daten: Messdaten) -> None:
+    """R-079: Zahlen zum Antriebspunkt als eigenes Feld, nicht als Prüfung mit Status."""
+    paar: tuple[str, str, Antriebsart] = ("Ref2", "Ref1", "akzeleranz")
+    masse = pruef_job(PFAD, SHA, paar).antriebspunkt
+    soll = antriebspunkt_masse(werte_aus(daten, antriebspunkt=paar), antriebspunkt=paar)
+    assert masse is not None and masse.verfuegbar
+    assert (masse.r, masse.u, masse.n_werte) == (soll.r, soll.u, soll.n_werte)
+    assert pruef_job(PFAD, SHA).antriebspunkt is None
 
 
 def test_pruef_job_antriebspunkt_ohne_kreuzspektrum(daten: Messdaten) -> None:

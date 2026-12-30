@@ -1,13 +1,15 @@
 """Anregungsleiste (R-092, PL-090 M10, Brief UI-K1, Kriterien UI-18 bis UI-30).
 
 Feste Leiste am unteren Rand von :class:`~.einstellungen_reiter.EinstellungenSeite` (scrollt nicht
-mit): Warnband, Punktwahl, Amplitude (nur Anzeige), Start, Stopp, Bedingungsliste und
-Aussteuerungsbalken.
+mit): Warnband, Punktwahl, Amplitude (nur Anzeige), Amplitudengrenze (Pflichteingabe, nie
+vorbelegt, S-40), Start, Stopp, Bedingungsliste und Aussteuerungsbalken. Die Software setzt weder
+Laser noch Messpunkt (S-41): Beides stellt der Nutzer in PSV selbst ein.
 
 Die Leiste trifft **keine** Sicherheitsentscheidung. Sie zeigt das Ergebnis von
 ``Zustandsbild.probe_moeglich`` (Fachfunktion ``probe_moeglich()``, M9) samt Gründen und ruft nur
 ``setze_probe_messpunkt``, ``probe_start`` und ``probe_stopp`` der Sitzung auf. Sie kann den Start
-zusätzlich **sperren** (nicht übernommene Änderungen, unbekannte Amplitude), nie freigeben. Es
+zusätzlich **sperren** (nicht übernommene Änderungen, unbekannte Amplitude, fehlende
+Amplitudengrenze), nie freigeben; die Steuerung prüft die Grenze beim Start erneut. Es
 gibt kein Tastaturkürzel zum Starten (UI-30); Esc in der Leiste stoppt (UI-25).
 
 Aussteuerung: Pegel in Prozent laut ``GetSignalAmplitudes``; Einheit und Kanalreihenfolge sind am
@@ -17,6 +19,7 @@ Gerät **unbestätigt** und so gekennzeichnet. „Übersteuert“ entscheidet
 
 from __future__ import annotations
 
+import itertools
 import math
 import time
 from collections.abc import Callable
@@ -31,17 +34,27 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
+from ldv_automation.darstellung.achsen import parse_zahl
 from ldv_automation.gui import tokens as t
 from ldv_automation.gui.anzeige import BandKnopf, Hinweis
+from ldv_automation.gui.einstellungen_modell import MehrdeutigFehler, pruefe_eindeutig
 from ldv_automation.gui.fassade import ProbeSteuerung
 from ldv_automation.gui.stil import setze_eigenschaft
-from ldv_automation.sitzung import AnregungsAuftrag, ProbeMoeglich, Zustandsbild
+from ldv_automation.sitzung import (
+    AMPLITUDE_OBERGRENZE_V,
+    AnregungsAuftrag,
+    ProbeGrenze,
+    ProbeMoeglich,
+    Zustandsbild,
+    probe_grenze,
+)
 
 UMBRUCH_BREITE_PX = 1250
 """Unter dieser Breite bricht die Leiste in drei Zeilen um (Aussteuerung unter Bedingungen)."""
@@ -51,11 +64,25 @@ STOPP_WARTEZEIT_S = 20.0
 """Wartezeit beim Schließen auf den bestätigten Stopp (Stopp: bis zu 10 s plus Messzeit)."""
 KANAL_NAMEN = ("Top", "Left", "Right")
 
-TEXT_START = "Anregung starten (Laser fährt, Laser an)"
+TEXT_START = "Anregung starten"
 TEXT_STOPP = "Stopp"
 TEXT_WARNBAND = (
-    "Achtung: Der Start schaltet den Generator ein, der Laser fährt zum Messpunkt und wird "
-    "eingeschaltet. Stopp ist jederzeit bedienbar (Esc in der Leiste)."
+    "Achtung: Der Start schaltet den Generator ein. Laser und Messpunkt vorher in PSV selbst "
+    "einstellen, die Software setzt beides nicht. Stopp ist jederzeit bedienbar (Esc in der "
+    "Leiste)."
+)
+TEXT_PUNKT_HINWEIS = (
+    "Angabe für das Protokoll. Die Software bewegt den Laser nicht und schaltet ihn nicht; "
+    "Messpunkt und Laser stellen Sie in PSV selbst ein."
+)
+TEXT_GRENZE = "Amplitudengrenze:"
+TEXT_GRENZE_HINWEIS = (
+    f"Pflichteingabe in V, > 0 und höchstens {AMPLITUDE_OBERGRENZE_V:g} V, ohne Vorschlagswert. "
+    "Eine kleinere Grenze in der Konfiguration des Messrechners gilt zusätzlich."
+)
+TEXT_GRENZE_FEHLT = "Amplitudengrenze fehlt (Pflichteingabe)"
+TEXT_GRENZE_UNGUELTIG = (
+    f"Amplitudengrenze ungültig (Zahl > 0, höchstens {AMPLITUDE_OBERGRENZE_V:g} V)"
 )
 TEXT_LAEUFT_GESPERRT = "Anregung läuft; zum Ändern stoppen und neu starten"
 TEXT_STOPPE = "Stoppe … (bis zu 10 s plus Messzeit)"  # Frist ``Anregung.stop_frist_s``
@@ -115,18 +142,29 @@ _BEDINGUNGEN = (
     ("verbindung", "Gerät verbunden", "nicht mit einem verwendbaren Gerät verbunden"),
     ("ruhe", "Keine Messung oder Anregung aktiv", "keine Ruhe"),
     ("sperre", "Betriebssperre gehalten", "Betriebssperre nicht gehalten"),
-    ("amplitude", "Amplitudengrenze festgelegt", "Amplitudengrenze"),
-    ("laser", "Laserregeln freigegeben", "Laserprüfung"),
+    ("amplitude", "Amplitude und Grenze angegeben", "Amplitudengrenze"),
 )
 
 
-def _grund_klartext(schluessel: str, grund: str) -> str:
-    """Klartext der Leiste zu einem Grund der Fachfunktion (sonst deren Text unverändert)."""
-    if schluessel == "amplitude":
-        return "Amplitudengrenze nicht festgelegt (O16)"
-    if schluessel == "laser":
-        return "Laserregeln nicht freigegeben"
-    return grund
+def grenze_aus_eingabe(text: str) -> tuple[float | None, str]:
+    """Amplitudengrenze aus dem Eingabefeld (S-40).
+
+    Returns
+    -------
+    tuple of (float or None, str)
+        Eingegebene Grenze in V und leerer Text oder ``None`` und Grund der Sperre. Die Grenze der
+        Konfiguration wendet erst die Steuerung an (Minimum).
+    """
+    if not text.strip():
+        return None, TEXT_GRENZE_FEHLT
+    try:
+        pruefe_eindeutig(text)
+        grenze: ProbeGrenze = probe_grenze(parse_zahl(text))
+    except MehrdeutigFehler as fehler:
+        return None, f"Amplitudengrenze {fehler}"
+    except ValueError:
+        return None, TEXT_GRENZE_UNGUELTIG
+    return grenze.wert_v, "" if grenze.wert_v is not None else TEXT_GRENZE_UNGUELTIG
 
 
 def bedingungen(
@@ -134,12 +172,14 @@ def bedingungen(
     *,
     aenderungen_offen: bool = False,
     amplitude_bekannt: bool = True,
+    grund_grenze: str = "",
 ) -> tuple[Bedingung, ...]:
     """Bedingungsliste aus dem Ergebnis von ``probe_moeglich()`` (UI-19 bis UI-22).
 
-    Die Entscheidung bleibt bei der Fachfunktion. ``aenderungen_offen`` und ``amplitude_bekannt``
-    können nur zusätzlich ein Kreuz setzen (nicht übernommene Eingaben der Seite, fehlender
-    Generatorwert); ein Grund, den keine Zeile erkennt, steht als eigene Zeile (fail-closed).
+    Die Entscheidung bleibt bei der Fachfunktion. ``aenderungen_offen``, ``amplitude_bekannt``
+    und ``grund_grenze`` können nur zusätzlich ein Kreuz setzen (nicht übernommene Eingaben der
+    Seite, fehlender Generatorwert, fehlende oder ungültige Amplitudengrenze); ein Grund, den
+    keine Zeile erkennt, steht als eigene Zeile (fail-closed).
     """
     rest = list(moeglich.gruende)
     liste: list[Bedingung] = []
@@ -147,12 +187,15 @@ def bedingungen(
         treffer = next((g for g in rest if bruchstueck in g), None)
         if treffer is not None:
             rest.remove(treffer)
-            liste.append(Bedingung(schluessel, label, False, _grund_klartext(schluessel, treffer)))
+            liste.append(Bedingung(schluessel, label, False, treffer))
         else:
             liste.append(Bedingung(schluessel, label, True))
     ersetzt = {
         "einstellungen": (aenderungen_offen, TEXT_AENDERUNGEN),
-        "amplitude": (not amplitude_bekannt, TEXT_AMPLITUDE_UNBEKANNT),
+        "amplitude": (
+            bool(grund_grenze) or not amplitude_bekannt,
+            grund_grenze or TEXT_AMPLITUDE_UNBEKANNT,
+        ),
     }
     for i, b in enumerate(liste):
         extra = ersetzt.get(b.schluessel)
@@ -361,15 +404,22 @@ class Anregungsleiste(QWidget):
         self.cb_punkt = QComboBox()
         self.cb_punkt.setObjectName("anregung_punkt")
         self.cb_punkt.setAccessibleName("Messpunkt der Probe-Anregung")
-        self.cb_punkt.setToolTip(
-            "Die Auswahl bewegt den Laser nicht; erst „Anregung starten“ fährt und schaltet ein."
-        )
+        self.cb_punkt.setToolTip(TEXT_PUNKT_HINWEIS)
         self.cb_punkt.currentIndexChanged.connect(self._punkt_gewaehlt)
         self.lbl_amplitude = QLabel()
         self.lbl_amplitude.setObjectName("anregung_amplitude")
         self.lbl_amplitude_hinweis = QLabel()
         self.lbl_amplitude_hinweis.setObjectName("anregung_amplitude_hinweis")
         self.lbl_amplitude_hinweis.setProperty("art", "gedaempft")
+        self.lbl_grenze = QLabel(TEXT_GRENZE)
+        # Pflichtfeld ohne Vorschlagswert (S-40): leer, bis der Nutzer eine Grenze eingibt.
+        self.ed_grenze = QLineEdit()
+        self.ed_grenze.setObjectName("anregung_grenze")
+        self.ed_grenze.setAccessibleName("Amplitudengrenze der Probe-Anregung in V, Pflichteingabe")
+        self.ed_grenze.setToolTip(TEXT_GRENZE_HINWEIS)
+        self.ed_grenze.setFixedWidth(self.fontMetrics().horizontalAdvance("000000") + 16)
+        self.ed_grenze.textChanged.connect(self._grenze_geaendert)
+        self.lbl_grenze.setBuddy(self.ed_grenze)
         self.btn_generator = QPushButton("im Reiter Generator ändern")
         self.btn_generator.setObjectName("anregung_generator_link")
         self.btn_generator.setFlat(True)
@@ -386,9 +436,17 @@ class Anregungsleiste(QWidget):
         self.btn_stopp.setObjectName("btn_anregung_stopp")
         self.btn_stopp.setAutoDefault(False)
         self.btn_stopp.clicked.connect(self._stopp)
-        for w in (titel, self.cb_punkt, self.lbl_amplitude):
+        zeile: tuple[QWidget, ...] = (
+            titel,
+            self.cb_punkt,
+            self.lbl_amplitude,
+            self.btn_generator,
+            self.lbl_grenze,
+            self.ed_grenze,
+            QLabel("V"),
+        )
+        for w in zeile:
             steuer.addWidget(w)
-        steuer.addWidget(self.btn_generator)
         steuer.addStretch(1)
         steuer.addWidget(self.btn_start)
         steuer.addWidget(self.btn_stopp)
@@ -437,11 +495,14 @@ class Anregungsleiste(QWidget):
         kuerzel = QShortcut(QKeySequence("Esc"), self)
         kuerzel.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
         kuerzel.activated.connect(self._esc)
-        self.setTabOrder(self.cb_punkt, self.btn_generator)
-        self.setTabOrder(self.btn_generator, self.btn_start)
-        self.setTabOrder(self.btn_start, self.btn_stopp)
+        for vorher, nachher in itertools.pairwise(self.fokuskette()):
+            self.setTabOrder(vorher, nachher)
 
     # --- Zugriff -----------------------------------------------------------------------------
+
+    def fokuskette(self) -> tuple[QWidget, ...]:
+        """Alle Bedienelemente in Tab-Reihenfolge; die Seite reiht sie hinter ihre Felder."""
+        return (self.cb_punkt, self.btn_generator, self.ed_grenze, self.btn_start, self.btn_stopp)
 
     @property
     def zeilen(self) -> int:
@@ -554,9 +615,17 @@ class Anregungsleiste(QWidget):
         if index >= 0 and index != self.cb_punkt.currentIndex():
             self.cb_punkt.setCurrentIndex(index)
 
+    def _bedingungen(self, bild: Zustandsbild) -> tuple[Bedingung, ...]:
+        return bedingungen(
+            bild.probe_moeglich,
+            aenderungen_offen=self._aenderungen_offen,
+            amplitude_bekannt=self._amplitude_v is not None,
+            grund_grenze=grenze_aus_eingabe(self.ed_grenze.text())[1],
+        )
+
     def _zeige_zustand(self, bild: Zustandsbild | None) -> None:
         if bild is None:
-            for w in (self.btn_start, self.btn_stopp, self.cb_punkt):
+            for w in (self.btn_start, self.btn_stopp, self.cb_punkt, self.ed_grenze):
                 w.setEnabled(False)
             self.lbl_zustand.setText(ZUSTAND_BEREIT)
             return
@@ -565,11 +634,7 @@ class Anregungsleiste(QWidget):
             bild, start_offen=self._start_nr is not None, stopp_offen=self._stopp_nr is not None
         )
         aktiv = self.sperrt_einstellungen()
-        liste = bedingungen(
-            bild.probe_moeglich,
-            aenderungen_offen=self._aenderungen_offen,
-            amplitude_bekannt=self._amplitude_v is not None,
-        )
+        liste = self._bedingungen(bild)
         self._zeige_bedingungen(liste)
         offen = [b.grund for b in liste if not b.erfuellt]
         if self._steuerung is None:
@@ -590,6 +655,7 @@ class Anregungsleiste(QWidget):
             "Stoppt die Anregung und liest den Generator zurück"
         )
         self.cb_punkt.setEnabled(not aktiv and self._steuerung is not None)
+        self.ed_grenze.setEnabled(not aktiv and self._steuerung is not None)
         self.btn_generator.setEnabled(not aktiv)
         self._zeige_amplitude(aktiv)
         self.lbl_zustand.setText(self._zustandstext(bild, zustand))
@@ -664,8 +730,18 @@ class Anregungsleiste(QWidget):
 
     # --- Bedienung ---------------------------------------------------------------------------
 
+    def _grenze_geaendert(self, _text: str) -> None:
+        """Bewertet die Startbedingungen nach jeder Eingabe der Amplitudengrenze neu."""
+        if self._bild is None:
+            return
+        self._intern = True
+        try:
+            self._zeige_zustand(self._bild)
+        finally:
+            self._intern = False
+
     def _punkt_gewaehlt(self, _index: int) -> None:
-        """Wählt den Messpunkt (nur Auswahl der Software, bewegt den Laser nicht, UI-23)."""
+        """Wählt den Messpunkt (nur Angabe der Software, bewegt den Laser nicht, UI-23)."""
         if self._intern or self._steuerung is None:
             return
         self._start_fehler_gesperrt = False
@@ -690,14 +766,12 @@ class Anregungsleiste(QWidget):
         if steuerung is None or not self.btn_start.isEnabled():
             return
         bild = steuerung.zustandsbild()
-        liste = bedingungen(
-            bild.probe_moeglich,
-            aenderungen_offen=self._aenderungen_offen,
-            amplitude_bekannt=self._amplitude_v is not None,
-        )
+        liste = self._bedingungen(bild)
+        grenze, _ = grenze_aus_eingabe(self.ed_grenze.text())
         amplitude = self._amplitude_v
         if (
             amplitude is None
+            or grenze is None
             or not bild.probe_moeglich.moeglich
             or any(not b.erfuellt for b in liste)
             or bild.probe.phase in PHASEN_AKTIV
@@ -712,7 +786,8 @@ class Anregungsleiste(QWidget):
         self._meldung = ""
         try:
             self._start_nr = steuerung.probe_start(
-                AnregungsAuftrag(amplitude_v=amplitude, offset_v=self._offset_v)
+                AnregungsAuftrag(amplitude_v=amplitude, offset_v=self._offset_v),
+                amplitude_max_v=grenze,
             )
         except ValueError as fehler:
             self._start_nr = None

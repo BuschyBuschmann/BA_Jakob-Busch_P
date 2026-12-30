@@ -184,7 +184,7 @@ def test_ui_a8_kennzeichen_stehen_in_einem_gemeinsamen_rahmen() -> None:
     kaesten = [t for t in z.texte if t is not z.hilfsobjekte["pflichttext"]]
     assert len(kaesten) == 2  # M8 und M12 bleiben getrennte Texte (Textalternative, Tests)
     assert all(t.get_bbox_patch() is None for t in kaesten)  # kein eigener Kasten je Text
-    rahmen = [a for a in fig.artists if isinstance(a, Rectangle)]
+    rahmen = [a for a in fig.artists if isinstance(a, Rectangle) and a.get_gid() != "abdeckung"]
     assert len(rahmen) == 1
     renderer = fig.canvas.get_renderer()  # type: ignore[attr-defined]
     rahmenbox = rahmen[0].get_window_extent(renderer)

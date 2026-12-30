@@ -28,8 +28,6 @@ def voraussetzungen(**aus: Any) -> ProbeVoraussetzungen:
         "verbunden": True,
         "ruhe": True,
         "betriebssperre_gehalten": True,
-        "amplitude_max_v": 2.0,
-        "laserpruefung_vorhanden": True,
     }
     werte.update(aus)
     return ProbeVoraussetzungen(**werte)
@@ -54,6 +52,7 @@ class ProbeAttrappe(EinstellungenAttrappe):
         self.werte["generator.offset_v"] = 0.0
         self.pnr = 0
         self.auftraege: list[AnregungsAuftrag] = []
+        self.grenzen: list[float | None] = []
         self.beim_stopp: dict[str, Any] | None = None
         self.setze(
             geraete_stand=GeraeteStand(
@@ -81,9 +80,10 @@ class ProbeAttrappe(EinstellungenAttrappe):
         self._befehl("setze_probe_messpunkt", nummer)
         self.setze(probe_messpunkt=nummer)
 
-    def probe_start(self, auftrag: AnregungsAuftrag) -> int:
+    def probe_start(self, auftrag: AnregungsAuftrag, *, amplitude_max_v: float | None) -> int:
         self.pnr += 1
         self.auftraege.append(auftrag)
+        self.grenzen.append(amplitude_max_v)
         self._befehl("probe_start", auftrag)
         return self.pnr
 

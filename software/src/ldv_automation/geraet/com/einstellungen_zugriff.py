@@ -47,7 +47,12 @@ from ldv_automation.domaene.einstellungen import (
     EinstellungsWert,
     GeraeteStufen,
 )
-from ldv_automation.domaene.parameter import Parameterkatalog, ParameterWert, ist_stufe
+from ldv_automation.domaene.parameter import (
+    Parameterkatalog,
+    ParameterWert,
+    ist_stufe,
+    stufen_text,
+)
 from ldv_automation.geraet.com.konstanten import (
     BANDFILTER,
     DIGITAL_FILTER_NAMEN,
@@ -745,8 +750,8 @@ class EinstellungsZugriff:
                 )
                 if not ist_stufe(soll, stufen):
                     raise GeraeteFehler(
-                        f"Bandbreite {soll:g} Hz ist keine PSV-Stufe "
-                        f"(Stufen: {', '.join(f'{x:g}' for x in stufen)} Hz)",
+                        f"Bandbreite {stufen_text([soll])} Hz ist keine PSV-Stufe "
+                        f"(Stufen: {stufen_text(stufen)} Hz)",
                         methode="FftValidator.AvailableBandwidths",
                         argumente=(f"{soll!r}",),
                     )

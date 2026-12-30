@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import dataclasses
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -100,6 +101,23 @@ def test_korr_ausw_parameterzeile_nennt_mittelungsart_n_d_und_fenster_mit_quelle
     f = zelle(z, "fenster")
     assert f.wert == "Rechteck"
     assert "bestätigt (Messprotokoll)" in f.tooltip
+
+
+@pytest.mark.parametrize(
+    ("n_d", "gueltig", "kurz"),
+    [
+        ((7, 12, 25), (True, True, False), "n_d 7 … 12"),
+        ((7, 12, 25), (True, False, False), "n_d 7"),
+        ((7, None, 25), (False, True, False), "n_d unbekannt"),
+        ((7, 25), (False, False), "n_d: kein gültiger Punkt"),
+    ],
+)
+def test_parameterzeile_n_d_zaehlt_ungueltige_punkte_nicht_mit(
+    n_d: tuple[int | None, ...], gueltig: tuple[bool, ...], kurz: str
+) -> None:
+    a = dataclasses.replace(_annahmen_datei(n_d=n_d), gueltig=gueltig)
+    m = zelle(aa.parameter_zellen(einstellungen(), a), "mittelung")
+    assert m.wert == f"komplex, Anzahl 7; {kurz}"
 
 
 def test_korr_ausw_parameterzeile_fenster_unbekannt_ist_obergrenze() -> None:

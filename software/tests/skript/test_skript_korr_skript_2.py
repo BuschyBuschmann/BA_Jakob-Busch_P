@@ -217,13 +217,11 @@ def test_strg_c_im_warten_des_abschaltversuchs_bleibt_geraet_unklar(
 
         def noch_nicht_gestoppt() -> GeraeteZustand:
             z = zustand()
-            if phase[0] == "nachlauf":  # einmal „läuft noch“: der Nachlauf muss warten
-                phase[0] = "warten"
-                return GeraeteZustand.SCANNT
-            return z
+            # „läuft noch“, bis der Nachlauf darauf wartet
+            return GeraeteZustand.SCANNT if phase[0] == "nachlauf" else z
 
         def unterbrochen(dauer_s: float) -> None:
-            if phase[0] == "warten":
+            if phase[0] == "nachlauf":
                 phase[0] = "fertig"
                 raise KeyboardInterrupt
             schlafen(dauer_s)
@@ -273,7 +271,7 @@ def test_ungueltige_signalform_wird_beim_anlegen_abgewiesen(tmp_path: Path) -> N
             s.messung("M1", set_datei(tmp_path), parameter=parameter, zeitlimit_s=60.0)
         assert not s.eintraege()
         with pytest.raises(ValueError, match="signalform"):
-            s.probe_start(1.0, signalform="Sine\ud800")
+            s.probe_start(1.0, amplitude_max_v=2.0, signalform="Sine\ud800")
 
 
 # --- #2 mit Sichern: Abbruch unmittelbar vor ScanEx, synchron ------------------------------------

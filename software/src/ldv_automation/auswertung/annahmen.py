@@ -280,6 +280,22 @@ class Annahmen:
             raise ValueError(f"gueltig hat {maske.size} Einträge, erwartet {anzahl_punkte} (P)")
         return maske
 
+    def n_d_gueltig(self) -> tuple[int | None, ...] | None:
+        """``n_d`` nur der gültigen Punkte; ``None``, wenn kein Wert je Punkt vorliegt.
+
+        Ein leeres Tupel heißt: kein gültiger Punkt. Für die Anzeige (P-11, Oberfläche); der Export
+        zählt genauso (``n_d_min``, ``n_d_max``, ``n_d_unbekannt``).
+
+        Raises
+        ------
+        ValueError
+            Wenn ``gueltig`` und ``n_d`` verschieden lang sind.
+        """
+        if self.n_d is None or isinstance(self.n_d, int):
+            return None
+        maske = self.gueltig_je_punkt(len(self.n_d))
+        return tuple(n for n, ok in zip(self.n_d, maske, strict=True) if ok)
+
     def eintraege(self) -> tuple[AnnahmeEintrag, ...]:
         """Alle Annahmen mit Wert und Status (Inhalt von P-11)."""
         if self.vorzeichen_kanal:
@@ -292,15 +308,18 @@ class Annahmen:
         elif isinstance(self.n_d, int):
             nd = str(self.n_d)
         else:
-            bekannt = [n for n in self.n_d if n is not None]
-            if not bekannt:
+            zaehlend = self.n_d_gueltig() or ()
+            bekannt = [n for n in zaehlend if n is not None]
+            if not zaehlend:
+                nd = "kein gültiger Punkt"
+            elif not bekannt:
                 nd = "unbekannt"
             elif min(bekannt) == max(bekannt):
                 nd = f"je Punkt {min(bekannt)}"
             else:
                 nd = f"je Punkt {min(bekannt)} … {max(bekannt)}"
-            if bekannt and len(bekannt) < len(self.n_d):
-                nd += f", {len(self.n_d) - len(bekannt)} unbekannt"
+            if bekannt and len(bekannt) < len(zaehlend):
+                nd += f", {len(zaehlend) - len(bekannt)} unbekannt"
         gueltig = (
             "alle Punkte gültig"
             if self.gueltig is None

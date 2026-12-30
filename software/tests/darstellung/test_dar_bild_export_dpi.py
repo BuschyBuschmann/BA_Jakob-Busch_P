@@ -59,7 +59,7 @@ def _faelle() -> dict[str, Zeichner]:
         messungen.get,
         anordnung="ueberlagert",
     )
-    platte = lange_platte(2.25, 45, 9)
+    platte = lange_platte(2.25, 15, 5)
     opt_anim = AnimationsOptionen(punktlabels=True, blick=BLICK_VORGABEN["iso"])
     return {
         "ansicht1_spektrum": lambda f: zeichne_spektrum(f, sd, SpektrumOptionen(), STIL),
@@ -136,7 +136,7 @@ def test_animation_aktualisieren_bleibt_bei_fremder_font_family_in_der_stilschri
     from ldv_automation.darstellung.animation3d import aktualisiere_animation
     from ldv_automation.darstellung.bild import neue_figure
 
-    daten = lange_platte(2.25, 45, 9)
+    daten = lange_platte(2.25, 15, 5)
     opt = AnimationsOptionen(punktlabels=True, blick=BLICK_VORGABEN["iso"])
     _fremde_schrift(monkeypatch)
     z = zeichne_animation(neue_figure(STIL), daten, opt, STIL)

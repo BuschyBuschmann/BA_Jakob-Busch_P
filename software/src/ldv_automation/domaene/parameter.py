@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Final, Literal, TypeAlias
+from typing import Final, Literal, TypeAlias, TypeGuard
 
 ParameterWert: TypeAlias = int | float | str
 """Zulässiger Wert eines Parameters. Gleitkommawerte sind ``float`` (float64)."""
@@ -34,12 +34,36 @@ AMPLITUDE_OBERGRENZE_V: Final = 10.0
 Konstante des Codes: **nicht konfigurierbar und nicht überschreibbar**. Sie gilt an allen Stellen,
 die eine Amplitudengrenze annehmen (Skript-Freigabe, Konfiguration, Anregung, COM-Zugriff,
 Simulator), auch für die Probe-Anregung. Sie ist **kein Standardwert**: Wer anregt, muss die
-Grenze ausdrücklich angeben (``SkriptFreigabe.anregung_amplitude_max_v``), und diese darf sie nie
-überschreiten. Herkunft: Obergrenze der PSV-Software laut Nutzer; am Gerät nicht geprüft.
+Grenze ausdrücklich angeben (``SkriptFreigabe.anregung_amplitude_max_v``, Eingabe der Probe), und
+diese darf sie nie überschreiten. Herkunft: Obergrenze der PSV-Software laut Nutzer; am Gerät
+nicht geprüft.
 """
 
 ANREGUNG_PRAEFIX: Final = "generator."
 """Präfix der Anregungsschlüssel in ``Messung.parameter`` (Messweg des Skripts)."""
+
+
+def ist_endliche_zahl(wert: object) -> TypeGuard[int | float]:
+    """Endliche Zahl, die als ``float`` darstellbar ist (kein ``bool``); wirft nie.
+
+    ``math.isfinite`` wirft bei riesigen Ganzzahlen (``10**400``) einen ``OverflowError``; eine
+    Prüfung, die sperren soll, darf daran nicht scheitern.
+    """
+    if isinstance(wert, bool) or not isinstance(wert, int | float):
+        return False
+    try:
+        return math.isfinite(wert)
+    except OverflowError:
+        return False
+
+
+def wert_text(wert: object) -> str:
+    """Kurze ``repr`` für Meldungen; wirft auch bei riesigen Ganzzahlen nicht."""
+    try:
+        text = repr(wert)
+    except ValueError:  # mehr Stellen, als Python umwandelt
+        return "Zahl mit sehr vielen Stellen"
+    return text if len(text) <= 60 else text[:57] + "..."
 
 
 def ist_stufe(wert_hz: float, stufen_hz: Iterable[float]) -> bool:
@@ -60,6 +84,15 @@ def ist_stufe(wert_hz: float, stufen_hz: Iterable[float]) -> bool:
     return any(
         math.isclose(wert_hz, s, rel_tol=REL_TOL_ZURUECKLESEN, abs_tol=0.0) for s in stufen_hz
     )
+
+
+def stufen_text(stufen: Iterable[float]) -> str:
+    """Stufenliste für deutsche Meldungen: Dezimalkomma, getrennt durch Semikolon.
+
+    Dieselben Ziffern wie ``:g`` (6 signifikante Stellen); das Semikolon trennt, weil das Komma
+    schon Dezimalzeichen ist (``"12,5; 25; 50"``).
+    """
+    return "; ".join(f"{float(x):g}".replace(".", ",") for x in stufen)
 
 
 def _zahl_text(zahl: float) -> str:

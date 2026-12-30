@@ -14,6 +14,7 @@ import pytest
 from integration_hilfen import (
     GIT_DIRTY,
     GIT_UNBEKANNT,
+    GRENZE_V,
     Aufbau,
     baue,
     set_datei,
@@ -26,7 +27,6 @@ from ldv_automation.domaene import Messung, Pausenpunkt
 from ldv_automation.geraet.simulator import (
     GeneratorBleibtAn,
     LangsamerAufruf,
-    SimulatorKonfiguration,
 )
 from ldv_automation.sitzung import Betriebsart, Sitzung
 from ldv_automation.skript import an
@@ -45,7 +45,7 @@ def _bereit(tmp_path: Path, **kw: Any) -> Aufbau:
 
 def _starte_probe(a: Aufbau, auftrag: AnregungsAuftrag = AUFTRAG) -> None:
     s = a.sitzung
-    nr = s.probe_start(auftrag)
+    nr = s.probe_start(auftrag, amplitude_max_v=GRENZE_V)
     _warte_befehl(a, nr)
 
 
@@ -105,7 +105,6 @@ def test_zweite_sitzung_kommt_bei_gehaltener_sperre_nicht_an_den_generator(tmp_p
         messdaten_wurzel=ober.wurzel,
         konfiguration=ober.sitzung.steuerung._konf,
         betriebssperre=ober.sperre,
-        probe_laserpruefung=lambda _n: None,
     )
     fremd.verarbeite()
     with pytest.raises(SperreBelegt):
@@ -114,7 +113,7 @@ def test_zweite_sitzung_kommt_bei_gehaltener_sperre_nicht_an_den_generator(tmp_p
     assert any("nicht mit einem verwendbaren Gerät" in g for g in gruende)
     assert any("Betriebssperre nicht gehalten" in g for g in gruende)
     with pytest.raises(ValueError, match="nicht mit dem Gerät verbunden"):
-        fremd.probe_start(AUFTRAG)
+        fremd.probe_start(AUFTRAG, amplitude_max_v=GRENZE_V)
     assert ober.fabrik.anregungsaufrufe() == []
     # die haltende Sitzung ist unberührt und kann anregen
     _starte_probe(skript)
@@ -142,7 +141,8 @@ def test_verlorene_betriebssperre_sperrt_start_und_wird_nie_still_ersetzt(tmp_pa
     fremd.halte()
     try:
         assert "Betriebssperre nicht gehalten (ADR-033)" in a.sitzung.probe_moeglich().gruende
-        nr = a.sitzung.probe_start(AUFTRAG)  # wird angenommen, aber in der Steuerung verworfen
+        # wird angenommen, aber in der Steuerung verworfen
+        nr = a.sitzung.probe_start(AUFTRAG, amplitude_max_v=GRENZE_V)
         a.sitzung.verarbeite()
         assert nr >= 1
         # beobachtetes Verhalten: die Sitzung trennt wegen der fremden Sperre (kein ValueError)
@@ -223,7 +223,7 @@ def test_bei_laufender_probe_werden_verbinden_und_zweiter_probe_start_verworfen(
     a, vorher = _laufende_probe(tmp_path)
     s = a.sitzung
     s.verbinde()
-    s.probe_start(AUFTRAG)
+    s.probe_start(AUFTRAG, amplitude_max_v=GRENZE_V)
     s.verarbeite()
     verworfen = " ".join(t for _, t in _ereignisse(s, "befehl_verworfen"))
     assert "'verbinden'" in verworfen and "'probe_start'" in verworfen
@@ -292,7 +292,7 @@ def test_durchgang_sperrt_die_probe_und_loescht_deren_voraussetzungen(tmp_path: 
     # Pausenpunkt: der Durchgang ist aktiv, die Probe gesperrt (keine Ruhe), nichts am Generator
     assert any("keine Ruhe" in g for g in s.probe_moeglich().gruende)
     with pytest.raises(ValueError, match="Probe-Anregung"):
-        s.probe_start(AUFTRAG)
+        s.probe_start(AUFTRAG, amplitude_max_v=GRENZE_V)
     assert a.fabrik.anregungsaufrufe() == []
     s.bestaetige()
     warte(a, lambda: s.zustandsbild().durchgang.value == "beendet")
@@ -322,7 +322,7 @@ def test_probe_bei_laufendem_durchgang_im_skript_ist_gesperrt_ohne_geraeteaufruf
         assert s.sitzung.zustandsbild().durchgang.value == "wartet_auf_bestaetigung"
         assert any("keine Ruhe" in g for g in s.probe_moeglich().gruende)
         with pytest.raises(ValueError, match="Probe-Anregung"):
-            s.probe_start(1.0)
+            s.probe_start(1.0, amplitude_max_v=GRENZE_V)
         durchgang.bestaetige()
         durchgang.warte()
     assert a.fabrik.anregungsaufrufe() == []
@@ -356,7 +356,7 @@ def test_unvollstaendiger_stoppweg_alarmiert_und_haelt_alles_fest(tmp_path: Path
     assert s.zustandsbild().verbunden and a.sperre.haelt
     assert s.gib_sperre_frei() is False
     # kein neuer Start (der Fehlerstatus wird nie mit einer Ablehnung überschrieben)
-    s.probe_start(AUFTRAG)
+    s.probe_start(AUFTRAG, amplitude_max_v=GRENZE_V)
     s.verarbeite()
     assert s.zustandsbild().probe.phase == "fehler"
     assert _startaufrufe(a) == start_aufrufe  # nur Abschaltversuche, nie ein neuer Start
@@ -379,7 +379,7 @@ def test_haengender_stopp_macht_das_geraet_unklar_und_die_sperre_bleibt(tmp_path
     # nichts geht mehr an den Generator; die Sperre bleibt (PSV am Gerät prüfen)
     aufrufe = len(a.fabrik.sim.aufrufe)
     for aufruf in (
-        lambda: s.probe_start(AUFTRAG),
+        lambda: s.probe_start(AUFTRAG, amplitude_max_v=GRENZE_V),
         lambda: s.setze_geraete_einstellungen({"fft.linien": 1600}),
         s.verbinde,
     ):
@@ -416,7 +416,7 @@ def test_softwarestand_sperrt_die_probe_nicht(tmp_path: Path, build: Any) -> Non
         sk.setze_einstellungen(fft__linien=800)
         sk.waehle_messpunkt(1)
         assert sk.probe_moeglich().moeglich
-        status = sk.probe_start(1.0)
+        status = sk.probe_start(1.0, amplitude_max_v=GRENZE_V)
         assert status.phase == "ausgabe"
         sk.probe_stopp()
 
@@ -425,28 +425,32 @@ def test_amplitude_ueber_der_grenze_wird_von_der_zustandsmaschine_abgelehnt(tmp_
     a = _bereit(tmp_path)
     s = a.sitzung
     assert s.probe_moeglich().moeglich  # probe_moeglich kennt die Amplitude nicht
-    nr = s.probe_start(AnregungsAuftrag(amplitude_v=5.0))
+    nr = s.probe_start(AnregungsAuftrag(amplitude_v=5.0), amplitude_max_v=GRENZE_V)
     _warte_befehl(a, nr)
     status = s.zustandsbild().probe
     assert status.phase == "gesperrt" and not s.zustandsbild().probe_aktiv
-    assert status.code == "amplitude_max" or "Amplitude" in (status.meldung or "")
+    assert status.code == "amplitude_max_fehlt" or "Amplitude" in (status.meldung or "")
     assert a.fabrik.anregungsaufrufe() == [] and a.fabrik.generator_aus()
 
 
-def test_ohne_amplitudengrenze_und_ohne_laserhaken_bleibt_alles_gesperrt(tmp_path: Path) -> None:
-    for kw, stichwort in (({"grenze": None}, "Amplitudengrenze"), ({"laser": None}, "Laser")):
-        a = _bereit(tmp_path / stichwort, **kw)
-        s = a.sitzung
-        assert any(stichwort in g for g in s.probe_moeglich().gruende)
-        nr = s.probe_start(AUFTRAG)
-        _warte_befehl(a, nr)
-        assert s.zustandsbild().probe.phase == "gesperrt"
-        assert stichwort in (s.zustandsbild().probe.meldung or "")
-        assert a.fabrik.anregungsaufrufe() == []
+def test_ohne_eingegebene_amplitudengrenze_gesperrt(tmp_path: Path) -> None:
+    a = _bereit(tmp_path)
+    s = a.sitzung
+    nr = s.probe_start(AUFTRAG, amplitude_max_v=None)
+    _warte_befehl(a, nr)
+    assert s.zustandsbild().probe.phase == "gesperrt"
+    assert "Amplitudengrenze" in (s.zustandsbild().probe.meldung or "")
+    assert a.fabrik.anregungsaufrufe() == []
 
 
-def test_standardkonfiguration_ist_ohne_grenze_und_laserhaken_gesperrt(tmp_path: Path) -> None:
-    """So startet das Programm heute: weder Grenze (O16) noch Laserprüfung (Laserregeln offen)."""
-    a = baue(tmp_path, grenze=None, laser=None, konfiguration=SimulatorKonfiguration())
-    gruende = " ".join(a.sitzung.probe_moeglich().gruende)
-    assert "Amplitudengrenze" in gruende and "Laser" in gruende
+def test_standardkonfiguration_verlangt_nur_die_eingabe_s40_s41(tmp_path: Path) -> None:
+    """Ohne Grenze in der Konfiguration genügt die Eingabe; es gibt keine Laserprüfung mehr."""
+    a = _bereit(tmp_path, grenze=None)
+    s = a.sitzung
+    assert s.probe_moeglich().moeglich
+    nr = s.probe_start(AUFTRAG, amplitude_max_v=GRENZE_V)
+    _warte_befehl(a, nr)
+    assert s.zustandsbild().probe.phase == "ausgabe"
+    s.probe_stopp()
+    s.verarbeite()
+    assert a.fabrik.generator_aus()

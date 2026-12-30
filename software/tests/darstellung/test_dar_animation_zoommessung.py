@@ -1,6 +1,6 @@
-"""Zoom-Messung ohne Punkte und Zeichnen nur bei Bedarf (R-071, Plan P-AUSW3 4.2).
+"""Zoom-Messung ohne Zeichnen und Zeichnen nur bei Bedarf (R-071, Plan P-AUSW3 4.2).
 
-``_passe_zoom_an`` misst ohne Marker und Punktlabels; das Ergebnis muss gleich der alten Messung
+``_passe_zoom_an`` misst ohne zu zeichnen; das Ergebnis muss gleich der alten Messung
 mit vollem Zeichnen sein (Orakel: eigenständige Kopie der alten Intervallhalbierung). Die
 Label-Dichte zeichnet nur, wenn sich Figure-Größe oder DPI seit dem letzten Zeichnen irgendeiner
 Seite geändert haben; Rechtecke ohne Zeichnen müssen denen mit vollem Zeichnen gleichen.
@@ -19,16 +19,15 @@ from matplotlib.figure import Figure
 
 from ldv_automation.darstellung import animation3d
 from ldv_automation.darstellung.animation3d import (
-    _ELEV_AUFSICHT_GRAD,
+    _LABEL_LAGEN,
     _ZOOM_GRUND_MAX,
     _ZOOM_GRUND_MIN,
     BLICK_VORGABEN,
     AnimationsOptionen,
     Blick,
+    _beschrifte_achsen,
     _label_rechtecke_px,
-    _ohne_punkte,
     _punktlabels_anwenden,
-    _z_achse,
     aktualisiere_animation,
     label_schritt,
     zeichne_animation,
@@ -58,7 +57,7 @@ def _orakel_grund_zoom(z: Zeichnung) -> float:
 
     def passt(zoom: float) -> bool:
         ax.set_box_aspect(aspekt, zoom=zoom)
-        _z_achse(ax, abs(ax.elev) < _ELEV_AUFSICHT_GRAD, THESIS_STIL)
+        _beschrifte_achsen(ax, z.hilfsobjekte["stil"], ("x", "y", "z"), endgueltig=False)
         fig.draw_without_rendering()
         box = ax.get_tightbbox(renderer)
         assert box is not None
@@ -105,95 +104,19 @@ def test_grund_zoom_gleich_orakel_bei_1500_punkten(zoom: float) -> None:
     assert z.hilfsobjekte["grund_zoom"] == _orakel_grund_zoom(z)
 
 
-def _kinder_ids(z: Zeichnung) -> list[int]:
-    ax: Any = z.achsen[0]
-    return [id(a) for a in ax._children]
-
-
-def _punkt_ids(z: Zeichnung) -> set[int]:
-    return {id(a) for a in (*z.marker.values(), *z.hilfsobjekte["punktlabels"])}
-
-
-def test_waehrend_der_messung_fehlen_marker_und_labels_danach_unveraendert(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_die_messung_zeichnet_nicht(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ticks, Titel und Projektion genügen: weder Figure noch 3D-Achse werden gezeichnet."""
     z = _zeichnung((9.0, 5.6), BLICK_VORGABEN["iso"])
     ax: Any = z.achsen[0]
-    liste = ax._children
-    vorher = _kinder_ids(z)
-    punkte = _punkt_ids(z)
-    assert punkte <= set(vorher)
-    gesehen: list[bool] = []
-    echt = z.figure.draw_without_rendering
 
-    def zeichne() -> None:
-        gesehen.append(punkte.isdisjoint(_kinder_ids(z)))
-        echt()
+    def verboten(*_args: Any, **_kwargs: Any) -> None:
+        raise AssertionError("gezeichnet")
 
-    monkeypatch.setattr(z.figure, "draw_without_rendering", zeichne)
+    monkeypatch.setattr(z.figure, "draw_without_rendering", verboten)
+    monkeypatch.setattr(ax, "draw", verboten)
+    vorher = z.hilfsobjekte["grund_zoom"]
     animation3d._passe_zoom_an(z.figure, ax, z, THESIS_STIL, z.hilfsobjekte["zoom_grenzen"])
-    assert len(gesehen) >= 2
-    assert all(gesehen)  # bei jeder Messung fehlten alle Punkte und Labels
-    assert ax._children is liste  # dasselbe Listenobjekt
-    assert _kinder_ids(z) == vorher  # Reihenfolge unverändert
-
-
-def _mit_fremden_artists(z: Zeichnung) -> tuple[list[Any], list[int]]:
-    """Mischt drei fremde Artists unter die Kinder: vor allen Punkten, mitten dazwischen, danach.
-
-    ``lange_platte`` hat nur Marker und Labels als Kinder; ohne Fremde wäre die Reihenfolge einer
-    Wiederherstellung nicht prüfbar (Punkte ``kinder[:] = [...] + [...]`` ergäben dasselbe).
-    Liefert die Kinderliste und die Ids der drei Fremden (vorn, mitte, hinten).
-    """
-    ax: Any = z.achsen[0]
-    kinder: list[Any] = ax._children
-    fremde = [ax.plot([0.0], [0.0], [0.0], gid=name)[0] for name in ("vorn", "mitte", "hinten")]
-    punkte = [a for a in kinder if a not in fremde]
-    marker = [a for a in punkte if id(a) in {id(m) for m in z.marker.values()}]
-    labels = [a for a in punkte if a not in marker]
-    assert marker and labels
-    kinder[:] = [fremde[0], *marker, fremde[1], *labels, fremde[2]]
-    return kinder, [id(f) for f in fremde]
-
-
-def test_fremde_artists_bleiben_erhalten_und_die_reihenfolge_stimmt_danach() -> None:
-    z = _zeichnung((9.0, 5.6), BLICK_VORGABEN["iso"])
-    ax: Any = z.achsen[0]
-    liste, fremde = _mit_fremden_artists(z)
-    vorher = _kinder_ids(z)
-    assert vorher[0] == fremde[0] and vorher[-1] == fremde[2]  # Ausgangslage mit Fremden
-    assert 0 < vorher.index(fremde[1]) < len(vorher) - 1
-    with _ohne_punkte(z):
-        im_kontext = _kinder_ids(z)
-        assert im_kontext == [fremde[0], fremde[1], fremde[2]]  # nur Fremde bleiben, geordnet
-    assert ax._children is liste  # dasselbe Listenobjekt
-    assert _kinder_ids(z) == vorher  # Fremde und Punkte in Ausgangsreihenfolge, gleiche Menge
-
-
-def test_fremde_artists_bleiben_auch_nach_exception_an_ihrer_stelle() -> None:
-    z = _zeichnung((9.0, 5.6), BLICK_VORGABEN["iso"])
-    _liste, fremde = _mit_fremden_artists(z)
-    vorher = _kinder_ids(z)
-    with pytest.raises(RuntimeError, match="boom"), _ohne_punkte(z):
-        raise RuntimeError("boom")
-    assert _kinder_ids(z) == vorher
-    assert [i for i in _kinder_ids(z) if i in fremde] == fremde
-
-
-def test_kinder_bleiben_auch_nach_exception_unveraendert() -> None:
-    z = _zeichnung((9.0, 5.6), BLICK_VORGABEN["iso"])
-    ax: Any = z.achsen[0]
-    liste = ax._children
-    vorher = _kinder_ids(z)
-    with pytest.raises(RuntimeError, match="boom"), _ohne_punkte(z):
-        assert _punkt_ids(z).isdisjoint(_kinder_ids(z))
-        raise RuntimeError("boom")
-    assert ax._children is liste
-    assert _kinder_ids(z) == vorher
-    # die Labels lassen sich danach weiter entfernen (``_remove_method`` bleibt gültig)
-    t = z.hilfsobjekte["punktlabels"][0]
-    t.remove()
-    assert id(t) not in _kinder_ids(z)
+    assert z.hilfsobjekte["grund_zoom"] == vorher
 
 
 def test_vereinfachter_modus_misst_nicht_und_das_loslassen_genau_einmal(
@@ -324,4 +247,5 @@ def test_blick_und_zoomwechsel_ohne_zeichnen_gleichen_voll_gezeichneter_referenz
         z.figure.draw_without_rendering()  # Referenz: voll gezeichnet
         voll = _label_rechtecke_px(ax, koord, labels, renderer)
         np.testing.assert_allclose(ohne, voll, rtol=0.0, atol=1e-6)
-        assert label_schritt(ax, koord, labels, renderer) == schritt_ohne
+        lagen = [label_schritt(ax, koord, labels, renderer, None, la) for la in _LABEL_LAGEN]
+        assert min((n for n in lagen if n), default=0) == schritt_ohne

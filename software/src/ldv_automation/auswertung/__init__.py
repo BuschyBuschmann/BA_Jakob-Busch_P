@@ -19,6 +19,8 @@ Module (FG-02-Abschnitt in Klammern):
 - :mod:`.plausibilitaet` – P-01 bis P-13 (4)
 - :mod:`.gesamt` – Gesamtauswertung einer Messung
 - :mod:`.export` – Export npz + JSON (5)
+- :mod:`.qualitaet` – Kohärenzkarte, Antriebspunkt, AutoMAC, Phasenkollinearität (R-079, FG-09)
+- :mod:`.zahlentext` – Zahlen mit Dezimalkomma in Meldetexten
 - :mod:`.svd_lesen` – Leser für PSV-Messdateien (``.svd``, W2)
 - :mod:`.svd_adapter` – Anbindung an den W2-Leser
 - :mod:`.laden` – Datei laden: Leser, Prüfsumme, Adapter, Dateieinstellungen

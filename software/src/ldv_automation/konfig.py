@@ -15,6 +15,7 @@ Format (UTF-8)::
       "aufruf_grenze_s": 60,
       "aufruf_warnung_s": 5,
       "stop_frist_s": 10,
+      "scan_anlauf_frist_s": 10,
       "standard_zeitlimit_s": 600,
       "abgleich_pruefung": "aus",
       "generator_amplitude_max_v": null,
@@ -35,12 +36,13 @@ Prüfung des Abgleichs vor der Messung (R-003b, alle optional): ``abgleich_pruef
 > 0 sein und stehen nur hier, nie in der Oberfläche. Das Schema der Datei bleibt 1.
 Anregung (PL-090 M8, ADR-035): ``generator_amplitude_max_v`` (V, optional; der Plan nennt den
 Katalogbegriff ``generator.amplitude_max_v``, die flache JSON-Datei nutzt den Unterstrich) ist
-die Grenze der eingestellten Generatoramplitude. Sie hat **keinen Standardwert** (der Wert aus O16
-ist offen); fehlt sie oder ist sie ``null``, bleibt die Probe-Anregung gesperrt. Sie muss endlich
+eine zusätzliche Grenze der eingestellten Generatoramplitude. Sie hat **keinen Standardwert**. Die
+Amplitudengrenze gibt der Nutzer je Anregung selbst an (Probe: Pflichtfeld bzw. Pflichtparameter,
+S-40; Messweg: Skript-Freigabe); dieser Schlüssel ersetzt die Angabe nie, gesetzt gilt der kleinere
+Wert. Fehlt er oder ist er ``null``, gilt allein die Angabe des Nutzers. Er muss endlich
 und > 0 sein und darf die feste Obergrenze des Codes
 (:data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`, 10 V, ADR-051) nicht
-überschreiten; sonst ``KonfigFehler``. Für die Anregung im Messweg des Skripts gilt zusätzlich die
-Grenze der Skript-Freigabe, dort das Strengere. Das Schema der Datei bleibt 1.
+überschreiten; sonst ``KonfigFehler``. Das Schema der Datei bleibt 1.
 Benachrichtigung (R-025, Paket A6): ``email_kanal`` (``"aus"`` Standard, ``"outlook"``,
 ``"attrappe"``; ``"outlook"`` ist unabhängig von Betriebsart und PSV),
 ``benachrichtigung_frist_s`` (Frist je Zustellung in s, Standard 30, Bereich 1 bis 300; unbelegte
@@ -66,8 +68,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ldv_automation.ablauf.abgleich import AbgleichModus, AbgleichRegel
+from ldv_automation.ablauf.scan_anlauf import SCAN_RUHE_S
 from ldv_automation.ablauf.steuerung import AblaufKonfiguration
-from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V
+from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, ist_endliche_zahl, wert_text
 from ldv_automation.geraet.com.konstanten import SettingsMask, lademaske_text
 from ldv_automation.geraet.com.richtlinie import STANDARD_LADEMASKE, lademaske_freigegeben
 from ldv_automation.psv_prozesse import STANDARD_PROZESSNAME
@@ -93,6 +96,8 @@ BEREICHE: Mapping[str, tuple[float, float]] = {
     "aufruf_grenze_s": (1.0, 3600.0),
     "aufruf_warnung_s": (0.5, 3600.0),
     "stop_frist_s": (1.0, 600.0),
+    "scan_anlauf_frist_s": (1.0, 600.0),
+    "scan_ruhe_s": (0.5, 60.0),
     "standard_zeitlimit_s": (1.0, 864_000.0),
     "benachrichtigung_frist_s": (1.0, 300.0),
 }
@@ -115,11 +120,17 @@ class MessrechnerKonfig:
         ``PTCSettings``-Maske für ``Settings.Load``.
     aufruf_grenze_s, aufruf_warnung_s, stop_frist_s, standard_zeitlimit_s : float
         Zeiten in s für Steuerung und Sitzung.
+    scan_anlauf_frist_s : float
+        So lange darf ein Scan nach ``ScanEx`` ohne Anzeichen des Anlaufens bleiben, in s
+        (Standard 10 s, **unbelegte Annahme**, siehe ``AblaufKonfiguration``).
+    scan_ruhe_s : float
+        Beruhigungszeit der Messdatei in s, wenn der Scan nie als aktiv zu sehen war (Standard
+        2 s, **unbelegte Annahme**, siehe ``AblaufKonfiguration``).
     abgleich : AbgleichRegel
         Prüfung des Abgleichs vor der Messung (Standard: aus, keine Grenzen).
     generator_amplitude_max_v : float or None
-        Grenze der eingestellten Generatoramplitude in V (``generator.amplitude_max_v``);
-        ``None`` (Standard, O16 offen): Anregung gesperrt.
+        Zusätzliche Grenze der eingestellten Generatoramplitude in V; ``None`` (Standard): es gilt
+        allein die Pflichtangabe des Nutzers (S-40, ADR-051), sonst das Minimum aus beiden.
     einstellungen_sichern : bool
         ``True`` (Standard): je Messung wird die Einstellung als ``.einstellungen.set``
         gesichert (Nachweis, R-020; Paket A7). Eigener Schlüssel ``einstellungen_sichern``.
@@ -143,6 +154,8 @@ class MessrechnerKonfig:
     aufruf_grenze_s: float = 60.0
     aufruf_warnung_s: float = 5.0
     stop_frist_s: float = 10.0
+    scan_anlauf_frist_s: float = 10.0
+    scan_ruhe_s: float = SCAN_RUHE_S
     standard_zeitlimit_s: float = 600.0
     abgleich: AbgleichRegel = field(default_factory=AbgleichRegel)
     generator_amplitude_max_v: float | None = None
@@ -159,6 +172,8 @@ class MessrechnerKonfig:
         return AblaufKonfiguration(
             zeitlimit_s=self.standard_zeitlimit_s,
             stop_frist_s=self.stop_frist_s,
+            scan_anlauf_frist_s=self.scan_anlauf_frist_s,
+            scan_ruhe_s=self.scan_ruhe_s,
             aufruf_grenze_s=self.aufruf_grenze_s,
             abgleich=self.abgleich,
             generator_amplitude_max_v=self.generator_amplitude_max_v,
@@ -176,6 +191,8 @@ class MessrechnerKonfig:
                 "aufruf_grenze_s": self.aufruf_grenze_s,
                 "aufruf_warnung_s": self.aufruf_warnung_s,
                 "stop_frist_s": self.stop_frist_s,
+                "scan_anlauf_frist_s": self.scan_anlauf_frist_s,
+                "scan_ruhe_s": self.scan_ruhe_s,
                 "standard_zeitlimit_s": self.standard_zeitlimit_s,
                 "abgleich_pruefung": self.abgleich.modus.value,
                 "abgleich_qualitaet_max_m": self.abgleich.qualitaet_max_m,
@@ -227,8 +244,10 @@ def _zahl(daten: Mapping[str, object], schluessel: str, standard: float) -> floa
     if isinstance(wert, bool) or not isinstance(wert, int | float):
         raise KonfigFehler(f"$.{schluessel}: Zahl erwartet, erhalten {wert!r}")
     unten, oben = BEREICHE[schluessel]
-    if not math.isfinite(wert) or not unten <= wert <= oben:
-        raise KonfigFehler(f"$.{schluessel}: {wert!r} liegt außerhalb {unten:g} … {oben:g} s")
+    if not ist_endliche_zahl(wert) or not unten <= wert <= oben:
+        raise KonfigFehler(
+            f"$.{schluessel}: {wert_text(wert)} liegt außerhalb {unten:g} … {oben:g} s"
+        )
     return float(wert)
 
 
@@ -372,6 +391,8 @@ def pruefe_konfig(daten: object) -> MessrechnerKonfig:
         aufruf_grenze_s=grenze,
         aufruf_warnung_s=warnung,
         stop_frist_s=_zahl(daten, "stop_frist_s", STANDARD.stop_frist_s),
+        scan_anlauf_frist_s=_zahl(daten, "scan_anlauf_frist_s", STANDARD.scan_anlauf_frist_s),
+        scan_ruhe_s=_zahl(daten, "scan_ruhe_s", STANDARD.scan_ruhe_s),
         standard_zeitlimit_s=_zahl(daten, "standard_zeitlimit_s", STANDARD.standard_zeitlimit_s),
         abgleich=_abgleich_regel(daten),
         generator_amplitude_max_v=_amplitude_grenze(daten),
@@ -411,6 +432,8 @@ def lade_konfig(pfad: Path) -> MessrechnerKonfig:
         aufruf_grenze_s=konfig.aufruf_grenze_s,
         aufruf_warnung_s=konfig.aufruf_warnung_s,
         stop_frist_s=konfig.stop_frist_s,
+        scan_anlauf_frist_s=konfig.scan_anlauf_frist_s,
+        scan_ruhe_s=konfig.scan_ruhe_s,
         standard_zeitlimit_s=konfig.standard_zeitlimit_s,
         abgleich=konfig.abgleich,
         generator_amplitude_max_v=konfig.generator_amplitude_max_v,

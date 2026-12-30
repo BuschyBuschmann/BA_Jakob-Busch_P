@@ -2,8 +2,10 @@
 
 Reihenfolge der Quellen:
 
-1. ``git rev-parse HEAD`` und ``git status --porcelain``, wenn das Paket aus einem
-   Git-Arbeitsverzeichnis gestartet wird;
+1. ``git rev-parse HEAD`` und ``git status --porcelain``, wenn das Paket im gefundenen
+   Git-Arbeitsverzeichnis **selbst versioniert** ist (Entwicklungsstand). Ein installiertes Paket,
+   dessen venv nur zufällig in einem fremden Repository liegt, ist es nicht: Dessen Hash gehört
+   nicht zu dieser Software und wird nie verwendet;
 2. sonst die beim Wheel-Bau erzeugte Datei ``ldv_automation/_build_info.json`` mit den
    Schlüsseln ``git_hash`` (Text) und ``git_dirty`` (bool). Das Erzeugungsskript ist
    Teil von Paket U5.
@@ -25,6 +27,7 @@ from ldv_automation import __version__
 
 BUILD_INFO_DATEI = "_build_info.json"
 _PAKETORDNER = Path(__file__).resolve().parent.parent
+_ERKENNUNGSDATEI = "__init__.py"
 _HASH_MUSTER = re.compile(r"[0-9a-f]{40}")
 
 Befehlsausfuehrer = Callable[[Sequence[str], Path], str]
@@ -90,16 +93,20 @@ def ermittle_build_info(
     """
     gruende: list[str] = []
     try:
+        eigen = ausfuehren(["git", "ls-files", "--", _ERKENNUNGSDATEI], paketordner).strip()
         hash_text = ausfuehren(["git", "rev-parse", "HEAD"], paketordner).strip()
         status = ausfuehren(["git", "status", "--porcelain"], paketordner)
-        if _HASH_MUSTER.fullmatch(hash_text):
+        if not eigen:
+            gruende.append("Paket liegt in einem fremden Git-Arbeitsverzeichnis (unversioniert)")
+        elif _HASH_MUSTER.fullmatch(hash_text):
             return BuildInfo(
                 paket_version=__version__,
                 git_hash=hash_text,
                 git_dirty=bool(status.strip()),
                 quelle="git",
             )
-        gruende.append(f"git lieferte keinen gültigen Hash: {hash_text[:60]!r}")
+        else:
+            gruende.append(f"git lieferte keinen gültigen Hash: {hash_text[:60]!r}")
     except (OSError, subprocess.SubprocessError) as fehler:
         gruende.append(f"git nicht verfügbar: {type(fehler).__name__}")
 

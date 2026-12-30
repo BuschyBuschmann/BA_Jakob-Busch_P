@@ -167,7 +167,7 @@ def test_animation_standbild_export_ist_bei_rc_figure_dpi_100_und_200_gleich(
         f.resize(640, 480)
         f.show()
         qtbot.waitExposed(f)
-        f.zeichne(lange_platte(2.25, 45, 9), AnimationsOptionen(punktlabels=True), "Beschreibung")
+        f.zeichne(lange_platte(2.25, 9, 5), AnimationsOptionen(punktlabels=True), "Beschreibung")
         ziel = tmp_path / f"a_{int(dpi)}.{endung}"
         z = f.speichere(ziel, _stempel())
         schritte[dpi] = z.hilfsobjekte["punktlabels_schritt"]
@@ -192,7 +192,7 @@ def _pixel_der_flaeche(
     f.resize(640, 480)
     f.show()
     qtbot.waitExposed(f)
-    f.zeichne(lange_platte(2.25, 45, 9), AnimationsOptionen(punktlabels=True), "Beschreibung")
+    f.zeichne(lange_platte(2.25, 9, 5), AnimationsOptionen(punktlabels=True), "Beschreibung")
     f.canvas.draw()  # type: ignore[no-untyped-call]
     puffer = bytes(f.canvas.buffer_rgba())  # type: ignore[no-untyped-call]
     z = f.zeichnung
@@ -237,7 +237,7 @@ def test_gitter_der_animation_hat_in_der_app_die_token_farbe_auch_bei_fremder_gr
         f.resize(640, 480)
         f.show()
         qtbot.waitExposed(f)
-        f.zeichne(lange_platte(2.25, 45, 9), AnimationsOptionen(punktlabels=True), "Beschreibung")
+        f.zeichne(lange_platte(2.25, 9, 5), AnimationsOptionen(punktlabels=True), "Beschreibung")
         f.canvas.draw()  # type: ignore[no-untyped-call]
         return bytes(f.canvas.buffer_rgba())  # type: ignore[no-untyped-call]
 

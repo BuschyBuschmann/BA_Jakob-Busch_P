@@ -378,6 +378,8 @@ def test_trennen_in_geraet_unklar_und_neues_geraet(tmp_path: Path) -> None:
     s.starte("x")
     s.verarbeite()
     assert s.zustandsbild().durchgang is DurchgangZustand.GERAET_UNKLAR
+    with pytest.raises(ValueError, match="Gerät unklar"):  # Punktauswahl ohne Boden (A12)
+        s.setze_probe_messpunkt(1)
     s.setze_betriebsart(Betriebsart.SIMULATOR)  # neues Gerät, altes wird nicht angesprochen
     anzahl = len(fabrik.erzeugt[0].aufrufe)
     s.verarbeite()

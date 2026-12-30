@@ -2,12 +2,48 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtGui import QPainter, QPaintEvent, QTextLayout
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QWidget
 
 from ldv_automation.gui import tokens as t
 from ldv_automation.gui.anzeige import BandKnopf, Hinweis
 from ldv_automation.gui.stil import setze_eigenschaft
+
+
+class BandText(QLabel):
+    """Umbrochener Text in fester Höhe; was nicht passt, endet in der letzten Zeile mit „…“."""
+
+    def zeilen(self) -> list[str]:
+        """Angezeigte Zeilen in der aktuellen Größe (``text()`` bleibt der volle Text)."""
+        fm, flaeche = self.fontMetrics(), self.contentsRect()
+        breite = max(flaeche.width(), 1)
+        hoechstens = max(flaeche.height() // fm.height(), 1)
+        rest = " ".join(self.text().split())
+        zeilen: list[str] = []
+        while rest and len(zeilen) < hoechstens - 1:
+            layout = QTextLayout(rest, self.font())
+            layout.beginLayout()
+            zeile = layout.createLine()
+            zeile.setLineWidth(breite)
+            laenge = zeile.textLength()
+            layout.endLayout()
+            zeilen.append(rest[:laenge].rstrip())
+            rest = rest[laenge:]
+        if rest:
+            zeilen.append(fm.elidedText(rest, Qt.TextElideMode.ElideRight, breite))
+        return zeilen
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802  # Qt-Name
+        """Zeichnet die Zeilen senkrecht mittig."""
+        painter = QPainter(self)
+        zeilen, hoehe, flaeche = self.zeilen(), self.fontMetrics().height(), self.contentsRect()
+        oben = flaeche.top() + max(flaeche.height() - hoehe * len(zeilen), 0) // 2
+        links = int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        for i, zeile in enumerate(zeilen):
+            painter.drawText(
+                QRect(flaeche.left(), oben + i * hoehe, flaeche.width(), hoehe), links, zeile
+            )
 
 
 class Hinweisband(QFrame):
@@ -34,10 +70,10 @@ class Hinweisband(QFrame):
         self.setProperty("fall", "")
         self.setProperty("stil", "leer")
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 4, 12, 4)
-        self.text = QLabel()
+        layout.setContentsMargins(12, 1, 12, 1)  # zwei Textzeilen auch bei 125 % Schrift
+        self.text = BandText()
         self.text.setObjectName("hinweis_text")
-        self.text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.text.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         layout.addWidget(self.text, 1)
         self._knopf_layout = QHBoxLayout()
         layout.addLayout(self._knopf_layout)

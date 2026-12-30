@@ -31,12 +31,14 @@ from PySide6.QtWidgets import (
 )
 
 from ldv_automation.gui import tokens as t
+from ldv_automation.gui.anregungsleiste import grenze_aus_eingabe
 from ldv_automation.gui.anzeige import (
     TOOLTIP_NR_SPALTE,
     VoraussetzungZeile,
     diagnose_text,
     generator_warnung,
     geraet_generator_text,
+    grenze_hinweis,
     konfiguration_text,
     messpunkte_text,
     start_anzahl_text,
@@ -44,10 +46,21 @@ from ldv_automation.gui.anzeige import (
     start_zeile,
 )
 from ldv_automation.gui.stil import schrift
-from ldv_automation.sitzung import GeraeteDiagnose, GeraeteInfo, GeraeteStand, StartVorschau
+from ldv_automation.sitzung import (
+    GeraeteDiagnose,
+    GeraeteInfo,
+    GeraeteStand,
+    StartVorschau,
+    start_anregung_problem,
+)
 
 BESTAETIGUNGSWORT = "MESSEN"
 """Text, der im Dialog „Durchgang starten“ exakt einzutippen ist (Brief 3.9)."""
+
+START_BREITE_PX, START_HOEHE_PX = 860, 480
+"""Anfangsgröße des Dialogs „Durchgang starten“."""
+START_HOEHE_MIT_GRENZE_PX = 580
+"""Anfangshöhe mit dem Feld „Amplitudengrenze“, damit die Tabelle lesbar bleibt."""
 
 EINSTELLUNGEN_MIN_BREITE_PX = 480
 """Mindestbreite des Dialogs „Einstellungen“ (K-U5b: Pfade und Meldungen lesbar)."""
@@ -205,6 +218,12 @@ class DurchgangStartenDialog(QDialog):
     Warnzeile erscheint, wenn ein Generator aktiv oder sein Zustand unbekannt ist.
     Abweichung vom Brief: zusätzliche Tabellenspalte „Generator“ je Messung.
 
+    Amplitudengrenze (Nutzerentscheid 2026-12-30): Ist ein Generator aktiv oder unbekannt,
+    erscheint ein leeres Feld (nie vorbelegt). Bei aktivem Generator ist es Pflicht, bei
+    unbekanntem heißt leer „keine Anregung vorgesehen“ (:meth:`amplitudengrenze_v` ist ``None``).
+    Eine ungültige Eingabe oder eine Grenze unter einer bekannten Amplitude sperrt den Start; der
+    Grund steht neben dem Feld. Maßgeblich bleibt das Zurücklesen vor jedem Scan.
+
     Die Zeile „Benachrichtigung: …“ mit „ändern …“ (A6-2) ist keine Angabe des Schnappschusses und
     blockiert den Start nie; „ändern …“ meldet nur das Signal ``benachrichtigung_aendern``.
 
@@ -224,12 +243,15 @@ class DurchgangStartenDialog(QDialog):
         *,
         benachrichtigung_text: str = "",
         prozess_warnung: str | None = None,
+        konfig_max_v: float | None = None,
     ) -> None:
         super().__init__(parent)
+        self._vorschau = tuple(vorschau)
+        self._konfig_max_v = konfig_max_v
         self.setObjectName("dialog_durchgang_starten")
         self.setWindowTitle("Durchgang starten: echte Messung")
         self.setModal(True)
-        self.resize(860, 480)
+        self.resize(START_BREITE_PX, START_HOEHE_PX)
         layout = QVBoxLayout(self)
         layout.addWidget(_titel("Durchgang starten: echte Messung"))
         anzahl = QLabel(start_anzahl_text(vorschau))
@@ -277,6 +299,7 @@ class DurchgangStartenDialog(QDialog):
         warnung.setVisible(bool(warnung.text()))
         self.warnung = warnung
         layout.addWidget(warnung)
+        self._baue_grenze(layout)
         # R-002 (B3a): Warnung bei mehreren PSV-Prozessen bzw. nicht lesbarer Prozessliste; sie
         # blockiert den Start nie.
         prozess = QLabel(f"{t.symbol('warnung')} {prozess_warnung}" if prozess_warnung else "")
@@ -318,18 +341,75 @@ class DurchgangStartenDialog(QDialog):
         knoepfe.rejected.connect(self.reject)
         layout.addWidget(knoepfe)
         self.eingabe.textChanged.connect(self._pruefe)
+        self.ed_grenze.textChanged.connect(self._pruefe)
+        self._pruefe()
         self.btn_abbrechen.setFocus()
+
+    def _baue_grenze(self, layout: QVBoxLayout) -> None:
+        """Feld „Amplitudengrenze (V)“ mit Erklärung und Meldung (verborgen bei Generator aus)."""
+        hinweis = grenze_hinweis(self._vorschau, self._konfig_max_v)
+        self._grenze_noetig = hinweis is not None
+        self.ed_grenze = QLineEdit()
+        self.ed_grenze.setObjectName("start_grenze")
+        self.ed_grenze.setAccessibleName("Amplitudengrenze der Anregung in V")
+        self.ed_grenze.setAccessibleDescription(hinweis or "")
+        self.ed_grenze.setFixedWidth(self.fontMetrics().horizontalAdvance("00000000") + 16)
+        beschriftung = QLabel("Amplitudengrenze (V)")
+        beschriftung.setBuddy(self.ed_grenze)
+        self.lbl_grenze_meldung = QLabel()
+        self.lbl_grenze_meldung.setObjectName("start_grenze_meldung")
+        self.lbl_grenze_meldung.setProperty("art", "fehler")
+        self.lbl_grenze_meldung.setWordWrap(True)
+        zeile = QHBoxLayout()
+        zeile.setContentsMargins(0, 0, 0, 0)
+        zeile.addWidget(beschriftung)
+        zeile.addWidget(self.ed_grenze)
+        zeile.addWidget(self.lbl_grenze_meldung, 1)
+        erklaerung = QLabel(hinweis or "")
+        erklaerung.setObjectName("start_grenze_hinweis")
+        erklaerung.setProperty("art", "gedaempft")
+        erklaerung.setWordWrap(True)
+        self.grenze_block = QWidget()
+        self.grenze_block.setObjectName("start_grenze_block")
+        block = QVBoxLayout(self.grenze_block)
+        block.setContentsMargins(0, 0, 0, 0)
+        block.addLayout(zeile)
+        block.addWidget(erklaerung)
+        self.grenze_block.setVisible(self._grenze_noetig)
+        if self._grenze_noetig:
+            self.resize(START_BREITE_PX, START_HOEHE_MIT_GRENZE_PX)
+        layout.addWidget(self.grenze_block)
+
+    def _bewerte_grenze(self) -> tuple[float | None, str]:
+        """Eingegebene Grenze in V (``None``: keine) und Grund der Sperre („“: kein Grund)."""
+        text = self.ed_grenze.text()
+        if not self._grenze_noetig:
+            return None, ""
+        grenze: float | None = None
+        if text.strip():
+            grenze, grund = grenze_aus_eingabe(text)
+            if grund:
+                return None, grund
+        return grenze, start_anregung_problem(self._vorschau, grenze, self._konfig_max_v) or ""
+
+    def amplitudengrenze_v(self) -> float | None:
+        """Eingegebene Amplitudengrenze in V; ``None``: keine Anregung vorgesehen."""
+        return self._bewerte_grenze()[0]
 
     def setze_benachrichtigung_text(self, text: str) -> None:
         """Aktualisiert die Zeile „Benachrichtigung: …“ (folgt der Wahl sofort)."""
         if self.lbl_benachrichtigung.text() != text:
             self.lbl_benachrichtigung.setText(text)
 
-    def _pruefe(self, text: str) -> None:
-        self.btn_starten.setEnabled(text == BESTAETIGUNGSWORT)
+    def _startklar(self) -> bool:
+        return self.eingabe.text() == BESTAETIGUNGSWORT and not self._bewerte_grenze()[1]
+
+    def _pruefe(self, _text: str = "") -> None:
+        self.lbl_grenze_meldung.setText(self._bewerte_grenze()[1])
+        self.btn_starten.setEnabled(self._startklar())
 
     def _annehmen(self) -> None:
-        if self.eingabe.text() == BESTAETIGUNGSWORT:
+        if self._startklar():
             self.accept()
 
 

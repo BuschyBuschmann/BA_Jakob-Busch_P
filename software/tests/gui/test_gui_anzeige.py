@@ -830,7 +830,7 @@ def test_ui_5_neuer_katalogeintrag_ohne_gui_aenderung() -> None:
         )
     )
     kurz, _ = a.aenderungen_text({"trigger.pegel_v": 1.5}, katalog)
-    assert kurz == "Trigger Pegel 1.5 V"
+    assert kurz == "Trigger Pegel 1,5 V"
 
 
 # --- UI-29/UI-30: Zurücksetzen (Nachtrag 2026-10-27) ----------------------------------------

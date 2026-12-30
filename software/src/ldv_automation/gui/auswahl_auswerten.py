@@ -51,6 +51,7 @@ from ldv_automation.gui.animation_steuerung import Aktion, phase_text
 from ldv_automation.gui.animation_tasten import aktion_aus_tastenereignis
 from ldv_automation.gui.anzeige_aktionen import AKTIONS_TASTEN, tooltip_mit_taste
 from ldv_automation.gui.anzeige_auswerten import (
+    TEXT_KOHAERENZ_KEINE_REFERENZ,
     TEXT_PHASE_EINZELKOMPONENTE,
     TEXT_PHASE_KEINE_REFERENZ,
     TEXT_SPITZE_WAEHLEN,
@@ -230,6 +231,10 @@ class AuswahlSpitzen(QWidget):
         v.addWidget(self.lbl_fehler)
         self.lbl_hinweise = _gedaempft("lbl_hinweise_3")
         v.addWidget(self.lbl_hinweise)
+        self.lbl_grenzen = _gedaempft("lbl_spitzen_grenzen")
+        self.lbl_grenzen.setAccessibleName("Grenzen der Spitzensuche")
+        self.lbl_grenzen.setVisible(False)
+        v.addWidget(self.lbl_grenzen)
         v.addStretch(1)
 
     def setze_kurve(self, text: str) -> None:
@@ -250,6 +255,11 @@ class AuswahlSpitzen(QWidget):
         """Zeigt die Hinweise der Zeichnung."""
         self.lbl_hinweise.setText(text)
         self.lbl_hinweise.setVisible(bool(text))
+
+    def setze_grenzen(self, grenzen: Sequence[str]) -> None:
+        """Zeigt die Verfahrensgrenzen der Spitzensuche (``Spitzenergebnis.grenzen``)."""
+        self.lbl_grenzen.setText("\n".join(("Grenzen der Spitzensuche:", *grenzen)))
+        self.lbl_grenzen.setVisible(bool(grenzen))
 
 
 class AuswahlSchwingform(QWidget):
@@ -351,10 +361,12 @@ class AuswahlSchwingform(QWidget):
         self.rb_groesse_phase_ref.setObjectName("rb_groesse_phase_ref")
         self.rb_groesse_phase_relativ = QRadioButton("Phase relativ zu Bezugspunkt")
         self.rb_groesse_phase_relativ.setObjectName("rb_groesse_phase_relativ")
+        self.rb_groesse_kohaerenz = QRadioButton("Kohärenz γ²")
+        self.rb_groesse_kohaerenz.setObjectName("rb_groesse_kohaerenz")
+        self.rb_groesse_kohaerenz.setAccessibleName("Kohärenz γ² je Punkt als Karte")
+        _radiozeile(v, self._gruppe_groesse, [self.rb_groesse_betrag, self.rb_groesse_kohaerenz])
         _radiogruppe(
-            v,
-            self._gruppe_groesse,
-            [self.rb_groesse_betrag, self.rb_groesse_phase_ref, self.rb_groesse_phase_relativ],
+            v, self._gruppe_groesse, [self.rb_groesse_phase_ref, self.rb_groesse_phase_relativ]
         )
         self.rb_groesse_betrag.setChecked(True)
         self.lbl_phase_grund = _gedaempft("lbl_phase_grund")
@@ -512,7 +524,9 @@ class AuswahlSchwingform(QWidget):
         return next(e for e, k in self.rb_ebene.items() if k.isChecked())
 
     def darstellung(self) -> str:
-        """``"betrag"``, ``"phase_ref"`` oder ``"phase_relativ"``."""
+        """``"betrag"``, ``"phase_ref"``, ``"phase_relativ"`` oder ``"kohaerenz"`` (R-079)."""
+        if self.rb_groesse_kohaerenz.isChecked():
+            return "kohaerenz"
         if self.rb_groesse_phase_ref.isChecked():
             return "phase_ref"
         if self.rb_groesse_phase_relativ.isChecked():
@@ -677,6 +691,7 @@ class AuswahlSchwingform(QWidget):
             self.rb_groesse_betrag,
             self.rb_groesse_phase_ref,
             self.rb_groesse_phase_relativ,
+            self.rb_groesse_kohaerenz,
         ):
             widget.setVisible(not animation)
         self.lbl_phase_grund.setVisible(bool(self._grund_phase) and not animation)
@@ -759,11 +774,15 @@ class AuswahlSchwingform(QWidget):
         for knopf in (self.rb_groesse_phase_ref, self.rb_groesse_phase_relativ):
             knopf.setEnabled(not grund)
         self.rb_groesse_phase_relativ.setToolTip(grund)
+        self.rb_groesse_kohaerenz.setEnabled(self._phase_moeglich)  # γ² braucht das Kreuzspektrum
+        self.rb_groesse_kohaerenz.setToolTip(
+            "" if self._phase_moeglich else TEXT_KOHAERENZ_KEINE_REFERENZ
+        )
         self._grund_phase = grund
         self._tooltip_phase_ref()
         self.lbl_phase_grund.setText(grund)
         self.lbl_phase_grund.setVisible(bool(grund) and not self.modus_animation())
-        if grund and self.darstellung() != "betrag":
+        if grund and self.darstellung() in ("phase_ref", "phase_relativ"):
             sperre = self._gruppe_groesse.blockSignals(True)
             self.rb_groesse_betrag.setChecked(True)
             self._gruppe_groesse.blockSignals(sperre)

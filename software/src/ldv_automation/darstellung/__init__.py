@@ -13,6 +13,7 @@ Module:
 - :mod:`.auswahl` – Daten der Ansichten, :class:`~.auswahl.PaarCache`
 - :mod:`.zeichnung` – Rückgabeobjekt, gemeinsame Bausteine
 - :mod:`.spektrum`, :mod:`.frf`, :mod:`.spitzen`, :mod:`.schwingform` – die Zeichenfunktionen
+- :mod:`.qualitaet` – Kohärenzkarte, AutoMAC, Textzeilen der Qualitätsmaße (R-079)
 - :mod:`.bild` – Arbeitsbild mit Stempel
 - :mod:`.animation_daten`, :mod:`.animation3d` – Daten und 3D-Zeichenfunktion der Animation
   der Betriebsschwingform (R-071; ``mplot3d``, ADR-029)

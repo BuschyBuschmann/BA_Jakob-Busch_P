@@ -90,7 +90,7 @@ def test_spitzen_zeilen_leer() -> None:
 
 
 def test_kennzeichentexte_stimmen_mit_der_zeichenfunktion_ueberein() -> None:
-    assert da.KENNZEICHEN_TEXT == dar_spitzen._KENNZEICHEN_TEXT
+    assert da.KENNZEICHEN_TEXT == dar_spitzen.KENNZEICHEN_TEXT
 
 
 def test_spitze_der_linie() -> None:

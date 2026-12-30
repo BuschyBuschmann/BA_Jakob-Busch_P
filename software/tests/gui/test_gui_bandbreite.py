@@ -10,6 +10,7 @@ from gui_hilfen import INFO, AttrappenSitzung, bild
 from PySide6.QtWidgets import QComboBox
 from pytestqt.qtbot import QtBot
 
+from ldv_automation.gui.anzeige import aenderungen_text, lies_parameter
 from ldv_automation.gui.editor import HINWEIS_OFFLINE, HINWEIS_STUFEN_NICHT_LESBAR, Editor
 
 pytestmark = pytest.mark.gui
@@ -56,6 +57,25 @@ def test_online_nur_stufen_waehlbar_und_uebernommen(qtbot: QtBot) -> None:
     ed.name.setText("M1")
     ed.set_feld.setText("/x/a.set")
     assert ed.messung_eingaben().parameter == {SCHLUESSEL: 6250.0}
+
+
+def test_stufen_mit_dezimalkomma_werte_unveraendert(qtbot: QtBot) -> None:
+    """B9: nur die Anzeige hat ein Komma; Übernahme und gespeicherter Wert bleiben gleich."""
+    ed = _editor(qtbot)
+    ed.setze_bandbreiten_stufen((12.5, 3125.0), "")
+    pz = _zeile(ed)
+    assert _texte(pz.eingabe) == ["(aus .set)", "12,5", "3125"]
+    pz.aendern.setChecked(True)
+    pz.eingabe.setCurrentIndex(1)
+    assert pz.lies() == (12.5, None)
+    ed.name.setText("M1")
+    ed.set_feld.setText("/x/a.set")
+    parameter = ed.messung_eingaben().parameter
+    assert parameter == {SCHLUESSEL: 12.5} and isinstance(parameter[SCHLUESSEL], float)
+    assert aenderungen_text(parameter)[0].endswith("12,5 Hz")  # Spalte „Änderungen“
+    assert lies_parameter(pz.spec, "12,5") == lies_parameter(pz.spec, "12.5") == (12.5, None)
+    pz.setze(12.5)
+    assert pz.eingabe.currentText() == "12,5" and pz.lies() == (12.5, None)
 
 
 def test_stufenliste_unveraendert_behaelt_auswahl(qtbot: QtBot) -> None:

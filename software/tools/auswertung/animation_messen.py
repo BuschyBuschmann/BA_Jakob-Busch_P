@@ -12,6 +12,7 @@ Gemessen werden (Median und Maximum von ``--wiederholungen`` Wiederholungen, Vor
 ``M1``
     Zeit je Bild: voll (Teilaktualisierung mit Achsen, Panes, Ticks), mit vereinfachten Achsen,
     Drehschritt (``view_init`` und Zeichnen), vereinfacht und voll. Wahl der Stufe L0 bis L2.
+    Dazu das Folgebild der Wiedergabe: nur bewegte Punkte und Winkelzeile auf festem Hintergrund.
 ``M2``
     Effektive Bildrate der Wiedergabe bei Soll 5, 10 und 20 Bildern/s (``--dauer`` s je Rate) und
     Zahl der ausgelassenen Bilder (Voreinstellung der Bildrate).
@@ -344,6 +345,14 @@ def messe_flaeche(  # pragma: no cover - braucht Qt und ein Fenster (Test: pytes
         zeilen.append(_zeile("M1", name, zeiten_m1))
     zeichnung = flaeche.zeichne(daten, basis)  # zurück in den Ausgangszustand (voll)
 
+    def folgebild(i: int) -> None:
+        aktualisiere_animation(zeichnung, daten, replace(basis, theta_rad=winkel[i]), stil)
+        if not canvas.zeichne_folgebild():
+            raise RuntimeError("Folgebild ohne Hintergrund: Messpunkt M1 nicht messbar")
+
+    zeiten_folge = _wiederhole(wiederholungen, folgebild, uhr, aufwaermen=True)
+    zeilen.append(_zeile("M1", "Folgebild der Wiedergabe (nur Winkel neu)", zeiten_folge))
+
     # M2: effektive Bildrate
     for rate in bildraten:
         flaeche.setze_bildrate(float(rate))
@@ -354,6 +363,7 @@ def messe_flaeche(  # pragma: no cover - braucht Qt und ein Fenster (Test: pytes
         QTimer.singleShot(round(dauer_s * _MS), schleife.quit)
         schleife.exec()
         median_s = flaeche.bildzeit_median_s
+        langsam = flaeche.langsam  # vor dem Anhalten lesen: ``pausiere`` setzt den Hinweis zurück
         flaeche.pausiere()
         flaeche.phase_geaendert.disconnect()
         effektiv = gezaehlt[0] / dauer_s
@@ -367,7 +377,7 @@ def messe_flaeche(  # pragma: no cover - braucht Qt und ein Fenster (Test: pytes
                 gezaehlt[0],
                 f"effektiv {_zahl(effektiv)} Bilder/s, {ausgelassen} von {round(rate * dauer_s)} "
                 f"Bildern ausgelassen; Median = Zeichenzeit je Bild; "
-                f"„langsam“ gemeldet: {'ja' if flaeche.langsam else 'nein'}",
+                f"„langsam“ gemeldet: {'ja' if langsam else 'nein'}",
             )
         )
 

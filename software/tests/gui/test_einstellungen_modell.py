@@ -447,3 +447,82 @@ def test_kopftext_nach_lesung_mit_nicht_lesbaren_feldern_sagt_nicht_rest_ueberno
     werte2 = {k: v for k, v in beispielwerte().items() if k != BW}
     m2.uebernimm_lesung(Lesung(1, werte=werte2, nicht_lesbar={BW: "x"}))
     assert m2.kopftext() == "1 Feld nicht lesbar"
+
+
+START = "fft.start_frequenz_hz"
+
+
+@pytest.mark.parametrize(
+    ("roh", "soll"), [("0,256", 0.256), ("0.256", 0.256), ("3,90625", 3.90625), ("1.5e2", 150.0)]
+)
+def test_zahl_mit_komma_angezeigt_eingabe_mit_komma_und_punkt(roh: str, soll: float) -> None:
+    """B7: Anzeige mit Dezimalkomma; der übertragene Wert ist bitgleich der eingegebenen Zahl."""
+    m = _modell()
+    m.setze_eingabe(START, roh)
+    assert m.aenderungen() == {START: soll}
+    a = m.anzeige(START)
+    assert a.eingabe_text == a.soll_text == f"{soll:g}".replace(".", ",")
+    # Rundreise: der angezeigte Text ergibt denselben Wert
+    m.setze_eingabe(START, a.eingabe_text)
+    assert m.aenderungen() == {START: soll}
+
+
+@pytest.mark.parametrize("roh", ["1.234,5", "1,234.5", "1.234.567", "1,234,567", "1 234"])
+def test_zahl_mit_tausendertrennung_wird_abgelehnt(roh: str) -> None:
+    m = _modell()
+    m.setze_eingabe(START, roh)
+    assert m.anzeige(START).zustand is FeldZustand.ABGELEHNT
+    assert m.aenderungen() == {}
+    assert m.anzeige(START).eingabe_text == roh
+
+
+@pytest.mark.parametrize("roh", ["1.234", "1.000", "12.500", " 1.234 ", "-1.234", "+1.234"])
+def test_punkt_mit_drei_folgeziffern_ist_mehrdeutig(roh: str) -> None:
+    """FINAL-SW-2-REV M1: „1.000“ könnte tausend sein und wird nicht als 1 übernommen."""
+    m = _modell()
+    m.setze_eingabe(START, roh)
+    assert m.anzeige(START).zustand is FeldZustand.ABGELEHNT
+    abgelehnt = m.felder[START].abgelehnt
+    assert abgelehnt is not None
+    assert "mehrdeutig, bitte Komma als Dezimaltrennzeichen verwenden" in abgelehnt
+    assert m.aenderungen() == {}
+
+
+@pytest.mark.parametrize(
+    ("roh", "soll"),
+    [
+        ("0.256", 0.256),
+        ("00.256", 0.256),
+        (".256", 0.256),
+        ("3.90625", 3.90625),
+        ("1,234", 1.234),
+        ("1,000", 1.0),
+        ("1.23", 1.23),
+        ("1.2345", 1.2345),
+        ("1.234e2", 123.4),
+    ],
+)
+def test_eindeutige_dezimalzahlen_bleiben_gueltig(roh: str, soll: float) -> None:
+    m = _modell()
+    m.setze_eingabe(START, roh)
+    assert m.aenderungen() == {START: soll}
+
+
+@pytest.mark.parametrize("roh", ["1.600", "800.0", "800.", "1,600", "800,000"])
+def test_ganzzahlfeld_ohne_punkt_und_tausendertrennung(roh: str) -> None:
+    m = _modell()
+    m.setze_eingabe(LIN, roh)
+    abgelehnt = m.felder[LIN].abgelehnt
+    assert abgelehnt is not None and "Ganzzahl bitte ohne Punkt und Komma" in abgelehnt
+    assert m.aenderungen() == {}
+
+
+def test_abgeleitete_werte_und_stufen_mit_komma() -> None:
+    werte = beispielwerte() | {"fft.messzeit_s": 0.256, "fft.aufloesung_hz": 3.90625, BW: 2.5}
+    stufen = replace(STUFEN, bandbreiten_hz=(2.5, 5.0))
+    m = EinstellungenModell()
+    m.uebernimm_lesung(Lesung(1, werte=werte, stufen=stufen), aus_set=False)
+    assert m.anzeige("fft.messzeit_s").ist_text == "0,256"
+    assert m.anzeige("fft.aufloesung_hz").ist_text == "3,90625"
+    assert m.anzeige(BW).optionen == (("2,5", 2.5), ("5", 5.0))  # Werte unverändert
+    assert bereich_text(m.feld(BW).spec, stufen) == "Stufen: 2,5; 5"

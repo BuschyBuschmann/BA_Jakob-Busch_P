@@ -716,7 +716,9 @@ def test_n2_spitzenkennzeichen_melden_phasensprung_zwischen_linien(
 ) -> None:
     sd = _sf(daten, cache)
     mit = SchwingformOptionen(darstellung="phase_ref", spitzen_kennzeichen=("aufloesungsbegrenzt",))
-    assert HINWEIS_PHASE_SPRUNG == "Phase wechselt bei B < Δf stark von Linie zu Linie"
+    assert HINWEIS_PHASE_SPRUNG == (
+        "Auflösungsbegrenzte Spitze (B < 3·Δf): Phase kann sich von Linie zu Linie stark ändern"
+    )
     assert HINWEIS_PHASE_SPRUNG in zeichne_schwingform(Figure(), sd, mit, UI_STIL).hinweise
     ohne = SchwingformOptionen(darstellung="phase_ref")
     assert HINWEIS_PHASE_SPRUNG not in zeichne_schwingform(Figure(), sd, ohne, UI_STIL).hinweise

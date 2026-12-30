@@ -90,7 +90,7 @@ def test_langer_aber_normaler_aufruf_fuehrt_zu_geraet_unklar(
     fehler = _fehler(a)
     assert fehler["art"] == "geraet_unklar"
     assert fehler["methode"] == methode
-    assert "dauerte 61.0 s (Grenze 60 s)" in str(fehler["text"])
+    assert "dauerte 61,0 s (Grenze 60 s)" in str(fehler["text"])
     methoden = a.sim.aufgerufene_methoden()
     # Nutzerentscheid 2026-12-24 (KORR-SKRIPT M1): zurückgekehrt, nur zu langsam: im Scan einmal
     # Stop, sonst kein Geräteaufruf mehr

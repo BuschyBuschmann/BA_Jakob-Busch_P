@@ -25,6 +25,7 @@ from ldv_automation.domaene.dateiname import STANDARD_DATEINAME, pruefe_dateinam
 from ldv_automation.domaene.eintraege import wiederholung_text
 from ldv_automation.gui.tokens import symbol
 from ldv_automation.sitzung import (
+    AMPLITUDE_OBERGRENZE_V,
     Anlass,
     BenachrichtigungsBild,
     Betriebsart,
@@ -99,6 +100,10 @@ BETRIEBSART_TOOLTIP: Mapping[Betriebsart, str] = {
 
 FEHLERSTRATEGIE_VERMERK = "Bei Fehler: anhalten und fragen"
 FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN = "Bei Fehler: überspringen"
+FEHLERSTRATEGIE_KURZ = "gilt: anhalten"
+FEHLERSTRATEGIE_KURZ_UEBERSPRINGEN = "gilt: überspringen"
+"""Kurzform neben dem Kästchen „bei Fehler überspringen“; während eines Durchgangs kann sie vom
+Haken abweichen (es gilt der Stand beim Start). Der volle Vermerk steht im Tooltip."""
 FEHLERSTRATEGIE_TOOLTIP = (
     "Ohne Haken hält der Durchgang nach einer fehlgeschlagenen Messung an; keine weitere "
     "Messung startet, bis du Wiederholen, Überspringen oder Abbrechen wählst."
@@ -602,8 +607,8 @@ def parameter_bezeichnung(spec: ParameterSpec) -> str:
 
 
 def wert_text(wert: ParameterWert, einheit: str = "") -> str:
-    """Wert mit Einheit, z. B. „1000 Hz“ (Gleitkomma kompakt mit ``%g``)."""
-    text = f"{wert:g}" if isinstance(wert, float) else str(wert)
+    """Wert mit Einheit, z. B. „1000 Hz“ (Gleitkomma kompakt mit ``%g``, Dezimalkomma)."""
+    text = f"{wert:g}".replace(".", ",") if isinstance(wert, float) else str(wert)
     return f"{text} {einheit}" if einheit else text
 
 
@@ -1374,14 +1379,19 @@ def _ja_nein(wert: bool | None) -> str:
 
 
 def generator_text(g: GeneratorStand | None) -> str:
-    """„GeneratorsOn: nein, Aktiv: nein, Amplitude: 0.5 V“ (unbekannte Werte als „unbekannt“)."""
+    """„GeneratorsOn: nein, Aktiv: nein, Amplitude: 0,5 V“ (unbekannte Werte als „unbekannt“).
+
+    Der Offset steht nur dabei, wenn er gelesen wurde (nur bei aktivem Generator).
+    """
     if g is None:
         return "GeneratorsOn: unbekannt, Aktiv: unbekannt, Amplitude: unbekannt"
-    amplitude = UNBEKANNT if g.amplitude_v is None else f"{g.amplitude_v:g} V"
+    amplitude = UNBEKANNT if g.amplitude_v is None else wert_text(g.amplitude_v, "V")
     text = (
         f"GeneratorsOn: {_ja_nein(g.generatoren_an)}, Aktiv: {_ja_nein(g.aktiv)}, "
         f"Amplitude: {amplitude}"
     )
+    if g.offset_v is not None:
+        text += f", Offset: {wert_text(g.offset_v, 'V')}"
     if g.anzahl is not None and g.anzahl > 1:
         text += f" (nur Generator 1 von {g.anzahl} gelesen)"
     return text
@@ -1461,6 +1471,12 @@ def start_zeile(v: StartVorschau) -> tuple[str, str, str, str, str]:
     (:func:`start_tooltip`). Übernommene Werte sind gekennzeichnet (K-U5b).
     """
     generator = generator_kurz(v.generator)
+    if v.generator is not None and v.generator_aktiv:
+        a, o = v.generator.amplitude_v, v.generator.offset_v
+        generator += (
+            f"\nAmplitude {UNBEKANNT if a is None else wert_text(a, 'V')}"
+            f"\nOffset {UNBEKANNT if o is None else wert_text(o, 'V')}"
+        )
     if v.uebernommen:
         generator += " (übernommen)"
     return (
@@ -1484,23 +1500,35 @@ def start_tooltip(v: StartVorschau, spalte: int) -> str:
     return wert
 
 
+MAX_GENERATORZEILEN = 4
+"""Höchstzahl der Messungen, deren Spannungen die Warnzeile einzeln nennt."""
+
+
+def _nummer_mit_spannung(v: StartVorschau) -> str:
+    g = v.generator
+    a, o = (None, None) if g is None else (g.amplitude_v, g.offset_v)
+    return (
+        f"{v.nummer:02d}: Amplitude {UNBEKANNT if a is None else wert_text(a, 'V')}, "
+        f"Offset {UNBEKANNT if o is None else wert_text(o, 'V')}"
+    )
+
+
 def generator_warnung(vorschau: Sequence[StartVorschau]) -> str | None:
     """Rote Warnzeile des Startdialogs oder ``None`` (nur bei aktiv oder unbekannt, B1).
 
-    Nennt aktive **und** unbekannte Messungen zugleich (K-U5b).
+    Nennt je aktiver Messung Amplitude und Offset, soweit bekannt, und führt
+    aktive **und** unbekannte Messungen zugleich auf (K-U5b).
     """
-    aktiv = [
-        v
-        for v in vorschau
-        if v.generator is not None
-        and (v.generator.aktiv is True or v.generator.generatoren_an is True)
-    ]
+    aktiv = [v for v in vorschau if v.generator_aktiv]
     unklar = [v for v in vorschau if not v.generator_unbedenklich and v not in aktiv]
     if not aktiv and not unklar:
         return None
     teile: list[str] = []
     if aktiv:
-        teile.append(f"Generator ist aktiv (Nr {', '.join(f'{v.nummer:02d}' for v in aktiv)})")
+        werte = [_nummer_mit_spannung(v) for v in aktiv[:MAX_GENERATORZEILEN]]
+        if len(aktiv) > MAX_GENERATORZEILEN:
+            werte.append(f"weitere {len(aktiv) - MAX_GENERATORZEILEN} in der Tabelle")
+        teile.append(f"Generator ist aktiv (Nr {'; '.join(werte)})")
     if unklar:
         nrn = ", ".join(f"{v.nummer:02d}" for v in unklar)
         teile.append(
@@ -1513,6 +1541,27 @@ def generator_warnung(vorschau: Sequence[StartVorschau]) -> str | None:
         + ". Ein in der .set aktiver Generator startet mit der Messung automatisch. Nur "
         "fortfahren, wenn Shaker/Verstärker freigegeben sind."
     )
+
+
+def grenze_hinweis(vorschau: Sequence[StartVorschau], konfig_max_v: float | None) -> str | None:
+    """Erklärung unter dem Feld „Amplitudengrenze“; ``None``: kein Feld nötig (Generator aus)."""
+    if all(v.generator_unbedenklich for v in vorschau):
+        return None
+    teile = [
+        "Pflichteingabe, weil ein Generator aktiv ist."
+        if any(v.generator_aktiv for v in vorschau)
+        else "Leer lassen, wenn keine Anregung vorgesehen ist: Ist der Generator vor dem Scan doch "
+        "aktiv, wird nicht gemessen.",
+        "Vor jedem Scan liest die Software Amplitude und Offset zurück; liegt Amplitude plus "
+        "|Offset| über der Grenze oder ist ein Wert nicht lesbar, wird nicht gemessen.",
+        f"Höchstens {AMPLITUDE_OBERGRENZE_V:g} V.",
+    ]
+    if konfig_max_v is not None:
+        teile.append(
+            f"In der Konfiguration stehen {wert_text(float(konfig_max_v), 'V')}; der kleinere "
+            "Wert gilt."
+        )
+    return " ".join(teile)
 
 
 def konfiguration_text(info: Mapping[str, object] | None) -> str:

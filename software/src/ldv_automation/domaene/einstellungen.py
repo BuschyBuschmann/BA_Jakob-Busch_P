@@ -38,7 +38,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, TypeAlias, cast
 
-from ldv_automation.domaene.parameter import KATALOG, ParameterSpec, ist_stufe
+from ldv_automation.domaene.parameter import KATALOG, ParameterSpec, ist_stufe, stufen_text
 
 Reiter: TypeAlias = Literal[
     "Allgemein",
@@ -303,8 +303,8 @@ class EinstellungsSpec:
         ok = zahl in stufen if self.typ == "int" else ist_stufe(zahl, (float(x) for x in stufen))
         if not ok:
             raise ValueError(
-                f"Einstellung '{self.schluessel}': Wert {zahl:g} ist keine vom Gerät gemeldete "
-                f"Stufe ({', '.join(f'{x:g}' for x in stufen)})"
+                f"Einstellung '{self.schluessel}': Wert {stufen_text([zahl])} ist keine vom "
+                f"Gerät gemeldete Stufe ({stufen_text(float(x) for x in stufen)})"
             )
 
     def _pruefe_stufe_text(self, wert: str, geraet: GeraeteStufen | None) -> None:
@@ -1396,7 +1396,7 @@ _EINTRAEGE: tuple[EinstellungsSpec, ...] = (
         minimum=0.0,
         minimum_exklusiv=True,
         quelle=_O15 + "2.9",
-        beschreibung="Amplitude (Spitze; Obergrenze aus O16, erst in M8)",
+        beschreibung="Amplitude (Spitze; Grenze gibt der Nutzer an, höchstens 10 V)",
     ),
     _generator(
         "generator.offset_v",

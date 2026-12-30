@@ -30,6 +30,20 @@ umhüllte Sitzung (`s.sitzung`) greift ein Skript **nicht** zu (siehe Abschnitt 
 Wächter-Thread im Hintergrund, das Skript im Hauptthread; `synchron=True` arbeitet ohne Threads
 mit simulierter Zeit (Tests).
 
+**Ausgabe umleiten (Windows):** Leitet man die Ausgabe eines eigenen Skripts in eine Datei oder an ein
+anderes Programm um (`python skript.py > log.txt`), schreibt Python in der Zeichentabelle des Systems
+(meist cp1252). Ein `print` mit einem Zeichen, das es dort nicht gibt (z. B. ✓ oder →), bricht das
+Skript mit `UnicodeEncodeError` ab. Deshalb vorher in der PowerShell setzen:
+
+```
+$env:PYTHONUTF8=1
+python skript.py > log.txt
+```
+
+`python -m ldv_automation …` und die Beispiele unter `tools/beispiele/` brechen auch ohne diese
+Einstellung nicht ab (nicht darstellbare Zeichen erscheinen als `\u2713`). Der Import von
+`ldv_automation` verändert die Ausgabe eines eigenen Skripts nicht.
+
 ## 2. Warteschlange und änderbare Parameter
 
 | Aufruf | Wirkung |
@@ -173,7 +187,22 @@ des Wartens beginnt. Vor diesem langen Warten steht ein Hinweis mit der Frist au
 Ende des Geräte-Threads wartet das Skript dann mindestens noch 5 s plus `stop_frist_s`. Mit den
 Standardwerten (`stop_frist_s` 10 s) sind das höchstens 95 s für das Abbrechen und rechnerisch bis
 etwa 115 s bis zum Ende der Threads (95 s, 5 s, 15 s), dazu gegebenenfalls die Frist der
-Benachrichtigung (`benachrichtigung_frist_s`).
+Benachrichtigung (`benachrichtigung_frist_s`). Ist zu diesem Zeitpunkt noch nicht nachgewiesen, dass
+der Scan angelaufen ist (nächster Absatz), kommt zu beiden Wartezeiten `scan_anlauf_frist_s`
+(Standard 10 s) hinzu: höchstens 105 s und rechnerisch bis etwa 135 s.
+
+**Scanstart nachweisen (`scan_anlauf_frist_s`, `scan_ruhe_s`):** Kehrt `ScanEx` zurück und die PSV meldet noch
+„gestoppt“, gilt der Scan nicht als beendet. Als gelaufen gilt er erst, wenn die PSV einen aktiven
+Zustand gemeldet hat oder die Messdatei da ist und ihre Größe über die Beruhigungszeit `scan_ruhe_s`
+nicht ändert (die PSV könnte sie schon beim Start anlegen). Solange behält die Software das Recht auf `Stop` und
+gibt den Generator nicht frei. Nach Ablauf der Frist ohne beides sendet sie `Stop` und endet in
+`GERAET_UNKLAR`: PSV am Gerät prüfen. Das gilt auch, wenn `ScanEx` mit einem Fehler endet und der
+Anlauf ungeklärt bleibt. Beide Schlüssel stehen in der Konfiguration (Zahl): `scan_anlauf_frist_s`
+1 bis 600 s, Standard 10 s; `scan_ruhe_s` 0,5 bis 60 s, Standard 2 s; beides **unbelegte Annahmen**.
+Ist der Scan nie aktiv zu sehen (`ScanEx` blockiert bis zum Ende), dauert jede Messung um
+`scan_ruhe_s` länger; das Zeitlimit der Messung wird dafür um höchstens diese Zeit (plus zwei
+Abfragetakte) aufgeschoben, wenn `ScanEx` vor dem Limit zurückgekehrt ist und die Datei seither ruhig ist. Ob `ScanEx` vor dem Anlaufen zurückkehrt, ist **am Gerät
+nicht bestätigt**.
 Bleibt der Generator unbestätigt, steht auf `stderr` „Der Generator gibt möglicherweise noch aus“:
 PSV am Gerät prüfen, Generator dort abschalten. Diese Warnung erscheint auch, wenn ein weiteres Strg+C
 das Warten beendet. **Nicht mit Strg+C abkürzen:** Endet der Prozess, bevor der Geräte-Thread
@@ -208,7 +237,8 @@ python -m ldv_automation sperre --aufheben   # nur eine verwaiste Sperre; nie ei
 * **`s.sitzung` ist kein unterstützter Zugriff.** Wer darauf zugreift, umgeht `MessenGesperrt`, die
   Prüfungen der Hülle und die Kennzeichnung `quelle`/`skript` im Protokoll; auch dort verlangt
   `Sitzung` für MESSEN im Skriptbetrieb die Freigabe, aber wer den Quelltext ändert, umgeht sie.
-* PSV-Einstellungen nur über `setze_einstellungen` (Abschnitt 9) und `.set` nur über `lade_set_datei` (Abschnitt 9b; wechselt in `NUR_LESEN` nach `TROCKENLAUF`), kein Skriptstart aus der Oberfläche, kein Jupyter-Bericht.
+* PSV-Einstellungen nur über `setze_einstellungen` (Abschnitt 9) und `.set` nur über `lade_set_datei` (Abschnitt 9b; wechselt in `NUR_LESEN` nach `TROCKENLAUF`), kein Skriptstart aus der Oberfläche. Der Jupyter-Bericht (Abschnitt 14) entsteht aus einer
+  fertigen `.svd`, nicht automatisch nach einer Messung.
 * Am Messrechner arbeitet ein Windows-Konto (die Sperre liegt im Benutzerordner). Die Sperre schützt
   vor Versehen, nicht vor absichtlichem Umgehen. Gegen echte Hardware ist das Skript noch nicht
   geprüft (nur Simulator); das echte Messen (Abschnitt 13) ist **am Gerät nicht bestätigt**.
@@ -340,22 +370,27 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
     s.setze_einstellungen(fft__linien=800)  # Einstellungen müssen gesetzt sein
     s.waehle_messpunkt(1)  # nur Auswahl der Software, kein Gerätezugriff
     if s.probe_moeglich().moeglich:  # alle Gründe in .gruende / .text
-        with s.probe(1.0, offset_v=0.0) as status:  # Spannung in V (Spitze)
+        # Grenzwert für den eigenen Aufbau selbst festlegen (V, größer 0, höchstens 10)
+        with s.probe(1.0, offset_v=0.0, amplitude_max_v=GRENZWERT_V) as status:  # V (Spitze)
             ...  # s.probe_status: Aussteuerung live
     # nach dem Block: Generator aus, ``s.probe_status.phase == "beendet"``
 ```
 
 * **Gesperrt** (`ProbeGesperrt`, Gerät unberührt, `e.code`, `e.status`): keine Amplitudengrenze
-  (`generator_amplitude_max_v` in der Konfiguration, **O16 offen: ohne sie ist jede Anregung
-  gesperrt**), Amplitude plus `|offset|` über der Grenze, Betriebssperre
-  nicht gehalten, Einstellungen nicht gesetzt, kein Messpunkt, keine Laserprüfung
-  (`probe_laserpruefung` der `Sitzung`; Laserregeln offen, daher ohne Haken immer gesperrt),
-  Laserprüfung lehnt den Punkt ab, Durchgang aktiv.
-* **Laser:** Die Software schreibt keinen Messpunkt ins Gerät und schaltet keinen Laser
-  (`SetSelectedMeasPoints`/`SetLaserOn` bleiben verboten). Der Messpunkt ist die Wahl der Software
-  und geht nur an den Prüf-Haken.
+  (`amplitude_max_v`, siehe unten), Amplitude plus `|offset|` über der Grenze, Betriebssperre
+  nicht gehalten, Einstellungen nicht gesetzt, kein Messpunkt gewählt, Durchgang aktiv.
+* **Grenzwert `amplitude_max_v` (S-40):** Pflichtangabe in V bei jedem Start (`probe`,
+  `probe_start`), endlich, größer 0, höchstens **10 V** (`AMPLITUDE_OBERGRENZE_V`). Es gibt keinen
+  Standardwert und keine Vorbelegung; ohne Angabe ist die Probe gesperrt. Ist in der Konfiguration
+  zusätzlich `generator_amplitude_max_v` gesetzt, gilt der **kleinere** der beiden Werte; der
+  Konfigurationswert ersetzt die Angabe nicht. Eingabe und wirksame Grenze stehen im Protokoll der
+  Probe. In der Oberfläche ist es das leere Pflichtfeld der Anregungsleiste.
+* **Laser und Messpunkt stellt der Nutzer in PSV selbst ein (S-41).** Die Software schreibt keinen
+  Messpunkt ins Gerät, schaltet keinen Laser (`SetSelectedMeasPoints`/`SetLaserOn` bleiben
+  verboten) und **prüft beides nicht**. `waehle_messpunkt` hält nur fest, an welchem Punkt gemessen
+  werden soll (Protokoll); ob der Laser wirklich dort steht, muss am Gerät geprüft werden.
 * **Echte PSV:** Es gibt keine zusätzliche Skript-Sperre; es gelten nur die Sperren oben
-  (Amplitudengrenze O16, Laser-Haken, Betriebssperre, Einstellungen, Messpunkt; der Git-Stand sperrt nicht, SPERR-UMB-1).
+  (Grenzwert, Betriebssperre, Einstellungen, Messpunkt; der Git-Stand sperrt nicht, SPERR-UMB-1).
   Der Hardwaretest (V7) steht aus.
 * **Während der Probe** sind Durchgänge, `setze_einstellungen` und Lesen der Einstellungen
   abgelehnt; Trennen und Gerätetausch stoppen sie zuerst und werden verworfen, wenn der Generator
@@ -364,6 +399,10 @@ with oeffne(messdaten=Path("D:/messdaten"), simulator=True) as s:
   verschluckt). Kehrte der Aufruf zurück und war nur zu langsam, wird vorher einmal gestoppt und
   abgeschaltet; Alarm und `GERAET_UNKLAR` bleiben, die Meldung nennt aber ein dabei gelesenes „aus“.
   Ein Strg+C in diesem Abschaltversuch ändert daran nichts, das Gerät gilt als verloren.
+* **Ungeklärter Start der Probe:** Wurde `Start` gesendet, aber nie ein aktiver Zustand gelesen,
+  könnte die Dauermessung noch anlaufen. Das erste Stoppen schaltet ab und meldet einen Alarm (Phase
+  `fehler`, das Recht auf `Stop` bleibt): PSV am Gerät prüfen und **erneut stoppen**. Bleibt das Gerät
+  dabei gestoppt, gilt der Start als wirkungslos.
 * **Strg+C und Threads:** `KeyboardInterrupt` trifft nur den Hauptthread, in dem das Skript läuft.
   `probe()` stößt darauf `probe_stopp` an; der Stoppweg selbst läuft im Geräte-Thread (Daemon).
   Ein zweites Strg+C beendet das Warten, nicht den Stoppweg. Stirbt der Prozess, bevor der Stoppweg
@@ -614,7 +653,9 @@ bericht = s.messen(freigabe=freigabe)
   wurde. Kehrt der Aufruf nicht zurück, wird das Gerät nicht mehr angesprochen. Überschreitet ein
   Aufruf im Nachlauf die Grenze, startet keine weitere Messung.
 * **Fehler von `ScanEx`:** Der Scan kann trotzdem laufen; deshalb wird `Stop` auch bei Messungen ohne
-  Anregung gesendet und auf „gestoppt“ gewartet, bevor der Fehler gemeldet wird.
+  Anregung gesendet und auf „gestoppt“ gewartet, bevor der Fehler gemeldet wird. Bleibt dabei
+  ungeklärt, ob der Scan angelaufen ist (Abschnitt 7, `scan_anlauf_frist_s`), oder wird „gestoppt“
+  nicht bestätigt: `GERAET_UNKLAR`.
 * **Trennen und Gerätetausch** werden während einer laufenden Messung verworfen (Zustandsprüfung vor
   dem Nachlauf); Scan und Anregungsfenster bleiben unberührt. Strg+C im synchronen Modus mit nicht
   als aus bestätigtem Generator endet wie im Thread-Betrieb in `GERAET_UNKLAR`, auch wenn das Strg+C
@@ -629,11 +670,43 @@ bericht = s.messen(freigabe=freigabe)
   Generatorwerte beim Laden zurück.
 * Die Einschwingzeit zählt zum Zeitlimit der Messung. Der Trockenlauf prüft nur die Eingaben und
   greift nie auf den Generator zu. Ohne Freigabe (Oberfläche, Probelauf im Simulator) ist jede
-  Messung mit `generator.*` eine Vorprüfungsablehnung. Die Oberfläche bleibt unverändert.
+  Messung mit `generator.*` eine Vorprüfungsablehnung.
 * **Protokoll:** optionales Feld `messanregung` (Soll, Ist vor dem Scan, Grenzen, Hinweise,
   Nachlauf); `skript_freigabe` nennt zusätzlich `anregung_erlaubt` und `anregung_amplitude_max_v`.
   Verstärker und Abschlussimpedanz sind per COM nicht lesbar; die Spannung am Prüfling kann
   abweichen.
+
+### Anregung bei Messungen über die Oberfläche
+
+**Am Gerät nicht bestätigt.** In der Betriebsart Messen gelten dieselben Grenzen und derselbe Nachlauf
+wie im Skript. Der Unterschied: Die Anregung steht in der `.set`; die Software schreibt sie nicht,
+sondern liest sie nur.
+
+* **Startdialog:** Ist der Generator mindestens einer Messung aktiv oder unbekannt, erscheint das leere
+  Feld „Amplitudengrenze (V)“ (größer 0, höchstens 10 V, nie vorbelegt). Bekannt ist der Zustand, wenn
+  die `.set` in dieser Sitzung schon geladen wurde, z. B. im Trockenlauf; dann nennt der Dialog
+  Amplitude und Offset. Bei aktivem Generator ist das Feld Pflicht, und eine Grenze unter Amplitude
+  plus Betrag des Offsets sperrt den Start. Bei unbekanntem Zustand heißt leer: keine Anregung
+  vorgesehen. `generator_amplitude_max_v` der Konfiguration senkt die Grenze nur.
+* **Vor jedem Scan**, auch nach Wiederholen und nach einem Pausenpunkt, liest die Software den
+  Generator zurück. Sie scannt nicht (Ergebnis `verweigert`; `abweichung`, wenn die letzte Lesung
+  unmittelbar vor `ScanEx` von der ersten abweicht), wenn Amplitude plus Betrag des Offsets über der
+  Grenze liegt, ein Wert nicht lesbar ist oder der Generator ohne eingetragene Grenze aktiv ist. „Bei
+  Fehler überspringen“ gilt dafür nicht: Der Durchgang hält an. Die Meldung nennt die Ursache und die
+  Abhilfe; „Wiederholen“ hilft erst, wenn die Einstellung geändert und in der `.set` gespeichert ist.
+  Die gelesenen Rohwerte stehen im Ereignisprotokoll (`generator_rohwerte`).
+* **Signalausgabe schon ein:** Ist der Generator aktiv und `GeneratorsOn` vor dem Scan schon ein (oder
+  nicht lesbar), wird der Scan verweigert **und** der Nachlauf schaltet die Ausgabe ab, auch wenn
+  jemand sie am Gerät eingeschaltet hat; ebenso im Skript mit erklärter Anregung. Die Probe-Anregung
+  startet in diesem Fall nur nicht und schaltet eine fremde Ausgabe nicht ab.
+* **Danach** (Scanende, Abbruch, Zeitlimit, Fehler, auch nach einer Verweigerung wegen der Grenze)
+  läuft der Nachlauf wie im Skript: `Stop`, Generator als aus lesen, nötigenfalls abschalten, sonst
+  `GERAET_UNKLAR` und Alarm.
+* **Protokoll:** `messanregung` mit `werte_aus = "set"`; das Ereignis `durchgang_start` nennt die
+  eingetragene Grenze als `amplitudengrenze_v`.
+* Ohne aktiven Generator, im Trockenlauf, im Simulator und in Nur lesen ändert sich nichts. Kann die
+  Software den Generatorzustand gar nicht lesen (auch wenn PSV keinen Generator meldet), scannt sie
+  nicht.
 
 **Politik (ADR-043).** Ohne `politik` gilt `STANDARD_POLITIK_MESSEN`: bei einem Fehler abbrechen,
 nie mit belegtem Gerät stehen bleiben; Pausenpunkt `ANHALTEN` (`EntscheidungNoetig`; das Skript
@@ -677,3 +750,76 @@ eigener Freigabe oder geänderter Quelltext umgehen sie. Ohne Trockenlauf greife
 Messung (N6, SPERR-UMB-1). Ein unbekannter oder lokal geänderter Git-Stand blockiert nichts; er steht nur
 als Hinweis im Messprotokoll. Ein Start in MESSEN (`oeffne(..., psv=True, betriebsart=MESSEN)`)
 ersetzt die Freigabe nicht: ohne `freigabe=` bleibt `MessenGesperrt`.
+
+## 14. Jupyter-Bericht einer Messung (R-074)
+
+Aus einer Messdatei `.svd` entsteht ein Notebook `<Name>_bericht.ipynb` mit Einstellungen,
+Annahmen, Spektren, Übertragungsfunktion, Spitzen mit ζ und den Grenzen des Verfahrens,
+Schwingformen, Qualitätsmaßen (Abschnitt 15) und Prüfungen. Ausgaben und Bilder sind eingebettet.
+Die Messdatei wird nur gelesen, ein vorhandener Bericht nie überschrieben (sonst `_2`, `_3` …).
+Dauer für die Beispieldatei (135 Punkte, 1600 Linien): 10 bis 20 s, etwa 700 MiB Arbeitsspeicher.
+
+**Aus dem Skript**, nach dem `with`-Block, also ohne Verbindung zum Gerät:
+
+```python
+from ldv_automation.bericht import erzeuge_bericht, erzeuge_berichte
+
+with oeffne(messdaten=Path("D:/Messdaten")) as s:
+    ...
+    ergebnis = s.messen("Platte")
+for e in erzeuge_berichte(ergebnis.ordner):  # je .svd ein Bericht, ohne Unterordner
+    print(e.bericht or f"Fehler bei {e.messdatei.name}: {e.fehler}")
+```
+
+Eine gescheiterte Datei hält die anderen nicht auf (`fehler` nennt den Grund). Einzeln:
+`erzeuge_bericht("D:/Messdaten/platte.svd", formen_max=6)`. Die Dateien des Simulators sind
+keine echten `.svd` und ergeben deshalb einen Fehler statt eines Berichts.
+
+**Aus der Konsole** (Rückgabewert 0 = alles geschrieben, 1 = mindestens ein Fehler, 2 = Aufruf falsch):
+
+```
+python -m ldv_automation bericht D:\Messdaten\platte.svd [--ziel D:\Berichte\platte.ipynb] [--formen 6]
+python -m ldv_automation bericht D:\Messdaten\2026-10-12_Platte
+```
+
+**Aus der Oberfläche:** Reiter „Auswerten“, Knopf „Bericht …“ (Strg+B) für die angezeigte Messung.
+Der Bericht entsteht in einem eigenen Prozess, die Oberfläche bleibt bedienbar.
+
+**Am Messrechner** ist kein Jupyter nötig: Das Paket führt die Zellen beim Erzeugen selbst aus und
+schreibt die Datei. Ansehen lässt sie sich dort nur mit einem Programm, das `.ipynb` anzeigt.
+
+**Auf einem zweiten Rechner:**
+
+* *Nur ansehen:* `.ipynb` mit Jupyter, VS Code oder PyCharm öffnen. Weder `ldv_automation` noch die
+  Messdatei sind nötig, alle Ergebnisse stehen in der Datei.
+* *Neu ausführen oder ändern:* `ldv_automation` in derselben Version (steht im Kopf des Berichts)
+  und `ipykernel` in dieselbe Umgebung installieren, die `.svd` neben das Notebook legen und in
+  diesem Ordner „Alle Zellen ausführen“. Gesucht wird erst am ursprünglichen Ort, dann
+  neben dem Notebook; die SHA-256 muss stimmen, eine andere oder veränderte Datei wird abgewiesen.
+
+Der Bericht enthält den Pfad der Messdatei. Vor einer Weitergabe außerhalb des Instituts prüfen, ob
+Ordner- oder Benutzernamen darin stehen dürfen.
+
+## 15. Qualitäts- und Konsistenzmaße (R-079)
+
+Reine Ausgaben zur Beurteilung durch Fachleute, keine Bewertung und kein Grenzwert:
+
+```python
+from ldv_automation.auswertung import werte_aus
+from ldv_automation.auswertung.laden import lade_svd
+from ldv_automation.auswertung.qualitaet import werte_qualitaet_aus
+
+geladen = lade_svd("D:/Messdaten/platte.svd")
+auswertung = werte_aus(geladen.messdaten, annahmen=geladen.annahmen)
+q = werte_qualitaet_aus(auswertung, ("Vib Z", "Ref1"))
+```
+
+| Feld | Inhalt | Oberfläche |
+|---|---|---|
+| `kohaerenz`, `kohaerenz_3d` | γ² bzw. kohärenter Leistungsanteil je Punkt an einer Linie | Ansicht 4, Größe „Kohärenz γ²“ |
+| `antriebspunkt` | Vorzeichenanteil von Re{Y}, Streuung der Antriebspunkt-FRF über den Scan | Prüfdialog, Zeilen „Wert“ |
+| `auto_mac` | AutoMAC der höchsten Spitzen | nur Skript und Bericht |
+| `formen` | Phasenkollinearität C und δ je Spitze | nur Skript und Bericht |
+
+Die Bilder zeichnen `zeichne_kohaerenzkarte` und `zeichne_auto_mac` aus
+`ldv_automation.darstellung.qualitaet`.

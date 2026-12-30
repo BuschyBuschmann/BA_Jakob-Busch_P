@@ -6,6 +6,7 @@ Aufruf::
                                  [--messdaten ORDNER] [--konfig DATEI]
     python -m ldv_automation selbsttest [--ordner ORDNER] [--konfig DATEI]
     python -m ldv_automation sperre [--aufheben]
+    python -m ldv_automation bericht DATEI|ORDNER [--ziel DATEI] [--formen N]
 
 ``--konfig`` nennt die JSON-Konfigurationsdatei des Messrechners (:mod:`.konfig`, K-U5). Eine
 ungültige Datei bricht den Start mit Meldung und Rückgabewert 2 ab; ohne Datei gelten die
@@ -21,6 +22,9 @@ Nur ``zusammenbau`` und dieses Modul dürfen neben ``sitzung`` und ``gui`` auch
 ``selbsttest`` (Paket U5, Plan 9 T0) führt ohne Oberfläche und ohne pywin32 zwei Durchgänge
 gegen den Simulator aus (Simulator und Trockenlauf, mit Pausenpunkt) und prüft Dateien,
 Protokolle und Zustandsbild. Er arbeitet mit simulierter Zeit (kein Warten).
+
+``bericht`` (R-074) schreibt den Jupyter-Bericht einer Messdatei bzw. aller ``.svd`` eines Ordners
+(:mod:`.bericht`); dafür wird kein Gerät und kein Jupyter gebraucht.
 """
 
 from __future__ import annotations
@@ -36,7 +40,10 @@ from pathlib import Path
 
 from ldv_automation import sperre
 from ldv_automation.ablauf.uhr import Testuhr
+from ldv_automation.ausgabe import mache_ausgabe_robust
 from ldv_automation.benachrichtigung import AdressbuchFehler
+from ldv_automation.bericht.kommandozeile import fuege_unterbefehl_hinzu as fuege_bericht_hinzu
+from ldv_automation.bericht.kommandozeile import fuehre_aus as fuehre_bericht_aus
 from ldv_automation.domaene.eintraege import Messung, Pausenpunkt
 from ldv_automation.geraet.simulator import SIMULATOR_KENNUNG, Simulator
 from ldv_automation.konfig import STANDARD, KonfigFehler, MessrechnerKonfig, lade_konfig
@@ -115,6 +122,7 @@ def baue_parser() -> argparse.ArgumentParser:
         help="vorhandener Messdaten-Ordner für die Ergebnisse (Standard: temporär, wird gelöscht)",
     )
     test.add_argument("--konfig", metavar="DATEI", help=KONFIG_HILFE)
+    fuege_bericht_hinzu(unter)
     sp = unter.add_parser(
         "sperre",
         help="Betriebssperre Skript/Oberfläche anzeigen oder eine verwaiste Sperre aufheben",
@@ -222,9 +230,12 @@ def sperre_befehl(aufheben: bool, ausgabe: Callable[[str], None] = print) -> int
 
 def main(argv: Sequence[str] | None = None, eingabe: Callable[[str], str] = input) -> int:
     """Einstieg; gibt den Rückgabewert des Prozesses zurück."""
+    mache_ausgabe_robust()
     args = baue_parser().parse_args(argv)
     if args.befehl == "sperre":
         return sperre_befehl(args.aufheben)
+    if args.befehl == "bericht":  # nur Messdateien: ohne Konfiguration, Sitzung und Gerät
+        return fuehre_bericht_aus(args)
     try:
         konfig = lade_konfig(Path(args.konfig)) if args.konfig else STANDARD
     except KonfigFehler as fehler:

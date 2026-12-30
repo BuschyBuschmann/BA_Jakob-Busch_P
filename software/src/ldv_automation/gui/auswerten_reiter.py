@@ -64,6 +64,7 @@ from PySide6.QtWidgets import (
 )
 
 from ldv_automation.auswertung.annahmen import AnnahmeEintrag, Annahmen, AnnahmenStufe2
+from ldv_automation.auswertung.daten import Messdaten
 from ldv_automation.auswertung.export import (
     entferne_verwaiste_tmp,
     pruefe_ziel,
@@ -79,6 +80,8 @@ from ldv_automation.auswertung.jobs import (
 )
 from ldv_automation.auswertung.laden import Geladen
 from ldv_automation.auswertung.lokal_ks import LokalesKs, ks_schluessel
+from ldv_automation.auswertung.qualitaet import Kohaerenzkarte, kohaerenzkarte_aus
+from ldv_automation.bericht.jobs import bericht_job
 from ldv_automation.darstellung import Ansicht, Zeichnung
 from ldv_automation.darstellung.achsen import AchsenFehler, Bereich, feld_text
 from ldv_automation.darstellung.animation3d import (
@@ -107,6 +110,7 @@ from ldv_automation.darstellung.bild import baue_stempel
 from ldv_automation.darstellung.diagramm import TEILBILDER_MAX, DiagrammOptionen, teilbilder
 from ldv_automation.darstellung.formate import frequenz_text, lokale_komponente
 from ldv_automation.darstellung.frf import FrfOptionen
+from ldv_automation.darstellung.qualitaet import KartenOptionen, antriebspunkt_zeilen
 from ldv_automation.darstellung.schwingform import SchwingformOptionen
 from ldv_automation.darstellung.serien_daten import (
     DiagrammSerie,
@@ -154,6 +158,7 @@ from ldv_automation.gui.animationsflaeche import AnimationsFlaeche
 from ldv_automation.gui.anzeige import BandKnopf, Hinweis, Knopf
 from ldv_automation.gui.anzeige_aktionen import (
     AKTIONS_TASTEN,
+    DATEIFILTER_BERICHT,
     DATEIFILTER_BILD,
     DATEIFILTER_EXPORT,
     TEXT_BILD_KEINE_DARSTELLUNG,
@@ -161,6 +166,8 @@ from ldv_automation.gui.anzeige_aktionen import (
     TEXT_PRUEFUNG_NOCH_NICHT,
     TEXT_ZIEHEN,
     bedienbarkeit_aktionen,
+    bericht_endung,
+    bericht_vorschlag,
     bild_endung,
     bild_meldung,
     bild_unbestaetigt,
@@ -174,6 +181,7 @@ from ldv_automation.gui.anzeige_aktionen import (
     pruefdialog_zeilen,
     stempel_ansicht,
     tooltip_mit_taste,
+    wertezeilen,
     zuletzt_eintrag,
 )
 from ldv_automation.gui.anzeige_auswerten import (
@@ -184,6 +192,7 @@ from ldv_automation.gui.anzeige_auswerten import (
     TEXT_KEINE_FRF,
     TEXT_KEINE_SPITZEN,
     TEXT_KEINE_SPITZENSUCHE,
+    TEXT_KOHAERENZ_URSPRUNGS_KS,
     TEXT_PHASE_KEINE_REFERENZ,
     TEXT_PRUEFUNG_ABGEBROCHEN,
     TEXT_PRUEFUNG_BERECHNET,
@@ -558,6 +567,7 @@ class AuswertenReiter(QWidget):
         self._tabellen_hoehe: int | None = None
         self._a3_schluessel: tuple[str, str] | str | None = None
         self._a3_spitzen: tuple[object, ...] = ()
+        self._a3_hinweise: tuple[str, ...] = ()  # Hinweise der Spitzensuche (Fensterform, γ²)
         self._a4_geladen = False
         self._a4_paar_schluessel: object = None
         self._in_aufbau = False
@@ -568,6 +578,7 @@ class AuswertenReiter(QWidget):
         self._letzter_ordner = self._einstellungen.letzter_ordner()
         self._abfrage_ms = abfrage_ms
         self._auftrag_c: tuple[Auftrag, str] | None = None
+        self._c_bericht = False  # Auftrag C ist ein Bericht (R-074), sonst ein Export
         self._meldung = ""
         self._meldung_pfade: tuple[str, ...] = ()
         self._export_notiz = ""
@@ -642,8 +653,10 @@ class AuswertenReiter(QWidget):
         """
         self.act_oeffnen = self._aktion("oeffnen", "Messdatei öffnen", self._oeffnen_geklickt)
         self.act_export = self._aktion("export", "Daten exportieren", self._export_geklickt)
+        self.act_bericht = self._aktion("bericht", "Bericht erzeugen", self._bericht_geklickt)
         self.act_bild = self._aktion("bild", "Bild speichern", self._bild_geklickt)
         self.btn_export.clicked.connect(self._export_geklickt)
+        self.btn_bericht.clicked.connect(self._bericht_geklickt)
         self.btn_bild.clicked.connect(self._bild_geklickt)
         self.act_ansicht = {
             nr: self._aktion(
@@ -695,12 +708,20 @@ class AuswertenReiter(QWidget):
         namen.addWidget(self.lbl_pfad)
         self.btn_export = QPushButton("Daten exportieren …")
         self.btn_export.setObjectName("btn_export")
+        self.btn_bericht = QPushButton("Bericht …")
+        self.btn_bericht.setObjectName("btn_bericht")
         self.btn_bild = QPushButton("Bild speichern …")
         self.btn_bild.setObjectName("btn_bild")
         self.lbl_arbeitsansicht = QLabel("Arbeitsansicht")
         self.lbl_arbeitsansicht.setObjectName("lbl_arbeitsansicht")
         self.lbl_arbeitsansicht.setProperty("art", "gedaempft")
-        for knopf in (self.btn_oeffnen, self.btn_messung_hinzu, self.btn_export, self.btn_bild):
+        for knopf in (
+            self.btn_oeffnen,
+            self.btn_messung_hinzu,
+            self.btn_export,
+            self.btn_bericht,
+            self.btn_bild,
+        ):
             knopf.setAutoDefault(False)
             knopf.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         z.addWidget(self.btn_oeffnen)
@@ -710,6 +731,7 @@ class AuswertenReiter(QWidget):
         z.addSpacing(8)
         z.addWidget(self._namen_box, 1)
         z.addWidget(self.btn_export)
+        z.addWidget(self.btn_bericht)
         z.addWidget(self.btn_bild)
         z.addWidget(self.lbl_arbeitsansicht)
         self.btn_oeffnen.clicked.connect(self._oeffnen_geklickt)
@@ -1168,7 +1190,7 @@ class AuswertenReiter(QWidget):
         """AA → AC → AD → AE (Plot, Werkzeugleiste) → AH → AF (Prüftext); AB ohne Fokus."""
         kette: list[QWidget] = [self.btn_oeffnen, self.btn_messung_hinzu]
         kette += self.messungsleiste.tab_kette()
-        kette += [self.btn_export, self.btn_bild]
+        kette += [self.btn_export, self.btn_bericht, self.btn_bild]
         kette += [self.btn_ansicht[nr] for nr in sorted(self.btn_ansicht)]
         kette += self.vergleich.tab_kette()  # Ansicht 6: Messungen … Reiter, Tabelle
         kette.append(self.combo_kanalpaar)
@@ -1343,7 +1365,8 @@ class AuswertenReiter(QWidget):
         """Aktivierung und Tooltips der Knöpfe und Aktionen (Zustand, Export, Ansicht)."""
         tabelle = bedienbarkeit_aktionen(
             bedienbarkeit_auswerten(self._zustand),
-            export_laeuft=self._auftrag_c is not None,
+            export_laeuft=self._auftrag_c is not None and not self._c_bericht,
+            bericht_laeuft=self._auftrag_c is not None and self._c_bericht,
             bild_grund=self._bild_grund(),
         )
         self._setze(
@@ -1357,6 +1380,13 @@ class AuswertenReiter(QWidget):
             "Auswertungsdaten exportieren",
             self.act_export,
             "export",
+        )
+        self._setze(
+            self.btn_bericht,
+            tabelle["bericht"],
+            "Jupyter-Bericht der Messung erzeugen",
+            self.act_bericht,
+            "bericht",
         )
         self._setze(
             self.btn_bild,
@@ -1610,8 +1640,12 @@ class AuswertenReiter(QWidget):
             self._timer.stop()
 
     def export_laeuft(self) -> bool:
-        """Gibt ``True`` zurück, solange ein Export im Hintergrundprozess rechnet."""
+        """Gibt ``True`` zurück, solange ein Export oder Bericht im Hintergrundprozess rechnet."""
         return self._auftrag_c is not None
+
+    def bericht_laeuft(self) -> bool:
+        """Gibt ``True`` zurück, solange ein Bericht im Hintergrundprozess entsteht (R-074)."""
+        return self._auftrag_c is not None and self._c_bericht
 
     def beende(self) -> None:
         """Bricht laufende Aufträge (auch einen Export) ab und stoppt die Abfrage (Schließen)."""
@@ -1649,7 +1683,10 @@ class AuswertenReiter(QWidget):
         c = self._auftrag_c
         if c is not None and c[0].fertig():
             self._auftrag_c = None
-            self._ergebnis_c(c[0])
+            if self._c_bericht:
+                self._ergebnis_bericht(c[0])
+            else:
+                self._ergebnis_c(c[0])
         vergleich = self._vergleich_auftrag
         if vergleich is not None:
             if vergleich.fertig():
@@ -2308,6 +2345,17 @@ class AuswertenReiter(QWidget):
         )
         return pfad or None
 
+    def _waehle_bericht_ziel(self, vorschlag: str) -> str | None:  # pragma: no cover - Dialog
+        """Dateidialog des Berichts; ohne Rückfrage, weil nie überschrieben wird."""
+        pfad, _filter = QFileDialog.getSaveFileName(
+            self,
+            "Bericht erzeugen",
+            vorschlag,
+            DATEIFILTER_BERICHT,
+            options=QFileDialog.Option.DontConfirmOverwrite,
+        )
+        return pfad or None
+
     def _waehle_bild_ziel(self, vorschlag: str) -> str | None:  # pragma: no cover - Dialog
         """Dateidialog für PNG oder PDF; ergänzt eine fehlende Endung nach dem Filter."""
         pfad, filter_text = QFileDialog.getSaveFileName(
@@ -2362,12 +2410,66 @@ class AuswertenReiter(QWidget):
             self._zeige_warnung("Export nicht möglich", str(fehler))
             self._setze_meldung(f"{t.symbol('fehler')} Export nicht gestartet: {fehler}")
             return
-        self._auftrag_c = (auftrag, basis)
-        self.balken_export.setVisible(True)
         laeuft = "Export läuft … Die Auswertung wird neu berechnet."
-        self._setze_meldung(f"{laeuft} {self._export_notiz}".rstrip())
+        self._auftrag_c_gestartet(auftrag, basis, f"{laeuft} {self._export_notiz}".rstrip())
+
+    def _auftrag_c_gestartet(
+        self, auftrag: Auftrag, ziel: str, meldung: str, *, bericht: bool = False
+    ) -> None:
+        """Merkt den laufenden Export bzw. Bericht und zeigt Balken und Meldung."""
+        self._auftrag_c = (auftrag, ziel)
+        self._c_bericht = bericht
+        self.balken_export.setVisible(True)
+        self._setze_meldung(meldung)
         self._sync_knoepfe()
         self._timer.start()
+
+    def _bericht_geklickt(self) -> None:
+        """``Bericht …`` (R-074): Ziel wählen, Notebook im Hintergrundprozess erzeugen.
+
+        Pfad, SHA-256 und Antriebspunkt stehen wie beim Export schon beim Klick fest. Eine
+        vorhandene Datei wird nie überschrieben (geprüft vor dem Start und beim Schreiben).
+        """
+        if self._zustand is not AuswertenZustand.GELADEN or self._datei_pfad is None:
+            return
+        if self._auftrag_c is not None or self._geladen is None:
+            return
+        datei_pfad = self._datei_pfad
+        herkunft = self._geladen.messdaten.herkunft
+        sha = herkunft.sha256 if herkunft is not None else None
+        antrieb = self._antrieb
+        with self._dialog():
+            gewaehlt = self._waehle_bericht_ziel(bericht_vorschlag(datei_pfad))
+        if not gewaehlt:
+            return
+        ziel = bericht_endung(gewaehlt)
+        try:
+            if Path(ziel).exists():
+                raise FileExistsError(f"Bericht existiert bereits: {ziel}")
+            auftrag = self._ausfuehrer.starte(bericht_job, datei_pfad, ziel, sha, antrieb)
+        except Exception as fehler:  # Ziel belegt oder Prozess nicht startbar
+            self._zeige_warnung("Bericht nicht möglich", str(fehler))
+            self._setze_meldung(f"{t.symbol('fehler')} Bericht nicht erzeugt: {fehler}", (ziel,))
+            return
+        self._auftrag_c_gestartet(
+            auftrag,
+            ziel,
+            "Bericht wird erzeugt … Die Auswertung wird neu berechnet.",
+            bericht=True,
+        )
+
+    def _ergebnis_bericht(self, auftrag: Auftrag) -> None:
+        self.balken_export.setVisible(False)
+        try:
+            pfad = str(auftrag.ergebnis())
+        except AuftragAbgebrochen:
+            self._setze_meldung("Bericht abgebrochen.")
+        except AuftragFehler as fehler:
+            self._zeige_warnung("Bericht fehlgeschlagen", fehler.meldung)
+            self._setze_meldung(f"{t.symbol('fehler')} Bericht fehlgeschlagen: {fehler.meldung}")
+        else:
+            self._setze_meldung(f"Bericht geschrieben: {pfad}", (pfad,))
+        self._sync_knoepfe()
 
     def _raeume_ziel_auf(self, basis: Path) -> bool:
         """Entfernt verwaiste Zwischendateien eines früheren Exports und meldet sie.
@@ -2457,7 +2559,9 @@ class AuswertenReiter(QWidget):
             stempel = baue_stempel(
                 dateiname=None if dateien else dateiname_von(datei_pfad),
                 dateien=dateien,
-                ansicht=stempel_ansicht(self._ansicht),
+                ansicht=stempel_ansicht(
+                    self._ansicht, "Kohärenzkarte" if isinstance(daten, Kohaerenzkarte) else None
+                ),
                 git_hash=git_hash_text(git_hash, geaendert),
                 unbestaetigt=bild_unbestaetigt(ansicht.value, daten, optionen, self._annahmen()),
                 warn_symbol=t.symbol("warnung"),
@@ -2518,7 +2622,9 @@ class AuswertenReiter(QWidget):
         if self._geladen is None:
             return
         pruefungen = self._pruefung.pruefungen if self._pruefung is not None else ()
-        zeilen = pruefdialog_zeilen(pruefungen)
+        masse = self._pruefung.antriebspunkt if self._pruefung is not None else None
+        werte = antriebspunkt_zeilen(masse) if masse is not None else ()
+        zeilen = pruefdialog_zeilen(pruefungen) + wertezeilen(werte)
         dialog = PruefDialog(
             self.lbl_pruefung.volltext(),
             zeilen,
@@ -3319,7 +3425,10 @@ class AuswertenReiter(QWidget):
         daten = self._geladen.messdaten
         grenzen = gesamtband(daten.frequenz_hz)
         if self._a3_schluessel != schluessel:
-            spitzen = self._cache.paar(*paar).spitzen.spitzen if paar is not None else ()
+            suche = self._cache.paar(*paar).spitzen if paar is not None else None
+            spitzen = suche.spitzen if suche is not None else ()
+            self.auswahl_spitzen.setze_grenzen(suche.grenzen if suche is not None else ())
+            self._a3_hinweise = suche.hinweise if suche is not None else ()
             zeilen, fehler = spitzen_zeilen(spitzen, warn_symbol=t.symbol("warnung"))
             leer = TEXT_KEINE_SPITZENSUCHE if paar is None else TEXT_KEINE_SPITZEN
             self.tabelle_spitzen.setze(zeilen, leer)
@@ -3385,7 +3494,8 @@ class AuswertenReiter(QWidget):
                 self._dateiname(), "Mittel (alle Punkte)", [kopf_kanal], "Spitzen und Bänder"
             )
         )
-        self.auswahl_spitzen.setze_hinweise("\n".join(zeichnung.hinweise))
+        hinweise = [f"{t.symbol('warnung')} {h}" for h in self._a3_hinweise]
+        self.auswahl_spitzen.setze_hinweise("\n".join([*hinweise, *zeichnung.hinweise]))
 
     def _spitze_in_tabelle_gewaehlt(self, index: int) -> None:
         """Klick auf eine Zeile der Spitzentabelle markiert die Spitze im Plot (UI-8)."""
@@ -3503,6 +3613,9 @@ class AuswertenReiter(QWidget):
             self._zeichne_animation(sel, daten)
             return
         self._zeige_darstellungsseite()
+        if sel.darstellung() == "kohaerenz":
+            self._zeichne_kohaerenzkarte(sel, daten)
+            return
         ks = self._ks_fuer_ansicht(4)
         sd = schwingform_daten(
             daten,
@@ -3555,6 +3668,46 @@ class AuswertenReiter(QWidget):
         )
         sel.setze_hinweise(hinweise)
         self._a4_letzt = (sd, opt, beschreibung, kopf, hinweise)
+
+    def _zeichne_kohaerenzkarte(self, sel: AuswahlSchwingform, daten: Messdaten) -> None:
+        """Ansicht 4, Größe „Kohärenz“ (R-079): γ² je Punkt an der gewählten Linie.
+
+        X, Y und Z zeigen γ² der Messkomponente, 3D den kohärenten Leistungsanteil. Der Anteil
+        hängt nicht vom KS ab; γ² einer Komponente gibt es nur im Ursprungs-KS.
+        """
+        assert self._cache is not None
+        komponente = sel.komponente()
+        referenz = self._phase_referenz()
+        antwort = f"Vib {komponente}"
+        if komponente == "3D":  # nennt nur die Referenz; bei 1D-Dateien der vorhandene Kanal
+            kanaele = [f"Vib {c}" for c in "ZXY"]
+            antwort = next((k for k in kanaele if (k, referenz) in daten.cp), kanaele[0])
+        paar = (antwort, referenz)
+        karte = kohaerenzkarte_aus(
+            daten,
+            self._cache.paar(*paar) if paar in daten.cp else None,
+            paar,
+            sel.frequenz_hz(),
+            annahmen=self._cache.annahmen,
+            nur_1d=komponente != "3D",
+        )
+        opt = KartenOptionen(ebene=sel.ebene(), punktlabels=sel.punktlabels())  # type: ignore[arg-type]
+        linie = f"Linie {frequenz_text(karte.f_hz, 3)}"
+        beschreibung = self._beschreibung(4, linie, [komponente, "Kohärenzkarte"])
+        zeichnung = self._zeichne_plot(4, Ansicht.SCHWINGFORM, karte, opt, beschreibung)
+        kopf = plotkopf_text(
+            self._dateiname(),
+            linie,
+            [komponente],
+            f"Kohärenzkarte gegen {paar[1]}",
+        )
+        self.lbl_plotkopf.setText(kopf)
+        lokal = self._ks_fuer_ansicht(4) is not None and komponente != "3D"
+        hinweise = "\n".join(
+            [*([TEXT_KOHAERENZ_URSPRUNGS_KS] if lokal else []), *zeichnung.hinweise]
+        )
+        sel.setze_hinweise(hinweise)
+        self._a4_letzt = (karte, opt, beschreibung, kopf, hinweise)
 
     # --- Ansicht 4: Animation (R-071, Plan P-AUSW3 AN7) ----------------------------------------
 

@@ -64,7 +64,9 @@ def test_fassade_ende_zu_ende_mit_set_messpunkt_probe_und_trennen(tmp_path: Path
     assert s.probe_moeglich().moeglich and s.zustandsbild().probe_messpunkt == 4
 
     # Probe mit der Amplitude aus dem Gerätestand (so macht es die Leiste)
-    nummer = s.probe_start(AnregungsAuftrag(amplitude_v=stand.generator.amplitude_v or 0.0))
+    nummer = s.probe_start(
+        AnregungsAuftrag(amplitude_v=stand.generator.amplitude_v or 0.0), amplitude_max_v=GRENZE_V
+    )
     warte(a, lambda: s.zustandsbild().probe_befehle_fertig >= nummer)
     bild = s.zustandsbild()
     assert bild.probe_aktiv and bild.probe.phase == "ausgabe" and bild.probe.messpunkt == 4
@@ -140,7 +142,7 @@ def test_skript_ende_zu_ende_probe_messung_protokoll_und_aufraeumen(tmp_path: Pa
         s.setze_einstellungen(fft__linien=800)
         s.waehle_messpunkt(3)
         assert s.probe_moeglich().moeglich
-        with s.probe(1.0, offset_v=0.25) as status:
+        with s.probe(1.0, amplitude_max_v=GRENZE_V, offset_v=0.25) as status:
             assert status.phase == "ausgabe"
         assert s.probe_status.phase == "beendet"
         s.messung("M1")
@@ -166,7 +168,7 @@ def test_skript_und_fassade_schreiben_dasselbe_protokoll(tmp_path: Path) -> None
     with huelle as s:
         s.setze_einstellungen(fft__linien=800)
         s.waehle_messpunkt(3)
-        with s.probe(1.0, offset_v=0.25):
+        with s.probe(1.0, amplitude_max_v=GRENZE_V, offset_v=0.25):
             pass
         s.messung("M1")
         s.messen()
@@ -176,7 +178,7 @@ def test_skript_und_fassade_schreiben_dasselbe_protokoll(tmp_path: Path) -> None
     f = a.sitzung
     setze(a, fft__linien=800)
     f.setze_probe_messpunkt(3)
-    nr = f.probe_start(AnregungsAuftrag(amplitude_v=1.0, offset_v=0.25))
+    nr = f.probe_start(AnregungsAuftrag(amplitude_v=1.0, offset_v=0.25), amplitude_max_v=GRENZE_V)
     warte(a, lambda: f.zustandsbild().probe_befehle_fertig >= nr)
     nr = f.probe_stopp()
     warte(a, lambda: f.zustandsbild().probe_befehle_fertig >= nr)

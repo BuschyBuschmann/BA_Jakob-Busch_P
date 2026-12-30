@@ -59,6 +59,8 @@ from ldv_automation.gui.anzeige import (
     BETRIEBSART_TOOLTIP,
     BETRIEBSART_WORT,
     CHIP_KOMPAKT_MAX_BREITE_PX,
+    FEHLERSTRATEGIE_KURZ,
+    FEHLERSTRATEGIE_KURZ_UEBERSPRINGEN,
     FEHLERSTRATEGIE_TOOLTIP,
     FEHLERSTRATEGIE_VERMERK,
     FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN,
@@ -406,13 +408,14 @@ class Hauptfenster(QMainWindow):
         self.lbl_anregung.setObjectName("lbl_anregung")
         self.lbl_anregung.setFont(schrift(fett=True))
         self.lbl_anregung.setVisible(False)
-        self.lbl_fehlerstrategie = KurzLabel(FEHLERSTRATEGIE_VERMERK)
+        self.lbl_fehlerstrategie = KurzLabel(FEHLERSTRATEGIE_KURZ)
         self.lbl_fehlerstrategie.setObjectName("lbl_fehlerstrategie")
         self.lbl_fehlerstrategie.setToolTip(f"{FEHLERSTRATEGIE_VERMERK}. {FEHLERSTRATEGIE_TOOLTIP}")
         self.chk_ueberspringen = QCheckBox(UEBERSPRINGEN_KASTEN)
         self.chk_ueberspringen.setObjectName("chk_bei_fehler_ueberspringen")
         self.chk_ueberspringen.setToolTip(UEBERSPRINGEN_TOOLTIP)
         self.chk_ueberspringen.setChecked(False)
+        self._vermerk_doppelt = True  # Kästchen und geltende Strategie stimmen überein
         self.chk_ueberspringen.toggled.connect(lambda _c: self._zeige(self._bild))
         self.btn_verbinden = QPushButton("Verbinden")
         self.btn_verbinden.setObjectName("btn_verbinden")
@@ -850,11 +853,10 @@ class Hauptfenster(QMainWindow):
         )
         self.act_betriebsart[bild.betriebsart].setChecked(True)
         self.lbl_durchgang.setText(f"Durchgang: {durchgang_text(bild)}")
-        # Der Durchgangstext hat Vorrang: Verbindungs- und Strategietext werden zuerst gekürzt.
-        self.lbl_durchgang.setMinimumWidth(
-            min(self.lbl_durchgang.sizeHint().width(), DURCHGANG_MAX_BREITE_PX)
-        )
         self.lbl_verbindung.setText(verbindung_text(bild))
+        self.lbl_durchgang.setToolTip(
+            f"{self.lbl_durchgang.volltext()}\n{self.lbl_verbindung.volltext()}"
+        )
         # R-019: Der Haken gilt ab dem nächsten Start; während des Durchgangs gilt, was beim
         # Start eingestellt war (Zustandsbild.fehlerstrategie), und der Haken ist gesperrt.
         frei = z in (Z.BEREIT, Z.BEENDET)
@@ -865,7 +867,12 @@ class Hauptfenster(QMainWindow):
         vermerk = (
             FEHLERSTRATEGIE_VERMERK_UEBERSPRINGEN if ueberspringen else FEHLERSTRATEGIE_VERMERK
         )
-        self.lbl_fehlerstrategie.setText(vermerk)
+        self.lbl_fehlerstrategie.setText(
+            FEHLERSTRATEGIE_KURZ_UEBERSPRINGEN if ueberspringen else FEHLERSTRATEGIE_KURZ
+        )
+        self.lbl_fehlerstrategie.setMinimumWidth(self.lbl_fehlerstrategie.sizeHint().width())
+        self.lbl_fehlerstrategie.setAccessibleName(vermerk)
+        self._vermerk_doppelt = self.chk_ueberspringen.isChecked() is ueberspringen
         self.lbl_fehlerstrategie.setToolTip(f"{vermerk}. {FEHLERSTRATEGIE_TOOLTIP}")
 
         k = bedienbarkeit(bild, self.tabelle.gewaehlte_id())
@@ -877,6 +884,8 @@ class Hauptfenster(QMainWindow):
         self._setze_knopf(self.btn_verbinden, k["verbinden"])
         self._setze_knopf(self.btn_einstellungen, k["einstellungen"])
         self._setze_knopf(self.btn_geraet, k["geraet"])
+
+        self.zeige_kopf_passend()
 
         # Zone B
         for name, aktion in (
@@ -1371,6 +1380,7 @@ class Hauptfenster(QMainWindow):
     def _start_weiter(self, bild: Zustandsbild, art: str, prozesse: ProzessStand | None) -> None:
         """Dialog (je Betriebsart) und Start mit dem Ergebnis der Prozessprüfung vom Klick."""
         bestaetigt = False
+        grenze: float | None = None
         prozess_warnung = prozesse.warntext() if prozesse is not None else None
         if art == "messen":
             dialog = DurchgangStartenDialog(
@@ -1379,6 +1389,7 @@ class Hauptfenster(QMainWindow):
                 self,
                 benachrichtigung_text=start_benachrichtigung_text(self._ben_bild),
                 prozess_warnung=prozess_warnung,
+                konfig_max_v=bild.generator_amplitude_max_v,
             )
             dialog.benachrichtigung_aendern.connect(
                 lambda: self._ben_oeffnen(dialog, dialog.btn_benachrichtigung)
@@ -1391,6 +1402,7 @@ class Hauptfenster(QMainWindow):
             if not angenommen:
                 return
             bestaetigt = True
+            grenze = dialog.amplitudengrenze_v()
         elif art == "trockenlauf":
             box, ja = trockenlauf_dialog(self, prozess_warnung=prozess_warnung)
             self._fuehre_aus(box)
@@ -1408,6 +1420,7 @@ class Hauptfenster(QMainWindow):
                 erwartete_kennung=bild.warteschlangen_kennung,
                 bei_fehler_ueberspringen=self.chk_ueberspringen.isChecked(),
                 psv_prozesse=NICHT_UEBERGEBEN if prozesse is None else prozesse,
+                amplitudengrenze_v=grenze,
             )
         )
 
@@ -1554,7 +1567,7 @@ class Hauptfenster(QMainWindow):
         """Holt das Benachrichtigungsbild und führt Chip, Dialoge und Startdialog nach."""
         kern = self._ben_kern
         self._ben_bild = kern.benachrichtigung_bild() if kern is not None else None
-        self._zeige_chip()
+        self.zeige_kopf_passend()
         for dialog in list(self._ben_dialoge):
             try:
                 sichtbar = dialog.isVisible()
@@ -1568,11 +1581,11 @@ class Hauptfenster(QMainWindow):
                 start_benachrichtigung_text(self._ben_bild)
             )
 
-    def _zeige_chip(self) -> None:
+    def _zeige_chip(self, *, kompakt: bool = False) -> None:
         if self._ben_geschlossen:
             return
         chip = chip_anzeige(self._ben_bild)
-        kompakt = self.width() <= CHIP_KOMPAKT_MAX_BREITE_PX
+        kompakt = kompakt or self.width() <= CHIP_KOMPAKT_MAX_BREITE_PX
         self.btn_benachrichtigung.setText(chip.kompakt if kompakt else chip.text)
         self.btn_benachrichtigung.setToolTip(chip.voll)
         self.btn_benachrichtigung.setAccessibleName(chip.voll)
@@ -1582,7 +1595,40 @@ class Hauptfenster(QMainWindow):
         """Passt den Chip an die Fensterbreite an (unter 1100 px nur Symbole)."""
         super().resizeEvent(event)
         if hasattr(self, "btn_benachrichtigung"):
-            self._zeige_chip()
+            self.zeige_kopf_passend()
+
+    def zeige_kopf_passend(self) -> None:
+        """Verteilt die Breite der Kopfleiste ohne Überdeckung (der Durchgangstext hat Vorrang).
+
+        Reicht die Breite nicht, entfallen nacheinander der Verbindungstext (steht im Tooltip des
+        Durchgangs), der Vermerk neben dem Kästchen, wenn er dasselbe sagt wie der Haken, und der
+        Text im Chip der Benachrichtigung (Symbole und Tooltip bleiben); erst dann wird der
+        Durchgangstext mit „…“ gekürzt.
+        """
+        self._zeige_chip()
+        durchgang = min(self.lbl_durchgang.sizeHint().width(), DURCHGANG_MAX_BREITE_PX)
+        self.lbl_durchgang.setMinimumWidth(durchgang)
+        self.lbl_verbindung.setVisible(True)
+        self.lbl_fehlerstrategie.setVisible(True)
+        entbehrlich = [self.lbl_verbindung]
+        if self._vermerk_doppelt:
+            entbehrlich.append(self.lbl_fehlerstrategie)
+        for label in entbehrlich:
+            if self._kopf_fehlbreite() <= 0:
+                return
+            label.setVisible(False)
+        if self._kopf_fehlbreite() > 0:
+            self._zeige_chip(kompakt=True)
+        fehlt = self._kopf_fehlbreite()
+        if fehlt > 0:
+            self.lbl_durchgang.setMinimumWidth(max(durchgang - fehlt, 40))
+
+    def _kopf_fehlbreite(self) -> int:
+        """Breite in px, die der Kopfleiste für alle sichtbaren Elemente fehlt (≤ 0: passt)."""
+        layout = self.statuszeile.layout()
+        assert layout is not None
+        layout.invalidate()
+        return layout.minimumSize().width() - self.width()
 
     def _chip_geklickt(self) -> None:
         self._ben_oeffnen()
@@ -1708,10 +1754,12 @@ class Hauptfenster(QMainWindow):
             event.ignore()
             return
         if self._auswerten is not None and self._auswerten.export_laeuft():
+            bericht = self._auswerten.bericht_laeuft()
+            vorgang = "Bericht wird erzeugt" if bericht else "Export läuft"
             box, ja = frage(
                 self,
-                "Export läuft",
-                "Export läuft – abbrechen und schließen?",
+                vorgang,
+                f"{vorgang} – abbrechen und schließen?",
                 "Ja, abbrechen und schließen",
                 "Nein, offen lassen",
                 ja_gefahr=True,

@@ -37,7 +37,7 @@ from __future__ import annotations
 import statistics
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -65,6 +65,7 @@ from ldv_automation.darstellung.animation3d import (
     zeichne_animation,
 )
 from ldv_automation.darstellung.animation_daten import AnimationsDaten
+from ldv_automation.darstellung.animation_folgebild import Bildspeicher
 from ldv_automation.darstellung.bild import Stempel, speichere_arbeitsbild
 from ldv_automation.darstellung.stil import Plotstil
 from ldv_automation.darstellung.zeichnung import Zeichnung
@@ -92,6 +93,7 @@ from ldv_automation.gui.stil import setze_eigenschaft
 __all__ = [
     "BILDZEIT_FENSTER",
     "BILDZEIT_MINDEST",
+    "BILDZEIT_MITTEL_MINDEST",
     "LANGSAM_PERIODENFAKTOR",
     "LANGSAM_ZEICHENANTEIL",
     "RASTE_WINKEL_EINHEIT",
@@ -106,11 +108,28 @@ erstes Bild, etwa nach dem Aufbau der Schriften, löst den Hinweis nicht aus).""
 LANGSAM_ZEICHENANTEIL = 0.9
 """Liegt die mediane Zeichenzeit über diesem Anteil des Bildintervalls, bleibt kein Restintervall
 für den Takt: „langsam“ (vorläufiger Wert, bis zur Messung M2 am Messrechner)."""
-LANGSAM_PERIODENFAKTOR = 1.25
-"""Liegt die mediane Bildperiode über diesem Vielfachen des Intervalls, wird die Soll-Bildrate nicht
-erreicht: „langsam“ (vorläufiger Wert, bis zur Messung M2 am Messrechner)."""
+LANGSAM_PERIODENFAKTOR = 1.1
+"""Liegt die Bildperiode über diesem Vielfachen des Intervalls, wird die Soll-Bildrate dauerhaft
+verfehlt (weniger als 91 % der Bilder): „langsam“. Die 10 % decken die Rundung des Timers auf ganze
+ms ab. Geprüft wird der Median und, ab :data:`BILDZEIT_MITTEL_MINDEST` Bildern, das Mittel ohne das
+längste Zehntel (jedes dritte Bild doppelt so lang fällt im Median nicht auf)."""
+BILDZEIT_MITTEL_MINDEST = 10
+"""Ab so vielen Perioden zählt auch ihr Mittel (davor verfälscht es ein einzelnes erstes Bild)."""
 RASTE_WINKEL_EINHEIT = 120.0
 """``angleDelta`` einer Raste des Mausrads (Qt: 1/8 Grad, 15° je Raste = 120)."""
+
+
+def _typische_periode(perioden_s: Collection[float]) -> float:
+    """Median der Bildperioden; ab :data:`BILDZEIT_MITTEL_MINDEST` Werten mindestens ihr Mittel.
+
+    Das Mittel lässt das längste Zehntel weg: Ein einzelner Aussetzer (Fenster verdeckt, Export)
+    löst den Hinweis nicht aus.
+    """
+    median = statistics.median(perioden_s)
+    n = len(perioden_s)
+    if n < BILDZEIT_MITTEL_MINDEST:
+        return median
+    return max(median, statistics.fmean(sorted(perioden_s)[: n - n // 10]))
 
 
 class _StilCanvas(FigureCanvasQTAgg):
@@ -124,11 +143,34 @@ class _StilCanvas(FigureCanvasQTAgg):
     def __init__(self, figure: Figure, stil: Plotstil) -> None:
         super().__init__(figure)  # type: ignore[no-untyped-call]
         self._stil_rc = stil.text_rc()
+        self._speicher: Bildspeicher | None = None
+
+    def setze_animation(self, zeichnung: Zeichnung | None) -> None:
+        """Meldet die Zeichnung an, für die Folgebilder möglich sind (``None``: keine)."""
+        self._speicher = None if zeichnung is None else Bildspeicher(zeichnung)
+
+    def verwerfe_hintergrund(self) -> None:
+        """Das nächste Bild wird vollständig gezeichnet (Artists von Hand geändert, Skelett)."""
+        if self._speicher is not None:
+            self._speicher.verwerfe()
 
     def draw(self) -> None:
-        """Zeichnet mit Schriftfamilie und Textfarben des Stils."""
+        """Zeichnet alles neu, mit Schriftfamilie und Textfarben des Stils."""
         with rc_context(self._stil_rc):
-            super().draw()  # type: ignore[no-untyped-call]
+            if self._speicher is None:
+                super().draw()  # type: ignore[no-untyped-call]
+            else:
+                self._speicher.zeichne_voll(super().draw)
+
+    def zeichne_folgebild(self) -> bool:
+        """Zeichnet nur die bewegten Teile neu; ``False``, wenn :meth:`draw` nötig ist."""
+        if self._speicher is None:
+            return False
+        with rc_context(self._stil_rc):
+            gezeichnet = self._speicher.zeichne_folgebild()
+        if gezeichnet:
+            self.update()
+        return gezeichnet
 
 
 class AnimationsFlaeche(QFrame):
@@ -378,6 +420,7 @@ class AnimationsFlaeche(QFrame):
         self._canvas.setAccessibleName("Animation der Betriebsschwingform")
         self._canvas.setAccessibleDescription(beschreibung)
         self._gezeichnet_groesse = (self._canvas.width(), self._canvas.height())
+        self._canvas.setze_animation(zeichnung)
         self._canvas.draw()
         return zeichnung
 
@@ -425,6 +468,7 @@ class AnimationsFlaeche(QFrame):
         """Hält die Wiedergabe an und löscht die Darstellung (Figure leer)."""
         self.pausiere(neu_zeichnen=False)
         self._skelett = []
+        self._canvas.setze_animation(None)
         self._figure.clear()
         self._canvas.draw_idle()  # type: ignore[no-untyped-call]
         self._daten = None
@@ -458,7 +502,9 @@ class AnimationsFlaeche(QFrame):
             aktualisiere_animation(
                 self._zeichnung, self._daten, self._optionen(self._basis, ereignis), self._stil
             )
-            if sofort:
+            if self._canvas.zeichne_folgebild():  # nur der Winkel ist neu
+                pass
+            elif sofort:
                 self._canvas.draw()
             else:
                 self._canvas.draw_idle()  # type: ignore[no-untyped-call]
@@ -553,8 +599,8 @@ class AnimationsFlaeche(QFrame):
         intervall_s = 1.0 / self._bildrate
         zu_lang = statistics.median(self._bildzeiten) > LANGSAM_ZEICHENANTEIL * intervall_s
         if len(self._perioden) >= BILDZEIT_MINDEST:
-            zu_lang = zu_lang or (
-                statistics.median(self._perioden) > LANGSAM_PERIODENFAKTOR * intervall_s
+            zu_lang = zu_lang or _typische_periode(self._perioden) > (
+                LANGSAM_PERIODENFAKTOR * intervall_s
             )
         self._setze_langsam(zu_lang)
 
@@ -778,6 +824,7 @@ class AnimationsFlaeche(QFrame):
         for linie in self._skelett:
             linie.remove()
         self._skelett = []
+        self._canvas.verwerfe_hintergrund()  # er kann das Skelett enthalten
         z = self._zeichnung
         if z is not None and z.achsen:
             for name, sichtbar in self._marker_sichtbar.items():

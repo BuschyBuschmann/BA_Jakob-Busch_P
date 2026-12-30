@@ -26,7 +26,7 @@ def _v(nr: int, *, punkte: int | None = None, g: GeneratorStand | None = None) -
 
 
 def test_generator_texte() -> None:
-    assert a.generator_text(AUS) == "GeneratorsOn: nein, Aktiv: nein, Amplitude: 0.5 V"
+    assert a.generator_text(AUS) == "GeneratorsOn: nein, Aktiv: nein, Amplitude: 0,5 V"
     assert a.generator_text(None).count("unbekannt") == 3
     mehr = GeneratorStand(generatoren_an=None, aktiv=False, amplitude_v=None, anzahl=3)
     assert a.generator_text(mehr) == (
@@ -82,9 +82,15 @@ def test_start_texte_und_warnung() -> None:
     aktiv = [*unklar, _v(4, punkte=1, g=AN)]
     warnung = a.generator_warnung(aktiv)
     assert warnung is not None
-    assert warnung.startswith("✖ Generator ist aktiv (Nr 04); Generatorzustand unbekannt (Nr 03;")
+    assert warnung.startswith(
+        "✖ Generator ist aktiv (Nr 04: Amplitude 1 V, Offset unbekannt); "
+        "Generatorzustand unbekannt (Nr 03;"
+    )
+    viele = a.generator_warnung([_v(i, g=AN) for i in range(1, 7)])
+    assert viele is not None and "Nr 01:" in viele and "05:" not in viele
+    assert "weitere 2 in der Tabelle" in viele
     nur_aktiv = a.generator_warnung([_v(1, punkte=1, g=AN)])
-    assert nur_aktiv is not None and "unbekannt" not in nur_aktiv
+    assert nur_aktiv is not None and "Generatorzustand unbekannt" not in nur_aktiv
 
 
 def test_k_u5b_messpunkte_unbekannt_statt_null_und_uebernahme() -> None:

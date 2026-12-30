@@ -50,9 +50,9 @@ def _messe_ueber_fassade(a: Aufbau, name: str = "M1") -> dict[str, Any]:
     return _protokolle(a.wurzel)[-1]
 
 
-def _probe(a: Aufbau, auftrag: AnregungsAuftrag) -> None:
+def _probe(a: Aufbau, auftrag: AnregungsAuftrag, grenze: float | None = 2.0) -> None:
     s = a.sitzung
-    nr = s.probe_start(auftrag)
+    nr = s.probe_start(auftrag, amplitude_max_v=grenze)
     warte(a, lambda: s.zustandsbild().probe_befehle_fertig >= nr)
     if s.zustandsbild().probe_aktiv:
         nr = s.probe_stopp()
@@ -78,13 +78,13 @@ def test_ohne_probe_ist_anregung_null_im_pflichtfeld(tmp_path: Path) -> None:
 def test_gesperrte_probe_steht_mit_grund_im_protokoll_der_naechsten_messung(
     tmp_path: Path,
 ) -> None:
-    a = baue(tmp_path, grenze=None)
+    a = baue(tmp_path)
     _vorbereiten(a)
-    _probe(a, AnregungsAuftrag(amplitude_v=1.0))
+    _probe(a, AnregungsAuftrag(amplitude_v=1.0), grenze=None)
     protokoll = _messe_ueber_fassade(a)
     (probe,) = protokoll["anregung"]["proben"]
     assert probe["phase"] == "gesperrt" and probe["ok"] is False
-    assert probe["code"] == "probe_nicht_moeglich" and "Amplitudengrenze" in probe["meldung"]
+    assert probe["code"] == "amplitude_max_fehlt" and "Amplitudengrenze" in probe["meldung"]
     assert probe["start_ergebnis"] is None and probe["stopp"] is None
     assert probe["messpunkt"] == 2 and probe["auftrag"]["amplitude_v"] == 1.0
     assert a.fabrik.anregungsaufrufe() == []
@@ -291,7 +291,7 @@ def test_skriptbericht_liest_schema_4_mit_anregung(tmp_path: Path) -> None:
     with an(a.sitzung, synchron=True, simulator=True, uhr=a.uhr, skript_pfad=skript) as s:
         s.setze_einstellungen(fft__linien=800)
         s.waehle_messpunkt(2)
-        with s.probe(1.0):
+        with s.probe(1.0, amplitude_max_v=2.0):
             pass
         s.messung("M1")
         bericht = s.messen()

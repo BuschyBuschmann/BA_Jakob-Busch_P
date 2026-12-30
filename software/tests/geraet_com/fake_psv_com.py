@@ -14,6 +14,7 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 
@@ -152,6 +153,32 @@ class FakePsv:
     scan_rest: int = 0
     stop_wirkt: bool = True
     scan_polls: int = 2
+    anlauf_polls: int | None = 0
+    """Zustandsabfragen nach ``ScanEx`` mit „Stopped“ und ohne Datei; ``None``: läuft nie an."""
+    datei_erst_am_ende: bool = False
+    echte_dateien: bool = False
+    """``True``: ``ScanEx`` legt die Scandatei wirklich an (für die ganze Sitzung)."""
+    scan_wartet: bool = False
+    datei_bei_scan_ex: bool = False
+    """``True``: Die Datei entsteht schon in ``ScanEx``, auch wenn der Scan erst später anläuft."""
+    nach_scan_ex: BaseException | None = None
+    """Ausnahme, die ``ScanEx`` wirft, **nachdem** der Scan angenommen ist."""
+    scan_ex_blockiert: bool = False
+    """``True``: ``ScanEx`` kehrt erst nach dem Scan zurück (Datei fertig, „Stopped“)."""
+    vor_scan_zustand: int = 0
+    """Zustand bis zum Anlaufen (0 ``Stopped``, sonst z. B. Autofokus)."""
+    start_polls: int | None = 0
+    """Zustandsabfragen nach ``Start`` mit „Stopped“; ``None``: läuft nie an."""
+    nach_start: BaseException | None = None
+    """Ausnahme, die ``Start`` wirft, nachdem die Dauermessung angenommen ist."""
+    start_wartet: bool = False
+    generator: FakeKnoten | None = None
+    generator_je_set: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Dateiname der ``.set`` → Generatorfelder, die ``Settings.Load`` setzt (Annahme)."""
+    generator_folgt_scan: bool = False
+    """``True``: Ein aktiver Generator gibt vom Scanstart bis zum Scanende aus (Annahme)."""
+    generator_bleibt_an: bool = False
+    """``True``: Nach dem Scanstart bleibt ``GeneratorsOn`` ``True``, auch nach Abschalten."""
     geladen: list[tuple[str, int]] = field(default_factory=list)
     gespeichert: list[str] = field(default_factory=list)
     gestartet: bool = False
@@ -563,32 +590,82 @@ def baue_psv(
 
     def state() -> int:
         psv = psv_ref[0]
-        if psv.zustand == 3 and psv.scan_rest > 0:
+        if psv.start_wartet:
+            if psv.start_polls == 0:
+                psv.start_wartet = False
+                psv.zustand = 2
+            elif psv.start_polls is not None:
+                psv.start_polls -= 1
+            return psv.zustand
+        if psv.scan_wartet:
+            if not psv.anlauf_polls:
+                if psv.anlauf_polls == 0:
+                    beginne_scan()
+                return psv.zustand
+            psv.anlauf_polls -= 1
+            return psv.vor_scan_zustand or psv.zustand
+        elif psv.zustand == 3 and psv.scan_rest > 0:
             psv.scan_rest -= 1
             if psv.scan_rest == 0:
                 psv.zustand = 0
+                generator_aus()
+                if psv.datei_erst_am_ende:
+                    schreibe_datei()
         return psv.zustand
+
+    def schreibe_datei() -> None:
+        welt.dateien.add(acq_werte["ScanFileName"])
+        if psv_ref[0].echte_dateien:
+            Path(acq_werte["ScanFileName"]).write_bytes(b"FAKE-SVD")
+
+    def generator_aus() -> None:
+        if psv_ref[0].generator_folgt_scan and not psv_ref[0].generator_bleibt_an:
+            acq_werte["GeneratorsOn"] = False
+
+    def beginne_scan() -> None:
+        psv = psv_ref[0]
+        if psv.generator_folgt_scan and generator._props["Active"] is True:
+            acq_werte["GeneratorsOn"] = True
+        psv.scan_wartet = False
+        psv.zustand = 3
+        psv.scan_rest = psv.scan_polls
+        if not psv.datei_erst_am_ende:
+            schreibe_datei()
 
     def scan_ex(modus: int, caps: int) -> None:
         psv = psv_ref[0]
-        psv.zustand = 3
-        psv.scan_rest = psv.scan_polls
-        welt.dateien.add(acq_werte["ScanFileName"])
+        if psv.scan_ex_blockiert:
+            schreibe_datei()
+        elif psv.anlauf_polls == 0:
+            beginne_scan()
+        else:
+            psv.scan_wartet = True
+            if psv.datei_bei_scan_ex:
+                schreibe_datei()
+        if psv.nach_scan_ex is not None:
+            raise psv.nach_scan_ex
 
     def stop() -> None:
         psv = psv_ref[0]
         if psv.stop_wirkt:
             psv.zustand = 0
+            generator_aus()
 
     acq_werte: dict[str, Any] = {"ScanFileName": "", "Mode": 1, "GeneratorsOn": False}
 
     def start(modus: int) -> None:
         psv = psv_ref[0]
         psv.starts.append(modus)
-        psv.zustand = 2  # Dauermessung
+        if psv.start_polls == 0:
+            psv.zustand = 2  # Dauermessung
+        else:
+            psv.start_wartet = True
+        if psv.nach_start is not None:
+            raise psv.nach_start
 
     def setze_generatorson(wert: bool) -> None:
-        acq_werte["GeneratorsOn"] = wert
+        if wert or not psv_ref[0].generator_bleibt_an:
+            acq_werte["GeneratorsOn"] = wert
 
     def setze_dateiname(wert: str) -> None:
         acq_werte["ScanFileName"] = dateiname_echo(wert) if dateiname_echo else wert
@@ -609,6 +686,7 @@ def baue_psv(
 
     def load(pfad: str, maske: int) -> None:
         psv_ref[0].geladen.append((pfad, maske))
+        generator._props.update(psv_ref[0].generator_je_set.get(Path(pfad).name, {}))
 
     def save(pfad: str) -> None:
         psv_ref[0].gespeichert.append(pfad)
@@ -652,6 +730,7 @@ def baue_psv(
         general=general,
         se=se,
         vib=vib,
+        generator=generator,
     )
     psv_ref.append(psv)
     return psv

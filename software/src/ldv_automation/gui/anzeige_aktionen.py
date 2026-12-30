@@ -30,9 +30,11 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AKTIONS_TASTEN",
+    "DATEIFILTER_BERICHT",
     "DATEIFILTER_BILD",
     "DATEIFILTER_EXPORT",
     "TASTEN_KONTEXT",
+    "TEXT_BERICHT_LAEUFT",
     "TEXT_BILD_KEINE_DARSTELLUNG",
     "TEXT_EXPORT_LAEUFT",
     "TEXT_KEINE_ZULETZT",
@@ -40,6 +42,8 @@ __all__ = [
     "TEXT_ZIEHEN",
     "ZULETZT_MAX",
     "bedienbarkeit_aktionen",
+    "bericht_endung",
+    "bericht_vorschlag",
     "bild_endung",
     "bild_meldung",
     "bild_unbestaetigt",
@@ -59,6 +63,7 @@ __all__ = [
     "svd_aus_pfaden",
     "tasten_konflikte",
     "tooltip_mit_taste",
+    "wertezeilen",
     "zuletzt_aktualisieren",
     "zuletzt_eintrag",
 ]
@@ -68,6 +73,7 @@ __all__ = [
 AKTIONS_TASTEN: Mapping[str, tuple[str, str]] = {
     "oeffnen": ("Ctrl+Shift+O", "Strg+Umschalt+O"),
     "export": ("Ctrl+E", "Strg+E"),
+    "bericht": ("Ctrl+B", "Strg+B"),
     "bild": ("Ctrl+Shift+S", "Strg+Umschalt+S"),
     "ansicht_1": ("Ctrl+1", "Strg+1"),
     "ansicht_2": ("Ctrl+2", "Strg+2"),
@@ -146,6 +152,8 @@ def tooltip_mit_taste(text: str, name: str) -> str:
 
 TEXT_EXPORT_LAEUFT = "Export läuft …"
 """Grund (Tooltip), solange ein Export im Hintergrundprozess rechnet."""
+TEXT_BERICHT_LAEUFT = "Bericht wird erzeugt …"
+"""Grund (Tooltip), solange ein Bericht im Hintergrundprozess entsteht."""
 TEXT_BILD_KEINE_DARSTELLUNG = "Diese Ansicht hat keine Darstellung zum Speichern."
 """Grund für ``Bild speichern …``, wenn die Ansicht nur einen Platzhaltertext zeigt."""
 TEXT_PRUEFUNG_NOCH_NICHT = "Die Prüfung ist noch nicht berechnet."
@@ -154,6 +162,8 @@ TEXT_KEINE_ZULETZT = "Noch keine Datei zuletzt geöffnet."
 """Hinweis anstelle der Liste „Zuletzt geöffnet“, wenn sie leer ist."""
 DATEIFILTER_EXPORT = "Auswertungsdaten (*.json *.npz)"
 """Filter des Export-Dialogs; Endung ``.json`` bzw. ``.npz`` wird zum Basisnamen gekürzt."""
+DATEIFILTER_BERICHT = "Jupyter-Notebook (*.ipynb)"
+"""Filter des Bericht-Dialogs (R-074)."""
 DATEIFILTER_BILD = "PNG (*.png);;PDF (*.pdf)"
 """Filter des Bild-Dialogs (Brief K-AUSW Abschnitt 7)."""
 TEXT_ZIEHEN = "oder .svd-Datei hierher ziehen"
@@ -163,22 +173,34 @@ ZULETZT_MAX = 5
 
 
 def bedienbarkeit_aktionen(
-    tabelle: Mapping[str, Knopf], *, export_laeuft: bool, bild_grund: str | None
+    tabelle: Mapping[str, Knopf],
+    *,
+    export_laeuft: bool,
+    bild_grund: str | None,
+    bericht_laeuft: bool = False,
 ) -> dict[str, Knopf]:
-    """Ergänzt die Zustandstabelle um laufenden Export und Ansicht ohne Darstellung.
+    """Ergänzt die Zustandstabelle um laufenden Hintergrundauftrag und Ansicht ohne Darstellung.
+
+    Export und Bericht rechnen die Auswertung neu und brauchen je einige hundert MiB; es läuft
+    deshalb immer nur einer von beiden, und beide Knöpfe nennen denselben Grund.
 
     Parameters
     ----------
     tabelle : mapping
         Ergebnis von :func:`~ldv_automation.gui.anzeige_auswerten.bedienbarkeit_auswerten`.
     export_laeuft : bool
-        Ein Export rechnet im Hintergrund: ``export`` ist gesperrt (:data:`TEXT_EXPORT_LAEUFT`).
+        Ein Export rechnet im Hintergrund (:data:`TEXT_EXPORT_LAEUFT`).
     bild_grund : str or None
         Grund, warum die Ansicht kein Bild liefert (Platzhaltertext statt Plot); ``None`` = ok.
+    bericht_laeuft : bool, optional
+        Ein Bericht entsteht im Hintergrund (:data:`TEXT_BERICHT_LAEUFT`).
     """
     neu = dict(tabelle)
-    if export_laeuft and neu["export"].aktiv:
-        neu["export"] = Knopf(False, TEXT_EXPORT_LAEUFT)
+    if export_laeuft or bericht_laeuft:
+        grund = TEXT_BERICHT_LAEUFT if bericht_laeuft else TEXT_EXPORT_LAEUFT
+        for name in ("export", "bericht"):
+            if neu[name].aktiv:
+                neu[name] = Knopf(False, grund)
     if bild_grund is not None and neu["bild"].aktiv:
         neu["bild"] = Knopf(False, bild_grund)
     return neu
@@ -232,6 +254,20 @@ def export_meldung(npz: str, json_pfad: str, notiz: str = "") -> str:
     return f"{text} · {notiz}" if notiz else text
 
 
+def bericht_vorschlag(messdatei: str) -> str:
+    """Vorschlag für „Bericht …“: ``<Basisname>_bericht.ipynb`` neben der Messdatei.
+
+    Dort findet das Notebook die Messdatei auch auf einem anderen Rechner (Ordner zusammen
+    kopiert).
+    """
+    return f"{export_vorschlag(messdatei)}_bericht.ipynb"
+
+
+def bericht_endung(pfad: str) -> str:
+    """Ergänzt eine fehlende Endung ``.ipynb``; eine fremde Endung bleibt Teil des Namens."""
+    return pfad if pfad.lower().endswith(".ipynb") else pfad + ".ipynb"
+
+
 def bild_vorschlag(messdatei: str, ansicht: int, ordner: str = "", zusatz: str = "") -> str:
     """Vorschlag für ``Bild speichern …``: ``<Basisname>_ansicht<n><zusatz>.png`` im Ordner.
 
@@ -256,9 +292,12 @@ def bild_meldung(pfad: str) -> str:
     return f"Bild geschrieben: {pfad}"
 
 
-def stempel_ansicht(nr: int) -> str:
-    """Ansichtsname im Fußstempel, z. B. „Ansicht 3 Spitzen und Bänder“."""
-    return f"Ansicht {nr} {ANSICHT_NAMEN[nr]}"
+def stempel_ansicht(nr: int, name: str | None = None) -> str:
+    """Ansichtsname im Fußstempel, z. B. „Ansicht 3 Spitzen und Bänder“.
+
+    ``name`` ersetzt den Namen der Ansicht (Ansicht 4: „Kohärenzkarte“).
+    """
+    return f"Ansicht {nr} {name or ANSICHT_NAMEN[nr]}"
 
 
 def git_hash_text(git_hash: str | None, dirty: bool | None) -> str | None:
@@ -546,6 +585,23 @@ def pruefdialog_zeilen(
         ergebnis = f"{symbol(name)} {wort}" if name else wort
         zeilen.append((p.id, ergebnis, p.titel, p.bezug, p.grund))
     return tuple(zeilen)
+
+
+def wertezeilen(
+    zeilen: Sequence[tuple[str, str]],
+) -> tuple[tuple[str, str, str, str, str], ...]:
+    """Zusätzliche Zeilen des Prüfdialogs: Kennzahlen des Antriebspunkts ohne Status (R-079).
+
+    Parameters
+    ----------
+    zeilen : sequence of tuple
+        ``(Bezeichnung, Text)`` aus ``darstellung.qualitaet.antriebspunkt_zeilen``; die erste
+        Zeile nennt das Kanalpaar und wird zum Bezug der übrigen.
+    """
+    if not zeilen:
+        return ()
+    bezug = zeilen[0][1]
+    return tuple(("–", "Wert", name, bezug, text) for name, text in zeilen[1:])
 
 
 def erste_auffaellige_zeile(pruefungen: Sequence[Pruefergebnis]) -> int | None:

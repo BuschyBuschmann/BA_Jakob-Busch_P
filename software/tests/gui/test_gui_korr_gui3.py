@@ -11,12 +11,9 @@ from pytestqt.qtbot import QtBot
 from test_gui_auswerten import lade
 
 from ldv_automation.auswertung.annahmen import Annahmen
+from ldv_automation.darstellung.schwingform import HINWEIS_FARBLEISTE_AUS
 
 pytestmark = pytest.mark.gui
-
-#: Altbestand: der Text „Phase gegen Ref1“ ohne γ² = NaN überlappt bei 1100 x 680 um 49 px (Messung
-#: REV-GUI-3); er darf nicht schlechter werden.
-ALTBESTAND_1100_PX = 49.0
 
 FAELLE = {
     "n_d_1_mit_ungueltigem_punkt": Annahmen(n_d=1, gueltig=(True, True, True, False)),
@@ -29,6 +26,9 @@ def ueberlappung_px(a: object) -> float:
     z = a.plot.zeichnung  # type: ignore[attr-defined]
     assert z is not None
     z.figure.draw_without_rendering()
+    if "farbleiste" not in z.hilfsobjekte:  # kein Platz: entfällt, die Kreislegende trägt die Skala
+        assert HINWEIS_FARBLEISTE_AUS in z.hinweise and "kreislegende" in z.hilfsobjekte
+        return 0.0
     text = z.hilfsobjekte["punktzahl"].get_window_extent()
     leiste = z.hilfsobjekte["farbleiste"].ax.get_window_extent()
     waagrecht = min(text.x1, leiste.x1) - max(text.x0, leiste.x0)
@@ -53,5 +53,4 @@ def test_gamma2_zeile_wird_von_der_farbleiste_nicht_verdeckt(
     qtbot.wait(100)
     z = a.plot.zeichnung
     assert z is not None and z.hilfsobjekte["anzahl_nicht_pruefbar"] >= 1
-    ue = ueberlappung_px(a)
-    assert ue <= (0.0 if breite == 1366 else ALTBESTAND_1100_PX)
+    assert ueberlappung_px(a) == 0.0

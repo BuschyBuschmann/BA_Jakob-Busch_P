@@ -15,8 +15,6 @@ from ldv_automation.ablauf.anregung import (
     CODE_AUFTRAG,
     CODE_FEHLERZUSTAND,
     CODE_GENERATOR_AN,
-    CODE_LASER,
-    CODE_PUNKT_LASER,
     CODE_SPERRE,
     CODE_UEBER_GRENZE,
     Anregung,
@@ -48,10 +46,6 @@ from ldv_automation.geraet.simulator import (
 GRENZE_V = 2.0
 
 
-def _punkt_ok() -> str | None:
-    return None
-
-
 class _Aufbau:
     def __init__(self, drehbuch: tuple[DrehbuchEreignis, ...] = (), **kw: object) -> None:
         self.uhr = Testuhr()
@@ -70,7 +64,6 @@ class _Aufbau:
             uhr=self.uhr,
             amplitude_max_v=kw.get("grenze", GRENZE_V),  # type: ignore[arg-type]
             sperre_gehalten=kw.get("sperre", lambda: True),  # type: ignore[arg-type]
-            punkt_laser_pruefung=kw.get("punkt", _punkt_ok),  # type: ignore[arg-type]
             alarm=self.alarme.append,
         )
 
@@ -169,26 +162,20 @@ def test_ohne_sperrenangabe_gesperrt_fail_closed() -> None:
     _gesperrt(_Aufbau(sperre=None), CODE_SPERRE)
 
 
+def test_laser_und_messpunkt_sperren_nicht_und_werden_nie_angefasst_s41() -> None:
+    """S-41: keine Laserprüfung; die Software setzt weder Laser noch Messpunkt."""
+    a = _Aufbau()
+    a.a.starte(_auftrag())
+    a.a.stoppe()
+    assert not [n for n in a.sim.aufgerufene_methoden() if "laser" in n or "messpunkt" in n]
+    with pytest.raises(TypeError):
+        Anregung(a.sim, uhr=a.uhr, amplitude_max_v=1.0, punkt_laser_pruefung=lambda: None)  # type: ignore[call-arg]
+
+
 def test_betriebssperre_gehalten_erlaubt() -> None:
     a = _Aufbau(sperre=lambda: True)
     a.a.starte(_auftrag())
     assert a.a.stoppe().ok
-
-
-def test_ohne_laserpruefung_gesperrt_laserregeln_offen() -> None:
-    _gesperrt(_Aufbau(punkt=None), CODE_LASER)
-
-
-def test_laserpruefung_lehnt_ab() -> None:
-    """Die Prüfung läuft in VORBEREITET (Fenster offen): danach kein Schreiben, Fenster zu."""
-    a = _Aufbau(punkt=lambda: "Laser an")
-    with pytest.raises(AnregungGesperrt) as ei:
-        a.a.starte(_auftrag())
-    assert ei.value.code == CODE_PUNKT_LASER
-    verboten = {"schreibe_generator", "schalte_signalausgabe", "starte_dauermessung"}
-    assert not verboten & set(a.sim.aufgerufene_methoden())
-    assert a.a.zustand is AnregungsZustand.AUS
-    assert a.sim.anregung_phase is None
 
 
 @pytest.mark.parametrize(
@@ -201,6 +188,7 @@ def test_laserpruefung_lehnt_ab() -> None:
         (_auftrag(amplitude_v=float("nan")), CODE_AUFTRAG),
         (_auftrag(amplitude_v=float("inf")), CODE_AUFTRAG),
         (_auftrag(amplitude_v=1.0, offset_v=float("nan")), CODE_AUFTRAG),
+        (_auftrag(amplitude_v=10**400), CODE_AUFTRAG),
     ],
 )
 def test_auftrag_ausserhalb_der_grenze_abgelehnt(auftrag: AnregungsAuftrag, code: str) -> None:
@@ -242,11 +230,16 @@ def _generator_aus(a: _Aufbau) -> bool:
 
 
 def test_start_ohne_wirkung_stoppt_und_schaltet_ab() -> None:
+    """Die Dauermessung könnte noch anlaufen: Alarm, Fenster offen; erneutes Stoppen klärt."""
     a = _Aufbau(drehbuch=(StartOhneWirkung(vorgang=-1),))
-    with pytest.raises(AnregungsFehler):
+    with pytest.raises(AnregungsFehler, match="ohne Wirkung"):
         a.a.starte(_auftrag())
-    assert _generator_aus(a)
-    assert a.a.zustand is AnregungsZustand.AUS
+    assert _generator_aus(a) and a.alarme
+    assert a.a.zustand is AnregungsZustand.FEHLER and a.sim.anregung_phase == "ausgabe"
+    beginn_s = a.uhr.monotonic()
+    stopp = a.a.stoppe()  # noch einmal die ganze Startfrist (5 s) gestoppt gesehen
+    assert stopp.ok and a.uhr.monotonic() - beginn_s >= 5.0
+    assert not a.a._fenster_versucht and a.sim.anregung_phase is None
 
 
 def test_dauer_stop_wirkungslos_fehlerzustand_alarm_und_neustart_gesperrt() -> None:
@@ -403,7 +396,6 @@ def test_ruecklesen_abweichung_startet_nicht_und_generator_bleibt_aus(
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
         sperre_gehalten=lambda: True,
-        punkt_laser_pruefung=_punkt_ok,
     )
     with pytest.raises((AnregungsFehler, AnregungGesperrt, AbweichungFehler)):
         a.starte(_auftrag(amplitude_v=1.0, offset_v=0.0))
@@ -424,7 +416,6 @@ def test_ruecklesen_summe_ueber_grenze_am_istwert_blockiert_einschalten() -> Non
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
         sperre_gehalten=lambda: True,
-        punkt_laser_pruefung=_punkt_ok,
     )
     with pytest.raises((AnregungsFehler, AbweichungFehler)):
         a.starte(_auftrag(amplitude_v=1.0, offset_v=0.0))
@@ -505,7 +496,6 @@ def _aufbau_mit_haken(drehbuch: tuple[DrehbuchEreignis, ...]) -> tuple[_Aufbau, 
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
         sperre_gehalten=lambda: True,
-        punkt_laser_pruefung=_punkt_ok,
         alarm=a.alarme.append,
     )
     return a, uhr
@@ -576,7 +566,6 @@ def _mit_sim(sim: Simulator, uhr: Testuhr) -> _Aufbau:
         uhr=uhr,
         amplitude_max_v=GRENZE_V,
         sperre_gehalten=lambda: True,
-        punkt_laser_pruefung=_punkt_ok,
         alarm=a.alarme.append,
     )
     return a
@@ -662,6 +651,7 @@ def test_major_generator_nach_dem_schreiben_an_und_abschalten_scheitert_fehler_m
     assert _zustand(a) is AnregungsZustand.FEHLER
     assert a.alarme
     assert sim.anregung_phase is not None, "Fenster bleibt offen (nur Abschalten und Stop)"
+    assert "starte_dauermessung" not in sim.aufgerufene_methoden()
     _gesperrt_neustart(a)
 
 
@@ -690,6 +680,10 @@ def test_major_lesen_nach_dem_schreiben_scheitert_generator_wird_abgeschaltet() 
     with pytest.raises(GeraeteFehler):
         a.a.starte(_auftrag())
     assert "schalte_signalausgabe" in sim.aufgerufene_methoden()
+    # Abschalten nicht nur versucht, sondern zurückgelesen; es wurde nie etwas ausgegeben
+    assert sim.lies_generator().signalausgabe_ein is False
+    assert sim.anregung_phase is None
+    assert "starte_dauermessung" not in sim.aufgerufene_methoden()
     assert _zustand(a) is AnregungsZustand.AUS
 
 

@@ -247,6 +247,10 @@ class ProxyKontext:
         self.uhr = uhr
         self.messfreigabe = False
         self.eigene_messung_aktiv = False
+        # M5: Zieldatei des Scans, dessen Anlauf noch nicht nachgewiesen ist (sonst ``None``)
+        self.scan_anlauf_ziel: str | None = None
+        # ``Start`` der Dauermessung gesendet, aber noch kein aktiver Zustand gelesen
+        self.start_offen = False
         self.anregung_phase: str | None = None
         self.amplitude_max_v: float | None = None
         self.ausgabe_bereit = False

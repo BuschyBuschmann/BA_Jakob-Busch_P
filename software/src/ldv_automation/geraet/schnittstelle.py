@@ -107,6 +107,11 @@ class GeraeteFehler(Exception):  # noqa: N818  (Name laut freigegebenem Plan P2)
         self.hresult = hresult
         self.excepinfo = excepinfo
 
+    vor_start: bool = False
+    """``True`` nur, wenn ``ScanEx`` bzw. ``Start`` nachweislich **nicht** aufgerufen wurde.
+
+    Bei ``False`` kann der Scan trotz des Fehlers angenommen sein und noch anlaufen."""
+
 
 class ZeitlimitFehler(GeraeteFehler):
     """Ein Geräteaufruf hat seine Frist überschritten (hängender COM-Aufruf, Wächter).
@@ -725,5 +730,18 @@ class Anregungssteuerung(Protocol):
         Aus Phase AUSGABE nur, wenn ``GeneratorsOn`` ``False`` gelesen wird und der Zustand
         ``GESTOPPT`` ist; sonst :class:`GeraeteFehler` und das Fenster bleibt offen (nur
         Abschalten und Stop erlaubt).
+        """
+        ...
+
+
+@runtime_checkable
+class Scanabschluss(Protocol):
+    """Zusatz für Geräte, die das Stop-Recht am eigenen Scan verwalten (M5)."""
+
+    def bestaetige_scanende(self) -> bool:
+        """Gibt das Stop-Recht zurück, wenn das Gerät gestoppt ist.
+
+        Die Steuerung ruft das auf, wenn der Scan nie aktiv zu sehen war, die Messdatei aber fertig
+        ist. ``False``: Das Gerät ist nicht gestoppt, das Recht bleibt.
         """
         ...

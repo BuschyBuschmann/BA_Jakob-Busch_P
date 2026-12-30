@@ -9,9 +9,16 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from fake_psv_com import FakeBindung, FakeKnoten, FakePsv, Welt, baue_psv
+from fake_psv_com import FakeBindung, FakeComError, FakeKnoten, FakePsv, Welt, baue_psv
 from test_geraet_com_richtlinie import WURZEL, _kontext
 
+from ldv_automation.ablauf.anregung import (
+    Anregung,
+    AnregungsAuftrag,
+    AnregungsFehler,
+    AnregungsZustand,
+)
+from ldv_automation.ablauf.uhr import Testuhr
 from ldv_automation.domaene.parameter import KATALOG as PRODUKTIV_KATALOG
 from ldv_automation.geraet.com.adapter import ComBetriebsart, ComKonfiguration, PsvComGeraet
 from ldv_automation.geraet.com.anregung_zugriff import AnregungsZugriff
@@ -668,3 +675,42 @@ def test_adapter_grenze_genau_obergrenze_ist_zulaessig() -> None:
     g, _, _ = _adapter()
     g.oeffne_anregungsfenster(10.0)
     g.schreibe_generator(GeneratorSoll(amplitude_v=10.0, offset_v=0.0))
+
+
+# --- ``Start`` angenommen, aber mit Ausnahme oder spätem Anlauf (wie ``ScanEx``, M5) --------------
+
+
+def _probe_mit_spaetem_start(polls: int | None, fehler: BaseException | None) -> Any:
+    g, fake, welt = _adapter()
+    fake.start_polls, fake.nach_start = polls, fehler
+    uhr = Testuhr()
+    alarme: list[str] = []
+    a = Anregung(g, uhr=uhr, amplitude_max_v=2.0, sperre_gehalten=lambda: True, alarm=alarme.append)
+    return a, fake, welt, uhr
+
+
+@pytest.mark.parametrize("art", ["com_fehler", "strg_c"])
+def test_start_wirft_und_messung_laeuft_spaeter_an_wird_gestoppt(art: str) -> None:
+    fehler = FakeComError("Start kaputt") if art == "com_fehler" else KeyboardInterrupt()
+    a, fake, welt, _ = _probe_mit_spaetem_start(5, fehler)
+    with pytest.raises((GeraeteFehler, AnregungsFehler, KeyboardInterrupt)):
+        a.starte(AnregungsAuftrag(amplitude_v=1.0, offset_v=0.0))
+    assert fake.zustand == 0 and not fake.start_wartet
+    assert a.zustand is AnregungsZustand.AUS  # angelaufen, gestoppt, Generator aus gelesen
+    ops = welt.ops()
+    nach_start = ops[ops.index("Acquisition.Start:call") :]
+    assert nach_start.count("Acquisition.Stop:call") == 2
+    # zuerst abschalten, dann stoppen
+    assert nach_start.index("Acquisition.GeneratorsOn:set") < nach_start.index(
+        "Acquisition.Stop:call"
+    )
+
+
+def test_start_wirft_und_bleibt_offen_alarm_dann_zweites_stoppen() -> None:
+    a, _, welt, uhr = _probe_mit_spaetem_start(None, FakeComError("Start kaputt"))
+    with pytest.raises(AnregungsFehler, match="ungeklärt"):
+        a.starte(AnregungsAuftrag(amplitude_v=1.0, offset_v=0.0))
+    assert a.zustand is AnregungsZustand.FEHLER
+    beginn_s, stopps = uhr.monotonic(), welt.ops().count("Acquisition.Stop:call")
+    assert a.stoppe().ok and uhr.monotonic() - beginn_s >= 5.0
+    assert welt.ops().count("Acquisition.Stop:call") == stopps + 1  # Stop-Recht war noch da

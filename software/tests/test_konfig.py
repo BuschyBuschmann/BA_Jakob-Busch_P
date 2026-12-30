@@ -41,6 +41,8 @@ def test_beispieldatei_entspricht_den_standardwerten() -> None:
             "aufruf_grenze_s",
             "aufruf_warnung_s",
             "stop_frist_s",
+            "scan_anlauf_frist_s",
+            "scan_ruhe_s",
             "standard_zeitlimit_s",
         )
     }
@@ -61,6 +63,8 @@ def test_nur_kopf_ergibt_standardwerte_und_werte_werden_uebernommen(tmp_path: Pa
             aufruf_grenze_s=90,
             aufruf_warnung_s=8.5,
             stop_frist_s=20,
+            scan_anlauf_frist_s=30,
+            scan_ruhe_s=4,
             standard_zeitlimit_s=1200,
         )
     )
@@ -73,6 +77,8 @@ def test_nur_kopf_ergibt_standardwerte_und_werte_werden_uebernommen(tmp_path: Pa
         "aufruf_grenze_s": 90.0,
         "aufruf_warnung_s": 8.5,
         "stop_frist_s": 20.0,
+        "scan_anlauf_frist_s": 30.0,
+        "scan_ruhe_s": 4.0,
         "standard_zeitlimit_s": 1200.0,
         "abgleich_pruefung": "aus",
         "abgleich_qualitaet_max_m": None,
@@ -201,6 +207,10 @@ def test_abgleich_grosse_grenze_hat_keine_obergrenze(tmp_path: Path) -> None:
         ({"aufruf_grenze_s": True}, "$.aufruf_grenze_s: Zahl erwartet"),
         ({"aufruf_grenze_s": 0}, "außerhalb 1 … 3600 s"),
         ({"stop_frist_s": 601}, "$.stop_frist_s"),
+        ({"scan_anlauf_frist_s": 0}, "$.scan_anlauf_frist_s"),
+        ({"scan_ruhe_s": 0.1}, "$.scan_ruhe_s"),
+        ({"stop_frist_s": 10**400}, "$.stop_frist_s"),
+        ({"generator_amplitude_max_v": 10**400}, "$.generator_amplitude_max_v"),
         ({"standard_zeitlimit_s": 1e9}, "$.standard_zeitlimit_s"),
         ({"aufruf_warnung_s": 70, "aufruf_grenze_s": 60}, "nicht größer als aufruf_grenze_s"),
         ({"lademaske": []}, "$.lademaske: nicht leere Liste"),

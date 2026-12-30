@@ -44,7 +44,9 @@ class _Uhr:
 def seite(qtbot: QtBot) -> Callable[..., tuple[EinstellungenSeite, ProbeAttrappe]]:
     stil.wende_an(QApplication.instance())  # type: ignore[arg-type]
 
-    def bau(sitzung: Any = None, *, breite: int = 1366) -> tuple[EinstellungenSeite, Any]:
+    def bau(
+        sitzung: Any = None, *, breite: int = 1366, grenze: str = "2"
+    ) -> tuple[EinstellungenSeite, Any]:
         s = sitzung or ProbeAttrappe(bild())
         w = EinstellungenSeite(s)
         qtbot.addWidget(w)
@@ -53,6 +55,8 @@ def seite(qtbot: QtBot) -> Callable[..., tuple[EinstellungenSeite, ProbeAttrappe
         if isinstance(s, EinstellungenAttrappe):
             w._lesen()
         w.aktualisiere(w._sitzung.zustandsbild())
+        assert w.leiste.ed_grenze.text() == ""  # nie vorbelegt (S-40)
+        w.leiste.ed_grenze.setText(grenze)
         return w, s
 
     return bau
@@ -125,7 +129,7 @@ def test_tab_reihenfolge_leiste_nach_formular_ui18(seite: Any) -> None:
 
 def test_bedingungsliste_haken_und_kreuz_ui19(seite: Any) -> None:
     w, s = seite()
-    assert len(_texte(w)) == 7 and all(x.startswith(OK) for x in _texte(w))
+    assert len(_texte(w)) == 6 and all(x.startswith(OK) for x in _texte(w))
     assert w.leiste.btn_start.isEnabled()
     s.setze(
         probe_moeglich=probe_moeglich(
@@ -135,14 +139,13 @@ def test_bedingungsliste_haken_und_kreuz_ui19(seite: Any) -> None:
                 verbunden=False,
                 ruhe=False,
                 betriebssperre_gehalten=False,
-                amplitude_max_v=None,
-                laserpruefung_vorhanden=False,
             )
         )
     )
+    w.leiste.ed_grenze.clear()
     w.aktualisiere(w._sitzung.zustandsbild())
     texte = _texte(w)
-    assert len(texte) == 7 and all(x.startswith(X) for x in texte)
+    assert len(texte) == 6 and all(x.startswith(X) for x in texte)
     assert not w.leiste.btn_start.isEnabled()
     # kein Grund der Fachfunktion bleibt unzugeordnet (sonst fehlt eine Zeile der Liste)
     assert not any(b.schluessel == "weitere" for b in al.bedingungen(s.bild.probe_moeglich))
@@ -150,18 +153,49 @@ def test_bedingungsliste_haken_und_kreuz_ui19(seite: Any) -> None:
     assert w.leiste.btn_start.accessibleDescription() != ""
 
 
-def test_o16_und_laserregeln_sperren_ui20(seite: Any) -> None:
-    w, s = seite()
-    s.setze(probe_moeglich=moeglich(amplitude_max_v=None))
-    w.aktualisiere(w._sitzung.zustandsbild())
+@pytest.mark.parametrize(
+    ("eingabe", "grund"),
+    [
+        ("", al.TEXT_GRENZE_FEHLT),
+        ("  ", al.TEXT_GRENZE_FEHLT),
+        *(
+            (x, al.TEXT_GRENZE_UNGUELTIG)
+            for x in ("0", "-1", "abc", "nan", "inf", "10,01", "1.0,0")
+        ),
+    ],
+)
+def test_ohne_gueltige_amplitudengrenze_gesperrt_s40(seite: Any, eingabe: str, grund: str) -> None:
+    w, s = seite(grenze=eingabe)
     assert not w.leiste.btn_start.isEnabled()
-    assert f"{X} Amplitudengrenze nicht festgelegt (O16)" in _texte(w)
-    s.setze(probe_moeglich=moeglich(laserpruefung_vorhanden=False))
-    w.aktualisiere(w._sitzung.zustandsbild())
-    assert not w.leiste.btn_start.isEnabled()
-    assert f"{X} Laserregeln nicht freigegeben" in _texte(w)
+    assert f"{X} {grund}" in _texte(w) and grund in w.leiste.btn_start.toolTip()
     w.leiste.btn_start.click()
+    w.leiste._start()
     assert "probe_start" not in _namen(s)
+    w.leiste.ed_grenze.setText("10")
+    assert w.leiste.btn_start.isEnabled()
+
+
+def test_grenze_geht_unveraendert_an_die_sitzung_und_ist_waehrend_der_probe_gesperrt(
+    seite: Any,
+) -> None:
+    w, s = seite(grenze="1,25")
+    w.leiste.btn_start.click()
+    assert s.grenzen == [1.25]
+    s.phase("ausgabe", probe_befehle_fertig=1)
+    w.aktualisiere(w._sitzung.zustandsbild())
+    assert not w.leiste.ed_grenze.isEnabled() and w.leiste.ed_grenze.text() == "1,25"
+    s.phase("beendet", stopp=stopp_ok())
+    w.aktualisiere(w._sitzung.zustandsbild())
+    assert w.leiste.ed_grenze.isEnabled()
+
+
+def test_texte_behaupten_keine_laser_oder_punktfahrt_s41() -> None:
+    """Die Software setzt Laser und Messpunkt nie; das sagen auch die Texte."""
+    alle = " ".join(str(getattr(al, n)) for n in dir(al) if n.startswith("TEXT_"))
+    assert "Laser fährt" not in alle and "Laser an" not in alle
+    assert "eingeschaltet" not in al.TEXT_WARNBAND.replace("Generator ein", "")
+    assert "in PSV selbst" in al.TEXT_WARNBAND and "in PSV selbst" in al.TEXT_PUNKT_HINWEIS
+    assert not any("Laser" in label for _, label, _ in al._BEDINGUNGEN)
 
 
 def test_git_stand_ist_keine_bedingung_der_leiste_ui21(seite: Any) -> None:
@@ -234,8 +268,8 @@ def test_punktwahl_bewegt_laser_nicht_ui23(seite: Any) -> None:
     w.leiste.cb_punkt.setCurrentIndex(2)
     assert s.befehle[-1] == ("setze_probe_messpunkt", 2)
     assert [b for b in _namen(s) if b.startswith("probe_")] == []
-    assert w.leiste.btn_start.text() == "Anregung starten (Laser fährt, Laser an)"
-    assert w.leiste.warnband.isVisible() and "Laser" in w.leiste.lbl_warnband.text()
+    assert w.leiste.btn_start.text() == "Anregung starten"
+    assert w.leiste.warnband.isVisible()
     assert w.leiste.warnband.geometry().bottom() < w.leiste.rahmen.geometry().top() + 1
     # Fehler der Auswahl wird sichtbar, nicht verschluckt
     s.fehler["setze_probe_messpunkt"] = ValueError("nicht änderbar")
@@ -537,7 +571,7 @@ def test_kein_tastaturkuerzel_zum_starten_ui30(seite: Any, qtbot: QtBot) -> None
     tasten = {k.key().toString() for k in w.findChildren(QShortcut)}
     assert tasten <= erlaubt
     assert not [a for a in w.findChildren(QAction) if not a.shortcut().isEmpty()]
-    for ziel in (w.liste, w.leiste.cb_punkt, w.leiste.btn_stopp, w.pfad):
+    for ziel in (w.liste, w.leiste.cb_punkt, w.leiste.ed_grenze, w.leiste.btn_stopp, w.pfad):
         ziel.setFocus()
         for taste, mod in (
             (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
@@ -564,8 +598,7 @@ def test_start_per_leertaste_oder_enter_auf_fokussiertem_knopf_ui30(
 
 def test_start_gesperrt_nicht_per_taste_ui30(seite: Any, qtbot: QtBot) -> None:
     w, s = seite()
-    s.setze(probe_moeglich=moeglich(amplitude_max_v=None))
-    w.aktualisiere(w._sitzung.zustandsbild())
+    w.leiste.ed_grenze.clear()
     _aktiv(w, qtbot)
     w.leiste.btn_start.setFocus()
     QTest.keyClick(w.leiste.btn_start, Qt.Key.Key_Space)
@@ -638,7 +671,7 @@ def test_umbruch_und_sichtbarkeit_bei_1100x680_ui30(
 # --- Integration mit echter Sitzung (Simulator) ---------------------------------------------
 
 
-def _echte_sitzung(tmp_path: Path, *, grenze: float | None, laser: Any) -> Any:
+def _echte_sitzung(tmp_path: Path, *, grenze: float | None) -> Any:
     from ldv_automation.ablauf.steuerung import AblaufKonfiguration
     from ldv_automation.ablauf.uhr import Testuhr
     from ldv_automation.geraet.simulator import Simulator, SimulatorKonfiguration
@@ -670,7 +703,6 @@ def _echte_sitzung(tmp_path: Path, *, grenze: float | None, laser: Any) -> Any:
         konfiguration=AblaufKonfiguration(generator_amplitude_max_v=grenze),
         betriebssperre=Betriebssperre(tmp_path / "s" / "betrieb.sperre", ART_OBERFLAECHE, "x"),
         sperre_pflicht=lambda _art: True,
-        probe_laserpruefung=laser,
     )
     s.verbinde()
     s.verarbeite()
@@ -680,15 +712,14 @@ def _echte_sitzung(tmp_path: Path, *, grenze: float | None, laser: Any) -> Any:
     return s
 
 
-def test_simulator_gesperrt_ohne_o16_und_laserhaken_ui20(tmp_path: Path, seite: Any) -> None:
-    s = _echte_sitzung(tmp_path, grenze=None, laser=None)
-    w, _ = seite(s)
+def test_simulator_gesperrt_ohne_eingegebene_grenze_s40(tmp_path: Path, seite: Any) -> None:
+    s = _echte_sitzung(tmp_path, grenze=2.0)  # die Konfiguration ersetzt die Eingabe nicht
+    w, _ = seite(s, grenze="")
     s.verarbeite()
     w.aktualisiere(w._sitzung.zustandsbild())
     assert not w.leiste.btn_start.isEnabled()
     texte = _texte(w)
-    assert f"{X} Amplitudengrenze nicht festgelegt (O16)" in texte
-    assert f"{X} Laserregeln nicht freigegeben" in texte
+    assert f"{X} {al.TEXT_GRENZE_FEHLT}" in texte
     assert f"{X} kein Messpunkt gewählt" in texte
     w.leiste.btn_start.click()
     s.verarbeite()
@@ -696,8 +727,8 @@ def test_simulator_gesperrt_ohne_o16_und_laserhaken_ui20(tmp_path: Path, seite: 
 
 
 def test_simulator_start_aussteuerung_stopp(tmp_path: Path, seite: Any) -> None:
-    s = _echte_sitzung(tmp_path, grenze=2.0, laser=lambda nr: None)
-    w, _ = seite(s)
+    s = _echte_sitzung(tmp_path, grenze=None)
+    w, _ = seite(s, grenze="1,5")
     uhr = _Uhr()
     w.leiste._uhr = uhr
     s.verarbeite()
@@ -712,6 +743,7 @@ def test_simulator_start_aussteuerung_stopp(tmp_path: Path, seite: Any) -> None:
     s.verarbeite()
     w.aktualisiere(w._sitzung.zustandsbild())
     assert s.zustandsbild().probe.phase == "ausgabe"
+    assert s.zustandsbild().probe.amplitude_max_v == 1.5
     assert w.anregung_status_text() == "Anregung läuft" and not w.leiste.btn_start.isEnabled()
     s.testuhr.vorstellen(5.0)
     s.verarbeite()

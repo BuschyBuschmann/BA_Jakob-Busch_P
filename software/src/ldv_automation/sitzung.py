@@ -32,7 +32,7 @@ import queue
 import threading
 import time
 import traceback
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, StrEnum
@@ -48,7 +48,10 @@ from ldv_automation.ablauf.freigabe import (
     FreigabeAbgelehnt,
     FreigabeLage,
     FreigabeNachweis,
+    OberflaechenFreigabe,
     SkriptFreigabe,
+    anregung_grenze_v,
+    bekannte_anregung_problem,
     fehlende_bedingungen,
     messung_definition,
     pruefe_anregung_reihe,
@@ -61,7 +64,13 @@ from ldv_automation.ablauf.geraetestand import (
     pfad_schluessel,
     uebertragbar,
 )
-from ldv_automation.ablauf.probe import ProbeHaken, ProbeMoeglich, ProbeStatus
+from ldv_automation.ablauf.probe import (
+    ProbeGrenze,
+    ProbeHaken,
+    ProbeMoeglich,
+    ProbeStatus,
+    probe_grenze,
+)
 from ldv_automation.ablauf.steuerung import (
     AblaufEreignis,
     AblaufKonfiguration,
@@ -71,6 +80,7 @@ from ldv_automation.ablauf.steuerung import (
     DurchgangZustand,
     Fehlerentscheidung,
     FortschrittStand,
+    SpeichernAmGeraetGescheitert,
     Steuerung,
 )
 from ldv_automation.ablauf.uhr import Echtzeituhr, Uhr
@@ -87,7 +97,14 @@ from ldv_automation.domaene.eintraege import (
     Pausenpunkt,
     pruefe_unicode,
 )
-from ldv_automation.domaene.parameter import ParameterWert, ist_stufe
+from ldv_automation.domaene.parameter import (
+    AMPLITUDE_OBERGRENZE_V,
+    ParameterWert,
+    ist_endliche_zahl,
+    ist_stufe,
+    stufen_text,
+    wert_text,
+)
 from ldv_automation.domaene.warteschlange import Warteschlange
 from ldv_automation.geraet.com.richtlinie import pfad_unter
 from ldv_automation.geraet.schnittstelle import GeraeteInfo, GeraeteZustand, Messgeraet
@@ -114,6 +131,7 @@ from ldv_automation.psv_prozesse import (
 from ldv_automation.sperre import Betriebssperre, SperreBelegt, SperrStand, SperrZustand
 
 __all__ = [
+    "AMPLITUDE_OBERGRENZE_V",
     "Anlass",
     "AnregungsAuftrag",
     "BenachrichtigungsBild",
@@ -131,6 +149,7 @@ __all__ = [
     "GeraeteInfo",
     "GeraeteStand",
     "KanalBild",
+    "ProbeGrenze",
     "ProbeMoeglich",
     "ProbeStatus",
     "ProzessLeser",
@@ -138,6 +157,7 @@ __all__ = [
     "Sitzung",
     "SitzungsEreignis",
     "SkriptFreigabe",
+    "SpeichernAmGeraetGescheitert",
     "SperrBild",
     "SperreBelegt",
     "StartVorschau",
@@ -145,7 +165,9 @@ __all__ = [
     "Zustandsbild",
     "ZustellStatus",
     "Zustellung",
+    "probe_grenze",
     "pruefe_psv_job",
+    "start_anregung_problem",
 ]
 """Öffentliche Namen; die Oberfläche importiert nur diese (Importregel ``gui -> sitzung``)."""
 
@@ -236,6 +258,12 @@ class StartVorschau:
     def generator_unbedenklich(self) -> bool:
         """``True`` nur, wenn gelesen ist, dass kein Generator ausgibt."""
         return self.generator is not None and self.generator.unbedenklich
+
+    @property
+    def generator_aktiv(self) -> bool:
+        """``True``, wenn ein aktiver Generator gelesen ist (dann ist die Grenze Pflicht)."""
+        g = self.generator
+        return g is not None and (g.aktiv is True or g.generatoren_an is True)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -358,6 +386,8 @@ class Zustandsbild:
     """Ausgrau-Bedingungen der Probe (Button), mit allen Gründen."""
     probe_befehle_fertig: int = 0
     """Abgeschlossene Probe-Befehle (Gegenstück zu den Rückgaben von start/stopp)."""
+    generator_amplitude_max_v: float | None = None
+    """Amplitudengrenze der Konfiguration in V (senkt eine Eingabe nur; ``None``: keine)."""
     abgleich_warnung: str | None = None
     """Letzte Abgleich-Warnung (R-003b, Modus „warnen“) des laufenden Durchgangs; sonst ``None``."""
     psv_prozess_warnung: str | None = None
@@ -431,6 +461,45 @@ class SitzungsEreignis:
     bild: Zustandsbild | None = None
 
 
+def start_anregung_problem(
+    vorschau: Sequence[StartVorschau], grenze_v: float | None, konfig_max_v: float | None
+) -> str | None:
+    """Prüft die Amplitudengrenze des Startdialogs gegen die bekannten Generatorzustände.
+
+    Früher Hinweis für Dialog und :meth:`Sitzung.starte`; maßgeblich ist das Zurücklesen vor
+    jedem Scan.
+
+    Parameters
+    ----------
+    vorschau : sequence of StartVorschau
+        Angaben je wartender Messung.
+    grenze_v : float or None
+        Gültige eingegebene Grenze in V oder ``None`` (keine Eingabe).
+    konfig_max_v : float or None
+        Grenze der Konfiguration in V (senkt nur).
+
+    Returns
+    -------
+    str or None
+        Grund, warum nicht gestartet wird; ``None``: Start zulässig.
+    """
+    aktiv = [v for v in vorschau if v.generator_aktiv]
+    if not aktiv:
+        return None
+    grenze = anregung_grenze_v(
+        OberflaechenFreigabe(anregung_amplitude_max_v=grenze_v), konfig_max_v
+    )
+    if grenze is None:
+        nummern = ", ".join(f"{v.nummer:02d}" for v in aktiv)
+        return f"Amplitudengrenze fehlt (Generator aktiv in Nr {nummern})"
+    for v in aktiv:
+        assert v.generator is not None
+        grund = bekannte_anregung_problem(v.generator, grenze)
+        if grund is not None:
+            return f"Nr {v.nummer:02d}: {grund}"
+    return None
+
+
 def _startangabe(v: StartVorschau) -> dict[str, object]:
     """Angaben des Startdialogs je Messung für das Ereignisprotokoll (Herkunft, K-U5b)."""
     g = v.generator
@@ -446,6 +515,7 @@ def _startangabe(v: StartVorschau) -> dict[str, object]:
             "generatoren_an": g.generatoren_an,
             "aktiv": g.aktiv,
             "amplitude_v": g.amplitude_v,
+            "offset_v": g.offset_v,
             "anzahl": g.anzahl,
         },
         "uebernommen": v.uebernommen,
@@ -515,11 +585,6 @@ class Sitzung:
         Sagt je Betriebsart, ob sie die Betriebssperre braucht. Die Sperre schützt die echte PSV;
         Verbindungen zum Simulator nehmen und prüfen sie nicht (Standard: jede Betriebsart; der
         Einstieg übergibt :func:`ldv_automation.zusammenbau.braucht_sperre`).
-    probe_laserpruefung : callable or None
-        Prüft Messpunkt und Laser der Probe-Anregung (PL-090 M9): erhält den gewählten
-        Messpunkt (1-basiert) und liefert ``None`` (erfüllt) oder den Ablehnungsgrund. **Die
-        Laserregeln sind offen:** Ohne diese Prüfung (Standard, auch im Produktivbetrieb) bleibt
-        jede Probe-Anregung gesperrt (fail-closed).
     benachrichtiger : Benachrichtiger or None
         Benachrichtigung des Nutzers (R-025, Paket A6). Gesetzt: Die Sitzung leitet die Anlässe
         der Steuerung an ihn weiter, meldet die Zustellergebnisse als Ereignis
@@ -566,7 +631,6 @@ class Sitzung:
         konfiguration_info: Mapping[str, object] | None = None,
         betriebssperre: Betriebssperre | None = None,
         sperre_pflicht: Callable[[Betriebsart], bool] = lambda _art: True,
-        probe_laserpruefung: Callable[[int], str | None] | None = None,
         benachrichtiger: Benachrichtiger | None = None,
         benachrichtigung_fehler: str | None = None,
         psv_prozess_leser: ProzessLeser | None = None,
@@ -623,10 +687,7 @@ class Sitzung:
             konfiguration=konfiguration,
             bei_ereignis=self._bei_ablauf,
             konfiguration_info=self._konfig_info,
-            probe_haken=ProbeHaken(
-                sperre_gehalten=self._probe_sperre_gehalten,
-                punkt_laser_pruefung=probe_laserpruefung,
-            ),
+            probe_haken=ProbeHaken(sperre_gehalten=self._probe_sperre_gehalten),
             benachrichtigung=benachrichtiger is not None,
             achsenleser=achsenleser,
         )
@@ -782,6 +843,7 @@ class Sitzung:
             probe_messpunkt=stand.probe_messpunkt,
             probe_moeglich=stand.probe_moeglich,
             probe_befehle_fertig=stand.probe_befehle_fertig,
+            generator_amplitude_max_v=self.steuerung.generator_amplitude_max_v,
         )
 
     def _start_vorschau(
@@ -1494,8 +1556,10 @@ class Sitzung:
     def _zeitlimit_fehler(zeitlimit_s: object) -> str | None:
         if isinstance(zeitlimit_s, bool) or not isinstance(zeitlimit_s, int | float):
             return f"Standard-Zeitlimit muss eine Zahl sein, erhalten {zeitlimit_s!r}"
-        if not math.isfinite(zeitlimit_s) or zeitlimit_s <= 0:
-            return f"Standard-Zeitlimit muss endlich und > 0 s sein, erhalten {zeitlimit_s!r}"
+        if not ist_endliche_zahl(zeitlimit_s) or zeitlimit_s <= 0:
+            return (
+                f"Standard-Zeitlimit muss endlich und > 0 s sein, erhalten {wert_text(zeitlimit_s)}"
+            )
         return None
 
     def setze_einstellungen(self, messdaten_wurzel: Path, standard_zeitlimit_s: float) -> None:
@@ -1601,8 +1665,8 @@ class Sitzung:
             soll = float(wert)
             if not ist_stufe(soll, stufen):
                 probleme.append(
-                    f"Messung '{e.name}': Bandbreite {soll:g} Hz ist keine PSV-Stufe "
-                    f"(Stufen: {', '.join(f'{x:g}' for x in stufen)} Hz)"
+                    f"Messung '{e.name}': Bandbreite {stufen_text([soll])} Hz ist keine "
+                    f"PSV-Stufe (Stufen: {stufen_text(stufen)} Hz)"
                 )
         return probleme
 
@@ -1960,12 +2024,21 @@ class Sitzung:
         """Ausgrau-Bedingungen der Probe (Button): ``moeglich`` und alle Gründe."""
         return self.steuerung.probe_moeglich()
 
-    def probe_start(self, auftrag: AnregungsAuftrag) -> int:
+    def probe_start(self, auftrag: AnregungsAuftrag, *, amplitude_max_v: float | None) -> int:
         """Befehl: Probe-Anregung starten (nur über die Zustandsmaschine, alle Sperren).
 
         Ob der Start gesperrt ist (Amplitudengrenze, Betriebssperre, Messpunkt,
-        Laser, Einstellungen), steht danach in :attr:`Zustandsbild.probe` (Phase ``gesperrt``,
-        ``code``, ``meldung``); es geschieht dann nichts am Gerät.
+        Einstellungen), steht danach in :attr:`Zustandsbild.probe` (Phase ``gesperrt``,
+        ``code``, ``meldung``); es geschieht dann nichts am Gerät. Laser und Messpunkt stellt der
+        Nutzer in PSV selbst ein; die Software setzt und prüft sie nicht (S-41).
+
+        Parameters
+        ----------
+        auftrag : AnregungsAuftrag
+            Sollwerte der Probe.
+        amplitude_max_v : float or None
+            Pflichteingabe des Nutzers in V, > 0 und höchstens 10 V, ohne Standardwert (S-40).
+            ``None`` oder ungültig: gesperrt. Eine Grenze der Konfiguration gilt zusätzlich.
 
         Returns
         -------
@@ -1980,7 +2053,7 @@ class Sitzung:
         self._pruefe_ruhe("Probe-Anregung")
         if not self.zustandsbild().verbunden:
             raise ValueError("Probe-Anregung: nicht mit dem Gerät verbunden")
-        return self.steuerung.probe_start(auftrag)
+        return self.steuerung.probe_start(auftrag, amplitude_max_v=amplitude_max_v)
 
     def probe_stopp(self) -> int:
         """Befehl: Probe-Anregung stoppen (Stoppweg; ohne Anregung ohne Wirkung).
@@ -2074,7 +2147,8 @@ class Sitzung:
             Bei ``ueberschreiben=True``, laufendem Durchgang, ohne Verbindung, ungültigem oder
             vorhandenem Pfad, Pfad außerhalb der Messdaten-Wurzel, nicht gestopptem Gerät,
             Gerätefehler und bei Zeitüberschreitung des Wartens. Nach einer Zeitüberschreitung
-            kann der Befehl noch laufen: die Datei prüfen, nicht blind wiederholen.
+            kann der Befehl noch laufen: die Datei prüfen, nicht blind wiederholen. Hat der Befehl
+            das Gerät erreicht, ist es ein :class:`SpeichernAmGeraetGescheitert`.
         """
         if ueberschreiben:
             raise ValueError(
@@ -2107,7 +2181,7 @@ class Sitzung:
                     f"Speichern: keine Antwort des Geräte-Threads innerhalb {frist_s:g} s, "
                     "nichts gespeichert"
                 ) from None
-            raise ValueError(
+            raise SpeichernAmGeraetGescheitert(
                 f"Speichern: keine Antwort des Geräts innerhalb {frist_s:g} s; der Befehl kann "
                 "noch laufen. Datei prüfen, nicht blind wiederholen"
             ) from None
@@ -2140,6 +2214,7 @@ class Sitzung:
         skript: Mapping[str, object] | None = None,
         bei_fehler_ueberspringen: bool = False,
         psv_prozesse: ProzessStand | _NichtUebergeben | None = NICHT_UEBERGEBEN,
+        amplitudengrenze_v: float | None = None,
     ) -> None:
         """Startet einen Durchgang, auch direkt aus ``BEENDET`` (B7).
 
@@ -2176,6 +2251,13 @@ class Sitzung:
             Es wird übernommen (Warnung, Ereignis, Messprotokoll), die Liste wird **nicht**
             erneut gelesen. ``None``: nicht geprüft. Ohne Angabe (Standard, Skript) prüft die
             Sitzung selbst im aufrufenden Thread wie bisher.
+        amplitudengrenze_v : float or None
+            Amplitudengrenze aus dem Startdialog in V, nur in ``MESSEN`` über die Oberfläche
+            (das Skript nennt sie in :class:`SkriptFreigabe`). Pflicht, sobald der Generator einer
+            wartenden Messung bekannt aktiv ist; ``None`` heißt „keine Anregung vorgesehen“, dann
+            verweigert die Prüfung vor dem Scan einen aktiven Generator. ``|Amplitude| + |Offset|``
+            wird vor jedem Scan zurückgelesen und gegen das Minimum aus dieser Angabe und der
+            Konfiguration geprüft.
 
         Raises
         ------
@@ -2243,7 +2325,22 @@ class Sitzung:
             for e in self.warteschlange.eintraege()
         ):
             raise ValueError("Start nicht möglich: keine wartende Messung")
-        startangaben = tuple(_startangabe(v) for v in self.zustandsbild().start_vorschau)
+        vorschau = self.zustandsbild().start_vorschau
+        freigabe: OberflaechenFreigabe | None = None
+        if amplitudengrenze_v is not None:
+            if art is not Betriebsart.MESSEN or skript_messen:
+                raise ValueError(
+                    "Start nicht möglich: amplitudengrenze_v gilt nur für MESSEN über die "
+                    "Oberfläche"
+                )
+            freigabe = OberflaechenFreigabe(anregung_amplitude_max_v=amplitudengrenze_v)
+        if art is Betriebsart.MESSEN and not skript_messen:
+            problem = start_anregung_problem(
+                vorschau, amplitudengrenze_v, self.steuerung.generator_amplitude_max_v
+            )
+            if problem is not None:
+                raise ValueError(f"Start nicht möglich: {problem}")
+        startangaben = tuple(_startangabe(v) for v in vorschau)
         # R-002: nur Warnung, der Start bleibt möglich; ein übergebenes Ergebnis wird übernommen
         prozesse = (
             self.pruefe_psv_prozesse()
@@ -2274,6 +2371,7 @@ class Sitzung:
                 bei_fehler_ueberspringen=bei_fehler_ueberspringen,
                 psv_prozesse=prozesse.protokoll() if prozesse is not None else None,
                 skript_freigabe=nachweis,
+                oberflaechen_freigabe=freigabe,
             )
         )
 

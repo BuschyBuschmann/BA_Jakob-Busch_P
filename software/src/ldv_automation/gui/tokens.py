@@ -51,6 +51,8 @@ C_STATUSZEILE = "#1D2327"
 """Hintergrund der Statuszeile (Zone A)."""
 C_STATUSZEILE_TEXT = "#FFFFFF"
 """Text der Statuszeile."""
+C_STATUSZEILE_GESPERRT = "#AEB6BC"
+"""Text des gesperrten Kästchens auf ``C_STATUSZEILE`` (Kontrast ≥ 4,5:1, matter als Weiß)."""
 C_DEAKTIVIERT_TEXT = "#626B72"
 """Text deaktivierter Knöpfe und Felder. Kontrast ≥ 4,5:1 auf ``C_DEAKTIVIERT_BG`` und ``C_FLAECHE``
 (UI-35; ``#6B747C`` lag bei 3,99:1, Abnahme D-AUSW2-C)."""
@@ -107,6 +109,7 @@ KONTRAST_PAARE: tuple[tuple[str, str, str], ...] = (
     ("text/auswahl_bg", C_TEXT, C_AUSWAHL_BG),
     ("akzent/auswahl_bg", C_AKZENT, C_AUSWAHL_BG),
     ("weiss/statuszeile", C_STATUSZEILE_TEXT, C_STATUSZEILE),
+    ("gesperrt/statuszeile", C_STATUSZEILE_GESPERRT, C_STATUSZEILE),
     ("weiss/akzent", C_STATUSZEILE_TEXT, C_AKZENT),
     # Auswertungsoberfläche (K-AUSW, UI-22): Plotlinien, Kennzeichen „unbestätigt“, Bänder.
     ("plot_haupt/plot_flaeche", C_PLOT_HAUPT, C_PLOT_FLAECHE),

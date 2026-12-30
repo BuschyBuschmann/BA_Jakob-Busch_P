@@ -21,6 +21,7 @@ from ldv_automation.ablauf.freigabe import (
     pruefe_freigabe,
     wiederholung_erlaubt,
 )
+from ldv_automation.ablauf.steuerung import AblaufKonfiguration
 from ldv_automation.domaene.eintraege import Messung
 
 GUT = FreigabeLage(
@@ -183,3 +184,14 @@ def test_wiederholung_erlaubt_tabelle(art: str, versuch: int) -> None:
 @pytest.mark.parametrize(("art", "versuch"), [(None, 1), ("geraet", 0), ("unbekannt", 1)])
 def test_wiederholung_unbekanntes_ist_nicht_erlaubt(art: str | None, versuch: int) -> None:
     assert wiederholung_erlaubt(art, versuch) is False
+
+
+@pytest.mark.parametrize("grenze", [10**400, 10**5000], ids=["10**400", "10**5000"])
+def test_riesige_ganzzahl_als_grenze_ist_ein_wertfehler(grenze: int) -> None:
+    """Kein ``OverflowError``: ``math.isfinite`` verträgt solche Zahlen nicht."""
+    with pytest.raises(ValueError, match="anregung_amplitude_max_v"):
+        SkriptFreigabe(aufbau_geprueft=True, anregung_erlaubt=True, anregung_amplitude_max_v=grenze)
+    with pytest.raises(ValueError, match="generator_amplitude_max_v"):
+        AblaufKonfiguration(generator_amplitude_max_v=grenze)
+    with pytest.raises(ValueError, match="stop_frist_s"):
+        AblaufKonfiguration(stop_frist_s=grenze)

@@ -17,21 +17,26 @@ Läuft im Geräte-Thread (:class:`~ldv_automation.ablauf.steuerung.Steuerung`); 
 wird **nie** verschluckt: :class:`ProbeLauf` reicht ihn an die Steuerung weiter, die das Gerät als
 unklar markiert.
 
-Punktauswahl und Laser: Die Software schreibt **keinen** Messpunkt und schaltet **keinen** Laser
-(``SetSelectedMeasPoints``/``SetLaserOn`` bleiben verboten, Laserregeln offen). Der Messpunkt der
-Probe ist nur die Auswahl der Software (1-basiert, höchstens die vom Gerät gemeldete Anzahl); ob
-der Laser dort steht und eingeschaltet sein darf, entscheidet allein der injizierte Prüf-Haken
-:attr:`ProbeHaken.punkt_laser_pruefung`. Ohne ihn bleibt die Anregung gesperrt.
+Messpunkt und Laser: Die Software schreibt **keinen** Messpunkt und schaltet **keinen** Laser
+(``SetSelectedMeasPoints``/``SetLaserOn`` bleiben verboten). Beides stellt der Nutzer in PSV
+selbst ein. Der Messpunkt der Probe ist nur eine Angabe der Software für das Protokoll (1-basiert,
+höchstens die vom Gerät gemeldete Anzahl); die Software prüft nicht, ob der Laser dort steht
+(S-41, Nutzerentscheidung 2026-12-21).
+
+Amplitudengrenze (S-40, Nutzerentscheidung 2026-12-21): Pflichteingabe je Start ohne Standardwert,
+endlich, > 0 und höchstens die feste Obergrenze; eine Grenze der Konfiguration wirkt zusätzlich
+(:func:`probe_grenze`, das Minimum gilt).
 """
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime
 
 from ldv_automation.ablauf.anregung import (
+    CODE_AMPLITUDE_MAX,
+    CODE_OBERGRENZE,
     HINWEISE,
     Anregung,
     AnregungGesperrt,
@@ -44,6 +49,11 @@ from ldv_automation.ablauf.anregung import (
 )
 from ldv_automation.ablauf.einstellungen import Aufruf
 from ldv_automation.ablauf.uhr import Uhr
+from ldv_automation.domaene.parameter import (
+    AMPLITUDE_OBERGRENZE_V,
+    ist_endliche_zahl,
+    wert_text,
+)
 from ldv_automation.geraet.schnittstelle import (
     Aussteuerungsleser,
     AussteuerungsLesung,
@@ -90,11 +100,11 @@ class ProbeVoraussetzungen:
         Kein Durchgang, keine eigene Messung, keine laufende oder unvollständig gestoppte Probe.
     betriebssperre_gehalten : bool
         Die Betriebssperre (ADR-033) wird gehalten (bzw. ist für diese Betriebsart nicht nötig).
-    amplitude_max_v : float or None
-        Amplitudengrenze ``generator.amplitude_max_v`` in V; nur endlich und > 0 erfüllt.
-    laserpruefung_vorhanden : bool
-        Ein Prüf-Haken für Messpunkt und Laser ist konfiguriert (Laserregeln offen: ohne ihn
-        bleibt die Anregung gesperrt).
+
+    Notes
+    -----
+    Die Amplitudengrenze gehört nicht dazu: Sie ist eine Pflichtangabe je Start (S-40) und wird
+    dort geprüft (:func:`probe_grenze`).
     """
 
     einstellungen_gesetzt: bool
@@ -102,8 +112,6 @@ class ProbeVoraussetzungen:
     verbunden: bool
     ruhe: bool
     betriebssperre_gehalten: bool
-    amplitude_max_v: float | None
-    laserpruefung_vorhanden: bool
 
 
 @dataclass(frozen=True)
@@ -127,13 +135,67 @@ class ProbeMoeglich:
         return "; ".join(self.gruende)
 
 
-def _grenze_gueltig(wert: object) -> bool:
-    return (
-        isinstance(wert, int | float)
-        and not isinstance(wert, bool)
-        and math.isfinite(wert)
-        and wert > 0
-    )
+@dataclass(frozen=True)
+class ProbeGrenze:
+    """Ergebnis von :func:`probe_grenze`.
+
+    Parameters
+    ----------
+    wert_v : float or None
+        Wirksame Amplitudengrenze in V; ``None``: gesperrt.
+    grund : str
+        Klartext der Sperre (leer, wenn ``wert_v`` gesetzt ist).
+    code : str or None
+        ``CODE_AMPLITUDE_MAX`` (fehlt oder ungültig) bzw. ``CODE_OBERGRENZE``.
+    """
+
+    wert_v: float | None
+    grund: str = ""
+    code: str | None = None
+
+
+def probe_grenze(eingabe_v: object, konfig_max_v: float | None = None) -> ProbeGrenze:
+    """Wirksame Amplitudengrenze der Probe aus Pflichteingabe und Konfiguration (S-40).
+
+    Es wird nie ein Wert ergänzt: Ohne gültige Eingabe gibt es keine Grenze, auch wenn die
+    Konfiguration eine nennt. Eine Eingabe über der festen Obergrenze wird abgelehnt, nicht
+    gekürzt.
+
+    Parameters
+    ----------
+    eingabe_v : object
+        Vom Nutzer eingegebene Grenze in V (``None``: keine Eingabe).
+    konfig_max_v : float or None
+        ``generator_amplitude_max_v`` der Konfiguration in V; gesetzt gilt das Minimum.
+
+    Returns
+    -------
+    ProbeGrenze
+        Grenze oder Grund der Sperre.
+    """
+    if eingabe_v is None:
+        return ProbeGrenze(
+            None,
+            "Amplitudengrenze der Probe fehlt (Pflichtangabe ohne Standardwert, höchstens "
+            f"{AMPLITUDE_OBERGRENZE_V:g} V)",
+            CODE_AMPLITUDE_MAX,
+        )
+    if not isinstance(eingabe_v, int | float) or not ist_endliche_zahl(eingabe_v) or eingabe_v <= 0:
+        return ProbeGrenze(
+            None,
+            f"Amplitudengrenze der Probe ungültig ({wert_text(eingabe_v)}): endliche Zahl > 0 in V "
+            "nötig",
+            CODE_AMPLITUDE_MAX,
+        )
+    if eingabe_v > AMPLITUDE_OBERGRENZE_V:
+        return ProbeGrenze(
+            None,
+            f"Amplitudengrenze der Probe {eingabe_v!r} V überschreitet die feste Obergrenze "
+            f"{AMPLITUDE_OBERGRENZE_V:g} V",
+            CODE_OBERGRENZE,
+        )
+    grenze = float(eingabe_v)
+    return ProbeGrenze(grenze if konfig_max_v is None else min(grenze, float(konfig_max_v)))
 
 
 def probe_moeglich(v: ProbeVoraussetzungen) -> ProbeMoeglich:
@@ -142,12 +204,13 @@ def probe_moeglich(v: ProbeVoraussetzungen) -> ProbeMoeglich:
     Reine Funktion der Eingaben, ohne Geräteaufruf. Sie ist nur der **Hinweis** für Oberfläche und
     Skript und der frühe Abbruch ohne Geräteaufruf; die Sperren von
     :meth:`~ldv_automation.ablauf.anregung.Anregung.starte` gelten unabhängig davon und werden bei
-    jedem Start erneut geprüft (kein Weg an der Zustandsmaschine vorbei).
+    jedem Start erneut geprüft (kein Weg an der Zustandsmaschine vorbei). Die Amplitudengrenze ist
+    keine Bedingung hier, sondern Pflichtangabe des Starts (:func:`probe_grenze`).
 
     Parameters
     ----------
     v : ProbeVoraussetzungen
-        Zustand der sieben Bedingungen.
+        Zustand der fünf Bedingungen.
 
     Returns
     -------
@@ -165,10 +228,6 @@ def probe_moeglich(v: ProbeVoraussetzungen) -> ProbeMoeglich:
         gruende.append("Durchgang, Messung oder Probe-Anregung aktiv (keine Ruhe)")
     if not v.betriebssperre_gehalten:
         gruende.append("Betriebssperre nicht gehalten (ADR-033)")
-    if not _grenze_gueltig(v.amplitude_max_v):
-        gruende.append("Amplitudengrenze generator.amplitude_max_v nicht konfiguriert (O16 offen)")
-    if not v.laserpruefung_vorhanden:
-        gruende.append("keine Messpunkt-/Laserprüfung konfiguriert (Laserregeln offen)")
     return ProbeMoeglich(moeglich=not gruende, gruende=tuple(gruende))
 
 
@@ -184,15 +243,9 @@ class ProbeHaken:
     sperre_gehalten : callable or None
         Liefert, ob die Betriebssperre (ADR-033) gehalten wird bzw. nicht nötig ist.
         ``None``: gesperrt.
-    punkt_laser_pruefung : callable or None
-        Erhält die Nummer des gewählten Messpunkts (1-basiert) und liefert ``None``, wenn
-        Messpunkt und Laser erfüllt sind, sonst den Ablehnungsgrund. Läuft im Zustand
-        ``VORBEREITET`` des Anregungsfensters, nie während einer Messung. Die Laserregeln sind
-        offen; ``None``: die Anregung bleibt gesperrt.
     """
 
     sperre_gehalten: Callable[[], bool] | None = None
-    punkt_laser_pruefung: Callable[[int], str | None] | None = None
 
 
 def _auftrag_dict(a: AnregungsAuftrag) -> dict[str, object]:
@@ -248,11 +301,14 @@ class ProbeStatus:
     code : str or None
         Grund einer Sperre (``anregung.CODE_*`` bzw. :data:`CODE_NICHT_MOEGLICH`).
     messpunkt : int or None
-        Gewählter Messpunkt (1-basiert) der Probe.
+        Angegebener Messpunkt (1-basiert) der Probe; die Software setzt ihn nicht in PSV.
     auftrag : AnregungsAuftrag or None
         Sollwerte der Probe.
     amplitude_max_v : float or None
-        Amplitudengrenze beim Start.
+        Wirksame Amplitudengrenze beim Start (Minimum aus Eingabe und Konfiguration).
+    amplitude_max_eingabe_v : float or None
+        Vom Nutzer für diesen Start eingegebene Grenze in V (S-40); ``None``: fehlte oder war
+        keine endliche Zahl.
     ergebnis : AnregungsErgebnis or None
         Zurückgelesener Zustand beim Start der Ausgabe.
     stopp : StoppErgebnis or None
@@ -279,6 +335,7 @@ class ProbeStatus:
     messpunkt: int | None = None
     auftrag: AnregungsAuftrag | None = None
     amplitude_max_v: float | None = None
+    amplitude_max_eingabe_v: float | None = None
     ergebnis: AnregungsErgebnis | None = None
     stopp: StoppErgebnis | None = None
     generator: GeneratorLesung | None = None
@@ -310,6 +367,7 @@ class ProbeStatus:
             "messpunkt": self.messpunkt,
             "auftrag": _auftrag_dict(self.auftrag) if self.auftrag is not None else None,
             "amplitude_max_v": self.amplitude_max_v,
+            "amplitude_max_eingabe_v": self.amplitude_max_eingabe_v,
             "start_ergebnis": self.ergebnis.als_dict() if self.ergebnis is not None else None,
             "stopp": _stopp_dict(self.stopp) if self.stopp is not None else None,
             "generator": _generator_dict(self.generator) if self.generator is not None else None,
@@ -353,23 +411,9 @@ def _sicher_sperre(pruefung: Callable[[], bool] | None) -> Callable[[], bool] | 
     return sicher
 
 
-def _sicher_laser(
-    pruefung: Callable[[int], str | None] | None, lauf: ProbeLauf
-) -> Callable[[], str | None] | None:
-    """Eine fehlerhafte Punkt-/Laserprüfung lehnt ab (fail-closed), sie wirft nie."""
-    if pruefung is None:
-        return None
-
-    def sicher() -> str | None:
-        punkt = lauf.messpunkt
-        if punkt is None:
-            return "kein Messpunkt gewählt"
-        try:
-            return pruefung(punkt)
-        except Exception as exc:
-            return f"Prüfung fehlgeschlagen ({type(exc).__name__}: {exc})"
-
-    return sicher
+def _zahl_oder_none(wert: object) -> float | None:
+    """Endliche Zahl als ``float`` (JSON-fähig für das Protokoll), sonst ``None``."""
+    return float(wert) if ist_endliche_zahl(wert) else None
 
 
 # --- Lauf ------------------------------------------------------------------------------------
@@ -487,6 +531,7 @@ class ProbeLauf:
         meldung: str,
         messpunkt: int | None,
         auftrag: AnregungsAuftrag | None,
+        amplitude_max_eingabe_v: object = None,
     ) -> ProbeStatus:
         """Lehnt eine Probe ab, ohne das Gerät anzusprechen (Phase ``gesperrt``)."""
         return self._setze(
@@ -498,6 +543,7 @@ class ProbeLauf:
                 code=code,
                 messpunkt=messpunkt,
                 auftrag=auftrag,
+                amplitude_max_eingabe_v=_zahl_oder_none(amplitude_max_eingabe_v),
                 zeit_start=self._uhr.jetzt(),
                 zeit_stopp=self._uhr.jetzt(),
             ),
@@ -511,16 +557,31 @@ class ProbeLauf:
         *,
         anfrage: int,
         messpunkt: int,
-        amplitude_max_v: float | None,
+        amplitude_max_eingabe_v: float | None,
+        konfig_max_v: float | None,
         haken: ProbeHaken,
     ) -> ProbeStatus:
         """Startet die Probe über :meth:`Anregung.starte` (alle Sperren der Zustandsmaschine).
+
+        Die Grenze bildet :func:`probe_grenze` aus der Pflichteingabe und der Konfiguration; ohne
+        gültige Eingabe wird ohne Geräteaufruf abgelehnt.
 
         Raises
         ------
         ZeitlimitFehler
             Hängender Geräteaufruf (Gerät unklar); nie verschluckt.
         """
+        grenze = probe_grenze(amplitude_max_eingabe_v, konfig_max_v)
+        if grenze.wert_v is None and not self.aktiv:
+            return self.lehne_ab(
+                anfrage,
+                code=grenze.code or CODE_AMPLITUDE_MAX,
+                meldung=f"{grenze.grund}: Anregung gesperrt",
+                messpunkt=messpunkt,
+                auftrag=auftrag,
+                amplitude_max_eingabe_v=amplitude_max_eingabe_v,
+            )
+        amplitude_max_v = grenze.wert_v
         if self._anregung is None or self.zustand is AnregungsZustand.AUS:
             self._messpunkt = messpunkt
             self._anregung = Anregung(
@@ -528,7 +589,6 @@ class ProbeLauf:
                 uhr=self._uhr,
                 amplitude_max_v=amplitude_max_v,
                 sperre_gehalten=_sicher_sperre(haken.sperre_gehalten),
-                punkt_laser_pruefung=_sicher_laser(haken.punkt_laser_pruefung, self),
                 alarm=self._alarm,
                 aufruf=self._aufruf,
                 stop_frist_s=self._stop_frist_s,
@@ -542,6 +602,7 @@ class ProbeLauf:
             messpunkt=messpunkt,
             auftrag=auftrag,
             amplitude_max_v=amplitude_max_v,
+            amplitude_max_eingabe_v=_zahl_oder_none(amplitude_max_eingabe_v),
             zeit_start=zeit_start,
         )
         self._naechster_s = self._uhr.monotonic() + self._poll_s

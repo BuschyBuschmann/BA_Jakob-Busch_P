@@ -239,6 +239,7 @@ class AttrappenSitzung:
         self.ladewarnungen: tuple[str, ...] = ()
         self.letzter_start: tuple[Betriebsart | None, str | None] | None = None
         self.letzter_haken: bool | None = None
+        self.letzte_grenze: float | None = None
         self.prozesse: ProzessStand | None = None
         self.leser = AttrappenLeser(self)
         self.letzter_psv_prozesse: ProzessStand | None = None
@@ -352,7 +353,9 @@ class AttrappenSitzung:
         erwartete_kennung: str | None = None,
         bei_fehler_ueberspringen: bool = False,
         psv_prozesse: ProzessStand | _NichtUebergeben | None = NICHT_UEBERGEBEN,
+        amplitudengrenze_v: float | None = None,
     ) -> None:
+        self.letzte_grenze = amplitudengrenze_v
         self.letzter_psv_prozesse = (
             None if isinstance(psv_prozesse, _NichtUebergeben) else psv_prozesse
         )

@@ -8,13 +8,15 @@ Stand: 2026-12-25 (KORR-SKRIPT, KORR-SKRIPT-2, KORR-SKRIPT-3). Grundlage: `softw
 automatisiert getestet; am Gerät ist **nichts** davon bestätigt. Neu am Gerät: der Wechsel
 TROCKENLAUF nach MESSEN unter der Betriebssperre aus dem Skript, das Lesen des Generatorstands vor dem
 Scan, die Zweitprüfung im Geräte-Thread. Eine Abweichung ist ein **Befund**: Meldung wörtlich,
-Uhrzeit, Ordner und Foto notieren, nichts vor Ort ändern. Das Ergebnis geht über `/laborbuch`
+Uhrzeit, Ordner und Foto notieren, nichts vor Ort ändern. Die Reihenfolge aller Tests am Messrechner steht in
+`in_progress/versuche/naechster-termin_messrechner/gesamttest_0.4.0.md` (hier GT-405 bis GT-408 und GT-702 bis
+GT-708). Das Ergebnis geht über `/laborbuch`
 (Gerätetest C7); erst danach setzt sich der Stand „am Gerät bestätigt“.
 
 ## Sicherheitsrahmen
 
-- **Schritte 1 bis 10: nur mit Generator aus.** Shaker getrennt oder Verstärker aus (Grundregel 2
-  des Ablaufplans). Die Anregung im Messweg (A5-3, ADR-051) prüft erst der eigene Abschnitt „Anregung
+- **Schritte 1 bis 10: nur mit Generator aus.** Shaker getrennt oder Verstärker aus (Regeln in
+  `gesamttest_0.4.0.md`). Die Anregung im Messweg (A5-3, ADR-051) prüft erst der eigene Abschnitt „Anregung
   im Messweg“ weiter unten, **zuletzt** und mit besonderer Vorsicht; Laser und Messpunkt setzt die
   Software nie.
   Ob die Laserregeln für den Scan selbst gelten, ist offen (Plan Q8): **vor Schritt 1** die
@@ -24,6 +26,10 @@ Uhrzeit, Ordner und Foto notieren, nichts vor Ort ändern. Das Ergebnis geht üb
   absichtlich über das Zeitlimit. Die Schritte 8 und 9 prüfen die Verweigerung; fiele sie aus,
   startete `ScanEx` einen aktiven Generator selbst, deshalb dort Shaker getrennt und Verstärker aus; bleibt der Gerätezustand unklar (`GeraetUnklar`), PSV am Gerät prüfen, die
   Betriebssperre bleibt verwaist (`python -m ldv_automation sperre`, erst nach Prüfung `--aufheben`).
+- **Während eines Durchgangs nichts von Hand an der PSV starten** (kein Scan, keine Einzel- oder
+  Dauermessung, kein Generator). Solange ein eigener Scanstart nicht nachgewiesen ist, kann die
+  Software einen von Hand gestarteten Scan nicht vom eigenen unterscheiden: Sie hielte ihn für den
+  eigenen und könnte ihn stoppen. Stoppen und Generator abschalten ist von Hand jederzeit erlaubt.
 - Nur ein Skript, ein Prozess, **kein PSV-Dialog offen**, PSV im Erfassungsmodus, genau eine
   Instanz, `SuppressMessagesForAutomation` aktiv, Oberfläche nicht mit der PSV verbunden.
 - Der Trockenlauf **lädt die Test-`.set`** und ersetzt den geladenen Abgleich (siehe
@@ -36,14 +42,17 @@ Uhrzeit, Ordner und Foto notieren, nichts vor Ort ändern. Das Ergebnis geht üb
 ```powershell
 $PY  = "D:\Messdaten\DAL\BA Jakob Busch\PyCharmProject\.venv\Scripts\python.exe"
 $ARB = "D:\Messdaten\DAL\BA Jakob Busch"
-$T   = "$ARB\skript_messen"
-$SK  = "$T\skript_messen_pruefung.py"
-$SET = "$T\vorlagen\test_5000Hz.set"      # Generator in der .set AUS
-mkdir "$T\daten","$T\vorlagen" -ErrorAction SilentlyContinue
+$T   = "$ARB\gesamttest_0.4.0"
+$SK  = "$T\paket\tools\skript_messen_pruefung.py"
+$SET = "$T\vorlagen\kurz_9punkte.set"      # Generator in der .set AUS, siehe Gesamttest, Teil 4
+$KON = "$T\konfig\messrechner.json"
+$env:PYTHONUTF8 = 1
 ```
 
-Das Skript (unten) als `$SK` speichern; Aufruf immer
-`& $PY $SK --schritt <name> --messdaten "$T\daten" --set $SET`. Der Schalter `--simulator` spielt die
+Das Skript (unten) liegt im Offline-Paket als `$SK`; Aufruf immer
+`& $PY $SK --schritt <name> --messdaten "$T\daten_skript" --set $SET --konfig $KON`.
+Ohne `--konfig` gelten die Standardwerte der Software; geänderte Fristen in `$KON` (`scan_anlauf_frist_s`,
+`scan_ruhe_s`) wirken dann **nicht**. Die erste Zeile `IST: Konfiguration=…` nennt die wirksame Datei. Der Schalter `--simulator` spielt die
 Skriptlogik ohne PSV durch (kein Ersatz für den Gerätetest). `--zeitlimit-s` setzt das Zeitlimit
 je Messung (Standard 300 s).
 
@@ -57,11 +66,11 @@ je Messung (Standard 300 s).
 | 4 | `--schritt trockenlauf` | Trockenlauf ohne Abweichung, Betriebsart TROCKENLAUF, kein Scan; die Messdatei fehlt im Ordner (Trockenlauf misst nie) |
 | 5 | `--schritt messen` (Generator aus), ohne vorherigen Trockenlauf | Wechsel nach MESSEN unter der Sperre (PSV trennt und verbindet neu), eine echte Messung, Betriebsart im Protokoll `messen`, `.svd` und `.protokoll.json` am erwarteten Pfad, Feld `skript_freigabe` im Protokoll (Bemerkung, Git-Hash, `git_dirty` als Hinweis, `trockenlauf_durchgang_id = null`, `wiederholungen_max_je_messung = 2`), `quelle = "skript"`; ein unbekannter oder lokal geänderter Git-Stand blockiert nichts; nur bei `git_dirty = true` oder unbekannt (`null`) steht ein Hinweis in `einschraenkungen`, bei sauberem Stand (`false`) kein Hinweis; E-Mail nur, wenn die Benachrichtigung eingerichtet ist |
 | 5a | `--schritt messen --start-messen` (direkter Start in MESSEN, Generator aus) | wie Schritt 5, aber ohne Betriebsartwechsel: die Sitzung startet bereits in MESSEN |
-| 5b | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --start-messen --set <Datei>` (direkter Start in MESSEN, SPERR-UMB-1) | wie Schritt 8: `VERWEIGERT` („Generator nicht gelesen aus“), **kein Scan**; der Direktstart ersetzt die Generatorprüfung nicht (die Bedingungen werden beim Start des Durchgangs geprüft, nicht beim Öffnen) |
+| 5b | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --start-messen --set <Datei>` (direkter Start in MESSEN, SPERR-UMB-1) | wie Schritt 8: `VERWEIGERT` (sinngemäß „Der Generator ist aktiv (Amplitude …) … Scan verweigert“), **kein Scan**; der Direktstart ersetzt die Generatorprüfung nicht (die Bedingungen werden beim Start des Durchgangs geprüft, nicht beim Öffnen) |
 | 6 | `--schritt vorpruefung` | M1 fertig; M2 (Einstellungsdatei fehlt) endet als Fehler `vorpruefung` **ohne** zweiten Versuch (`versuch = 1`), Durchgang abgebrochen, `DurchgangFehlgeschlagen`; es gibt höchstens den Scan von M1 |
 | 7 | `--schritt wiederholgrenze --zeitlimit-s 2` (Zeitlimit deutlich kürzer als der Scan) | Fehler `zeitlimit`, **zwei** Wiederholungen (`versuch` 1, 2, 3), danach Abbruch, nie ein vierter Versuch, `DurchgangFehlgeschlagen`; je Versuch wird der Scan gestoppt. **Zwei gleichwertige Soll-Varianten, keine gilt als bestanden:** (a) wie beschrieben, `ZEITLIMIT` dreimal; (b) blockiert `ScanEx` bis zum Scanende (unbestätigt, `geraet/schnittstelle.py:33`), endet der Schritt als zu langsamer Aufruf: einmal `Stop` versucht, dann `GeraetUnklar` (`GERAET_UNKLAR`), keine Wiederholung, die Betriebssperre bleibt verwaist (siehe Sicherheitsrahmen: PSV prüfen, `sperre --aufheben` erst danach). Welche Variante eintrat, wörtlich notieren |
-| 8 | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --set <Datei>` | `VERWEIGERT` (Text „Generator nicht gelesen aus“), **kein Scan**, Durchgang abgebrochen; das Protokoll hat `aktiv=True` im Text |
-| 9 | Aufbau/`.set` **ohne** Generator (`Count = 0`), `--schritt messen --set <Datei>` | Erwartet (fail-closed): `VERWEIGERT` mit `aktiv=None, Anzahl=0`, kein Scan. Was tatsächlich passiert, wörtlich notieren: Misst er, ist das ein Befund zur Annahme; wird verweigert, ist Messen am Aufbau ohne Generator aus dem Skript gesperrt (Entscheidung für spätere Pakete) |
+| 8 | Generator in der `.set` **aktiv** (Shaker getrennt, Verstärker aus, kleinste Amplitude), `--schritt messen --set <Datei>` | `VERWEIGERT` (sinngemäß „Der Generator ist aktiv (Amplitude …) … Scan verweigert“), **kein Scan**, Durchgang abgebrochen; die Rohwerte (`aktiv=True`) stehen im Ereignisprotokoll |
+| 9 | Aufbau/`.set` **ohne** Generator (`Count = 0`), `--schritt messen --set <Datei>` | Erwartet (fail-closed): `VERWEIGERT` (sinngemäß „PSV meldet keinen Generator …“), kein Scan. Was tatsächlich passiert, wörtlich notieren: Misst er, ist das ein Befund zur Annahme; wird verweigert, ist Messen am Aufbau ohne Generator aus dem Skript gesperrt (Entscheidung für spätere Pakete) |
 | 10 | Wechsel unter der Sperre prüfen: während Schritt 5 in einem zweiten PowerShell-Fenster `python -m ldv_automation sperre` | Zustand „gehalten“ (Skript, Prozess-ID) vor, während und nach dem Wechsel; nach dem Ende frei; die Oberfläche lässt sich währenddessen nicht mit der PSV verbinden (`GeraetBelegt`) |
 
 Unbeaufsichtigter Lauf (Nacht) erst, wenn die Schritte 1 bis 7 und 10 bestätigt sind. Die Anregung im
@@ -77,7 +86,7 @@ Simulator nachgebildet.
 **Vorsicht vor jedem Lauf:**
 
 - Shaker **getrennt** oder Verstärker **aus** (Pegel am Verstärker auf Minimum); der erste Lauf mit
-  kleiner Amplitude (z. B. 0.1 V, Wert wählt Jakob), `anregung_amplitude_max_v` nur knapp darüber.
+  der Amplitude, die der Betreuer festgelegt hat, `anregung_amplitude_max_v` auf seinen Höchstwert.
 - Probeteil oder Dummy-Last statt Prüfling; Hand am Nothalt; PSV-Meldungen für Automation aktiv.
 - Die feste Obergrenze ist 10 V; ein Wert darüber lehnt die Software ab (nicht auf dem Gerät prüfen).
 - Strg+C und die Zeitlimit-Stufe erst mit getrenntem Shaker.
@@ -87,6 +96,31 @@ Simulator nachgebildet.
   Zeitlimit der Messung (Standard 300 s) statt der Aufrufgrenze von 60 s: Das Skript kann nach Strg+C
   enden, **während der Generator noch läuft**, und abgeschaltet wird erst, wenn `ScanEx` zurückkehrt.
   Dann Stufe 3 nicht beginnen und den Befund zuerst besprechen.
+
+**Zuerst ein Scan ohne Anregung (Pflicht vor der ersten Messung mit Anregung):**
+
+Generator aus, Shaker getrennt, `--schritt messen` (wie Schritt 5) mit einem kurzen Scan, der
+trotzdem deutlich länger als 10 s dauert. Zu klären ist die **Reihenfolge** von drei Ereignissen,
+jeweils mit Uhrzeit auf die Sekunde notieren:
+
+| Ereignis | Ablesen |
+|---|---|
+| (a) `ScanEx` kehrt zurück | Aufrufprotokoll: Beginn und Dauer des Aufrufs `ScanEx` |
+| (b) `.svd` erscheint, erste Größe, letzte Änderung | Explorer bzw. PowerShell im Zielordner, z. B. `while ($true) { Get-Date -f HH:mm:ss.f; gci *.svd \| select Name,Length; sleep -m 500 }` |
+| (c) Zustand wechselt von „gestoppt“ auf „läuft“ und zurück | Anzeige in PSV; bei nicht nachgewiesenem Start meldet das Skript „Scan noch nicht nachgewiesen“ |
+
+Auswertung (alle Zeiten der Software sind **unbelegte Annahmen**):
+
+- Dauert (a) so lange wie der Scan, blockiert `ScanEx`. Die Software wartet dann zusätzlich
+  `scan_ruhe_s` (Standard 2 s), bis die Datei unverändert bleibt, und meldet erst danach „fertig“.
+- Kehrt (a) sofort zurück und liegt (c) später, muss der Abstand kleiner als `scan_anlauf_frist_s`
+  (Standard 10 s) sein. Gezählt wird nur, solange PSV „gestoppt“ meldet; Autofokus und
+  Weglängenabgleich zählen nicht.
+- Erscheint (b) **vor** (c), muss der Abstand kleiner als `scan_ruhe_s` sein, sonst gälte der Scan zu
+  früh als fertig. Reicht eine der Zeiten nicht, in der Konfiguration erhöhen (`scan_ruhe_s` 0,5 bis
+  60 s) und den Schritt wiederholen.
+- Meldet das Skript „fertig“, während PSV noch scannt, oder `GERAET_UNKLAR` trotz normalem Scan:
+  **nicht mit Anregung weitermachen**, Befund melden.
 
 **Stufen:**
 
@@ -98,7 +132,8 @@ Simulator nachgebildet.
    Stufe 3 im Protokoll nachsehen, ob der **Offset** vor dem Scan lesbar und stabil ist
    (`messanregung.vorlauf.ist.offset_v` gleich dem Soll, nicht `null`).
 3. **Messend:** zuerst mit getrenntem Shaker/Verstärker aus, dann mit angeschlossenem Shaker und
-   kleiner Amplitude: `--schritt anregung --amplitude-v 0.1 --offset-v 0.0 --grenze-v 0.2`.
+   der vom Betreuer festgelegten Amplitude: `--schritt anregung --amplitude-v $AMP --offset-v 0 --grenze-v $GRENZE`
+   (immer alle drei angeben; die Vorgaben des Prüfskripts stammen nicht vom Betreuer).
 
 **Zu beobachten und zu notieren** (wörtlich, mit Uhrzeit und Foto der PSV):
 
@@ -106,18 +141,21 @@ Simulator nachgebildet.
 - Ob der Offset lesbar und stabil ist; ob PSV Werte still begrenzt oder ändert (Rücklesen weicht ab).
 - Ob `ScanEx` den Generator mit der geschriebenen Amplitude startet und am Scanende abschaltet; ob
   `ScanEx` blockiert.
-- **`Acquisition.State` direkt nach `ScanEx` am Gerät lesen und notieren** (Hypothese, nicht bestätigt:
-  Meldet PSV kurz nach `ScanEx` noch „gestoppt“, hält die Software den Scan für beendet und verliert
-  das Recht, ihn zu stoppen). **Ablesen:** Das Prüfskript gibt den Wert nicht aus, und das
+- **`Acquisition.State` direkt nach `ScanEx` am Gerät lesen und notieren** (nicht bestätigt: Meldet
+  PSV kurz nach `ScanEx` noch „gestoppt“, wartet die Software bis `scan_anlauf_frist_s`, Standard
+  10 s, auf einen aktiven Zustand oder eine Messdatei, die `scan_ruhe_s`, Standard 2 s, gleich groß
+  bleibt; taucht die Datei auf, beginnt die Frist einmal neu; bleibt der Nachweis aus: `Stop` und
+  `GERAET_UNKLAR`. Dasselbe gilt, wenn `ScanEx` selbst einen Fehler meldet). Notieren, ob die Frist reicht. **Ablesen:** Das Prüfskript gibt den Wert nicht aus, und das
   Aufrufprotokoll nennt nur Zugriff und Dauer, nicht den gelesenen Wert. Am Messrechner mit dem
-  Anzeigewerkzeug lesen (**offen:** welches; vor dem Test festlegen, bis dahin gilt dieser Punkt als
-  nicht prüfbar). Wert und Zeit bis zum ersten „läuft“ notieren, zuerst mit Generator aus
+  `$T\paket\tools\scan_ablauf_messen.py` lesen (GT-401; schreibt jeden Aufruf, den Startnachweis und die
+  Dateigröße mit Uhrzeit in eine CSV). Wert und Zeit bis zum ersten „läuft“ notieren, zuerst mit Generator aus
   (Schritt 5); im Protokoll nachsehen, ob die Messung verdächtig kurz „fertig“ oder `keine_datei` ist.
 - Verhalten bei **Abbruch** (Strg+C) und **Zeitlimit** (kurzes `--zeitlimit-s`): der Generator ist
   danach aus (`messanregung.nachlauf.ok = true`, `generator_aus_gelesen = true`), PSV „gestoppt“.
   Strg+C nur **einmal** drücken und das Ende abwarten; auf `stderr` steht ein Hinweis mit der Frist
-  (höchstens 95 s mit den Standardwerten). Das ist nur die erste Wartephase: Danach wartet das Skript
-  noch auf das Ende der Threads (5 s, dann mindestens 15 s), rechnerisch insgesamt bis etwa 115 s,
+  (höchstens 95 s mit den Standardwerten; 105 s, solange der Scanstart nicht nachgewiesen ist, und bis 115 s, wenn die Messdatei schon da ist, der Scan aber nicht). Das ist nur die erste Wartephase: Danach wartet das Skript
+  noch auf das Ende der Threads (5 s, dann mindestens 15 s), rechnerisch insgesamt bis etwa 115 s
+  (135 s bzw. 155 s),
   dazu gegebenenfalls die Frist der Benachrichtigung. Bleibt der Generator unbestätigt oder blockiert
   `ScanEx` länger, in PSV stoppen und den Generator dort abschalten. Trifft Strg+C noch die Vorbereitung, startet kein Scan
   (Status `abgebrochen`, keine `.svd`).
@@ -195,6 +233,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from ldv_automation.konfig import STANDARD, lade_konfig
 from ldv_automation.sitzung import Betriebsart
 from ldv_automation.skript import (
     DurchgangFehlgeschlagen,
@@ -315,6 +354,7 @@ def main() -> None:
     p.add_argument("--schritt", required=True, choices=SCHRITTE)
     p.add_argument("--messdaten", type=Path, required=True)
     p.add_argument("--set", dest="set_datei", type=Path, required=True)
+    p.add_argument("--konfig", type=Path, help="Konfigurationsdatei des Messrechners (Fristen)")
     p.add_argument("--zeitlimit-s", type=float, default=300.0)
     p.add_argument("--amplitude-v", type=float, default=0.1, help="Schritt anregung (V)")
     p.add_argument("--offset-v", type=float, default=0.0, help="Schritt anregung (V)")
@@ -331,7 +371,12 @@ def main() -> None:
             "betriebsart": Betriebsart.MESSEN if a.start_messen else Betriebsart.TROCKENLAUF,
         }
     )
-    with oeffne(messdaten=a.messdaten, **kwargs) as s:  # type: ignore[arg-type]
+    konfig = lade_konfig(a.konfig) if a.konfig else STANDARD
+    print(
+        f"IST: Konfiguration={a.konfig or 'Standardwerte'} "
+        f"scan_anlauf_frist_s={konfig.scan_anlauf_frist_s} scan_ruhe_s={konfig.scan_ruhe_s}"
+    )
+    with oeffne(messdaten=a.messdaten, konfig=konfig, **kwargs) as s:  # type: ignore[arg-type]
         if a.schritt == "anregung":
             _anregung(s, a)
         else:

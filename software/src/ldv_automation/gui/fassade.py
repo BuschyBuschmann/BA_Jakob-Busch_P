@@ -87,6 +87,7 @@ class SitzungsFassade(Protocol):
         erwartete_kennung: str | None = None,
         bei_fehler_ueberspringen: bool = False,
         psv_prozesse: ProzessStand | _NichtUebergeben | None = NICHT_UEBERGEBEN,
+        amplitudengrenze_v: float | None = None,
     ) -> None:
         """Durchgang starten (auch aus ``BEENDET``), gebunden an den Schnappschuss.
 
@@ -94,6 +95,9 @@ class SitzungsFassade(Protocol):
         Fälle: weggelassen (``NICHT_UEBERGEBEN``) = die Sitzung prüft selbst, wie im Skript;
         ``None`` = „nicht geprüft“ (kein Protokollfeld, keine Warnung); ein ``ProzessStand`` =
         dieses Ergebnis wird übernommen.
+
+        ``amplitudengrenze_v``: Eingabe des Startdialogs in V (nur ``MESSEN``); ``None`` = keine
+        Anregung vorgesehen, ein aktiver Generator verweigert dann den Scan.
         """
 
     def setze_standard_zeitlimit(self, zeitlimit_s: float) -> None:
@@ -182,8 +186,11 @@ class ProbeSteuerung(Protocol):
     def setze_probe_messpunkt(self, nummer: int | None) -> None:
         """Wählt den Messpunkt der Probe (nur Auswahl, kein Gerätezugriff; ``ValueError``)."""
 
-    def probe_start(self, auftrag: AnregungsAuftrag) -> int:
-        """Probe-Anregung starten; Nummer des Befehls (``ValueError`` ohne Ruhe/Verbindung)."""
+    def probe_start(self, auftrag: AnregungsAuftrag, *, amplitude_max_v: float | None) -> int:
+        """Probe-Anregung starten; Nummer des Befehls (``ValueError`` ohne Ruhe/Verbindung).
+
+        ``amplitude_max_v``: Pflichteingabe des Nutzers in V (S-40); ohne sie gesperrt.
+        """
 
     def probe_stopp(self) -> int:
         """Probe-Anregung stoppen (jederzeit); Nummer des Befehls."""

@@ -2,7 +2,7 @@
 
 import pytest
 
-from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterSpec
+from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog, ParameterSpec, stufen_text
 
 
 def test_standardkatalog_enthaelt_bestaetigte_parameter() -> None:
@@ -162,3 +162,9 @@ def test_fft_linien_hat_die_grenze_des_com_datentyps() -> None:
     assert KATALOG.pruefe({"fft.linien": 2_147_483_647}) == {"fft.linien": 2_147_483_647}
     with pytest.raises(ValueError, match=r"fft\.linien.*1 … 2147483647"):
         KATALOG.pruefe({"fft.linien": 2_147_483_648})
+
+
+def test_stufen_text_mit_dezimalkomma_und_ohne_dezimalpunkt() -> None:
+    """Stufen in deutschen Meldungen: Komma als Dezimalzeichen, Semikolon als Trenner."""
+    assert stufen_text([12.5, 25.0, 6250]) == "12,5; 25; 6250"
+    assert stufen_text([]) == ""

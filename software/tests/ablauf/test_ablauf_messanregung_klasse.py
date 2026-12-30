@@ -12,6 +12,7 @@ from ldv_automation.ablauf.anregung import (
     AnregungsFehler,
     Messanregung,
 )
+from ldv_automation.ablauf.generatortext import spannungen_text, ueber_grenze_text
 from ldv_automation.ablauf.uhr import Testuhr
 from ldv_automation.geraet.schnittstelle import GeraeteZustand
 from ldv_automation.geraet.simulator import (
@@ -72,12 +73,22 @@ def test_auftrag_ueber_der_grenze_ohne_geraetezugriff() -> None:
     assert len(sim.aufgerufene_methoden()) == vorher and not ma.offen
 
 
-def test_laufender_generator_wird_nie_angefasst() -> None:
+def test_laufender_generator_wird_nie_beschrieben_aber_im_nachlauf_abgeschaltet() -> None:
     sim, ma = _aufbau(generatoren_an=True)
     with pytest.raises(AnregungGesperrt) as info:
         ma.bereite_vor(AUFTRAG)
     assert info.value.code == CODE_GENERATOR_AN
+    assert "wird abgeschaltet" in info.value.text
     assert "schreibe_generator" not in sim.aufgerufene_methoden()
+    assert ma.beende().ok and sim._modell.werte["generator.signalausgabe_ein"] is False
+
+
+def test_spannungen_mit_komma_und_bei_fast_gleichen_werten_unterscheidbar() -> None:
+    assert spannungen_text(5.0, 0.25) == ("5 V", "0,25 V")
+    assert spannungen_text(10.0000001, 10.0) == ("10,0000001 V", "10 V")
+    assert ueber_grenze_text(4.5, -0.75, 5.0) == (
+        "Amplitude 4,5 V plus |Offset| 0,75 V überschreitet die Grenze 5 V"
+    )
 
 
 def test_nicht_gestopptes_geraet_sperrt() -> None:

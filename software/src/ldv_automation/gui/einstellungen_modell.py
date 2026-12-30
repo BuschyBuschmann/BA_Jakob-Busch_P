@@ -21,7 +21,8 @@ verändert. Die übrigen Zustände folgen der Reihenfolge oben.
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping
+import re
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol, cast
@@ -83,6 +84,10 @@ class ErgebnisBild(Protocol):
     @property
     def meldung(self) -> str | None:
         """Klartext zum Gesamtstatus."""
+
+    @property
+    def gesperrt(self) -> bool:
+        """``True``, wenn PSV die Einstellungen beim Schreiben als gesperrt meldete."""
 
     @property
     def felder(self) -> tuple[FeldErgebnisBild, ...]:
@@ -423,6 +428,17 @@ def formular_eintraege(
 # --- Text- und Wertformate ----------------------------------------------------------------------
 
 
+def _zahl(wert: float) -> str:
+    """Zahl für die Anzeige: höchstens sechs signifikante Stellen, Dezimalkomma."""
+    return f"{wert:g}".replace(".", ",")
+
+
+def _aufzaehlung(texte: Iterable[str]) -> str:
+    """Verbindet Texte mit Komma, bei Zahlen mit Dezimalkomma mit Semikolon."""
+    liste = list(texte)
+    return ("; " if any("," in x for x in liste) else ", ").join(liste)
+
+
 def wert_text(spec: EinstellungsSpec, wert: object) -> str:
     """Anzeigetext eines Wertes (Einheit steht nicht darin, sie hat eine eigene Spalte)."""
     if wert is None:
@@ -432,9 +448,9 @@ def wert_text(spec: EinstellungsSpec, wert: object) -> str:
     if spec.schluessel == FELD_MODUS and wert == "Fft":
         return "FFT"
     if isinstance(wert, tuple | list):
-        return ", ".join(f"{x:g}" for x in wert)
+        return _aufzaehlung(_zahl(x) for x in wert)
     if isinstance(wert, int | float):
-        return f"{wert:g}"
+        return _zahl(wert)
     return str(wert)
 
 
@@ -460,18 +476,18 @@ def bereich_text(spec: EinstellungsSpec, stufen: GeraeteStufen | None) -> str:
     if liste is not None:
         if not liste:
             return TEXT_KEINE_STUFEN
-        gezeigt = ", ".join(f"{x:g}" if isinstance(x, float) else str(x) for x in liste[:6])
+        gezeigt = _aufzaehlung(_zahl(x) if isinstance(x, float) else str(x) for x in liste[:6])
         return f"Stufen: {gezeigt}{' …' if len(liste) > 6 else ''}"
     if spec.typ == "enum":
         return "Erlaubt: " + ", ".join(w.name for w in spec.werte)
     if spec.typ in ("int", "float"):
         teile: list[str] = []
         if spec.minimum is not None:
-            teile.append(f"{'>' if spec.minimum_exklusiv else '≥'} {spec.minimum:g}")
+            teile.append(f"{'>' if spec.minimum_exklusiv else '≥'} {_zahl(spec.minimum)}")
         if spec.maximum is not None:
-            teile.append(f"≤ {spec.maximum:g}")
+            teile.append(f"≤ {_zahl(spec.maximum)}")
         zahlenart = "Ganzzahl" if spec.typ == "int" else "Zahl"
-        bereich = f" ({', '.join(teile)})" if teile else ""
+        bereich = f" ({_aufzaehlung(teile)})" if teile else ""
         return f"Gültig: {zahlenart}{bereich}{f' in {spec.einheit}' if spec.einheit else ''}"
     if spec.typ == "text":
         laenge = f", höchstens {spec.max_laenge} Zeichen" if spec.max_laenge else ""
@@ -479,7 +495,41 @@ def bereich_text(spec: EinstellungsSpec, stufen: GeraeteStufen | None) -> str:
     return "Ungültiger Wert"
 
 
+_WIE_TAUSENDER = re.compile(r"[+-]?0*[1-9][0-9]*\.[0-9]{3}")
+"""Ein Punkt mit genau drei Folgeziffern und Vorzahl ungleich 0 („1.234“, nicht „0.256“)."""
+
+
+class MehrdeutigFehler(ValueError):  # noqa: N818  (fachlicher Name)
+    """Die Eingabe ist als Zahl lesbar, aber nicht eindeutig; der Text ist die Meldung."""
+
+
+def pruefe_eindeutig(roh: str) -> None:
+    """Lehnt „1.234“ ab (alle Zahlenfelder der Oberfläche, die nach dem Komma fragen).
+
+    Raises
+    ------
+    MehrdeutigFehler
+        Sieht wie eine Tausendertrennung aus.
+    """
+    if _WIE_TAUSENDER.fullmatch(roh.strip()):
+        raise MehrdeutigFehler(
+            f"„{roh.strip()}“ ist mehrdeutig, bitte Komma als Dezimaltrennzeichen verwenden"
+        )
+
+
 def _parse_zahl(roh: str, ganz: bool) -> float | int:
+    """Eingabe mit Dezimalkomma oder -punkt; Tausendertrennung ist ungültig (``ValueError``).
+
+    Raises
+    ------
+    MehrdeutigFehler
+        „1.234“ könnte 1,234 oder 1234 sein; in Ganzzahlfeldern jeder Punkt und jedes Komma.
+    ValueError
+        Keine Zahl.
+    """
+    if ganz and re.fullmatch(r"[+-]?[0-9]+[.,][0-9]*", roh.strip()):
+        raise MehrdeutigFehler("Ganzzahl bitte ohne Punkt und Komma eingeben")
+    pruefe_eindeutig(roh)
     text = roh.strip().replace(",", ".")
     if not text:
         raise ValueError("leer")
@@ -802,9 +852,12 @@ class EinstellungenModell:
         if isinstance(roh, str) and spec.typ in ("int", "float"):
             try:
                 wert = _parse_zahl(roh, spec.typ == "int")
-            except ValueError:
+            except ValueError as fehler:
+                grund = (
+                    str(fehler) if isinstance(fehler, MehrdeutigFehler) else "Keine gültige Zahl"
+                )
                 f.eingabe_roh = roh
-                f.abgelehnt = f"Keine gültige Zahl. {bereich_text(spec, self.stufen)}"
+                f.abgelehnt = f"{grund}. {bereich_text(spec, self.stufen)}"
                 f.soll = f.basis if f.basis_bekannt else None
                 return
         try:
@@ -990,7 +1043,7 @@ class EinstellungenModell:
         spec = f.spec
         liste = stufen_von(spec, self.stufen)
         if liste is not None:
-            return tuple((f"{x:g}" if isinstance(x, float) else str(x), x) for x in liste)
+            return tuple((_zahl(x) if isinstance(x, float) else str(x), x) for x in liste)
         if spec.typ == "enum":
             return tuple((w.name, w.name) for w in spec.werte)
         return None

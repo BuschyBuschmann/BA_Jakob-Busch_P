@@ -170,8 +170,8 @@ Beim Abbrechen und beim Stoppen der Probe kommt :meth:`Steuerung.abbruch_frist_s
 THREAD_ENDE_TIMEOUT_S = 5.0
 """Mindestzeit für das Ende des Geräte-Threads, wenn der Generator noch nicht bestätigt aus ist.
 
-Hinzu kommt ``stop_frist_s``: So lange wartet der Nachlauf, den das Thread-Ende auslöst, auf
-„gestoppt“, bevor er den Generator abschaltet."""
+Hinzu kommt :meth:`Steuerung.nachlauf_frist_s`: So lange wartet der Nachlauf, den das Thread-Ende
+auslöst, auf „gestoppt“, bevor er den Generator abschaltet."""
 
 _STILLSTAND_RUNDEN = 3
 """Synchroner Modus: so viele Runden ohne Zustandsänderung und Ereignis gelten als Stillstand."""
@@ -1387,7 +1387,7 @@ class SkriptSitzung:
             if not beendet and self.sitzung.steuerung.generator_unbestaetigt:
                 # Der Nachlauf läuft noch oder beginnt mit dem Ende des Geräte-Threads: warten
                 rest_s = beginn_s + self._aufraeum_frist_s() - self._uhr.monotonic()
-                mindest_s = THREAD_ENDE_TIMEOUT_S + self.sitzung.steuerung.stop_frist_s
+                mindest_s = THREAD_ENDE_TIMEOUT_S + self.sitzung.steuerung.nachlauf_frist_s()
                 beendet = self.sitzung.beende_threads(max(rest_s, mindest_s))
         finally:
             if not beendet:
@@ -1803,14 +1803,14 @@ class SkriptSitzung:
     def waehle_messpunkt(self, nummer: int | None) -> None:
         """Wählt den Messpunkt der Probe (1-basiert; nur die Auswahl der Software).
 
-        Die Software schreibt den Messpunkt nicht ins Gerät und schaltet keinen Laser: Ob der
-        Laser am gewählten Punkt steht und die Anregung zulässig ist, prüft allein der
-        Prüf-Haken ``probe_laserpruefung`` der Sitzung (Laserregeln offen).
+        Die Software schreibt den Messpunkt nicht ins Gerät und schaltet keinen Laser: Punkt und
+        Laser stellt der Nutzer in PSV selbst ein; die Angabe steht im Protokoll der Probe.
 
         Raises
         ------
         ValueError
-            Bei laufender Probe, unbekannter Punktzahl oder einer Nummer außerhalb ``1 ... Anzahl``.
+            Bei laufender Probe, unklarem Gerät, unbekannter Punktzahl oder einer Nummer außerhalb
+            ``1 ... Anzahl``.
         """
         self._treibe()
         self.sitzung.setze_probe_messpunkt(nummer)
@@ -1830,6 +1830,7 @@ class SkriptSitzung:
         self,
         amplitude_v: float,
         *,
+        amplitude_max_v: float,
         offset_v: float = 0.0,
         signalform: str | None = None,
         einschwingzeit_s: float | None = None,
@@ -1839,11 +1840,11 @@ class SkriptSitzung:
     ) -> ProbeStatus:
         """Startet die Probe-Anregung (Generator an, ``Start(Continuous)``) und wartet darauf.
 
-        Läuft ausschließlich durch die Zustandsmaschine der Anregung (ADR-035). **Ohne
-        konfigurierte Amplitudengrenze** (``generator_amplitude_max_v`` in der Konfiguration, O16
-        offen), ohne Messpunkt/Laserprüfung, ohne Betriebssperre, ohne
-        gesetzte Einstellungen oder bei laufendem Durchgang bleibt sie gesperrt: Es geschieht
-        nichts am Gerät. Danach ist die Probe aktiv, bis :meth:`probe_stopp` (bzw. das Ende des
+        Läuft ausschließlich durch die Zustandsmaschine der Anregung (ADR-035). **Ohne gültige
+        Amplitudengrenze** ``amplitude_max_v``, ohne angegebenen Messpunkt, ohne Betriebssperre,
+        ohne gesetzte Einstellungen oder bei laufendem Durchgang bleibt sie gesperrt: Es geschieht
+        nichts am Gerät. Laser und Messpunkt setzt die Software nie: Beides vorher in PSV selbst
+        einstellen. Danach ist die Probe aktiv, bis :meth:`probe_stopp` (bzw. das Ende des
         ``with``-Blocks von :meth:`probe`) sie beendet; :meth:`setze_einstellungen` und Durchgänge
         sind währenddessen nicht möglich.
 
@@ -1851,6 +1852,9 @@ class SkriptSitzung:
         ----------
         amplitude_v : float
             Eingestellte Spannung in V (Spitze), > 0 und mit ``|offset_v|`` höchstens die Grenze.
+        amplitude_max_v : float
+            Amplitudengrenze in V: **Pflicht, kein Standardwert**, > 0 und höchstens 10 V. Ist
+            ``generator_amplitude_max_v`` in der Konfiguration kleiner, gilt der kleinere Wert.
         offset_v : float
             Offset in V.
         signalform, einschwingzeit_s, von_hz, bis_hz
@@ -1881,7 +1885,7 @@ class SkriptSitzung:
             von_hz=von_hz,
             bis_hz=bis_hz,
         )
-        nummer = self.sitzung.probe_start(auftrag)
+        nummer = self.sitzung.probe_start(auftrag, amplitude_max_v=amplitude_max_v)
         try:
             bild = self._warte_bis(
                 lambda b: b.probe_befehle_fertig >= nummer,
@@ -1953,6 +1957,7 @@ class SkriptSitzung:
         self,
         amplitude_v: float,
         *,
+        amplitude_max_v: float,
         offset_v: float = 0.0,
         signalform: str | None = None,
         einschwingzeit_s: float | None = None,
@@ -1962,6 +1967,7 @@ class SkriptSitzung:
     ) -> Iterator[ProbeStatus]:
         """Probe-Anregung für die Dauer eines ``with``-Blocks; jeder Austritt stoppt sie.
 
+        Parameter wie bei :meth:`probe_start` (``amplitude_max_v`` ist Pflicht).
         Normalende, Ausnahme und Strg+C führen durch :meth:`probe_stopp`. Scheitert der Stopp
         bei einer Ausnahme, bleibt die ursprüngliche Ausnahme erhalten (mit Notiz und Warnung
         auf stderr); beim Normalende wirft :class:`ProbeFehlgeschlagen`.
@@ -1973,6 +1979,7 @@ class SkriptSitzung:
         """
         status = self.probe_start(
             amplitude_v,
+            amplitude_max_v=amplitude_max_v,
             offset_v=offset_v,
             signalform=signalform,
             einschwingzeit_s=einschwingzeit_s,

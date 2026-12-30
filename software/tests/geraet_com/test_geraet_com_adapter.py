@@ -742,8 +742,9 @@ def test_stoppe_wirkungslos_wird_nicht_im_adapter_erkannt() -> None:
 
 
 def test_stoppe_nach_natuerlichem_scanende() -> None:
-    geraet, fake = _bereit(scan_polls=1)
+    geraet, fake = _bereit(scan_polls=2)
     geraet.starte_scan(ZIEL)
+    assert geraet.zustand() is GeraeteZustand.SCANNT
     assert geraet.zustand() is GeraeteZustand.GESTOPPT
     assert geraet.stoppe() is False
     assert "Acquisition.Stop:call" not in fake.welt.ops()
@@ -935,6 +936,7 @@ def test_pywin32_bindung_ist_ohne_pywin32_importierbar() -> None:
 def test_stoppe_nach_scanende_ohne_polling_liest_state_frisch() -> None:
     geraet, fake = _bereit(scan_polls=100)
     geraet.starte_scan(ZIEL)
+    assert geraet.zustand() is GeraeteZustand.SCANNT
     fake.zustand = 0  # Scan endet von selbst, kein zustand()-Aufruf dazwischen
     assert geraet.stoppe() is False
     assert "Acquisition.Stop:call" not in fake.welt.ops()
@@ -1260,3 +1262,86 @@ def test_lies_toleriert_laesst_zeitlimit_durch() -> None:
 def test_adapter_erfuellt_abgleichsleser() -> None:
     geraet, _, _ = _geraet(ComBetriebsart.NUR_LESEN)
     assert isinstance(geraet, Abgleichsleser)
+
+
+# --- M5: ScanEx kehrt sofort zurück, der Scan läuft später an (Verhalten der PSV unbekannt) ------
+
+
+@pytest.mark.parametrize("datei_erst_am_ende", [False, True])
+def test_stop_recht_bleibt_bis_der_scan_angelaufen_ist(datei_erst_am_ende: bool) -> None:
+    geraet, fake = _bereit(scan_polls=100)
+    fake.anlauf_polls = 2
+    fake.datei_erst_am_ende = datei_erst_am_ende
+    geraet.starte_scan(ZIEL)
+    assert geraet.zustand() is GeraeteZustand.GESTOPPT  # noch nicht angelaufen
+    assert geraet.stoppe() is True  # geht ins Leere, wird aber gesendet
+    assert geraet.zustand() is GeraeteZustand.SCANNT  # läuft trotzdem an
+    assert geraet.stoppe() is True
+    assert geraet.zustand() is GeraeteZustand.GESTOPPT
+    assert geraet.stoppe() is False  # gelaufen und gestoppt: kein Recht mehr
+    assert fake.welt.ops().count("Acquisition.Stop:call") == 2
+
+
+def test_datei_allein_nimmt_das_stop_recht_nicht() -> None:
+    """Datei da und „Stopped“: Erst die Bestätigung der Steuerung beendet das Stop-Recht."""
+    geraet, fake = _bereit()
+    fake.scan_ex_blockiert = True
+    geraet.starte_scan(ZIEL)
+    assert geraet.zustand() is GeraeteZustand.GESTOPPT
+    assert geraet.stoppe() is True
+    assert geraet.bestaetige_scanende() is True
+    assert geraet.stoppe() is False
+    assert fake.welt.ops().count("Acquisition.Stop:call") == 1
+
+
+def test_bestaetigung_bei_laufendem_scan_laesst_das_stop_recht() -> None:
+    geraet, _ = _bereit(scan_polls=100)
+    geraet.starte_scan(ZIEL)
+    assert geraet.bestaetige_scanende() is False
+    assert geraet.stoppe() is True
+
+
+@pytest.mark.parametrize(
+    "fehler",
+    [FakeComError("Scan fehlgeschlagen"), KeyboardInterrupt()],
+    ids=["com_fehler", "strg_c"],
+)
+def test_scan_ex_wirft_nach_der_annahme_stop_recht_bleibt(fehler: BaseException) -> None:
+    geraet, fake = _bereit(scan_polls=100)
+    fake.anlauf_polls, fake.nach_scan_ex = 40, fehler
+    with pytest.raises((GeraeteFehler, KeyboardInterrupt)) as info:
+        geraet.starte_scan(ZIEL)
+    assert not getattr(info.value, "vor_start", False)
+    for _ in range(40):
+        assert geraet.zustand() is GeraeteZustand.GESTOPPT
+    assert geraet.zustand() is GeraeteZustand.SCANNT
+    assert geraet.stoppe() is True
+
+
+def test_ablehnung_vor_scan_ex_ist_gekennzeichnet() -> None:
+    geraet, fake = _bereit()
+    fake.zustand = 3  # fremde Messung
+    with pytest.raises(GeraeteFehler) as info:
+        geraet.starte_scan(ZIEL)
+    assert info.value.vor_start and geraet._kontext.scan_anlauf_ziel is None
+    assert "Acquisition.ScanEx:call" not in fake.welt.ops()
+    assert geraet.stoppe() is False
+
+
+def test_offener_anlauf_erlaubt_keinen_stop_fremder_aktivitaet() -> None:
+    geraet, fake = _bereit()
+    fake.anlauf_polls = None
+    geraet.starte_scan(ZIEL)
+    fake.zustand = 2  # Dauermessung, nicht unser Scan
+    assert geraet.stoppe() is False
+    assert "Acquisition.Stop:call" not in fake.welt.ops()
+    fake.zustand = 0
+    assert geraet.stoppe() is True  # eigener Scan weiter offen
+
+
+def test_trennen_beendet_den_offenen_anlauf() -> None:
+    geraet, fake = _bereit()
+    fake.anlauf_polls = None
+    geraet.starte_scan(ZIEL)
+    geraet.trenne()
+    assert geraet._kontext.scan_anlauf_ziel is None and not geraet._kontext.eigene_messung_aktiv

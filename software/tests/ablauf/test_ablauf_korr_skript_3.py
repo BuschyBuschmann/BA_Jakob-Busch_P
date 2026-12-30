@@ -79,7 +79,7 @@ def test_strg_c_nach_zeitlimit_im_stoppweg_eines_gescheiterten_starts(
     a = _bereit(tmp_path)
     _einmal(monkeypatch, a.sim, "starte_dauermessung", startfehler)
     _einmal(monkeypatch, a.sim, "stoppe_anregung", lambda: a.uhr.sleep(61.0))
-    a.steuerung.probe_start(_auftrag())
+    a.steuerung.probe_start(_auftrag(), amplitude_max_v=2.0)
     with pytest.raises(KeyboardInterrupt):
         a.steuerung.schritt()
     _pruefe_geraet_verloren(a)

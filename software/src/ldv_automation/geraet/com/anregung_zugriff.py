@@ -26,7 +26,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
-from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, REL_TOL_ZURUECKLESEN
+from ldv_automation.domaene.parameter import (
+    AMPLITUDE_OBERGRENZE_V,
+    REL_TOL_ZURUECKLESEN,
+    ist_endliche_zahl,
+)
 from ldv_automation.geraet.com.konstanten import AcqStartMode, AcqState
 from ldv_automation.geraet.com.richtlinie import (
     ANREGUNG_AUSGABE,
@@ -58,9 +62,7 @@ def _gleich(soll: float, ist: float) -> bool:
 
 
 def _zahl(wert: object) -> float | None:
-    if isinstance(wert, int | float) and not isinstance(wert, bool) and math.isfinite(wert):
-        return float(wert)
-    return None
+    return float(wert) if ist_endliche_zahl(wert) else None
 
 
 @dataclass
@@ -96,8 +98,8 @@ class AnregungsZugriff:
         grenze = _zahl(amplitude_max_v)
         if grenze is None or grenze <= 0.0:
             raise VerweigertFehler(
-                "Amplitudengrenze generator.amplitude_max_v nicht konfiguriert oder ungültig "
-                f"({amplitude_max_v!r}; O16 offen): Anregung gesperrt",
+                f"Amplitudengrenze fehlt oder ist ungültig ({amplitude_max_v!r}; Pflichtangabe "
+                "ohne Standardwert): Anregung gesperrt",
                 methode="oeffne_anregungsfenster",
             )
         if grenze > AMPLITUDE_OBERGRENZE_V:
@@ -120,6 +122,7 @@ class AnregungsZugriff:
         """Schließt das Fenster ohne Prüfung (nur beim Trennen: das Gerät ist dann weg)."""
         k = self.kontext
         k.anregung_phase = None
+        k.start_offen = False
         k.amplitude_max_v = None
         k.ausgabe_bereit = False
         k.generator_amplitude_v = k.generator_offset_v = None
@@ -358,16 +361,32 @@ class AnregungsZugriff:
     def starte(self, acq: WhitelistProxy, verlange_gestoppt: Callable[[str], None]) -> None:
         """``Start(Continuous)``; Zustand gestoppt wird unmittelbar davor gelesen."""
         methode = "starte_dauermessung"
-        self._verlange_phase(ANREGUNG_AUSGABE, methode)
-        verlange_gestoppt(methode)
-        acq.Start(int(AcqStartMode.CONTINUOUS))
+        k = self.kontext
+        try:
+            self._verlange_phase(ANREGUNG_AUSGABE, methode)
+            verlange_gestoppt(methode)
+        except GeraeteFehler as exc:
+            exc.vor_start = True
+            raise
+        k.start_offen = True  # vor dem Aufruf: Auch nach einem Fehler kann die Messung anlaufen
+        try:
+            acq.Start(int(AcqStartMode.CONTINUOUS))
+        except PermissionError:
+            k.start_offen = False  # Richtlinie lehnte ab: nichts wurde gesendet
+            raise
 
     def stoppe(self, acq: WhitelistProxy, lies_zustand: Callable[[], AcqState]) -> bool:
-        """``Stop`` an die eigene Dauermessung; ``False``, wenn keine läuft."""
+        """``Stop`` an die eigene Dauermessung; ``False``, wenn keine läuft.
+
+        Ist nach ``Start`` noch kein aktiver Zustand gelesen worden, wird ``Stop`` auch bei
+        ``Stopped`` gesendet: Die Messung könnte erst danach anlaufen.
+        """
         k = self.kontext
         if k.anregung_phase is None or not k.eigene_messung_aktiv or not k.messen_erlaubt:
             return False
-        if lies_zustand() is AcqState.STOPPED:
+        if lies_zustand() is not AcqState.STOPPED:
+            k.start_offen = False
+        elif not k.start_offen:
             return False  # Flag bleibt bis zum Schließen des Fensters (Start könnte nachlaufen)
         acq.Stop()
         return True

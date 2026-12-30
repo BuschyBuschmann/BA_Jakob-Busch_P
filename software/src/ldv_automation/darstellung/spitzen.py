@@ -34,7 +34,13 @@ from .formate import MINUS, achsentitel, frequenz_text, zahl_signifikant_text, z
 from .stil import Plotstil
 from .zeichnung import Skala, Zeichnung, achse_pt, constrained_layout, setze_achsenstil
 
-__all__ = ["HINWEIS_ZETA", "SpitzenOptionen", "beschriftung_der_spitze", "zeichne_spitzen"]
+__all__ = [
+    "HINWEIS_ZETA",
+    "KENNZEICHEN_TEXT",
+    "SpitzenOptionen",
+    "beschriftung_der_spitze",
+    "zeichne_spitzen",
+]
 
 HINWEIS_ZETA = (
     f"ζ aus der {MINUS}3-dB-Breite des Betragsmittels |H1| "
@@ -42,7 +48,7 @@ HINWEIS_ZETA = (
 )
 """Hinweis zur Bedeutung von ζ der Spitzen (``Zeichnung.hinweise``; KONVENTIONEN Messdaten)."""
 
-_KENNZEICHEN_TEXT = {
+KENNZEICHEN_TEXT = {
     "aufloesungsbegrenzt": "auflösungsbegrenzt",
     "ueberlappend": "überlappend",
     "nachbarmode": "Nachbarmode",
@@ -125,7 +131,7 @@ def beschriftung_der_spitze(
     else:
         zeilen = [f"f = {f_text} · ζ = –"]
     if spitze.kennzeichen:
-        worte = ", ".join(_KENNZEICHEN_TEXT.get(k, k) for k in spitze.kennzeichen)
+        worte = ", ".join(KENNZEICHEN_TEXT.get(k, k) for k in spitze.kennzeichen)
         zeilen.append(f"{warn_symbol} {worte}")
     return "\n".join(zeilen)
 

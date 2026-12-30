@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import shutil
 import subprocess
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -224,8 +225,10 @@ def test_sha256_gegen_hashlib_und_bekannten_wert(tmp_path: Path) -> None:
 
 
 def _ausfuehrer(antworten: dict[str, str | Exception]) -> Befehlsausfuehrer:
+    """Antworten je Unterbefehl; ohne Angabe ist das Paket im Repository versioniert."""
+
     def ausfuehren(befehl: Sequence[str], ordner: Path) -> str:
-        antwort = antworten[befehl[1]]
+        antwort = {"ls-files": "__init__.py\n", **antworten}[befehl[1]]
         if isinstance(antwort, Exception):
             raise antwort
         return antwort
@@ -241,7 +244,8 @@ def test_version_aus_git(tmp_path: Path) -> None:
     assert (info.git_hash, info.git_dirty, info.quelle) == (HASH, True, "git")
     assert info.paket_version == __version__
     sauber = ermittle_build_info(
-        paketordner=tmp_path, ausfuehren=_ausfuehrer({"rev-parse": HASH, "status": ""})
+        paketordner=tmp_path,
+        ausfuehren=_ausfuehrer({"rev-parse": HASH, "status": ""}),
     )
     assert sauber.git_dirty is False
 
@@ -271,9 +275,7 @@ def test_version_ohne_quelle_nennt_grund(tmp_path: Path, inhalt: str | None, tei
         (tmp_path / BUILD_INFO_DATEI).write_text(inhalt, "utf-8")
     info = ermittle_build_info(
         paketordner=tmp_path,
-        ausfuehren=_ausfuehrer(
-            {"rev-parse": subprocess.CalledProcessError(128, "git"), "status": ""}
-        ),
+        ausfuehren=_ausfuehrer({"ls-files": subprocess.CalledProcessError(128, "git")}),
     )
     assert info.git_hash is None and info.quelle == "keine"
     assert info.grund is not None and teil in info.grund and "git nicht verfügbar" in info.grund
@@ -281,10 +283,46 @@ def test_version_ohne_quelle_nennt_grund(tmp_path: Path, inhalt: str | None, tei
 
 def test_version_git_mit_ungueltigem_hash(tmp_path: Path) -> None:
     info = ermittle_build_info(
-        paketordner=tmp_path, ausfuehren=_ausfuehrer({"rev-parse": "HEAD", "status": ""})
+        paketordner=tmp_path,
+        ausfuehren=_ausfuehrer({"rev-parse": "HEAD", "status": ""}),
     )
     assert info.git_hash is None
     assert info.grund is not None and "keinen gültigen Hash" in info.grund
+
+
+def test_eingebauter_hash_gilt_vor_einem_fremden_git_repo_um_die_venv(tmp_path: Path) -> None:
+    """Die venv liegt in einem fremden Repo: dessen Hash gehört nicht zu dieser Software."""
+    fremd = _ausfuehrer({"ls-files": "", "rev-parse": "e" * 40 + "\n", "status": " M x.py\n"})
+    ohne = ermittle_build_info(paketordner=tmp_path, ausfuehren=fremd)
+    assert ohne.git_hash is None and ohne.quelle == "keine"  # fail-closed statt falscher Hash
+    assert ohne.grund is not None and "fremden Git" in ohne.grund
+    (tmp_path / BUILD_INFO_DATEI).write_text(
+        json.dumps({"git_hash": HASH, "git_dirty": False}), "utf-8"
+    )
+    info = ermittle_build_info(paketordner=tmp_path, ausfuehren=fremd)
+    assert (info.git_hash, info.git_dirty, info.quelle) == (HASH, False, "build_info")
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git fehlt")
+def test_fremdes_repo_mit_echtem_git(tmp_path: Path) -> None:
+    def git(*args: str) -> None:
+        kopf = ("git", "-c", "user.name=t", "-c", "user.email=t@example.invalid")
+        kein_signieren = ("-c", "commit.gpgsign=false")
+        subprocess.run(
+            [*kopf, *kein_signieren, *args], cwd=tmp_path, check=True, capture_output=True
+        )
+
+    git("init", "-q")
+    (tmp_path / "fremd.txt").write_text("x", "utf-8")
+    git("add", "fremd.txt")
+    git("commit", "-q", "-m", "fremd")
+    paket = tmp_path / "venv" / "ldv_automation"
+    paket.mkdir(parents=True)
+    (paket / "__init__.py").write_text("", "utf-8")
+    assert ermittle_build_info(paketordner=paket).git_hash is None
+    git("add", "venv")
+    git("commit", "-q", "-m", "eigen")  # versioniert: jetzt ist es der eigene Stand
+    assert ermittle_build_info(paketordner=paket).quelle == "git"
 
 
 def test_version_im_echten_repository() -> None:

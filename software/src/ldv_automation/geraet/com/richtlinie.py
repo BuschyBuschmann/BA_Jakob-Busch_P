@@ -23,9 +23,9 @@ Service-Mitglieder (siehe :data:`NIE_KATALOG`).
 Für die Anregung (PL-090 M8, ADR-035) kommen S18-S21 hinzu: Generator-Parameter, ``GeneratorsOn``
 und ``Start(Continuous)`` sind **nur im Anregungsfenster** schreib- bzw. aufrufbar (Kontext:
 ``anregung_phase``, ``amplitude_max_v``, ``ausgabe_bereit``), nie im Leerlauf und nie bei laufender
-Ausgabe (dann nur noch ``GeneratorsOn = False``). Ohne konfigurierte Amplitudengrenze (O16 offen)
-ist jede dieser Operationen gesperrt (fail-closed). Laser, Messpunkt-Setzen und Service bleiben
-im :data:`NIE_KATALOG`; die Laserregeln sind offen.
+Ausgabe (dann nur noch ``GeneratorsOn = False``). Ohne Amplitudengrenze (Pflichtangabe
+ohne Standardwert) ist jede dieser Operationen gesperrt (fail-closed). Laser, Messpunkt-Setzen und
+Service bleiben im :data:`NIE_KATALOG` (S-41: Punkt und Laser stellt der Nutzer in PSV selbst ein).
 
 S10 (Antwort auf ``MessageOccurred``) ist **nicht** freigegeben: Der Ereignisbetrieb
 (``--ereignisse``) ist laut Streichliste (Plan P2, Abschnitt 8) das erste entfallende
@@ -45,7 +45,7 @@ from types import ModuleType
 from typing import Any, TypeGuard
 
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
-from ldv_automation.domaene.parameter import KATALOG, Parameterkatalog
+from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, KATALOG, Parameterkatalog
 from ldv_automation.geraet.com.konstanten import (
     AcqStartMode,
     AcqState,
@@ -717,8 +717,8 @@ def signalform_progid_problem(progid: object) -> str | None:
 def _anregung_grenze(kontext: ProxyKontext) -> str | None:
     if kontext.amplitude_max_v is None:
         return (
-            "Amplitudengrenze generator.amplitude_max_v nicht konfiguriert (O16 offen): "
-            "Anregung gesperrt"
+            "Amplitudengrenze fehlt (Pflichtangabe ohne Standardwert, höchstens "
+            f"{AMPLITUDE_OBERGRENZE_V:g} V): Anregung gesperrt"
         )
     return None
 
@@ -1201,7 +1201,7 @@ def _richtlinie(
                 "GetLaserOn": Mitglied(
                     zugriff="call",
                     pruefung=pruefe_laser_lesen,
-                    begruendung="S21: lesend, Laserzustand (Laserregeln offen, kein Schreiben)",
+                    begruendung="S21: lesend, Laserzustand (kein Schreiben, NIE_KATALOG)",
                 ),
                 "GetSelectedMeasPoints": Mitglied(
                     zugriff="call",

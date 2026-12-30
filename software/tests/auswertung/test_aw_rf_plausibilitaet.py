@@ -16,6 +16,7 @@ import pytest
 
 from ldv_automation.auswertung.annahmen import Annahmen, Schwellen
 from ldv_automation.auswertung.plausibilitaet import (
+    _spitzenlinien,
     p01_kreuzspektrum,
     p02_cph,
     p03_vorzeichen,
@@ -29,6 +30,7 @@ from ldv_automation.auswertung.plausibilitaet import (
     phasensinn_anteil,
     pruefe_eingang,
 )
+from ldv_automation.auswertung.spitzen import kandidaten
 
 S = Schwellen()
 F_K = (np.arange(1, 4000) * 0.05).astype(np.float64)
@@ -199,3 +201,78 @@ def test_pruefe_eingang_umfasst_p01_bis_p06() -> None:
     )
     ids = [e.id for e in pruefe_eingang(daten, S, Annahmen())]
     assert ids == ["P-01", "P-02", "P-03", "P-04", "P-04", "P-06"]  # P-04 Ref1: kein ABS
+
+
+# --- Tempo von P-07 (Befund Messrechner 2026-11-23: Prüfung 6,3 s): Feldrechnung statt Schleife ---
+
+
+def _anteil_schleife(
+    f: np.ndarray, frf: np.ndarray, g2: np.ndarray, s: Schwellen, gueltig: np.ndarray
+) -> tuple[int, int]:
+    """Orakel: die frühere, offensichtlich korrekte Schleife über Punkte und Spitzen."""
+    fallend = anzahl = 0
+    for p in np.flatnonzero(gueltig):
+        for k in kandidaten(
+            np.abs(frf[p]).astype(np.float64),
+            f,
+            prominenz_min=s.prominenz_min,
+            fenster_linien=s.fenster_linien,
+            f_min_hz=s.f_min_hz,
+        ):
+            if not g2[p, k] >= s.p07_kohaerenz_min:
+                continue
+            phase = np.unwrap(np.angle(frf[p, k - 1 : k + 2]))
+            anzahl += 1
+            fallend += int(phase[2] - phase[0] < 0)
+    return fallend, anzahl
+
+
+@pytest.mark.parametrize("prominenz", [None, 0.5, 1.0, 2.0])
+@pytest.mark.parametrize("fenster", [1, 2, 20, 500])
+@pytest.mark.parametrize("f_min", [None, 40.0])
+def test_spitzenlinien_gleich_kandidaten(
+    prominenz: float | None, fenster: int, f_min: float | None
+) -> None:
+    """Gleiche Linien wie die Schleife: Rauschen, Plateaus, NaN, inf, 0, kurze Achsen (exakt)."""
+    rng = np.random.default_rng(7)
+    faelle = [rng.lognormal(size=n) for n in (0, 1, 2, 3, 4, 21, 300)]
+    faelle.append(rng.integers(0, 4, size=300).astype(np.float64))  # Plateaus und Nullen
+    mit_luecken = rng.lognormal(size=300)
+    mit_luecken[rng.integers(0, 300, size=60)] = np.nan
+    mit_luecken[rng.integers(0, 300, size=5)] = np.inf
+    faelle += [mit_luecken, np.full(50, np.nan), np.zeros(50)]
+    gefunden = 0
+    for y in faelle:
+        f = np.arange(y.size) * 0.5
+        if y.size == 0:
+            f = np.zeros(1)  # kandidaten liest f[0]
+        argumente = {"prominenz_min": prominenz, "fenster_linien": fenster, "f_min_hz": f_min}
+        soll = kandidaten(y, f, **argumente)  # type: ignore[arg-type]
+        assert _spitzenlinien(y, f, **argumente).tolist() == soll  # type: ignore[arg-type]
+        gefunden += len(soll)
+    assert gefunden > 0  # der Vergleich ist nicht leer
+
+
+@pytest.mark.parametrize("dtype", [np.complex64, np.complex128])
+def test_phasensinn_anteil_gleich_schleife(dtype: type) -> None:
+    """Zählungen exakt gleich der Schleife: verrauschte FRF, NaN, γ²-Filter, ungültige Punkte."""
+    rng = np.random.default_rng(11)
+    f = np.arange(800, dtype=np.float64) * 0.25
+    frf = ref.mobilitaet_moden(np.maximum(f, 0.25), [40.0, 90.0, 150.0]) * np.ones((12, 1))
+    frf = (frf * (1 + 0.8 * rng.normal(size=frf.shape) + 0.8j * rng.normal(size=frf.shape))).astype(
+        dtype
+    )
+    frf[3, 100:180] = np.nan
+    g2 = np.asarray(rng.uniform(0.5, 1.0, size=frf.shape), dtype=np.float64)
+    g2[5, ::7] = np.nan
+    gueltig = np.ones(12, dtype=bool)
+    gueltig[[0, 8]] = False
+    s = Schwellen()
+    fallend, anzahl = _anteil_schleife(f, frf, g2, s, gueltig)
+    assert 0 < fallend < anzahl
+    assert phasensinn_anteil(f, frf, g2, s, gueltig) == (fallend / anzahl, anzahl)
+
+
+def test_phasensinn_ohne_spitzen_ist_nan() -> None:
+    q, anzahl = phasensinn_anteil(F_K, np.ones(F_K.size, dtype=np.complex128), EINS, S)
+    assert math.isnan(q) and anzahl == 0

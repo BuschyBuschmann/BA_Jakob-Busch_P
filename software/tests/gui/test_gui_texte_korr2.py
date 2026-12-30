@@ -15,20 +15,18 @@ def test_stopptext_nennt_die_frist_der_anregung() -> None:
     assert f"bis zu {frist:g} s" in TEXT_STOPPE
 
 
-def test_probe_moeglich_prueft_sieben_bedingungen() -> None:
-    """Der Docstring nennt sieben Bedingungen: ebenso viele Felder, ebenso viele Gründe."""
+def test_probe_moeglich_prueft_fuenf_bedingungen() -> None:
+    """Der Docstring nennt fünf Bedingungen: ebenso viele Felder, ebenso viele Gründe."""
     felder = inspect.signature(ProbeVoraussetzungen).parameters
-    assert len(felder) == 7
+    assert len(felder) == 5
     nichts = ProbeVoraussetzungen(
         einstellungen_gesetzt=False,
         messpunkt_gesetzt=False,
         verbunden=False,
         ruhe=False,
         betriebssperre_gehalten=False,
-        amplitude_max_v=None,
-        laserpruefung_vorhanden=False,
     )
-    assert len(probe_moeglich(nichts).gruende) == 7
-    assert "sieben Bedingungen" in (probe_moeglich.__doc__ or "") + (
+    assert len(probe_moeglich(nichts).gruende) == 5
+    assert "fünf Bedingungen" in (probe_moeglich.__doc__ or "") + (
         ProbeVoraussetzungen.__doc__ or ""
-    ) or "sieben Bedingungen" in inspect.getsource(probe_moeglich)
+    ) or "fünf Bedingungen" in inspect.getsource(probe_moeglich)

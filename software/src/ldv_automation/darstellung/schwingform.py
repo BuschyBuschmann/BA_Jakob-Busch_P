@@ -39,6 +39,7 @@ from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.text import Annotation
 
+from ldv_automation.auswertung.annahmen import Schwellen
 from ldv_automation.auswertung.schwingform import phase_relativ_rad
 
 from .auswahl import (
@@ -69,6 +70,7 @@ from .zeichnung import (
 __all__ = [
     "HINWEIS_DICHTE_UNREGELMAESSIG",
     "HINWEIS_DUBLETTEN",
+    "HINWEIS_FARBLEISTE_AUS",
     "HINWEIS_LABELS_AUS",
     "HINWEIS_PFEILE_KURZ",
     "HINWEIS_PHASE_SPRUNG",
@@ -93,9 +95,19 @@ PFEIL_MIN_PT = 10.0
 """Unter dieser Pfeillänge (in pt) meldet ``Zeichnung.hinweise`` einen zu kleinen Maßstab."""
 HINWEIS_PFEILE_KURZ = "Pfeile kürzer als 10 pt: größeres Bild oder Ausschnitt wählen"
 HINWEIS_LABELS_AUS = "Punktlabels ausgeblendet: Punkte zu dicht"
-HINWEIS_PHASE_SPRUNG = "Phase wechselt bei B < Δf stark von Linie zu Linie"
+HINWEIS_FARBLEISTE_AUS = "Farbleiste ausgeblendet: zu wenig Höhe; Farbskala siehe Kreislegende"
+FARBLEISTE_MIN_SCHRIFT = 5.0
+"""Mindesthöhe der Farbleiste in Schriftgrößen (fünf Teilstriche ohne Überlappung)."""
+_ZAHL_UEBERSTAND = 0.6
+"""Überstand der obersten Zahl der Farbleiste in Schriftgrößen (halbe Zeilenhöhe)."""
+_ZAHL_ABSTAND_PT = 2.0
+"""Mindestabstand zwischen dieser Zahl und den Textzeilen darüber in pt."""
+HINWEIS_PHASE_SPRUNG = (
+    f"Auflösungsbegrenzte Spitze (B < {Schwellen().n_min_linien:g}·Δf): Phase kann sich von Linie "
+    "zu Linie stark ändern"
+)
 """Zusatz bei einer Spitze mit Kennzeichen ``aufloesungsbegrenzt``: Die Phase einer Linie ist dort
-nur eine Momentaufnahme, weil die Breite B der Resonanz unter dem Linienabstand Δf liegt."""
+nur eine Momentaufnahme, weil nur wenige Linien in der Breite B der Resonanz liegen."""
 KENNZEICHEN_PHASE_SPRUNG = "aufloesungsbegrenzt"
 HINWEIS_DUBLETTEN = "{n} Punkte mit identischen Koordinaten – Marker liegen übereinander"
 DICHTE_UNREGELMAESSIG = 0.5
@@ -560,6 +572,18 @@ def _titel_anpassen(cax: Axes, titel: str, k: float) -> None:
         label.set_text(titel[:i] + "\n" + titel[i + 1 :])
 
 
+def _titel_ausrichten(cax: Axes) -> None:
+    """Farbleistentitel länger als die Leiste: oben bündig, Überstand nach unten.
+
+    Mittig ausgerichtet stünde er oben über und träfe die Textzeilen über der Leiste; darunter ist
+    die Spalte frei.
+    """
+    label = cax.yaxis.label
+    if float(label.get_window_extent().height) > float(cax.get_window_extent().height):
+        label.set_y(1.0)
+        label.set_horizontalalignment("right")  # gedreht: oberes Ende
+
+
 def linien_zeilen(
     daten: SchwingformDaten,
     anzahl_unsicher: int,
@@ -624,6 +648,48 @@ def _erklaerung(
             break
         zeichen -= 2
     return legende
+
+
+def _fuelle_spalte(
+    rechts: Axes,
+    stil: Plotstil,
+    hinweis: str | None,
+    eintraege: list[tuple[Line2D, str]],
+    zeilen: list[str],
+    spalte_pt: float,
+) -> tuple[dict[str, object], float]:
+    """Rechte Spalte von oben: Kreislegende (nur Phase), Zeichenerklärung, Textzeilen.
+
+    Die Spalte wird vorher geleert. ``hinweis`` ist die Vorzeichenregel der Phase, ``None`` in der
+    Darstellung „Betrag“. Liefert die Hilfsobjekte und die freie Oberkante (Anteil der Spalte)
+    für die Farbleiste.
+    """
+    rechts.clear()
+    rechts.set_axis_off()
+    objekte: dict[str, object] = {}
+    y_oben = 1.0
+    if hinweis is not None:
+        kl = rechts.inset_axes((0.0, 0.62, 1.0, 0.36))
+        _kreislegende(kl, stil, hinweis)
+        objekte["kreislegende"] = kl
+        y_oben = 0.58
+    legende = _erklaerung(rechts, stil, eintraege, y_oben, spalte_pt)
+    y_unten = y_oben
+    if legende is not None:
+        objekte["zeichenerklaerung"] = legende
+        ext = legende.get_window_extent()
+        y_unten = (float(ext.y0) - float(rechts.bbox.y0)) / float(rechts.bbox.height) - 0.015
+    zeichen = max(int((spalte_pt - 4.0) / (0.55 * stil.schrift_pt)), 8)
+    punktzahl = rechts.text(
+        0.0, y_unten, "\n".join(textwrap.fill(t, zeichen) for t in zeilen),
+        transform=rechts.transAxes, ha="left", va="top", fontsize=stil.schrift_pt,
+        color=stil.achse,
+    )  # fmt: skip
+    objekte["punktzahl"] = punktzahl
+    y_unten = (float(punktzahl.get_window_extent().y0) - float(rechts.bbox.y0)) / float(
+        rechts.bbox.height
+    ) - 0.04
+    return objekte, y_unten
 
 
 def zeichne_schwingform(
@@ -872,12 +938,6 @@ def zeichne_schwingform(
 
         # --- rechte Spalte ---
         spalte_pt = float(rechts.get_window_extent().width) * k
-        y_oben = 1.0
-        if phase_modus:
-            kl = rechts.inset_axes((0.0, 0.62, 1.0, 0.36))
-            _kreislegende(kl, stil, hinweis)
-            z.hilfsobjekte["kreislegende"] = kl
-            y_oben = 0.58
         eintraege: list[tuple[Line2D, str]] = []
         if np.any(unsicher):
             eintraege.append(
@@ -918,12 +978,6 @@ def zeichne_schwingform(
                     f"Bezugspunkt {int(daten.label[bezug])}",
                 )
             )  # fmt: skip
-        legende = _erklaerung(rechts, stil, eintraege, y_oben, spalte_pt)
-        y_unten = y_oben
-        if legende is not None:
-            z.hilfsobjekte["zeichenerklaerung"] = legende
-            ext = legende.get_window_extent()
-            y_unten = (float(ext.y0) - float(rechts.bbox.y0)) / float(rechts.bbox.height) - 0.015
         gekennzeichnet = int(np.sum(unsicher | ungueltig | kein_wert))
         zeilen = [f"{anzahl} Messpunkte"]
         if gekennzeichnet:
@@ -944,19 +998,43 @@ def zeichne_schwingform(
             )
             if bezug is not None:
                 z.hilfsobjekte["bezug_label"] = int(daten.label[bezug])
-        zeichen = max(int((spalte_pt - 4.0) / (0.55 * stil.schrift_pt)), 8)
-        punktzahl = rechts.text(
-            0.0, y_unten, "\n".join(textwrap.fill(t, zeichen) for t in zeilen),
-            transform=rechts.transAxes, ha="left", va="top", fontsize=stil.schrift_pt,
-            color=stil.achse,
-        )  # fmt: skip
-        z.hilfsobjekte["punktzahl"] = punktzahl
-        y_unten = (float(punktzahl.get_window_extent().y0) - float(rechts.bbox.y0)) / float(
-            rechts.bbox.height
-        ) - 0.04
+        spalte = (rechts, stil, hinweis if phase_modus else None, eintraege, zeilen, spalte_pt)
+        objekte, y_unten = _fuelle_spalte(*spalte)
+        min_cb_pt = FARBLEISTE_MIN_SCHRIFT * stil.schrift_pt
+
+        def frei() -> float:
+            """Höchste Farbleiste (Anteil der Spalte) unter den Textzeilen.
+
+            ``y_unten`` hält 0,04 der Spaltenhöhe Abstand. Bei niedriger Spalte ist das weniger, als
+            die oberste Zahl der Leiste übersteht: dann zählt der Überstand in pt.
+            """
+            hoehe_pt = float(rechts.bbox.height) * k
+            ueberstand = (_ZAHL_UEBERSTAND * stil.schrift_pt + _ZAHL_ABSTAND_PT) / hoehe_pt
+            return y_unten - max(ueberstand - 0.04, 0.0) - 0.04
+
+        def zu_niedrig() -> bool:
+            return frei() * float(rechts.bbox.height) * k < min_cb_pt
+
+        lage = rechts.get_position()
+        if zu_niedrig():  # Texte reichen zu tief: volle Höhe statt nur die der Achse
+            rand = 4.0 / (float(fig.get_size_inches()[1]) * 72.0)
+            hoehe = rect_achsen[3] - 2 * rand
+            rechts.set_position((lage.x0, rect_achsen[1] + rand, lage.width, hoehe))
+            objekte, y_unten = _fuelle_spalte(*spalte)
+        ohne_farbleiste = phase_modus and zu_niedrig()
+        if ohne_farbleiste:  # auch das reicht nicht: Spalte wieder neben der Achse
+            rechts.set_position(lage)
+            objekte, y_unten = _fuelle_spalte(*spalte)
+        z.hilfsobjekte.update(objekte)
+        if ohne_farbleiste:
+            # Keine Überdeckung der Texte; die Farbskala steht mit Winkeln in der Kreislegende
+            z.hinweise = (*z.hinweise, HINWEIS_FARBLEISTE_AUS)
+            assert phase is not None
+            z.hilfsobjekte["winkel_grad"] = grad(phase)
+            return z
 
         # --- Farbleiste ---
-        hoehe_cb = max(min(y_unten - 0.04, 0.5 if phase_modus else 0.7), 0.15)
+        hoehe_cb = max(min(frei(), 0.5 if phase_modus else 0.7), 0.02)
         cax = rechts.inset_axes((0.1, 0.04, 0.3, hoehe_cb))
         if phase_modus:
             abbildbar = ScalarMappable(norm=Normalize(-180.0, 180.0), cmap=stil.zyklisch())
@@ -973,4 +1051,5 @@ def zeichne_schwingform(
             z.hilfsobjekte["farbleiste"] = _farbleiste(
                 fig, cax, punkte, achsentitel(f"Betrag {komponente}", daten.einheit), stil
             )
+        _titel_ausrichten(cax)
     return z

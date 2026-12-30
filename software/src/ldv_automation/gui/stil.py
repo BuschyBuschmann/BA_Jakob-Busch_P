@@ -161,8 +161,10 @@ QHeaderView::section {{
     padding: 0 6px; font-weight: bold;
 }}
 QFrame#statuszeile {{ background: {t.C_STATUSZEILE}; }}
-QFrame#statuszeile QLabel {{ color: {t.C_STATUSZEILE_TEXT}; }}
+QFrame#statuszeile QLabel, QFrame#statuszeile QCheckBox {{ color: {t.C_STATUSZEILE_TEXT}; }}
+QFrame#statuszeile QCheckBox:disabled {{ color: {t.C_STATUSZEILE_GESPERRT}; }}
 QFrame#statuszeile QPushButton {{
+    padding: 0 10px;
     background: {t.C_STATUSZEILE}; color: {t.C_STATUSZEILE_TEXT};
     border: 1px solid {t.C_STATUSZEILE_TEXT};
 }}

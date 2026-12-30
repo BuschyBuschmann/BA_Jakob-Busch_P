@@ -7,6 +7,7 @@ Sitzung mit Simulator. Modale Dialoge werden über ``Hauptfenster._fuehre_aus`` 
 
 from __future__ import annotations
 
+import itertools
 import json
 import sys
 import time
@@ -30,7 +31,7 @@ from gui_hilfen import (
     vorschau_zu,
     zusammenfassung,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRect, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -40,10 +41,20 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QStyle,
+    QStyleOptionButton,
     QWidget,
 )
 from pytestqt.qtbot import QtBot
 
+from ldv_automation.ablauf.generatortext import (
+    HINWEIS_SET,
+    ausgabe_text,
+    nicht_lesbar_text,
+    stand_text,
+    ueber_grenze_text,
+)
+from ldv_automation.ablauf.geraetestand import GeneratorStand
 from ldv_automation.ablauf.steuerung import DurchgangErgebnis, Fehlerentscheidung
 from ldv_automation.ablauf.uhr import Echtzeituhr
 from ldv_automation.domaene import KATALOG, Messung, Parameterkatalog, ParameterSpec, Pausenpunkt
@@ -54,7 +65,8 @@ from ldv_automation.geraet.simulator import (
     SimulatorKonfiguration,
     StartFehler,
 )
-from ldv_automation.gui import stil
+from ldv_automation.gui import stil, tokens
+from ldv_automation.gui.anzeige import ChipAnzeige
 from ldv_automation.gui.dialoge import (
     DurchgangStartenDialog,
     EinstellungenDialog,
@@ -788,7 +800,7 @@ def test_ui_12_fehlerentscheidung(
     text = w.hinweisband.text.text()
     assert "Messung 01 „Platte_Mitte“ fehlgeschlagen: Zeitlimit überschritten" in text
     assert "keine weitere messung startet" in text.lower()
-    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: anhalten und fragen"
+    assert w.lbl_fehlerstrategie.text() == "gilt: anhalten"
     for k in ("wiederholen", "ueberspringen", "abbrechen"):
         b = w.hinweisband.knopf(k)
         assert b is not None and not b.isDefault() and not b.autoDefault()
@@ -2179,14 +2191,209 @@ def test_r019_kasten_standard_aus_mit_tooltip(baue: Any) -> None:
     k = w.chk_ueberspringen
     assert k.text() == "bei Fehler überspringen" and not k.isChecked() and k.isEnabled()
     assert "immer an" in k.toolTip()
-    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: anhalten und fragen"
+    assert w.lbl_fehlerstrategie.text() == "gilt: anhalten"
+
+
+@pytest.mark.parametrize("zustand", [Z.BEREIT, Z.LAEUFT])  # Kästchen frei und gesperrt
+def test_kopfleiste_texte_haben_gerendert_genug_kontrast(baue: Any, zustand: Z) -> None:
+    """Text und Hintergrund aus dem gezeichneten Bild, nicht aus den Farbkonstanten.
+
+    Kantenglättung mischt Zwischentöne: Als Textfarbe zählt der Bildpunkt mit dem größten Abstand
+    zum Hintergrund.
+    """
+    lauf = [eintrag(zustand="laeuft")] if zustand is Z.LAEUFT else [eintrag()]
+    w, _ = baue(AttrappenSitzung(bild(durchgang=zustand, eintraege=lauf)))
+    w.resize(1366, 768)
+    QApplication.processEvents()
+    k = w.chk_ueberspringen
+    assert k.isEnabled() is (zustand is Z.BEREIT)
+    option = QStyleOptionButton()
+    k.initStyleOption(option)
+    textfeld = k.style().subElementRect(QStyle.SubElement.SE_CheckBoxContents, option, k)
+    for widget, feld in ((k, textfeld), (w.lbl_fehlerstrategie, w.lbl_fehlerstrategie.rect())):
+        bild_px = w.statuszeile.grab(
+            QRect(widget.mapTo(w.statuszeile, feld.topLeft()), feld.size())
+        ).toImage()
+        farben = {
+            bild_px.pixelColor(x, y).name()
+            for x in range(bild_px.width())
+            for y in range(bild_px.height())
+        }
+        assert tokens.C_STATUSZEILE.lower() in farben
+        kontrast = max(tokens.kontrastverhaeltnis(f, tokens.C_STATUSZEILE) for f in farben)
+        assert kontrast >= tokens.KONTRAST_MINDEST_TEXT, widget.objectName()
+
+
+@pytest.mark.parametrize("groesse", [(1366, 768), (1100, 680)])
+@pytest.mark.parametrize("ueberspringen", [False, True])
+@pytest.mark.parametrize("zustand", [Z.BEREIT, Z.LAEUFT, Z.PAUSE_ANGEFORDERT])
+def test_kopfleiste_vermerk_ungekuerzt_mit_vollem_tooltip(
+    baue: Any, groesse: tuple[int, int], ueberspringen: bool, zustand: Z
+) -> None:
+    lauf = [eintrag()] if zustand is Z.BEREIT else [eintrag(zustand="laeuft", nummer=12)]
+    w, _ = baue(
+        AttrappenSitzung(
+            bild(durchgang=zustand, eintraege=lauf, bei_fehler_ueberspringen=ueberspringen)
+        )
+    )
+    if zustand is Z.BEREIT and ueberspringen:
+        w.chk_ueberspringen.click()
+    w.resize(*groesse)
+    QApplication.processEvents()
+    assert (w.width(), w.height()) == groesse
+    lbl = w.lbl_fehlerstrategie
+    if lbl.isVisible():
+        assert lbl.contentsRect().width() >= lbl.fontMetrics().horizontalAdvance(lbl.volltext())
+    else:  # nur bei schmalem Fenster und wenn das Kästchen dasselbe sagt
+        assert groesse == (1100, 680) and w.chk_ueberspringen.isChecked() is ueberspringen
+    voll = "Bei Fehler: überspringen." if ueberspringen else "Bei Fehler: anhalten und fragen."
+    assert lbl.toolTip().startswith(voll)
+    assert lbl.accessibleName() == voll[:-1]
+    k = w.chk_ueberspringen
+    assert k.width() >= k.sizeHint().width()  # Kästchentext ebenfalls vollständig
+
+
+@pytest.mark.parametrize("groesse", [(1366, 768), (1100, 680)])
+@pytest.mark.parametrize("zustand", list(Z))
+@pytest.mark.parametrize("ueberspringen", [False, True])
+@pytest.mark.parametrize("anregung", ["", "Anregung aktiv: Punkt 12"])
+def test_kopfleiste_ohne_ueberdeckung(
+    baue: Any, groesse: tuple[int, int], zustand: Z, ueberspringen: bool, anregung: str
+) -> None:
+    w, _ = baue(
+        AttrappenSitzung(
+            bild(
+                durchgang=zustand,
+                eintraege=[eintrag(zustand="laeuft", nummer=12)],
+                bei_fehler_ueberspringen=ueberspringen,
+            )
+        )
+    )
+    w.resize(*groesse)
+    w.lbl_anregung.setText(anregung)
+    w.lbl_anregung.setVisible(bool(anregung))
+    w.zeige_kopf_passend()
+    QApplication.processEvents()
+    sichtbar = sorted(
+        (x for x in w.statuszeile.children() if isinstance(x, QWidget) and x.isVisible()),
+        key=lambda x: x.x(),
+    )
+    for links, rechts in itertools.pairwise(sichtbar):
+        assert links.geometry().right() < rechts.x(), (links.objectName(), rechts.objectName())
+    assert sichtbar[-1].geometry().right() < w.statuszeile.width()
+    lbl = w.lbl_durchgang
+    assert lbl.volltext() in lbl.toolTip() and w.lbl_verbindung.volltext() in lbl.toolTip()
+    if not anregung and not ueberspringen:  # Kürzung nur im äußersten Fall
+        assert lbl.width() >= lbl.fontMetrics().horizontalAdvance(lbl.volltext())
+
+
+@pytest.mark.parametrize("breite", [1100, 1101, 1150, 1200, 1366])
+@pytest.mark.parametrize("zustand", [Z.PAUSE_ANGEFORDERT, Z.LAEUFT])
+@pytest.mark.parametrize("ueberspringen", [False, True])
+def test_durchgangstext_hat_vorrang_vor_dem_chiptext(
+    baue: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    breite: int,
+    zustand: Z,
+    ueberspringen: bool,
+) -> None:
+    """FINAL-SW-2-REV N1: „Pause angefordert · Messung 12 läuft zu Ende“ ganz (längster Chip)."""
+    monkeypatch.setattr(
+        "ldv_automation.gui.hauptfenster.chip_anzeige",
+        lambda _b: ChipAnzeige("keine_empfaenger", "✉ keine Benachrichtigung", "✉ ○", "voll"),
+    )
+    w, _ = baue(
+        AttrappenSitzung(
+            bild(
+                durchgang=zustand,
+                eintraege=[eintrag(zustand="laeuft", nummer=12)],
+                bei_fehler_ueberspringen=ueberspringen,
+            )
+        )
+    )
+    w.chk_ueberspringen.setChecked(ueberspringen)
+    w.aktualisiere()
+    w.resize(breite, 680)
+    QApplication.processEvents()
+    assert w.width() == breite
+    lbl = w.lbl_durchgang
+    assert lbl.contentsRect().width() >= lbl.fontMetrics().horizontalAdvance(lbl.volltext())
+    chip = w.btn_benachrichtigung
+    assert chip.text() in ("✉ keine Benachrichtigung", "✉ ○") and chip.toolTip() == "voll"
+    if breite == 1366:  # genug Platz: der Chip behält seinen Text
+        assert chip.text() == "✉ keine Benachrichtigung"
+
+
+def _verweigerungen() -> list[str]:
+    """Die Verweigerungsmeldungen der Oberfläche mit Abhilfe (FINAL-SW-4K)."""
+    stand = {"generatoren_an": False, "aktiv": None, "amplitude_v": None, "anzahl": 1}
+    ursachen = [
+        ueber_grenze_text(12.5, -0.25, 10.0),
+        nicht_lesbar_text(Amplitude=None, Offset=None),
+        f"{ausgabe_text(True)}, wird abgeschaltet",
+        f"{ausgabe_text(None)}, wird abgeschaltet",
+        *(
+            stand_text(GeneratorStand(**{**stand, **abweichung}))  # type: ignore[arg-type]
+            for abweichung in (
+                {},
+                {"anzahl": None},
+                {"anzahl": 2},
+                {"aktiv": True, "amplitude_v": 12.5},
+            )
+        ),
+        "Rücklesen: Amplitude weicht ab: Soll 5,25 V, gelesen 12,5 V",
+        "Einstellungsstand: Offset geändert: Soll 0,25 V, gelesen 0,75 V",
+    ]
+    return [f"{u}: {HINWEIS_SET}" for u in ursachen] + [
+        "Generator aktiv (Amplitude 12,5 V), keine Amplitudengrenze: "
+        "Scan verweigert. Mit Grenze neu starten oder Generator in .set abschalten"
+    ]
+
+
+@pytest.mark.parametrize("groesse", [(1100, 680), (1366, 768)])
+@pytest.mark.parametrize("faktor", [1.0, 1.25])
+@pytest.mark.parametrize("text", _verweigerungen())
+def test_verweigerung_steht_im_hinweisband_auf_zwei_zeilen(
+    baue: Any, groesse: tuple[int, int], faktor: float, text: str
+) -> None:
+    """FINAL-SW-4K2: Ursache und Abhilfe lesbar, Band bleibt 44 px, Knöpfe bleiben ganz."""
+    e = eintrag(zustand="fehler", nummer=2)
+    w, _ = baue(
+        AttrappenSitzung(
+            bild(
+                durchgang=Z.WARTET_AUF_ENTSCHEIDUNG,
+                eintraege=[e],
+                fehlertext=text,
+                fehler_eintrag_id=e.id,
+            )
+        )
+    )
+    band = w.hinweisband
+    knoepfe = band.findChildren(QPushButton)
+    for x in (band.text, *knoepfe):
+        schrift = x.font()
+        schrift.setPointSizeF(schrift.pointSizeF() * faktor)
+        x.setStyleSheet(f"font-size: {schrift.pointSizeF()}pt;")
+    w.resize(*groesse)
+    QApplication.processEvents()
+    assert (w.width(), w.height()) == groesse and band.height() == 44
+    zeilen = band.text.zeilen()
+    assert len(zeilen) == 2
+    assert 2 * band.text.fontMetrics().height() <= band.text.height()
+    sichtbar = " ".join(zeilen)
+    assert (text if faktor == 1.0 else text.split(": Scan verweigert")[0]) in sichtbar
+    assert band.text.toolTip() == band.text.text() and text in band.text.toolTip()
+    assert len(knoepfe) == 3
+    for k in knoepfe:
+        assert k.isVisible() and band.rect().contains(k.geometry())
+        assert k.width() >= k.sizeHint().width()
 
 
 def test_r019_haken_geht_mit_dem_start_und_aendert_anzeige(baue: Any) -> None:
     s = AttrappenSitzung(bild(eintraege=[eintrag()]))
     w, _ = baue(s)
     w.chk_ueberspringen.click()
-    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: überspringen"
+    assert w.lbl_fehlerstrategie.text() == "gilt: überspringen"
     QTest.mouseClick(w.btn_start, Qt.MouseButton.LeftButton)
     assert s.letzter_haken is True
 
@@ -2215,7 +2422,7 @@ def test_r019_echte_sitzung_haken_ueberspringt_im_gui_durchgang(baue: Any, tmp_p
     assert w.bild.durchgang is Z.BEENDET
     assert [zelle(w, r, 1) for r in range(2)][1] == "✔ fertig"
     assert "überspringen: an" in w.bild.fehlerstrategie
-    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: überspringen"
+    assert w.lbl_fehlerstrategie.text() == "gilt: überspringen"
 
 
 def test_r019_echte_sitzung_ohne_haken_haelt_an(baue: Any, tmp_path: Path) -> None:
@@ -2240,5 +2447,5 @@ def test_r019_anzeige_waehrend_durchgang_folgt_dem_bild_flag(baue: Any) -> None:
             )
         )
     )
-    assert w.lbl_fehlerstrategie.text() == "Bei Fehler: überspringen"
+    assert w.lbl_fehlerstrategie.text() == "gilt: überspringen"
     assert not w.chk_ueberspringen.isChecked()

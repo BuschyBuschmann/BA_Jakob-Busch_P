@@ -199,7 +199,6 @@ def test_probe_anregung_loest_keine_benachrichtigung_aus(tmp_path: Path) -> None
         messdaten_wurzel=wurzel,
         konfiguration=AblaufKonfiguration(generator_amplitude_max_v=2.0),
         betriebssperre=sperre,
-        probe_laserpruefung=lambda nr: None,
         benachrichtiger=b,
     )
     s.verbinde()
@@ -207,7 +206,7 @@ def test_probe_anregung_loest_keine_benachrichtigung_aus(tmp_path: Path) -> None
     s.steuerung.setze_einstellungen({"fft.linien": 800})
     s.verarbeite()
     s.setze_probe_messpunkt(1)
-    s.probe_start(AnregungsAuftrag(amplitude_v=1.0))
+    s.probe_start(AnregungsAuftrag(amplitude_v=1.0), amplitude_max_v=2.0)
     s.verarbeite()
     assert s.zustandsbild().probe_aktiv
     s.probe_stopp()

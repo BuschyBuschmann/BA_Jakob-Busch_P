@@ -1,6 +1,7 @@
 # Prüfanleitung: PSV-Prozessprüfung im Hintergrund beim Start (R-002, GUI #11)
 
-Stand: 2026-12-29. Grundlage: Plan PLAN-REST Abschnitt 3 (GUI #11), Nutzerentscheide Q-11-1 bis
+Stand: 2026-12-30 (Version 0.4.0). Vertiefung zu GT-206 und GT-307 in
+`in_progress/versuche/naechster-termin_messrechner/gesamttest_0.4.0.md`. Grundlage: Plan PLAN-REST Abschnitt 3 (GUI #11), Nutzerentscheide Q-11-1 bis
 Q-11-3 vom 2026-12-28; `ldv_automation.psv_prozesse`, `ldv_automation.gui.psv_pruefung`.
 
 **Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat.** Die Prüfung ist im Simulator und

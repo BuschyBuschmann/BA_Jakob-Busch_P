@@ -31,6 +31,7 @@ import numpy.typing as npt
 from .annahmen import AnnahmeEintrag, Annahmen, Schwellen
 from .dateiangaben import HINWEIS_FENSTER_ZETA
 from .daten import FloatArray
+from .zahlentext import zahl_kurz
 
 GRENZE_VERFAHREN = (
     "Zwei Moden, die enger als etwa B beieinander liegen, erscheinen als eine Spitze ohne "
@@ -41,6 +42,13 @@ HINWEIS_K_KLEIN = "weniger als drei Linien: keine Spitzensuche"
 KOHAERENZ_NICHT_PRUEFBAR = "Kohärenz nicht prüfbar"
 HINWEIS_OHNE_KOHAERENZ = f"{KOHAERENZ_NICHT_PRUEFBAR}: keine Kohärenz übergeben"
 HINWEIS_PROMINENZ = "Prominenzauswahl ist eine Heuristik ohne Literaturbeleg (FG-02 Punkt 12.5)"
+
+_GRENZE_PROMINENZ = (
+    "Die Spitzensuche vergleicht jede Linie mit dem Minimum in ±{w} Linien (±{w_hz} Hz) und "
+    "verlangt den Faktor {p}. Einzelne Moden mit einer \u22123-dB-Breite über etwa {n}·Δf "
+    "(hier {b_hz} Hz) sowie flache oder dicht benachbarte Maxima können fehlen. Die Liste ist "
+    "deshalb nicht vollständig."
+)
 
 AUFLOESUNGSBEGRENZT = "aufloesungsbegrenzt"
 UEBERLAPPEND = "ueberlappend"
@@ -190,6 +198,28 @@ def breite_3db(
     return f_l, f_r, not (links_bestimmt and rechts_bestimmt)
 
 
+def grenze_prominenz(schwellen: Schwellen, delta_f_hz: float) -> str | None:
+    r"""Grenze des Prominenzfensters als Satz mit Zahlen; ``None`` ohne wirksame Prominenz.
+
+    Ein Einmassenschwinger fällt im Abstand w von der Resonanz auf
+    :math:`1/\sqrt{1+(2w/B)^2}` des Maximums. Aus der Forderung :math:`p_\mathrm{min}` am
+    Fensterrand :math:`w = W\,\Delta f` folgt
+    :math:`B \le 2W\,\Delta f/\sqrt{p_\mathrm{min}^2-1}` (Fachabnahme FINAL-FACHABN, F3; gilt für
+    einzelne, schwach gedämpfte Moden ohne Rauschen).
+    """
+    p = schwellen.prominenz_min
+    if p is None or p <= 1.0 or not math.isfinite(delta_f_hz):
+        return None
+    breite_linien = 2.0 * schwellen.fenster_linien / math.sqrt(p**2 - 1.0)
+    return _GRENZE_PROMINENZ.format(
+        w=schwellen.fenster_linien,
+        w_hz=zahl_kurz(schwellen.fenster_linien * delta_f_hz),
+        p=zahl_kurz(p),
+        n=zahl_kurz(breite_linien, 2),
+        b_hz=zahl_kurz(breite_linien * delta_f_hz),
+    )
+
+
 def suche_spitzen(
     frequenz_hz: FloatArray,
     y: npt.ArrayLike,
@@ -262,6 +292,8 @@ def suche_spitzen(
         if delta_f_hz is not None
         else float((frequenz_hz[-1] - frequenz_hz[0]) / (anzahl - 1))
     )
+    if (grenze := grenze_prominenz(schwellen, df)) is not None:
+        grenzen = (*grenzen, grenze)
     if annahmen.datei is not None and not annahmen.datei.alle_rechteck:
         hinweise.append(HINWEIS_FENSTER_ZETA)
     if g2 is None:

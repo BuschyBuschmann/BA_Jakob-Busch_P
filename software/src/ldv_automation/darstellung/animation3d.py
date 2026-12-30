@@ -24,8 +24,7 @@ from __future__ import annotations
 
 import math
 import textwrap
-from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal
 
@@ -36,9 +35,12 @@ from matplotlib.colors import Normalize, TwoSlopeNorm
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties, findfont
 from matplotlib.lines import Line2D
+from matplotlib.patches import Rectangle
 from matplotlib.patheffects import withStroke
-from matplotlib.ticker import FuncFormatter, MaxNLocator, NullFormatter
+from matplotlib.ticker import AutoLocator, Formatter, FuncFormatter, MaxNLocator, NullFormatter
+from matplotlib.transforms import Bbox, ScaledTranslation, TransformedBbox
 from mpl_toolkits.mplot3d import proj3d
+from mpl_toolkits.mplot3d.axis3d import _move_from_center
 
 from ldv_automation.auswertung.annahmen import AnnahmeEintrag
 from ldv_automation.auswertung.daten import FloatArray
@@ -99,6 +101,13 @@ _FARBBAND_SCHRIFT = 6.2
 _FARBBALKEN_SCHRIFT = 1.0  # Höhe des Farbbalkens in Schriftgrößen
 _FARBBALKEN_UNTEN_SCHRIFT = 4.4  # Platz unter dem Balken für Ticks und Titel in Schriftgrößen
 _Z_TICK_ABSTAND_SCHRIFT = 1.7  # kleinster Abstand zweier z-Tick-Beschriftungen in Schriftgrößen
+_TICK_LUECKE_SCHRIFT = 0.4
+"""Kleinste Lücke zwischen zwei Tick-Beschriftungen der x- und y-Achse, in Schriftgrößen."""
+_TITEL_LUECKE_SCHRIFT = 0.25
+"""Kleinste Lücke zwischen den Tick-Beschriftungen und dem Achsentitel, in Schriftgrößen."""
+_TITEL_ABSTAND_PT = 4.0  # ``axes.labelpad`` des Matplotlib-Standards: kleinster Titelabstand
+_TITEL_ABSTAND_MAX_PT = 60.0
+"""Ist für den Titel mehr nötig, wird die Achse fast entlang ihrer Richtung gesehen: ohne Titel."""
 _KOMPAKT_HOEHE_ZOLL = 3.6
 """Kompakte Stufe (Figure niedriger als :data:`_KOMPAKT_HOEHE_ZOLL`, z. B. die Animationsfläche
 bei 1100 x 680 px; schmale, aber hohe Figures wie A5 bleiben normal): Schrift höchstens
@@ -109,6 +118,12 @@ _KOMPAKT_SCHRIFT_PT = 9.0
 _FARBLEISTE_LUECKE_SCHRIFT = 0.4  # Abstand zwischen Beschriftung der 3D-Achse und Farbleiste
 _LABEL_RAND_SCHRIFT = 0.15
 """Rand um jedes Punktlabel bei der Überlappungsprüfung (UI-D2), in Schriftgrößen des Labels."""
+_MARKER_HALB_PT = 4.7
+"""Halbe Kantenlänge des größten Punktmarkers samt Rand in pt (Raute ``D``, s = 34; Kreis der
+bewegten Punkte 3,7, Kreuz 3,9): Punktlabels halten Abstand von diesem Quadrat um jede Ruhelage."""
+_LABEL_LAGEN: dict[str, tuple[float, float]] = {"ueber": (0.0, 1.0), "rechts": (1.0, 0.0)}
+"""Lage der Punktlabels zum Marker, in der Reihenfolge der Prüfung: mittig darüber (passt auch in
+enge Spalten) oder rechts daneben. Alle Labels eines Bildes haben dieselbe Lage."""
 _LABEL_JEDE_MAX = 8
 """Größtes n von „nur jedes n-te Label“; wäre mehr nötig, werden alle Labels ausgeblendet."""
 _LABEL_MAX = 1500
@@ -640,8 +655,238 @@ def _z_achse(ax: Any, sichtbar: bool, stil: Plotstil, name: str = "z") -> None:
         ax.zaxis.set_major_formatter(dezimalkomma_formatter(dezimalkomma=stil.dezimalkomma))
         ax.set_zlabel(achsentitel(name, "m"), fontsize=stil.schrift_pt)
     else:
+        ax.zaxis.set_major_locator(AutoLocator())  # Gitter wie bei frischem Zeichnen
         ax.zaxis.set_major_formatter(NullFormatter())
         ax.set_zlabel("")
+
+
+def _setze_projektion(ax: Any) -> None:
+    """Achsenlage und Projektion wie zu Beginn von ``Axes3D.draw``, ohne zu zeichnen.
+
+    Danach stimmen die Lagen von Ticks und Titeln (``Axis.get_tightbbox`` und
+    ``_update_all_positions`` rechnen mit ``ax.M``). Private Matplotlib-API (mpl 3.11.2, gepinnt).
+    """
+    ax._unstale_viewLim()
+    ax.apply_aspect()
+    ax.M = ax.get_proj()
+    ax.invM = np.linalg.inv(ax.M)
+
+
+class _Achsenkante:
+    """Bildschirmgeometrie einer beschrifteten 3D-Achse bei der aktuellen Projektion (Pixel)."""
+
+    def __init__(self, ax: Any, achse: Any) -> None:
+        self._ax = ax
+        self._achse = achse
+        mins, maxs, _wuerfel, hoch = achse._get_coord_info()
+        self._mitte, deltas = achse._calc_centers_deltas(maxs, mins)
+        self._p1, self._p2 = achse._get_axis_line_edge_points(
+            np.where(hoch, maxs, mins), np.where(~hoch, maxs, mins)
+        )
+        groesse = ax.bbox.size * 72.0 / float(ax.figure.dpi)
+        self._je_punkt = 48.0 / float(np.sum(groesse)) * deltas  # wie ``_update_all_positions``
+
+    def _pixel(self, punkt: Any) -> Any:
+        x, y, _z = proj3d.proj_transform(*punkt, self._ax.M)
+        return np.asarray(self._ax.transData.transform((float(x), float(y))), dtype=np.float64)
+
+    def versetzt(self, wert: float | None, abstand_pt: float) -> Any:
+        """Punkt der Kante beim Tick ``wert`` (``None``: Mitte), um ``abstand_pt`` nach außen."""
+        ort = 0.5 * (self._p1 + self._p2)
+        if wert is not None:
+            ort[self._achse._axinfo["i"]] = wert
+        return self._pixel(
+            _move_from_center(ort, self._mitte, abstand_pt * self._je_punkt, self._achse._axmask())
+        )
+
+    def normale(self) -> Any:
+        """Einheitsvektor senkrecht zur Kante im Bild, von der Box weg (``None``: Kante = Punkt)."""
+        richtung = self._pixel(self._p2) - self._pixel(self._p1)
+        laenge = float(np.hypot(*richtung))
+        if laenge < 1.0:
+            return None
+        n = np.array([-richtung[1], richtung[0]]) / laenge
+        aussen = self.versetzt(None, 30.0) - self.versetzt(None, 0.0)
+        return n if float(n @ aussen) >= 0.0 else -n
+
+
+def _ticks_anpassen(ax: Any, achse: Any, stil: Plotstil, renderer: Any) -> bool:
+    """Größte Tick-Zahl der x- oder y-Achse, deren Beschriftungen sich nicht überdecken.
+
+    Beginnt bei der Zahl, die Matplotlib selbst wählen würde (``AutoLocator``). Passen nicht zwei
+    Ticks, wird die Achse fast entlang ihrer Richtung gesehen: Beschriftung und Titel entfallen
+    wie bei der z-Achse in der Aufsicht (UI-A2). Die Breite ist die der längsten Beschriftung.
+
+    Returns
+    -------
+    bool
+        Die Achse ist beschriftet.
+    """
+    kante = _Achsenkante(ax, achse)
+    unten, oben = sorted(float(g) for g in achse.get_view_interval())
+    form = dezimalkomma_formatter(dezimalkomma=stil.dezimalkomma)
+    schrift = achse.get_major_ticks(1)[0].label1.get_fontproperties()
+    luecke = _TICK_LUECKE_SCHRIFT * stil.schrift_pt * float(ax.figure.dpi) / 72.0
+    for nbins in range(int(np.clip(achse.get_tick_space(), 1, 9)), 0, -1):
+        locator = MaxNLocator(nbins=nbins, steps=[1, 2, 2.5, 5, 10])
+        locator.set_axis(achse)  # an einer 3D-Achse rechnet MaxNLocator mit anderer Spannweite
+        werte = np.asarray(locator.tick_values(unten, oben), dtype=np.float64)
+        werte = werte[(werte >= unten) & (werte <= oben)]
+        if werte.size < 2:
+            continue
+        texte = form.format_ticks([float(w) for w in werte])
+        breite, hoehe, _d = renderer.get_text_width_height_descent(
+            max(texte, key=len), schrift, False
+        )
+        orte = np.array([kante.versetzt(float(w), 12.0) for w in werte])
+        schritt = np.abs(np.diff(orte, axis=0))
+        if bool(np.all((schritt[:, 0] >= breite + luecke) | (schritt[:, 1] >= hoehe + luecke))):
+            achse.set_major_locator(locator)
+            achse.set_major_formatter(form)
+            return True
+    achse.set_major_locator(AutoLocator())
+    achse.set_major_formatter(NullFormatter())
+    return False
+
+
+def _titel_anpassen(ax: Any, achse: Any, stil: Plotstil, renderer: Any) -> None:
+    """Rückt den Achsentitel so weit nach außen, dass er keine Tick-Beschriftung überdeckt.
+
+    Matplotlib setzt den Titel in festem Abstand zur Kante; in der Aufsicht liegt er sonst auf den
+    Zahlen der y-Achse (Befund Messrechner 2026-11-23). Der Titel steht parallel zur Kante; geprüft
+    wird deshalb der Abstand senkrecht zu ihr.
+    """
+    achse.labelpad = _TITEL_ABSTAND_PT
+    kante = _Achsenkante(ax, achse)
+    n = kante.normale()
+    if n is None:
+        achse.set_label_text("")
+        return
+    ecken: list[tuple[float, float]] = []
+    for teile in achse._update_all_positions():  # setzt die Lage aller Ticks
+        for tick in teile.ticks or ():
+            if tick.label1.get_visible() and tick.label1.get_text():
+                b = tick.label1.get_window_extent(renderer)
+                ecken += [(b.x0, b.y0), (b.x0, b.y1), (b.x1, b.y0), (b.x1, b.y1)]
+    if not ecken:
+        return
+    _b, hoehe, _d = renderer.get_text_width_height_descent(
+        achse.label.get_text(), achse.label.get_fontproperties(), False
+    )
+    luecke = _TITEL_LUECKE_SCHRIFT * stil.schrift_pt * float(ax.figure.dpi) / 72.0
+    noetig = float(np.max(np.asarray(ecken) @ n)) + 0.5 * float(hoehe) + luecke
+    fest = 21.0  # ``default_offset`` in ``Axis._update_all_positions``
+    ort = float(kante.versetzt(None, fest + _TITEL_ABSTAND_PT) @ n)
+    if ort >= noetig:
+        return
+    je_punkt = (float(kante.versetzt(None, fest + _TITEL_ABSTAND_MAX_PT) @ n) - ort) / (
+        _TITEL_ABSTAND_MAX_PT - _TITEL_ABSTAND_PT
+    )
+    abstand = _TITEL_ABSTAND_PT + (noetig - ort) / je_punkt if je_punkt > 0.0 else math.inf
+    if abstand > _TITEL_ABSTAND_MAX_PT:
+        achse.set_label_text("")
+    else:
+        achse.labelpad = abstand
+
+
+def _textrechteck(text: Any, renderer: Any) -> Any:
+    """Ecken ``(4, 2)`` des gedrehten Textkastens in Pixeln (für :func:`_schneiden_sich`)."""
+    b = text.get_window_extent(renderer)
+    breite, hoehe, _d = renderer.get_text_width_height_descent(
+        text.get_text(), text.get_fontproperties(), False
+    )
+    w = math.radians(float(text.get_rotation()))
+    u = 0.5 * float(breite) * np.array([math.cos(w), math.sin(w)])
+    v = 0.5 * float(hoehe) * np.array([-math.sin(w), math.cos(w)])
+    mitte = np.array([0.5 * (b.x0 + b.x1), 0.5 * (b.y0 + b.y1)])
+    return np.array([mitte - u - v, mitte + u - v, mitte + u + v, mitte - u + v])
+
+
+def _schneiden_sich(p: Any, q: Any) -> bool:
+    """Zwei Rechtecke überdecken sich (Trennachsensatz)."""
+    for a in (p, q):
+        for kante in (a[1] - a[0], a[3] - a[0]):
+            sp, sq = p @ kante, q @ kante
+            if sp.max() <= sq.min() or sq.max() <= sp.min():
+                return False
+    return True
+
+
+class _OhneWerte(Formatter):
+    """Wie ``basis`` (gleiche Schreibweise der ganzen Achse), aber leer an den Ticks ``ohne``."""
+
+    def __init__(self, basis: Formatter, ohne: set[float]) -> None:
+        self._basis = basis
+        self._ohne = ohne
+
+    def set_axis(self, axis: Any) -> None:
+        super().set_axis(axis)
+        self._basis.set_axis(axis)
+
+    def set_locs(self, locs: list[float]) -> None:
+        super().set_locs(locs)
+        self._basis.set_locs(locs)
+
+    def __call__(self, x: float, pos: int | None = None) -> str:
+        return "" if float(x) in self._ohne else str(self._basis(x, pos))
+
+
+def _entferne_konflikte(ax: Any, stil: Plotstil, renderer: Any) -> None:
+    """Blendet Tick-Beschriftungen aus, die Texte einer **anderen** Achse überdecken.
+
+    An den Ecken der Box treffen sich die Zahlen zweier Achsen. Es weicht die Achse mit mehr
+    Beschriftungen, vor einem Titel immer die Zahl; zwei Titel übereinander: der spätere weicht.
+    """
+    achsen = (ax.xaxis, ax.yaxis, ax.zaxis)
+    teile: list[tuple[int, float | None, Any]] = []  # (Achse, Tickwert oder None = Titel, Ecken)
+    for nr, achse in enumerate(achsen):
+        for artists in achse._update_all_positions():
+            for tick in artists.ticks or ():
+                if tick.label1.get_visible() and tick.label1.get_text():
+                    ecken = _textrechteck(tick.label1, renderer)
+                    teile.append((nr, float(tick.get_loc()), ecken))
+            if artists.label is not None:
+                teile.append((nr, None, _textrechteck(artists.label, renderer)))
+    weg: set[int] = set()
+    for i, (nr_a, wert_a, a) in enumerate(teile):
+        for j in range(i + 1, len(teile)):
+            nr_b, wert_b, b = teile[j]
+            if nr_a == nr_b or i in weg or j in weg or not _schneiden_sich(a, b):
+                continue
+            zahl = [
+                sum(1 for k, t in enumerate(teile) if k not in weg and t[0] == nr)
+                for nr in (nr_a, nr_b)
+            ]
+            weiche_a = wert_a is not None and (wert_b is None or zahl[0] > zahl[1])
+            weg.add(i if weiche_a else j)
+    for nr, achse in enumerate(achsen):
+        if any(teile[k][0] == nr and teile[k][1] is None for k in weg):
+            achse.set_label_text("")
+        ohne = {w for k in weg if teile[k][0] == nr and (w := teile[k][1]) is not None}
+        if ohne:
+            form = dezimalkomma_formatter(dezimalkomma=stil.dezimalkomma)
+            achse.set_major_formatter(_OhneWerte(form, ohne))
+
+
+def _beschrifte_achsen(
+    ax: Any, stil: Plotstil, namen: tuple[str, str, str], *, endgueltig: bool = True
+) -> None:
+    """Ticks und Titel aller drei Achsen für Blick, Zoom und Größe, ohne Überdeckung.
+
+    ``endgueltig=False`` (Zoom-Messung) lässt :func:`_entferne_konflikte` aus: es nimmt nur
+    Beschriftungen weg, der gemessene Platz reicht dann erst recht.
+    """
+    _z_achse(ax, abs(float(ax.elev)) < _ELEV_AUFSICHT_GRAD, stil, namen[2])
+    _setze_projektion(ax)
+    renderer = ax.figure._get_renderer()
+    for achse, name in ((ax.xaxis, namen[0]), (ax.yaxis, namen[1])):
+        gezeigt = _ticks_anpassen(ax, achse, stil, renderer)
+        achse.set_label_text(achsentitel(name, "m") if gezeigt else "", fontsize=stil.schrift_pt)
+    for achse in (ax.xaxis, ax.yaxis, ax.zaxis):
+        if achse.label.get_text():
+            _titel_anpassen(ax, achse, stil, renderer)
+    if endgueltig:
+        _entferne_konflikte(ax, stil, renderer)
 
 
 class LabelMasse:
@@ -717,22 +962,29 @@ class LabelMasse:
         return ergebnis
 
 
+def _ruhelage_px(ax: Any, koordinaten_m: Any) -> Any:
+    """Ruhelage der Punkte ``(n, 2)`` im Fenster in Pixeln bei der aktuellen Projektion."""
+    x = np.asarray(koordinaten_m, dtype=np.float64)
+    px, py, _pz = proj3d.proj_transform(x[:, 0], x[:, 1], x[:, 2], ax.get_proj())
+    return ax.transData.transform(np.column_stack([px, py]))
+
+
 def _label_rechtecke_px(
     ax: Any,
     koordinaten_m: Any,
     labels: Sequence[Any],
     renderer: Any,
     masse: LabelMasse | None = None,
+    lage: str | None = None,
 ) -> Any:
     """Fensterrechtecke ``(n, 4)`` der Labels bei der aktuellen Projektion in Pixeln.
 
     ``Text3D.get_window_extent`` taugt dafür nicht (die Projektion gilt nur während des Zeichnens),
     deshalb wird der Ankerpunkt hier projiziert und die Textgröße beim Renderer erfragt, mit
-    ``masse`` über den Speicher :class:`LabelMasse` (Ergebnis gleich).
+    ``masse`` über den Speicher :class:`LabelMasse` (Ergebnis gleich). ``lage`` ist ein Schlüssel
+    aus :data:`_LABEL_LAGEN` (Voreinstellung: die zuletzt gesetzte Lage der Labels).
     """
-    x = np.asarray(koordinaten_m, dtype=np.float64)
-    px, py, _pz = proj3d.proj_transform(x[:, 0], x[:, 1], x[:, 2], ax.get_proj())
-    anker = ax.transData.transform(np.column_stack([px, py]))
+    anker = _ruhelage_px(ax, koordinaten_m)
     if masse is None:
         masse_px = [
             renderer.get_text_width_height_descent(t.get_text(), t.get_fontproperties(), False)
@@ -740,15 +992,44 @@ def _label_rechtecke_px(
         ]
     else:
         masse_px = masse.abmessungen(renderer, labels)
-    boxen = np.empty((len(labels), 4))
-    for i, (breite, hoehe, abstieg) in enumerate(masse_px):
-        boxen[i] = (
-            anker[i, 0],
-            anker[i, 1] - abstieg,
-            anker[i, 0] + breite,
-            anker[i, 1] + hoehe - abstieg,
-        )
-    return boxen
+    if lage is None:
+        lage = getattr(labels[0], "_label_lage", "ueber") if len(labels) else "ueber"
+    dx, dy = (v * float(ax.figure.dpi) / 72.0 for v in _label_versatz_pt(labels, lage))
+    b = np.asarray(masse_px, dtype=np.float64).reshape(-1, 3)
+    links = anker[:, 0] + dx - (0.5 * b[:, 0] if lage == "ueber" else 0.0)
+    unten = anker[:, 1] + dy - b[:, 2]
+    return np.column_stack([links, unten, links + b[:, 0], unten + b[:, 1]])
+
+
+def _label_versatz_pt(labels: Sequence[Any], lage: str) -> tuple[float, float]:
+    """Versatz der Grundlinie der Labels gegen die Ruhelage in pt (:data:`_LABEL_LAGEN`)."""
+    schrift_pt = float(labels[0].get_fontsize()) if len(labels) else 0.0
+    abstand = _MARKER_HALB_PT + _LABEL_RAND_SCHRIFT * schrift_pt + 0.5
+    rechts, oben = _LABEL_LAGEN[lage]
+    # rechts: Ziffern (etwa 0,73 Schriftgrößen hoch) mittig zur Ruhelage
+    return rechts * abstand, oben * abstand if oben else -0.365 * schrift_pt
+
+
+def _setze_label_lage(ax: Any, labels: Sequence[Any], lage: str) -> None:
+    """Setzt Ausrichtung und Versatz aller Labels (der Anker bleibt die Ruhelage)."""
+    if not len(labels) or getattr(labels[0], "_label_lage", None) == lage:
+        return
+    dx, dy = _label_versatz_pt(labels, lage)
+    versatz = ScaledTranslation(dx / 72.0, dy / 72.0, ax.figure.dpi_scale_trans)
+    for t in labels:
+        t.set_ha("center" if lage == "ueber" else "left")
+        t.set_transform(ax.transData + versatz)
+        t._label_lage = lage
+
+
+def _ueberdeckt(a: Any, b: Any) -> Any:
+    """Boolesche Matrix: Rechteck ``a[i]`` und ``b[j]`` (``x0, y0, x1, y1``) überdecken sich."""
+    return (
+        (a[:, None, 0] < b[None, :, 2])
+        & (b[None, :, 0] < a[:, None, 2])
+        & (a[:, None, 1] < b[None, :, 3])
+        & (b[None, :, 1] < a[:, None, 3])
+    )
 
 
 def label_schritt(
@@ -757,13 +1038,16 @@ def label_schritt(
     labels: Sequence[Any],
     renderer: Any,
     masse: LabelMasse | None = None,
+    lage: str = "ueber",
 ) -> int:
     """Wie viele Punktlabels bei der aktuellen Ansicht gezeigt werden (UI-D2).
 
     Gemessen werden die Fensterrechtecke der Labels (samt Rand :data:`_LABEL_RAND_SCHRIFT`): das
-    kleinste ``n`` mit ``2 <= n <= _LABEL_JEDE_MAX``, bei dem die Rechtecke jedes n-ten Labels
-    einander nicht überlappen, gilt als Schritt. ``masse`` (optional) speichert die Textmaße
-    zwischen; das Ergebnis ändert sich dadurch nicht.
+    kleinste ``n`` mit ``1 <= n <= _LABEL_JEDE_MAX``, bei dem die Rechtecke jedes n-ten Labels
+    weder einander noch einen Marker in seiner Ruhelage überdecken, gilt als Schritt. Die Lage
+    zum Marker ist ``lage`` (:data:`_LABEL_LAGEN`); ``masse`` (optional) speichert die Textmaße
+    zwischen, das Ergebnis ändert sich dadurch nicht. Ausgelenkte Punkte können während der
+    Bewegung über ein Label laufen; sie liegen dann davor.
 
     Returns
     -------
@@ -773,21 +1057,19 @@ def label_schritt(
     """
     if len(labels) > _LABEL_MAX:
         return 0
-    boxen = _label_rechtecke_px(ax, koordinaten_m, labels, renderer, masse)
+    boxen = _label_rechtecke_px(ax, koordinaten_m, labels, renderer, masse, lage)
     if not np.all(np.isfinite(boxen)):
         return 0
-    rand = (
-        _LABEL_RAND_SCHRIFT * float(labels[0].get_fontsize()) * float(labels[0].figure.dpi) / 72.0
-    )
+    pt = float(labels[0].figure.dpi) / 72.0
+    rand = _LABEL_RAND_SCHRIFT * float(labels[0].get_fontsize()) * pt
+    orte = _ruhelage_px(ax, koordinaten_m)
+    marker = np.hstack([orte - _MARKER_HALB_PT * pt, orte + _MARKER_HALB_PT * pt])
+    frei = ~_ueberdeckt(boxen, marker).any(axis=1)
     boxen = boxen + np.array([-rand, -rand, rand, rand])
     for n in range(1, _LABEL_JEDE_MAX + 1):
-        b = boxen[::n]
-        ueberlappt = (
-            (b[:, None, 0] < b[None, :, 2])
-            & (b[None, :, 0] < b[:, None, 2])
-            & (b[:, None, 1] < b[None, :, 3])
-            & (b[None, :, 1] < b[:, None, 3])
-        )
+        if not frei[::n].all():
+            continue
+        ueberlappt = _ueberdeckt(boxen[::n], boxen[::n])
         np.fill_diagonal(ueberlappt, False)
         if not ueberlappt.any():
             return n
@@ -850,7 +1132,12 @@ def _punktlabels_anwenden(z: Zeichnung, daten: AnimationsDaten, stil: Plotstil) 
         z.figure.draw_without_rendering()
     renderer = z.figure._get_renderer()  # type: ignore[attr-defined]
     masse: LabelMasse = z.hilfsobjekte.setdefault("label_masse", LabelMasse())
-    schritt = label_schritt(z.achsen[0], daten.koordinaten_m, labels, renderer, masse)
+    schritt = 0
+    for lage in _LABEL_LAGEN:  # die Lage mit den meisten Labels, bei Gleichstand die erste
+        n = label_schritt(z.achsen[0], daten.koordinaten_m, labels, renderer, masse, lage)
+        if n and (not schritt or n < schritt):
+            schritt = n
+            _setze_label_lage(z.achsen[0], labels, lage)
     for i, t in enumerate(labels):
         t.set_visible(schritt != 0 and i % max(schritt, 1) == 0)
     z.hilfsobjekte["punktlabels_schritt"] = schritt
@@ -859,6 +1146,19 @@ def _punktlabels_anwenden(z: Zeichnung, daten: AnimationsDaten, stil: Plotstil) 
     eintrag = z.hilfsobjekte.get("punktlabels_legende")
     if eintrag is not None:
         eintrag.set_text(textwrap.fill(label_text(schritt), z.hilfsobjekte["legende_zeichen"]))
+
+
+def _achsen_schluessel(z: Zeichnung) -> tuple[Any, ...]:
+    """Wovon Ticks und Titellage abhängen: Blick, Zoom, Grenzen, Größe und DPI."""
+    ax: Any = z.achsen[0]
+    return (
+        float(ax.azim),
+        float(ax.elev),
+        tuple(float(v) for v in ax._box_aspect),
+        z.hilfsobjekte["grenzen"],
+        tuple(float(v) for v in z.figure.get_size_inches()),
+        float(z.figure.dpi),
+    )
 
 
 def _dynamisch(
@@ -955,13 +1255,11 @@ def _dynamisch(
         )
     else:
         zoom_noetig = False  # nichts gemessen: die Label-Dichte bleibt, bis gemessen wird
-    if vorher is None or opt.blick != vorher.blick or grenzen is not None:
-        _z_achse(
-            ax,
-            abs(opt.blick.elev_grad) < _ELEV_AUFSICHT_GRAD,
-            stil,
-            z.hilfsobjekte.get("z_name", "z"),
-        )
+    if not opt.vereinfacht or vorher is None:  # vereinfacht: die Achsen sind ausgeblendet
+        achsen_schluessel = _achsen_schluessel(z)
+        if achsen_schluessel != z.hilfsobjekte.get("achsen_schluessel"):
+            _beschrifte_achsen(ax, stil, z.hilfsobjekte["achs_namen"])
+            z.hilfsobjekte["achsen_schluessel"] = achsen_schluessel
     z.hilfsobjekte["pflichttext"].set_text(spaltentext)
     z.hilfsobjekte["pflichtangaben"] = texte
     z.hinweise = (hinweis,) if hinweis else ()
@@ -1124,36 +1422,6 @@ def _zoom_grenzen_px(
     )
 
 
-@contextmanager
-def _ohne_punkte(z: Zeichnung) -> Iterator[None]:
-    """Nimmt alle Marker und Punktlabels während der Messung aus ``ax._children``.
-
-    ``set_visible(False)`` reicht nicht: ``Text3D.draw`` projiziert auch unsichtbare Texte. Die
-    Grenze der Box samt Beschriftung (``get_tightbbox``) hängt nicht von Punkten und Labels ab
-    (``Text3D.get_tightbbox`` ist ``None``, Scatter ist auf ``ax.patch`` geclippt). Im ``finally``
-    wird **dasselbe Listenobjekt** mit allen Artists in Ausgangsreihenfolge wiederhergestellt
-    (private Matplotlib-API; mpl 3.11.2, gepinnt in ``uv.lock``).
-
-    Im Kontext dürfen keine Artists angelegt oder entfernt werden: ein dort angelegter Artist ginge
-    nach dem ``finally`` verloren.
-    """
-    ax: Any = z.achsen[0]
-    kinder: list[Any] = ax._children
-    original = list(kinder)
-    weg = {id(a) for a in (*z.marker.values(), *z.hilfsobjekte.get("punktlabels", ()))}
-    kinder[:] = [a for a in original if id(a) not in weg]
-    try:
-        yield
-    finally:
-        kinder[:] = original
-
-
-def _zeichne_ohne_punkte(z: Zeichnung) -> None:
-    """Zeichnet die Figure ohne Marker und Punktlabels (nur für die Zoom-Messung)."""
-    with _ohne_punkte(z):
-        z.figure.draw_without_rendering()
-
-
 def _passe_zoom_an(
     fig: Figure,
     ax: Any,
@@ -1168,8 +1436,8 @@ def _passe_zoom_an(
     :data:`_ZOOM_GRUND_MAX` durch Intervallhalbierung (fünf Messungen) bestimmt: die größte,
     bei der die Achse samt Tick- und Achsentiteln (``get_tightbbox``) das Rechteck nicht
     verlässt. Das Ergebnis steht in
-    ``z.hilfsobjekte["grund_zoom"]``. Gemessen wird ohne Marker und Punktlabels
-    (:func:`_zeichne_ohne_punkte`); sie ändern die Grenze nicht.
+    ``z.hilfsobjekte["grund_zoom"]``. Gezeichnet wird dafür nicht: ``get_tightbbox`` braucht nur
+    die Projektion (:func:`_setze_projektion`), Pixel und Spalte hängen nicht vom Zoom ab.
     """
     renderer = fig._get_renderer()  # type: ignore[attr-defined]
     aspekt = z.hilfsobjekte["box_aspekt"]
@@ -1177,8 +1445,7 @@ def _passe_zoom_an(
 
     def passt(zoom: float) -> bool:
         ax.set_box_aspect(aspekt, zoom=zoom)
-        _z_achse(ax, abs(ax.elev) < _ELEV_AUFSICHT_GRAD, stil, z.hilfsobjekte.get("z_name", "z"))
-        _zeichne_ohne_punkte(z)
+        _beschrifte_achsen(ax, stil, z.hilfsobjekte["achs_namen"], endgueltig=False)
         box = ax.get_tightbbox(renderer)
         return bool(
             box.x0 >= links - 0.5
@@ -1198,6 +1465,40 @@ def _passe_zoom_an(
         else:
             gross = mitte
     z.hilfsobjekte["grund_zoom"] = klein
+
+
+def _setze_schnittflaeche(fig: Figure, ax: Any, hilfsobjekte: Mapping[str, Any]) -> None:
+    """Schneidet Punkte und Punktlabels am Zoom-Rechteck ab statt an der schmaleren 3D-Achse.
+
+    Die Box darf bis zur rechten Spalte über die 3D-Achse hinausragen (:func:`_passe_zoom_an`);
+    ohne eigene Schnittfläche fehlten dort Marker. In Figurkoordinaten, damit sie im Export mit
+    anderer Auflösung gilt.
+    """
+    rechteck = Bbox.from_extents(*hilfsobjekte["zoom_grenzen"])
+    flaeche = TransformedBbox(rechteck.transformed(fig.transFigure.inverted()), fig.transFigure)
+    for artist in (*ax.collections, *ax.lines, *hilfsobjekte.get("punktlabels", ())):
+        artist.set_clip_on(True)
+        artist.set_clip_box(flaeche)
+
+
+def _decke_nachbarn_ab(
+    fig: Figure, grenzen_px: tuple[float, float, float, float], achsen: Sequence[Any]
+) -> None:
+    """Hintergrundflächen unter Spalte und Farbleiste, damit die Box nie durch deren Text läuft.
+
+    Achsen, Ticks und Wände der 3D-Achse kennen keine Schnittfläche; vergrößert reichen sie über
+    das Zoom-Rechteck hinaus. Bei Zoom 1 liegt dort nichts, das Bild bleibt gleich.
+    """
+    _links, unten, rechts, _oben = Bbox.from_extents(*grenzen_px).transformed(
+        fig.transFigure.inverted()
+    ).extents  # fmt: skip
+    for x, breite, hoehe in ((rechts, 1.0 - rechts, 1.0), (0.0, 1.0, unten)):
+        flaeche = Rectangle((x, 0.0), breite, hoehe, transform=fig.transFigure)
+        flaeche.set(facecolor=fig.get_facecolor(), edgecolor="none", gid="abdeckung")
+        flaeche.set_zorder(0.5)  # über der 3D-Achse (0), unter Kennzeichen und Texten
+        fig.add_artist(flaeche)
+    for a in achsen:
+        a.set_zorder(2)
 
 
 def _waehle_spalte(
@@ -1337,7 +1638,7 @@ def _zeichne_animation(
     ax.tick_params(colors=stil.achse, labelsize=stil.schrift_pt)
 
     z = Zeichnung(figure=fig, achsen=(ax,))
-    z.hilfsobjekte["z_name"] = achs_namen[2]
+    z.hilfsobjekte["achs_namen"] = achs_namen
     z.hilfsobjekte["stil"] = stil
     z.hilfsobjekte["stil_eingabe"] = stil_eingabe
     z.hilfsobjekte["zeichen_rc"] = stil_eingabe.text_rc()  # für Stempel und Speichern
@@ -1377,7 +1678,7 @@ def _zeichne_animation(
                 x[i, 0],
                 x[i, 1],
                 x[i, 2],
-                f" {int(daten.label[i])}",
+                f"{int(daten.label[i])}",
                 fontsize=0.8 * stil.schrift_pt,
                 color=stil.text_gedaempft,
                 zorder=2,
@@ -1385,6 +1686,7 @@ def _zeichne_animation(
             )
             for i in range(daten.anzahl_punkte)
         ]
+        _setze_label_lage(ax, z.hilfsobjekte["punktlabels"], next(iter(_LABEL_LAGEN)))
 
     cmap = stil.divergierend() if opt.farbe == "auslenkung" else stil.verlauf()
     norm = farb_norm(vmin, vmax, divergierend=opt.farbe == "auslenkung")
@@ -1435,13 +1737,16 @@ def _zeichne_animation(
     z.hilfsobjekte["zoom_grenzen"] = _zoom_grenzen_px(fig, ax, rechts, unten_zoom, stil, kaesten)
     ax.set_axis_on()  # gemessen wird mit Beschriftung; die Achse hat ihre Endgröße
     _passe_zoom_an(fig, ax, z, stil, z.hilfsobjekte["zoom_grenzen"])
+    _setze_schnittflaeche(fig, ax, z.hilfsobjekte)
+    _decke_nachbarn_ab(fig, z.hilfsobjekte["zoom_grenzen"], (rechts, cax))
     z.hilfsobjekte["gemessen_blick"] = (float(ax.azim), float(ax.elev))
     if opt.vereinfacht:
         ax.set_axis_off()
     ax.set_box_aspect(
         z.hilfsobjekte["box_aspekt"], zoom=opt.blick.zoom * z.hilfsobjekte["grund_zoom"]
     )
-    _z_achse(ax, abs(opt.blick.elev_grad) < _ELEV_AUFSICHT_GRAD, stil, achs_namen[2])
+    _beschrifte_achsen(ax, stil, achs_namen)
+    z.hilfsobjekte["achsen_schluessel"] = _achsen_schluessel(z)
     z.hilfsobjekte["legende_zeichen"] = _legende_zeichen(spalte_pt, stil)
     _punktlabels_anwenden(z, daten, stil)
     z.hilfsobjekte["label_schluessel"] = (

@@ -16,9 +16,11 @@ Ausgabe        Formel                                                         Ei
                Effektivwert)
 =============  =============================================================  ==============
 
-Quelle: Polytec Theory Manual Gl. 3.17 über I2 [H]; ``rms_psv`` und ``bandnorm`` an der
-Datei bestätigt (W2, FG-02 [D]). :math:`W_\mathrm{RBW} = N\sum w_n^2/(\sum w_n)^2`
-(Rechteck 1, Hann 1,5) ist Annahme M5. Exakt (Parseval) nur für Signalanteile auf Linien.
+Quelle: Polytec Theory Manual Gl. 3.17 (am Handbuch direkt belegt); ``rms_psv`` und
+``bandnorm`` an der Datei bestätigt (W2, FG-02 [D]), aber **nur für das Rechteckfenster**.
+:math:`W_\mathrm{RBW} = N\sum w_n^2/(\sum w_n)^2` (Rechteck 1, Hann 1,5) ist eine eigene
+Herleitung und steht nicht im Handbuch (Annahme M5). Exakt (Parseval) nur für Signalanteile
+auf Linien.
 
 Fenster je Datei und Kanal (FG-08 Abschnitt 5): Ist es unbekannt, wird mit W = 1 gerechnet und
 ``rms`` ist wegen :math:`W \ge 1` eine **obere Grenze** (:attr:`Bandwert.obergrenze`). Für

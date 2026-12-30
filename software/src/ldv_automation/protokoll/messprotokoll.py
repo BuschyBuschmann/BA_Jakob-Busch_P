@@ -92,8 +92,10 @@ Feld ``anregung`` (Probe-Anregung, R-092, PL-090 M9, ADR-036; ab ``schema_versio
 sonst ``{"proben": [...], "hinweise": [...]}`` (bei mehr als 50 Proben zusätzlich
 ``aeltere_proben_verworfen``). Je Probe: ``anfrage``, ``phase`` (``gesperrt``, ``ausgabe``,
 ``beendet``, ``fehler``, ``unklar``), ``ok``, ``meldung``, ``code``, ``messpunkt`` (1-basiert,
-Auswahl der Software), ``auftrag`` (Sollwerte in V, Hz, s), ``amplitude_max_v`` (Grenze beim
-Start), ``start_ergebnis`` (zurückgelesen: Amplitude, Offset, Signalform, Band und ``GeneratorsOn``
+Auswahl der Software), ``auftrag`` (Sollwerte in V, Hz, s), ``amplitude_max_v`` (wirksame
+Grenze beim Start), ``amplitude_max_eingabe_v`` (vom Nutzer für diesen Start eingegebene Grenze,
+S-40; die wirksame ist das Minimum mit der Konfiguration), ``start_ergebnis``
+(zurückgelesen: Amplitude, Offset, Signalform, Band und ``GeneratorsOn``
 nach dem Start), ``stopp`` (Ergebnis des Stoppwegs mit ``generator_aus_gelesen``, dem Rücklesen
 von ``GeneratorsOn`` nach dem Abschalten), ``aussteuerung_max_prozent`` (größter gelesener Pegel
 in Prozent des Maximalpegels, am Gerät unbestätigt) und die Zeiten ``zeit_start``/``zeit_stopp``.
@@ -123,15 +125,25 @@ stammt vom Skript. Ältere Protokolle und alle anderen Durchgänge haben das Fel
 lesbar.
 
 Optionales Feld ``messanregung`` (Paket A5-3, ADR-051; ``schema_version`` bleibt 4, weil nur ein
-Feld hinzukommt, das fehlen darf): steht nur bei einer Messung aus dem Skript, die mit Anregung
-lief oder deren Anregung vorbereitet wurde. Inhalt: ``erklaert`` (immer ``true``), ``grenze_v``
+Feld hinzukommt, das fehlen darf): steht nur bei einer echten Messung, die mit Anregung lief oder
+deren Anregung vorbereitet bzw. geprüft wurde. Skript: Die Software schreibt die Anregung aus den
+Parametern. Oberfläche (Nutzerentscheid 2026-12-30): Die Anregung steht in der ``.set``, die
+Software liest sie nur; dann ist zusätzlich ``werte_aus = "set"`` gesetzt, ``soll`` enthält die vor
+dem Scan gelesenen Werte (``null``, wenn nicht lesbar) und ``grenze_v`` das Minimum aus der
+Eingabe im Startdialog und der Konfiguration. Inhalt: ``erklaert`` (immer ``true``), ``grenze_v``
 (wirksame Amplitudengrenze: Minimum aus Freigabe und Konfiguration), ``obergrenze_v`` (feste
 Obergrenze), ``soll`` (``amplitude_v``, ``offset_v``, ``signalform``, ``einschwingzeit_s``,
 ``aktiv``), ``hinweise`` (feste Warnhinweise), ``vorlauf`` (Rücklesen vor ``ScanEx``; ``null``,
 wenn es nicht erreicht wurde) und ``nachlauf`` (Abschalten und Bestätigen nach der Messung:
 ``ok``, ``stop_gesendet``, ``generator_aus_gelesen``, ``gestoppt``, ``fenster_geschlossen``,
+``anlauf_offen`` (``true``: der Scanstart war nicht nachgewiesen, der Scan könnte noch anlaufen),
 ``fehler``). Ältere Protokolle und Messungen ohne Anregung haben das Feld nicht und bleiben
 lesbar.
+
+Optionales Feld ``ursache_vor_unterbrechung`` (``schema_version`` bleibt 4, weil nur ein Feld
+hinzukommt, das fehlen darf): steht nur, wenn eine Unterbrechung (Strg+C) den Abschluss einer
+bereits fehlgeschlagenen Messung getroffen hat. Inhalt: ``art`` und ``text`` des ursprünglichen
+Fehlers; ``status`` und ``fehler`` beschreiben dagegen den Stand nach der Unterbrechung.
 
 Optionales Feld ``achsenabgleich`` (R-024, Paket A8-1; ``schema_version`` bleibt 4, weil nur ein
 Feld hinzukommt, das fehlen darf): Abgleich der Frequenzachse der Messdatei mit der Einstellung
@@ -251,6 +263,7 @@ OPTIONALE_FELDER: tuple[str, ...] = (
     "psv_prozesse",
     "skript_freigabe",
     "messanregung",
+    "ursache_vor_unterbrechung",
     "achsenabgleich",
 )
 """Felder, die ein Messprotokoll enthalten darf (R-090, R-002, R-081), nach den Pflichtfeldern."""

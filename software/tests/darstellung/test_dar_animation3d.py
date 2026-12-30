@@ -716,11 +716,11 @@ def test_sichtbare_punktlabels_ueberlappen_sich_nie(
 
 
 def test_punktlabels_dichtes_raster_zeigt_jedes_nte_und_meldet_es() -> None:
-    z = _label_zeichnung(_lange_platte(2.25, 45, 9), (7.0, 4.2))
+    z = _label_zeichnung(_lange_platte(2.25, 27, 5), (7.0, 4.2), "xy")
     schritt = z.hilfsobjekte["punktlabels_schritt"]
     assert 2 <= schritt <= 8, schritt
     sichtbar = [i for i, t in enumerate(z.hilfsobjekte["punktlabels"]) if t.get_visible()]
-    assert sichtbar == list(range(0, 405, schritt))
+    assert sichtbar == list(range(0, 135, schritt))
     text = f"Punktlabels: nur jedes {schritt}. gezeigt (Dichte)"
     assert text in z.hinweise  # Meldezeile AF
     legende = [

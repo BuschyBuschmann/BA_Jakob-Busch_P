@@ -65,7 +65,7 @@ ABWEICHEND: dict[Any, Any] = {
     "ytick.major.width": 3.0,
 }
 OPT = AnimationsOptionen(punktlabels=True, blick=BLICK_VORGABEN["iso"])
-PLATTE = lange_platte(2.25, 45, 9)
+PLATTE = lange_platte(2.25, 15, 5)  # dicht, aber mit Platz für Punktnummern
 
 
 @contextmanager

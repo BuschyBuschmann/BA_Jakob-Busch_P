@@ -9,11 +9,10 @@ Die Tests nutzen nur Kanal 1 und 2 und nur Werte, die in beiden Geräten zuläss
 
 from __future__ import annotations
 
-import importlib
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
+import fake_psv_com
 import pytest
 
 from ldv_automation.ablauf.uhr import Testuhr
@@ -29,9 +28,6 @@ from ldv_automation.geraet.schnittstelle import (
     VerweigertFehler,
 )
 from ldv_automation.geraet.simulator import Simulator, SimulatorKonfiguration
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "geraet_com"))
-fake_psv_com = importlib.import_module("fake_psv_com")  # liegt neben den COM-Tests (Any)
 
 _FILTER_PROGIDS = {
     "Lowpass": "PolyDigitalFilters.DigitalFilterLowpass",

@@ -32,10 +32,12 @@ from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QKeyEvent, QKeySequence
 from PySide6.QtWidgets import QFrame, QToolButton, QVBoxLayout, QWidget
 
+from ldv_automation.auswertung.qualitaet import Kohaerenzkarte
 from ldv_automation.darstellung import Ansicht, Plotstil, Zeichnung
 from ldv_automation.darstellung.bild import Stempel, speichere_arbeitsbild
 from ldv_automation.darstellung.diagramm import zeichne_diagramm
 from ldv_automation.darstellung.frf import zeichne_frf
+from ldv_automation.darstellung.qualitaet import zeichne_kohaerenzkarte
 from ldv_automation.darstellung.schwingform import zeichne_schwingform
 from ldv_automation.darstellung.spektrum import zeichne_spektrum
 from ldv_automation.darstellung.spitzen import zeichne_spitzen
@@ -78,14 +80,22 @@ CURSOR_ANSICHTEN = frozenset({Ansicht.SPEKTRUM, Ansicht.FRF, Ansicht.SPITZEN})
 
 Zeichner = Callable[[Figure, Any, Any, Plotstil], Zeichnung]
 
+
+def _zeichne_ansicht_4(fig: Figure, daten: Any, optionen: Any, stil: Plotstil) -> Zeichnung:
+    """Ansicht 4 zeigt Schwingform oder Kohärenzkarte (R-079); die Daten bestimmen, welche."""
+    if isinstance(daten, Kohaerenzkarte):
+        return zeichne_kohaerenzkarte(fig, daten, optionen, stil)
+    return zeichne_schwingform(fig, daten, optionen, stil)
+
+
 ZEICHNER: dict[Ansicht, Zeichner] = {
     Ansicht.SPEKTRUM: zeichne_spektrum,
     Ansicht.FRF: zeichne_frf,
     Ansicht.SPITZEN: zeichne_spitzen,
-    Ansicht.SCHWINGFORM: zeichne_schwingform,
+    Ansicht.SCHWINGFORM: _zeichne_ansicht_4,
     Ansicht.DIAGRAMM: zeichne_diagramm,
 }
-"""Zeichenfunktion je Ansicht (genau eine je Ansicht, gemeinsam mit den Thesis-Skripten)."""
+"""Zeichenfunktion je Ansicht (gemeinsam mit den Thesis-Skripten)."""
 
 # Namen der Knöpfe: Text -> objectName (eine Quelle für Beschriftung und Tests).
 _KNOPF_NAMEN = {

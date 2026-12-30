@@ -25,8 +25,8 @@ from .dateiangaben import Dateiangaben, gegenprobe_mittelung
 from .daten import BoolArray, ComplexArray, FloatArray, Messdaten, zaehle_negative
 from .frf import FrfErgebnis
 from .punktstatus import codetext, offene_bits
-from .spitzen import kandidaten
 from .umrechnung import akzeleranz_zu_mobilitaet
+from .zahlentext import prozent_text
 
 Status = Literal["ok", "warnung", "fehler", "hinweis", "nicht_pruefbar"]
 Antriebsart = Literal["mobilitaet", "akzeleranz"]
@@ -220,6 +220,40 @@ def _zeilen(werte: npt.NDArray[np.generic]) -> npt.NDArray[Any]:
     return werte[None, :] if werte.ndim == 1 else werte
 
 
+def _spitzenlinien(
+    y: FloatArray,
+    frequenz_hz: FloatArray,
+    *,
+    prominenz_min: float | None,
+    fenster_linien: int,
+    f_min_hz: float | None,
+) -> npt.NDArray[np.intp]:
+    r"""Dieselben Linien wie :func:`~.spitzen.kandidaten`, als Feldrechnung (P-07 am Messrechner).
+
+    P-07 sucht die Spitzen an jedem Punkt jedes Kanalpaars; die Schleife über die Linien
+    brauchte dafür 90 % der Prüfzeit. NaN zählt nicht zum Minimum (als :math:`+\infty`
+    eingesetzt); jedes Fenster enthält die Nachbarlinie, die an einem lokalen Maximum kein
+    NaN ist. Verglichen wird ohne Rundung, das Ergebnis ist gleich dem der Schleife (Test
+    ``test_spitzenlinien_gleich_kandidaten``).
+    """
+    if y.shape[0] < 3:
+        return np.empty(0, dtype=np.intp)
+    mitte = y[1:-1]
+    f_min = frequenz_hz[0] if f_min_hz is None else f_min_hz
+    auswahl = (mitte > y[:-2]) & (mitte >= y[2:]) & ~(frequenz_hz[1:-1] < f_min)
+    if prominenz_min is not None:
+        w = fenster_linien
+        rand = np.full(w, np.inf)
+        gefuellt = np.concatenate([rand, np.where(np.isnan(y), np.inf, y), rand])
+        minimum = gefuellt[: gefuellt.shape[0] - w + 1].copy()  # Minimum über [j, j + w)
+        for versatz in range(1, w):
+            np.minimum(minimum, gefuellt[versatz : versatz + minimum.shape[0]], out=minimum)
+        # y[k - w : k] beginnt in ``gefuellt`` bei k, y[k + 1 : k + w + 1] bei k + w + 1
+        links, rechts = minimum[1 : y.shape[0] - 1], minimum[w + 2 : w + y.shape[0]]
+        auswahl &= mitte >= prominenz_min * np.maximum(links, rechts)
+    return np.flatnonzero(auswahl) + 1
+
+
 def phasensinn_anteil(
     frequenz_hz: FloatArray,
     frf: ComplexArray,
@@ -241,19 +275,20 @@ def phasensinn_anteil(
     anzahl = 0
     for p in zeilen:
         betrag = np.abs(h[p]).astype(np.float64)
-        for k in kandidaten(
+        linien = _spitzenlinien(
             betrag,
             frequenz_hz,
             prominenz_min=schwellen.prominenz_min,
             fenster_linien=schwellen.fenster_linien,
             f_min_hz=schwellen.f_min_hz,
-        ):
-            if g2 is not None and not g2[p, k] >= schwellen.p07_kohaerenz_min:
-                continue
-            phase = np.unwrap(np.angle(h[p, k - 1 : k + 2]))
-            anzahl += 1
-            if phase[2] - phase[0] < 0:
-                fallend += 1
+        )
+        if g2 is not None:
+            linien = linien[g2[p, linien] >= schwellen.p07_kohaerenz_min]
+        if linien.size == 0:
+            continue
+        phase = np.unwrap(np.angle(h[p][linien[:, None] + np.arange(-1, 2)]), axis=1)
+        anzahl += int(linien.size)
+        fallend += int(np.count_nonzero(phase[:, 2] - phase[:, 0] < 0))
     return (fallend / anzahl if anzahl else math.nan), anzahl
 
 
@@ -335,18 +370,16 @@ def p08_passivitaet(
             bezug=bezug,
         )
     r = float(np.count_nonzero(np.real(y[auswahl]) >= 0) / anzahl)
+    anteil = f"Re{{Y}} ≥ 0 an {prozent_text(r)} von {anzahl} Werten (Punkte \u00d7 Linien)"
     if r >= schwellen.p08_ok:
         status: Status = "ok"
-        grund = f"Re{{Y}} >= 0 an {r:.3f} von {anzahl} Linien"
+        grund = anteil
     elif r <= schwellen.p08_warnung:
         status = "warnung"
-        grund = (
-            "Vorzeichen einer Referenz vermutlich gedreht: "
-            f"Re{{Y}} >= 0 an {r:.3f} von {anzahl} Linien"
-        )
+        grund = f"Vorzeichen einer Referenz vermutlich gedreht: {anteil}"
     else:
         status = "warnung"
-        grund = f"kein Antriebspunkt? Re{{Y}} >= 0 an {r:.3f} von {anzahl} Linien"
+        grund = f"kein Antriebspunkt? {anteil}"
     return Pruefergebnis(
         id="P-08",
         titel="Passivität am Antriebspunkt",

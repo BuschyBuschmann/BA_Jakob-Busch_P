@@ -70,7 +70,7 @@ from ldv_automation.gui.einstellungen_modell import (
 from ldv_automation.gui.fassade import EinstellungenKern, EinstellungenLeser
 from ldv_automation.gui.hinweisband import Hinweisband
 from ldv_automation.gui.stil import setze_eigenschaft
-from ldv_automation.sitzung import Zustandsbild
+from ldv_automation.sitzung import SpeichernAmGeraetGescheitert, Zustandsbild
 
 BREITE_REITERLISTE_PX = 160
 GRUPPEN_TITEL = {
@@ -143,7 +143,6 @@ class EinstellungenSeite(QWidget):
         self._verbindung_kennung: tuple[object, object] = self._kennung_verbindung(self._bild)
         self._dialog_zurueckgelesen = False
         self._psv_zuletzt = False
-        self._anregung_laeuft = False
         self._intern = False
         self._baue()
         self.aktualisiere(self._bild)
@@ -295,9 +294,11 @@ class EinstellungenSeite(QWidget):
         felder = [
             w
             for w in inhalt.findChildren(QWidget)
-            if w.focusPolicy() != Qt.FocusPolicy.NoFocus and w.focusProxy() is None
+            if w.focusPolicy() != Qt.FocusPolicy.NoFocus
+            and w.focusProxy() is None
+            and w.window() is self.window()  # nicht die Aufklapplisten (eigene Fenster)
         ]
-        kette = [self.liste, *felder, self.leiste.cb_punkt]
+        kette = [self.liste, *felder, *self.leiste.fokuskette()]
         for a, b in itertools.pairwise(kette):
             QWidget.setTabOrder(a, b)
 
@@ -354,6 +355,8 @@ class EinstellungenSeite(QWidget):
         spalte.addStretch(1)
         fl.setWidget(inhalt)
         inhalt.updateGeometry()
+        if i == self.stapel.currentIndex():
+            self._ordne_tab()  # neue Felder stünden sonst am Ende der Tab-Kette
 
     @staticmethod
     def _gruppe(titel: str, inhalt: list[QWidget]) -> QFrame:
@@ -504,14 +507,18 @@ class EinstellungenSeite(QWidget):
         pfad = self._pfad_speichern()
         if not pfad:
             return
-        self._dialog_zurueckgelesen = False  # die Sitzung meldet den Dialogstand des Speicherns
         try:
             self._leser.speichere_set_datei(Path(pfad))
         except ValueError as fehler:
+            if isinstance(fehler, SpeichernAmGeraetGescheitert):
+                self._dialog_zurueckgelesen = False
             self._meldung = Hinweis(
                 "E8", f"{t.symbol('fehler')} Speichern fehlgeschlagen: {fehler}", "fehler"
             )
         else:
+            # Der Befehl hat PSV erreicht: ab jetzt gilt der Dialogstand der Sitzung. Eine
+            # Ablehnung davor (z. B. Datei existiert) sagt nichts über PSV, der Merker bleibt.
+            self._dialog_zurueckgelesen = False
             self._meldung = Hinweis(
                 "E9", f"{t.symbol('fertig')} Einstellungen gespeichert: {pfad}", "neutral"
             )
@@ -525,10 +532,6 @@ class EinstellungenSeite(QWidget):
             self._zeige()
 
     # --- Aktualisierung --------------------------------------------------------------------------
-
-    def setze_anregung_laeuft(self, laeuft: bool) -> None:
-        """Meldet eine laufende Anregung (Gesamtsperre; die Anregungsleiste meldet sie selbst)."""
-        self._anregung_laeuft = laeuft
 
     def anregung_aktiv(self) -> bool:
         """Gibt ``True`` zurück, wenn eine Anregung läuft oder nicht sicher gestoppt ist (UI-29)."""
@@ -610,7 +613,9 @@ class EinstellungenSeite(QWidget):
                 self._lesung(lesung)
 
     def _ergebnis(self, ergebnis: ErgebnisBild) -> None:
-        self._dialog_zurueckgelesen = False  # die Sitzung meldet den Dialogstand des Schreibens
+        if ergebnis.status != "abgelehnt" or ergebnis.gesperrt:
+            # PSV wurde erreicht: ab jetzt gilt der Dialogstand der Sitzung (des Schreibens)
+            self._dialog_zurueckgelesen = False
         self.modell.wende_ergebnis(ergebnis)
         self._meldung = hinweis_ergebnis(ergebnis)
         if self._leser is not None and ergebnis.status != "abgelehnt":
@@ -662,7 +667,7 @@ class EinstellungenSeite(QWidget):
         sperre = gesamtsperre(
             self._bild,
             psv_dialog_offen=psv,
-            anregung_laeuft=self._anregung_laeuft or self.leiste.sperrt_einstellungen(),
+            anregung_laeuft=self.leiste.sperrt_einstellungen(),
         )
         if sperre is None and self._busy:
             return Gesamtsperre("beschaeftigt", self._busy, "", lesen_erlaubt=False)

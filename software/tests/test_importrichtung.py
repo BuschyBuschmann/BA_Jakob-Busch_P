@@ -22,6 +22,7 @@ Auswertungsoberfläche (P-AUSW T1.1, ADR-020/ADR-021)::
     gui -> (auswertung, darstellung, hintergrund)
     darstellung -> auswertung      (nur NumPy und matplotlib ohne pyplot, pylab, Qt-Backends)
     hintergrund -> (nichts)        (nur Standardbibliothek, läuft im Worker-Prozess)
+    bericht -> (auswertung, darstellung, protokoll.version)   (R-074; kein pyplot, Qt, IPython)
 
 ``darstellung`` und ``hintergrund`` sind noch nicht (alle) angelegt; die Regeln gelten, sobald
 die Module existieren, und sind an synthetischen Bäumen geprüft.
@@ -52,11 +53,13 @@ GUI = f"{PAKET}.gui"
 AW = f"{PAKET}.auswertung"
 DAR = f"{PAKET}.darstellung"
 HG = f"{PAKET}.hintergrund"
+BE = f"{PAKET}.bericht"
 VERSION = f"{PAKET}.protokoll.version"
 SP = f"{PAKET}.sperre"
 ZB = f"{PAKET}.zusammenbau"
 SK = f"{PAKET}.skript"
 KF = f"{PAKET}.konfig"
+AU = f"{PAKET}.ausgabe"  # robuste Textausgabe der Startwege; importiert nichts aus dem Paket
 BN = f"{PAKET}.benachrichtigung"
 PP = f"{PAKET}.psv_prozesse"
 
@@ -85,12 +88,13 @@ REGELN: dict[str, tuple[str, ...]] = {
     AB: (D, S, PR, PE, AB, BN),
     SI: (D, S, f"{PAKET}.geraet", AB, PR, PE, SI, SP, BN, PP),
     # Auswertungsoberfläche (P-AUSW): zusätzlich Auswertung, Zeichenfunktionen, Hintergrund.
-    GUI: (D, SI, GUI, AW, DAR, HG),
+    GUI: (D, SI, GUI, AW, DAR, HG, BE),
     # Einstieg = Kompositionswurzel: setzt Simulator bzw. COM-Adapter für die Sitzung
     # zusammen (die Sitzung hat keine eigene Gerätefabrik), U4.
     # Selbsttest (U5): simulierte Zeit (ablauf.uhr.Testuhr), Domäne für die Testeinträge,
     # Ablage- und Protokollkonstanten für die Prüfung der Ergebnisse.
-    f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, KF, ZB, SP, BN),
+    f"{PAKET}.__main__": (SI, GUI, S, SIM, COM, AB, D, PR, KF, ZB, SP, BN, AU, BE),
+    AU: (),
     # Gerätezusammenbau (SK-2): seit dem Umzug aus ``__main__`` gemeinsame Kompositionswurzel von
     # Oberfläche und Skriptschnittstelle; als einziges Modul neben ``__main__`` mit Simulator/COM.
     # R-024 (A8-1): zusammenbau darf als Kompositionswurzel genau den .svd-Kopfleser der
@@ -109,6 +113,8 @@ REGELN: dict[str, tuple[str, ...]] = {
     AW: (AW, VERSION),
     # Zeichenfunktionen (P-AUSW T2): Daten aus der Auswertung, kein gui, kein hintergrund.
     DAR: (DAR, AW),
+    # Jupyter-Bericht (R-074): Auswertung, Zeichenfunktionen, Version; keine Sitzung, kein gui.
+    BE: (BE, AW, DAR, VERSION),
     # PSV-Prozesserkennung (R-002, B3a): nur Standardbibliothek, importiert nichts aus dem Paket.
     PP: (PP,),
     # Benachrichtigung (R-025): nur Standardbibliothek und eigene Module; kein ablauf, kein gui.
@@ -761,6 +767,67 @@ def test_ausw_laufzeit_jobs_laden_kein_qt_und_kein_matplotlib() -> None:
         f"{PAKET}.auswertung.jobs", ("PySide6", "shiboken6", "matplotlib")
     )
     assert geladen == []
+
+
+# --- Jupyter-Bericht (R-074) ----------------------------------------------------------------
+
+#: Verboten in ``bericht`` trotz erlaubtem ``matplotlib``: wie ``darstellung``.
+BERICHT_EXTERN = ("numpy", "matplotlib")
+
+_BAUM_BERICHT = {
+    "__init__.py": "",
+    "auswertung/__init__.py": "",
+    "bericht/__init__.py": "",
+    "darstellung/__init__.py": "",
+    "gui/__init__.py": "",
+    "hintergrund.py": "",
+    "protokoll/__init__.py": "",
+    "protokoll/ablage.py": "",
+    "protokoll/version.py": "",
+    "sitzung.py": "",
+    "skript.py": "",
+}
+
+
+def test_r074_bericht_importiert_nur_numpy_und_matplotlib() -> None:
+    assert (SRC / "bericht").is_dir()
+    assert externe_verstoesse(SRC, "bericht", BERICHT_EXTERN, DARSTELLUNG_VERBOTEN) == []
+
+
+@pytest.mark.parametrize(
+    "inhalt",
+    [
+        "from IPython.display import display\n",
+        "import nbformat\n",
+        "import matplotlib.pyplot as plt\n",
+        "from PySide6 import QtCore\n",
+    ],
+)
+def test_r074_verbotene_externe_importe(tmp_path: Path, inhalt: str) -> None:
+    wurzel = _baum(tmp_path, {**_BAUM_BERICHT, "bericht/x.py": inhalt})
+    assert externe_verstoesse(wurzel, "bericht", BERICHT_EXTERN, DARSTELLUNG_VERBOTEN)
+
+
+@pytest.mark.parametrize(
+    ("datei", "inhalt", "erlaubt"),
+    [
+        ("bericht/x.py", "from ldv_automation.auswertung import laden\n", True),
+        ("bericht/x.py", "from ldv_automation.darstellung import stil\n", True),
+        ("bericht/x.py", "from ldv_automation.protokoll.version import BuildInfo\n", True),
+        ("gui/x.py", "from ldv_automation.bericht import jobs\n", True),
+        ("__main__.py", "from ldv_automation.bericht import kommandozeile\n", True),
+        ("bericht/x.py", "from ldv_automation.protokoll import ablage\n", False),
+        ("bericht/x.py", "from ldv_automation.gui import tokens\n", False),
+        ("bericht/x.py", "from ldv_automation.sitzung import Sitzung\n", False),
+        ("bericht/x.py", "from ldv_automation.skript import oeffne\n", False),
+        ("auswertung/x.py", "from ldv_automation.bericht import jobs\n", False),
+        ("darstellung/x.py", "from ldv_automation.bericht import jobs\n", False),
+        ("skript.py", "from ldv_automation.bericht import jobs\n", False),
+    ],
+)
+def test_r074_interne_importe(tmp_path: Path, datei: str, inhalt: str, erlaubt: bool) -> None:
+    verstoesse = finde_verstoesse(_baum(tmp_path, {**_BAUM_BERICHT, datei: inhalt}))
+    assert (verstoesse == []) is erlaubt
 
 
 # --- Benachrichtigung (R-025, Paket A6) -----------------------------------------------------

@@ -11,10 +11,15 @@ import pytest
 from ldv_automation.ablauf.steuerung import DurchgangZustand
 from ldv_automation.ablauf.uhr import Testuhr
 from ldv_automation.domaene.eintraege import Messung
-from ldv_automation.geraet.schnittstelle import Messgeraet
+from ldv_automation.geraet.schnittstelle import (
+    EinstellungenGesperrtFehler,
+    GeraeteFehler,
+    Messgeraet,
+    VerweigertFehler,
+)
 from ldv_automation.geraet.simulator import Simulator, SimulatorKonfiguration
 from ldv_automation.protokoll.version import BuildInfo
-from ldv_automation.sitzung import Betriebsart, Sitzung
+from ldv_automation.sitzung import Betriebsart, Sitzung, SpeichernAmGeraetGescheitert
 
 GIT = BuildInfo(paket_version="0.1.0", git_hash="c" * 40, git_dirty=False, quelle="test")
 
@@ -194,8 +199,10 @@ def test_speichern_ohne_wurzel(tmp_path: Path) -> None:
 def test_speichern_bei_fremder_messung_value_error(tmp_path: Path) -> None:
     sitzung, erzeugt = _sitzung(tmp_path, konfiguration=SimulatorKonfiguration(fremde_messung=True))
     ziel = tmp_path / "daten" / "x.set"
-    with pytest.raises(ValueError, match="nicht gestoppt"):
+    with pytest.raises(ValueError, match="nicht gestoppt") as info:
         sitzung.speichere_set_datei(ziel)
+    # PSV wurde nicht nach dem Speichern gefragt (A7): kein Fehler „am Gerät“
+    assert not isinstance(info.value, SpeichernAmGeraetGescheitert)
     assert not ziel.exists()
     assert "speichere_einstellungen" not in [n for n, _ in erzeugt[0].aufrufe]
 
@@ -248,6 +255,28 @@ def test_dialogstatus_ueber_die_sitzung(tmp_path: Path) -> None:
     sitzung.trenne()
     sitzung.verarbeite()
     assert sitzung.psv_einstellungsdialog_offen() is None
+
+
+@pytest.mark.parametrize(
+    ("fehler", "am_geraet"),
+    [
+        (EinstellungenGesperrtFehler("Einstellungen gesperrt"), True),
+        (GeraeteFehler("Schreibfehler", methode="Settings.Save"), True),
+        (VerweigertFehler("Datei existiert bereits"), False),  # Richtlinie: PSV nie gefragt
+    ],
+)
+def test_speicherfehler_sagt_ob_psv_erreicht_wurde(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fehler: GeraeteFehler, am_geraet: bool
+) -> None:
+    sitzung, erzeugt = _sitzung(tmp_path)
+
+    def scheitert(pfad: str) -> None:
+        raise fehler
+
+    monkeypatch.setattr(erzeugt[0], "speichere_einstellungen", scheitert)
+    with pytest.raises(ValueError, match="Speichern fehlgeschlagen") as info:
+        sitzung.speichere_set_datei(tmp_path / "daten" / "x.set")
+    assert isinstance(info.value, SpeichernAmGeraetGescheitert) is am_geraet
 
 
 def test_speichern_symlink_und_traversal_unter_der_wurzel(tmp_path: Path) -> None:

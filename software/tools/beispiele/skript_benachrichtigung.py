@@ -28,6 +28,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from ldv_automation.ausgabe import mache_ausgabe_robust
 from ldv_automation.benachrichtigung import AdressbuchFehler, ZustellStatus, Zustellung
 from ldv_automation.konfig import KonfigFehler
 from ldv_automation.skript import GeraetBelegt, SkriptFehler, oeffne
@@ -100,6 +101,7 @@ def lauf(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Einstieg des Beispiels."""
+    mache_ausgabe_robust()  # umgeleitete Ausgabe unter Windows (cp1252) bricht nicht ab
     parser = argparse.ArgumentParser(description="Beispiel: Benachrichtigung aus einem Skript")
     parser.add_argument("--konfig", type=Path, help="Konfiguration des Messrechners (JSON)")
     parser.add_argument("--an", nargs="+", default=(), help="Namen aus dem Adressbuch")

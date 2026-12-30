@@ -509,7 +509,7 @@ def test_durchtabben_feld_erzeugt_keine_aenderung(seite: Any) -> None:
     w.aktualisiere()
     _waehle(w, "Frequenz")
     edit = _zeile(w, START).eingabe
-    assert edit.text() == "1234.57"  # Anzeige mit 6 Stellen gerundet
+    assert edit.text() == "1234,57"  # Anzeige mit 6 Stellen gerundet
     edit.setFocus()
     edit.editingFinished.emit()  # Durchtabben ohne Eingabe
     assert w.modell.feld(START).soll == LANG and w.modell.aenderungen() == {}
@@ -527,10 +527,10 @@ def test_durchtabben_tabellenzelle_erzeugt_keine_aenderung(seite: Any) -> None:
     _waehle(w, "Kanäle")
     tab = w.flaechen[1].tabelle
     item = _item(tab, 0, 9)
-    assert item.text() == "1234.57"
+    assert item.text() == "1234,57"
     tab.itemChanged.emit(item)  # Qt meldet beim Verlassen des Editors ohne Änderung
     assert w.modell.feld(FAKTOR).soll == LANG and w.modell.aenderungen() == {}
-    item.setText("2.5")  # echte Eingabe
+    item.setText("2,5")  # echte Eingabe
     assert w.modell.aenderungen() == {FAKTOR: 2.5}
     item.setText("2.5")  # unverändert: keine zweite Meldung
     assert w.modell.anzahl_aenderungen() == 1
@@ -600,7 +600,7 @@ def test_textgleiche_bewusste_eingabe_gilt_nicht_als_aenderung(seite: Any) -> No
     w.aktualisiere()
     _waehle(w, "Frequenz")
     edit = _zeile(w, START).eingabe
-    edit.setText("1234.57")  # identisch zum angezeigten (gerundeten) Text
+    edit.setText("1234,57")  # identisch zum angezeigten (gerundeten) Text
     edit.editingFinished.emit()
     assert w.modell.aenderungen() == {}  # Grenze: textgleich = keine Änderung
     edit.setText("1234.6")

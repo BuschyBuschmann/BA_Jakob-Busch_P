@@ -24,6 +24,10 @@ Anregung im Messweg (A5-3, ADR-051): Die Freigabe erklärt sie ausdrücklich
 (``anregung_erlaubt=True``) und nennt die Amplitudengrenze **ohne Standardwert**
 (``anregung_amplitude_max_v``); die Obergrenze des Codes ist
 :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`.
+
+Messungen über die Oberfläche (Nutzerentscheid 2026-12-30, ändert S-33): Die Person nennt im
+Startdialog die Amplitudengrenze (:class:`OberflaechenFreigabe`); Obergrenze, Senkung durch die
+Konfiguration (:func:`anregung_grenze_v`) und Nachlauf sind dieselben wie im Skriptweg.
 """
 
 from __future__ import annotations
@@ -31,14 +35,19 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Protocol
 
 from ldv_automation.ablauf.fehlerstrategie import FehlerArt
+from ldv_automation.ablauf.generatortext import spannung_text, ueber_grenze_text
+from ldv_automation.ablauf.geraetestand import GeneratorStand
 from ldv_automation.domaene.einstellungen import EINSTELLUNGSKATALOG
 from ldv_automation.domaene.eintraege import Messung, pruefe_unicode
 from ldv_automation.domaene.parameter import (
     AMPLITUDE_OBERGRENZE_V,
     ParameterWert,
+    ist_endliche_zahl,
     trenne_anregung,
+    wert_text,
 )
 
 MAX_WIEDERHOLUNGEN_SKRIPT = 2
@@ -76,6 +85,62 @@ class FreigabeAbgelehnt(ValueError):  # noqa: N818  (fachlicher Name)
             else "Messen aus dem Skript nicht freigegeben"
         )
         self.fehlend = fehlend
+
+
+class AnregungsFreigabe(Protocol):
+    """Was der Messweg für die Amplitudengrenze braucht (Skript und Oberfläche)."""
+
+    @property
+    def anregung_erlaubt(self) -> bool:
+        """``True``: Anregung ist ausdrücklich erklärt."""
+
+    @property
+    def anregung_amplitude_max_v(self) -> float | None:
+        """Angegebene Amplitudengrenze in V."""
+
+
+def grenze_gueltig(grenze_v: object) -> bool:
+    """Prüft eine Amplitudengrenze in V: Zahl, endlich, > 0, höchstens die Obergrenze."""
+    return (
+        isinstance(grenze_v, int | float)
+        and ist_endliche_zahl(grenze_v)
+        and 0 < grenze_v <= AMPLITUDE_OBERGRENZE_V
+    )
+
+
+@dataclass(frozen=True, kw_only=True)
+class OberflaechenFreigabe:
+    """Angabe der Person im Startdialog zur Anregung eines Durchgangs in ``MESSEN``.
+
+    Die Anregung selbst steht in der ``.set``; die Software schreibt sie nicht. Ohne Grenze ist
+    keine Anregung vorgesehen: Ein aktiver Generator verweigert dann den Scan.
+
+    Parameters
+    ----------
+    anregung_amplitude_max_v : float or None
+        Eingegebene Amplitudengrenze in V (endlich, > 0, höchstens
+        :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`), nie vorbelegt.
+
+    Raises
+    ------
+    ValueError
+        Wenn die Grenze angegeben, aber ungültig ist.
+    """
+
+    anregung_amplitude_max_v: float | None = None
+
+    def __post_init__(self) -> None:
+        grenze = self.anregung_amplitude_max_v
+        if grenze is not None and not grenze_gueltig(grenze):
+            raise ValueError(
+                f"Amplitudengrenze ungültig ({grenze!r}): Zahl > 0 und höchstens "
+                f"{AMPLITUDE_OBERGRENZE_V:g} V nötig"
+            )
+
+    @property
+    def anregung_erlaubt(self) -> bool:
+        """``True``, wenn eine Grenze angegeben ist."""
+        return self.anregung_amplitude_max_v is not None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -130,18 +195,11 @@ class SkriptFreigabe:
             raise ValueError("SkriptFreigabe: anregung_erlaubt muss True oder False sein")
         grenze = self.anregung_amplitude_max_v
         if self.anregung_erlaubt:
-            if (
-                grenze is None
-                or isinstance(grenze, bool)
-                or not isinstance(grenze, int | float)
-                or not math.isfinite(grenze)
-                or grenze <= 0
-                or grenze > AMPLITUDE_OBERGRENZE_V
-            ):
+            if not grenze_gueltig(grenze):
                 raise ValueError(
                     "SkriptFreigabe: anregung_erlaubt=True braucht anregung_amplitude_max_v "
                     f"(kein Standardwert), endlich, > 0 und höchstens {AMPLITUDE_OBERGRENZE_V:g} "
-                    f"V; erhalten {grenze!r}"
+                    f"V; erhalten {wert_text(grenze)}"
                 )
         elif grenze is not None:
             raise ValueError(
@@ -340,8 +398,12 @@ def pruefe_freigabe(lage: FreigabeLage) -> tuple[Bedingung, ...]:
     )
 
 
-def anregung_grenze_v(freigabe: SkriptFreigabe | None, konfig_max_v: float | None) -> float | None:
+def anregung_grenze_v(
+    freigabe: AnregungsFreigabe | None, konfig_max_v: float | None
+) -> float | None:
     """Wirksame Amplitudengrenze der Messreihe in V; ``None``: keine Anregung zulässig.
+
+    Gilt für Skript und Oberfläche.
 
     Das Minimum aus der Grenze der Freigabe und der Konfiguration (falls dort gesetzt); nie mehr
     als :data:`~ldv_automation.domaene.parameter.AMPLITUDE_OBERGRENZE_V`. Es wird nie ein Wert
@@ -355,6 +417,31 @@ def anregung_grenze_v(freigabe: SkriptFreigabe | None, konfig_max_v: float | Non
     if konfig_max_v is not None:
         grenze = min(grenze, konfig_max_v)
     return min(grenze, AMPLITUDE_OBERGRENZE_V)
+
+
+def bekannte_anregung_problem(stand: GeneratorStand, grenze_v: float) -> str | None:
+    """Prüft bekannte Werte eines aktiven Generators gegen die wirksame Grenze (vor dem Start).
+
+    Nur ein früher Hinweis: Maßgeblich ist das Zurücklesen vor jedem Scan. Was nicht bekannt ist,
+    wird hier nicht beanstandet.
+
+    Returns
+    -------
+    str or None
+        Text des Problems; ``None``: kein Widerspruch bekannt.
+    """
+    amplitude, offset = stand.amplitude_v, stand.offset_v
+    if amplitude is None:
+        return None
+    if amplitude <= 0:
+        return f"Amplitude {spannung_text(amplitude)} ungültig (größer 0 nötig)"
+    if amplitude + abs(offset or 0.0) > grenze_v:
+        plus = "" if offset is None else f" plus |Offset| {spannung_text(abs(offset))}"
+        return (
+            f"Amplitude {spannung_text(amplitude)}{plus} liegt über der Grenze "
+            f"{spannung_text(grenze_v)}"
+        )
+    return None
 
 
 def _zahl(wert: object) -> float | None:
@@ -435,12 +522,14 @@ def pruefe_messanregung(
         )
     grenze = anregung_grenze_v(freigabe, konfig_max_v)
     if grenze is None:
-        return (FehlerArt.VERWEIGERT, "Keine Amplitudengrenze für die Anregung: Scan verweigert")
+        return (
+            FehlerArt.VERWEIGERT,
+            "Keine Amplitudengrenze für die Anregung angegeben: Scan verweigert",
+        )
     if amplitude + abs(offset) > grenze:
         return (
             FehlerArt.VERWEIGERT,
-            f"Amplitude {amplitude:g} V plus |Offset| {abs(offset):g} V überschreitet die "
-            f"Grenze {grenze:g} V: Scan verweigert",
+            f"{ueber_grenze_text(amplitude, offset, grenze)}: Scan verweigert",
         )
     return None
 

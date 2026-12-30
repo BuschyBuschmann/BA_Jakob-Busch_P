@@ -49,12 +49,15 @@ class GeneratorStand:
         ``Generator.Amplitude`` in V; ``None``, wenn nicht lesbar.
     anzahl : int or None
         Anzahl der Generatoren laut PSV; ``None``, wenn nicht gelesen.
+    offset_v : float or None
+        ``Generator.Offset`` in V; nur bei aktivem Generator gelesen, sonst ``None``.
     """
 
     generatoren_an: bool | None
     aktiv: bool | None
     amplitude_v: float | None
     anzahl: int | None
+    offset_v: float | None = None
 
     @property
     def unbedenklich(self) -> bool:
@@ -77,6 +80,12 @@ class GeneratorStand:
         )
 
 
+def _zahl(wert: object) -> float | None:
+    if isinstance(wert, int | float) and not isinstance(wert, bool):
+        return float(wert)
+    return None
+
+
 def generator_aus_stand(stand: EinstellungsStand) -> GeneratorStand:
     """Liest den Generatorzustand aus der Gruppe ``generator`` eines Einstellungsstands.
 
@@ -88,16 +97,12 @@ def generator_aus_stand(stand: EinstellungsStand) -> GeneratorStand:
     gruppe = stand.gruppen.get("generator", {})
     aktiv = gruppe.get("aktiv")
     an = gruppe.get("generatoren_an")
-    amplitude = gruppe.get("amplitude_v")
     anzahl = gruppe.get("anzahl")
     return GeneratorStand(
         generatoren_an=an if isinstance(an, bool) else None,
         aktiv=aktiv if isinstance(aktiv, bool) else None,
-        amplitude_v=(
-            float(amplitude)
-            if isinstance(amplitude, int | float) and not isinstance(amplitude, bool)
-            else None
-        ),
+        amplitude_v=_zahl(gruppe.get("amplitude_v")),
+        offset_v=_zahl(gruppe.get("offset_v")),
         anzahl=anzahl if isinstance(anzahl, int) and not isinstance(anzahl, bool) else None,
     )
 

@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import io
 import re
 import struct
 import sys
@@ -1444,4 +1445,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":  # pragma: no cover - Kommandozeileneinstieg
+    if isinstance(sys.stdout, io.TextIOWrapper):  # Zeichen außerhalb cp1252 dürfen nicht abbrechen
+        sys.stdout.reconfigure(errors="backslashreplace")
     raise SystemExit(main())

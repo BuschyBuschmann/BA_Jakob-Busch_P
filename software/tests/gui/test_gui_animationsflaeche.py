@@ -597,6 +597,41 @@ def test_zeichenzeit_mit_reserve_ist_nicht_langsam_und_haelt_die_bildrate(
     assert f.bildperiode_median_s == pytest.approx(0.2) and not f.langsam
 
 
+def _spiele(f: AnimationsFlaeche, mess: _ZeichenUhr, perioden_s: list[float]) -> None:
+    """Je Eintrag ein Takt; danach vergeht Zeit, bis die vorgegebene Bildperiode voll ist."""
+    for periode in perioden_s:
+        start = mess.t
+        f.takt()
+        mess.t = start + periode
+
+
+def test_langsam_bei_halber_sollrate_wie_am_messrechner(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Befund 2026-11-23: Soll 20, erreicht 10 Bilder/s (98 ms je Bild)."""
+    f, mess = _flaeche_mit_zeichenzeit(qtbot, monkeypatch, bildrate=20, dauer_s=0.098)
+    _spiele(f, mess, [0.1] * 5)
+    assert f.langsam
+
+
+@pytest.mark.parametrize(
+    ("perioden_s", "langsam"),
+    [
+        ([0.056] * 6, True),  # 17,9 statt 20 Bilder/s, dauerhaft
+        ([0.053] * 40, False),  # Rundung des Timers auf ms
+        ([0.05, 0.05, 0.1] * 10, True),  # jedes dritte Bild fehlt: im Median unsichtbar
+        ([0.05] * 15 + [1.0] + [0.05] * 14, False),  # ein einzelner Aussetzer
+        ([0.3] + [0.05] * 3, False),  # langsames erstes Bild
+    ],
+)
+def test_langsam_nur_bei_dauerhaft_verfehlter_sollrate(
+    qtbot: QtBot, monkeypatch: pytest.MonkeyPatch, perioden_s: list[float], langsam: bool
+) -> None:
+    f, mess = _flaeche_mit_zeichenzeit(qtbot, monkeypatch, bildrate=20, dauer_s=0.01)
+    _spiele(f, mess, [*perioden_s, 0.05])  # der letzte Takt schließt die letzte Periode ab
+    assert f.langsam is langsam
+
+
 def test_bildrate_aendern_und_pruefen(bau: Any) -> None:
     f, _ = bau()
     f.setze_bildrate(20)

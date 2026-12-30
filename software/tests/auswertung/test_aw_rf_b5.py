@@ -2,8 +2,8 @@
 
 In dieser Datei geprüft: RF-V1 (MAC, inkl. V1b 3D), RF-V2 (Kabsch und Zuordnung, inkl.
 V2b Rauschen, V2c Komponenten drehen, V2d Entartung), RF-V3 (Spitzenpaarung, inkl.
-Signifikanz), RF-V4 (FRF-Vergleich) und RF-V5 (Drift). RF-V6 und RF-V7 sind in dieser
-Datei nicht geprüft.
+Signifikanz), RF-V4 (FRF-Vergleich) und RF-V5 (Drift). RF-V6 und RF-V7 stehen in
+``test_aw_korrektur_k_w5_2.py``.
 """
 
 from __future__ import annotations

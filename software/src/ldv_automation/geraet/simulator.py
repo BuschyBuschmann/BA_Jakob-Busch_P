@@ -61,7 +61,13 @@ from ldv_automation.domaene.einstellungen import (
     GeraeteStufen,
 )
 from ldv_automation.domaene.einstellungen import EinstellungsWert as KatalogWert
-from ldv_automation.domaene.parameter import AMPLITUDE_OBERGRENZE_V, ParameterWert, ist_stufe
+from ldv_automation.domaene.parameter import (
+    AMPLITUDE_OBERGRENZE_V,
+    ParameterWert,
+    ist_endliche_zahl,
+    ist_stufe,
+    wert_text,
+)
 from ldv_automation.geraet.schnittstelle import (
     Abgleich2D,
     Abgleich3D,
@@ -114,11 +120,17 @@ class TeilLaden:
 
 @dataclass(frozen=True, kw_only=True)
 class StartFehler:
-    """``starte_scan`` scheitert mit Gerätefehler; es entsteht keine Datei."""
+    """``starte_scan`` scheitert mit Gerätefehler; es entsteht keine Datei.
+
+    ``vor_start=True`` (Standard): Der Fehler tritt vor ``ScanEx`` auf, es kann kein Scan laufen.
+    ``False``: ``ScanEx`` selbst meldet den Fehler; ob der Scan noch anläuft, bestimmt ein
+    :class:`VerzoegerterStart` für denselben Vorgang (ohne ihn: nie).
+    """
 
     vorgang: int
     text: str = "Simulator: ScanEx fehlgeschlagen"
     hresult: int | None = None
+    vor_start: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -251,6 +263,33 @@ class StartOhneWirkung:
     vorgang: int
 
 
+@dataclass(frozen=True, kw_only=True)
+class VerzoegerterStart:
+    """``starte_scan`` kehrt sofort zurück, der Scan läuft erst später an (oder nie).
+
+    Bis zum Anlaufen meldet der Simulator ``GESTOPPT``, es gibt keine Datei und der aktive
+    Generator läuft nicht. Modell eines asynchronen ``ScanEx``; ob sich die PSV so verhält, ist
+    **unbekannt**.
+
+    Parameters
+    ----------
+    vorgang : int
+        Messvorgang.
+    nach_s : float or None
+        Verzögerung des Anlaufens in s; ``None``: Der Scan läuft nie an.
+    stop_verhindert_start : bool
+        ``True``: Ein ``Stop`` vor dem Anlaufen verhindert es. ``False`` (Standard, ungünstigster
+        Fall): Der Scan läuft trotzdem an und braucht einen weiteren ``Stop``.
+    datei_erst_am_ende : bool
+        ``True``: Die Messdatei entsteht erst mit dem natürlichen Scanende.
+    """
+
+    vorgang: int
+    nach_s: float | None = 1.0
+    stop_verhindert_start: bool = False
+    datei_erst_am_ende: bool = False
+
+
 DrehbuchEreignis: TypeAlias = (
     LadeFehler
     | TeilLaden
@@ -268,6 +307,7 @@ DrehbuchEreignis: TypeAlias = (
     | GeneratorBleibtAn
     | DauerStopWirkungslos
     | StartOhneWirkung
+    | VerzoegerterStart
 )
 
 
@@ -1094,6 +1134,8 @@ class _Scan:
     stop_gesendet: bool = False
     scanfehler_gemeldet: bool = False
     gemeldet: set[int] = field(default_factory=set)
+    anlauf: VerzoegerterStart | None = None  # gesetzt, bis der Scan (verzögert) anläuft
+    datei_offen: bool = False  # Datei entsteht erst am Ende (VerzoegerterStart)
     generator_gestartet: bool = False  # ScanEx hat den aktiven Generator gestartet ([HB] 8-3)
 
 
@@ -1320,6 +1362,12 @@ class Simulator:
         scan = self._scan
         if scan is None or scan.gestoppt:
             return
+        if scan.anlauf is not None:
+            if scan.anlauf.nach_s is None or self._zeit() < scan.start_s:
+                return
+            anlauf, scan.anlauf = scan.anlauf, None
+            scan.datei_offen = anlauf.datei_erst_am_ende
+            self._lasse_scan_anlaufen(scan)
         erledigt = self._punkte_erledigt(scan)
         for index, e in enumerate(self._drehbuch):
             if (
@@ -1333,6 +1381,8 @@ class Simulator:
         ende = self._scan_ende_s(scan)
         if ende is not None and self._zeit() >= ende:
             scan.gestoppt = True
+            if scan.datei_offen:
+                self._schreibe_messdatei(scan)
             self._generator_nach_scan(scan)
 
     def _generator_nach_scan(self, scan: _Scan) -> None:
@@ -1399,7 +1449,9 @@ class Simulator:
                 ):
                     scan.scanfehler_gemeldet = True
                     raise GeraeteFehler(e.text, methode="zustand", hresult=-2147352567)
-        return GeraeteZustand.GESTOPPT if scan.gestoppt else GeraeteZustand.SCANNT
+        if scan.gestoppt or scan.anlauf is not None:
+            return GeraeteZustand.GESTOPPT
+        return GeraeteZustand.SCANNT
 
     def setze_messfreigabe(self, freigegeben: bool) -> None:
         """Setzt die Messfreigabe; in Betriebsarten ohne Scan nur ``False`` erlaubt."""
@@ -1549,9 +1601,11 @@ class Simulator:
         if not zieldatei:
             raise VerweigertFehler("Simulator: Zieldatei leer", methode="starte_scan")
         if self.zustand() is not GeraeteZustand.GESTOPPT:
-            raise GeraetNichtBereitFehler(
+            nicht_bereit = GeraetNichtBereitFehler(
                 "Simulator: Gerät nicht bereit (Zustand ≠ gestoppt)", methode="starte_scan"
             )
+            nicht_bereit.vor_start = True
+            raise nicht_bereit
         if os.path.exists(zieldatei):
             raise VerweigertFehler(
                 f"Simulator: Zieldatei existiert bereits: {zieldatei}",
@@ -1559,23 +1613,45 @@ class Simulator:
                 argumente=(zieldatei,),
             )
         self._vielleicht_haengen("starte_scan")
+        start_fehler: GeraeteFehler | None = None
         for e in self._ereignisse(StartFehler):
             assert isinstance(e, StartFehler)
-            raise GeraeteFehler(
+            start_fehler = GeraeteFehler(
                 e.text, methode="starte_scan", argumente=(zieldatei,), hresult=e.hresult
             )
-        if not self._ereignisse(KeineDatei):
-            kopf = {
-                "vorgang": self._vorgang,
-                "parameter": {k: self._modell.werte[k] for k in _STANDARDWERTE},
-            }
-            with open(zieldatei, "xb") as datei:
-                datei.write(SIMULATOR_KENNUNG + b"\n" + json.dumps(kopf).encode("utf-8"))
-        self._scan = _Scan(zieldatei=zieldatei, start_s=self._zeit(), vorgang=self._vorgang)
+            start_fehler.vor_start = e.vor_start
+            if e.vor_start:
+                raise start_fehler
+        scan = _Scan(zieldatei=zieldatei, start_s=self._zeit(), vorgang=self._vorgang)
+        for e in self._ereignisse(VerzoegerterStart):
+            assert isinstance(e, VerzoegerterStart)
+            scan.anlauf = e
+            scan.start_s += e.nach_s or 0.0
+        if start_fehler is not None and scan.anlauf is None:
+            scan.anlauf = VerzoegerterStart(vorgang=self._vorgang, nach_s=None)
+        if scan.anlauf is None:
+            self._lasse_scan_anlaufen(scan)
+        self._scan = scan
+        if start_fehler is not None:
+            raise start_fehler
+
+    def _schreibe_messdatei(self, scan: _Scan) -> None:
+        if any(isinstance(e, KeineDatei) and e.vorgang == scan.vorgang for e in self._drehbuch):
+            return
+        kopf = {
+            "vorgang": scan.vorgang,
+            "parameter": {k: self._modell.werte[k] for k in _STANDARDWERTE},
+        }
+        with open(scan.zieldatei, "xb") as datei:
+            datei.write(SIMULATOR_KENNUNG + b"\n" + json.dumps(kopf).encode("utf-8"))
+
+    def _lasse_scan_anlaufen(self, scan: _Scan) -> None:
+        if not scan.datei_offen:
+            self._schreibe_messdatei(scan)
         if self._modell.werte.get("generator.aktiv") is True:
             # ScanEx startet einen in der Einstellung aktiven Generator selbst ([HB] 8-3).
             self._modell.werte["generator.signalausgabe_ein"] = True
-            self._scan.generator_gestartet = True
+            scan.generator_gestartet = True
 
     def stoppe(self) -> bool:
         """Sendet Stop an den eigenen Scan; ``False`` ohne eigenen aktiven Scan."""
@@ -1587,6 +1663,9 @@ class Simulator:
         if scan is None or scan.gestoppt:
             return False
         scan.stop_gesendet = True
+        if scan.anlauf is not None:
+            scan.gestoppt = scan.anlauf.stop_verhindert_start
+            return True
         wirkt = not any(
             isinstance(e, Haenger) and e.vorgang == scan.vorgang and not e.stop_wirkt
             for e in self._drehbuch
@@ -1631,15 +1710,10 @@ class Simulator:
                 methode="oeffne_anregungsfenster",
             )
         grenze = amplitude_max_v
-        if (
-            isinstance(grenze, bool)
-            or not isinstance(grenze, int | float)
-            or not math.isfinite(grenze)
-            or grenze <= 0.0
-        ):
+        if not isinstance(grenze, int | float) or not ist_endliche_zahl(grenze) or grenze <= 0.0:
             raise VerweigertFehler(
-                f"Simulator: Amplitudengrenze fehlt oder ist ungültig ({amplitude_max_v!r}): "
-                "Anregung gesperrt",
+                "Simulator: Amplitudengrenze fehlt oder ist ungültig "
+                f"({wert_text(amplitude_max_v)}): Anregung gesperrt",
                 methode="oeffne_anregungsfenster",
             )
         if grenze > AMPLITUDE_OBERGRENZE_V:
@@ -1791,7 +1865,7 @@ class Simulator:
         """``Stop`` an die eigene Dauermessung; ``False``, wenn keine läuft."""
         self._pruefe_anregung("stoppe_anregung")
         if self._phase is None or not self._dauer:
-            return False
+            return False  # nach StartOhneWirkung geht Stop ins Leere
         if not any(
             isinstance(e, DauerStopWirkungslos) and e.vorgang == self._vorgang
             for e in self._drehbuch

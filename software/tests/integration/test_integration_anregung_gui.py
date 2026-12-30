@@ -81,6 +81,7 @@ class Szene:
         assert self.fenster.einstellungen_seite is not None
         self.seite = self.fenster.einstellungen_seite
         self.seite.leiste._uhr = self.uhr
+        self.seite.leiste.ed_grenze.setText("2")  # Pflichteingabe (S-40)
         self.tick()
 
     def _fuehre_aus(self, dialog: Any) -> int:
@@ -282,29 +283,31 @@ def test_amplitude_ueber_der_grenze_wird_abgelehnt_und_nichts_wird_ausgegeben(
 
 
 @pytest.mark.parametrize(
-    ("kw", "schluessel"),
+    ("punkt", "schluessel"),
     [
-        ({"grenze": None}, "amplitude"),
-        ({"laser": None}, "laser"),
+        (True, "einstellungen"),
+        (False, "messpunkt"),
     ],
-    ids=["ohne_grenze", "ohne_laserhaken"],
 )
 def test_jeder_grund_der_funktion_hat_eine_zeile_der_leiste_ohne_rest(
-    tmp_path: Path, szene: Callable[..., Szene], kw: dict[str, Any], schluessel: str
+    tmp_path: Path, szene: Callable[..., Szene], punkt: bool, schluessel: str
 ) -> None:
-    s = szene(tmp_path, nach_laden=NACH_LADEN, **kw)
-    _lade_set(s, tmp_path)
-    _waehle_punkt(s, 1)
+    s = szene(tmp_path, nach_laden=NACH_LADEN)
+    if punkt:
+        _waehle_punkt(s, 1)
+    else:
+        _lade_set(s, tmp_path)
     gruende = s.a.sitzung.probe_moeglich().gruende
     assert len(gruende) == 1
     liste = bedingungen(s.bild.probe_moeglich)
     offen = [b for b in liste if not b.erfuellt]
     assert [b.schluessel for b in offen] == [schluessel]  # kein Grund fällt in „weitere“
     assert not s.seite.leiste.btn_start.isEnabled()
-    assert s.seite.leiste.btn_start.toolTip() == offen[0].grund
+    # davor kein anderer Grund; ohne geladene Einstellungen ergänzt die Leiste die Amplitude
+    assert s.seite.leiste.btn_start.toolTip().startswith(offen[0].grund)
 
 
-def test_alle_sieben_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
+def test_alle_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
     tmp_path: Path, szene: Callable[..., Szene]
 ) -> None:
     fremd: list[Betriebssperre] = []
@@ -313,13 +316,11 @@ def test_alle_sieben_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
         fremd.append(Betriebssperre(a.sperrdatei, ART_SKRIPT, "fremd.py"))
         fremd[0].halte()
 
-    s = szene(
-        tmp_path, grenze=None, laser=None, build=GIT_DIRTY, verbinden=False, vor_fenster=fremd_haelt
-    )
+    s = szene(tmp_path, grenze=None, build=GIT_DIRTY, verbinden=False, vor_fenster=fremd_haelt)
     try:
         assert not s.bild.verbunden
         gruende = s.a.sitzung.probe_moeglich().gruende
-        assert len(gruende) == 6  # Einstellungen, Punkt, Verbindung, Sperre, Grenze, Laser
+        assert len(gruende) == 4  # Einstellungen, Punkt, Verbindung, Sperre
         liste = bedingungen(s.bild.probe_moeglich)
         assert all(b.schluessel != "weitere" for b in liste)
         assert len([b for b in liste if not b.erfuellt]) == len(gruende)
@@ -331,15 +332,15 @@ def test_alle_sieben_bedingungen_der_funktion_sind_in_der_leiste_abgebildet(
 def test_start_gesperrt_text_der_leiste_entspricht_status_und_skript(
     tmp_path: Path, szene: Callable[..., Szene]
 ) -> None:
-    """Ohne Amplitudengrenze nennen Funktion, Zustandsbild und Leiste denselben Grund."""
+    """Ohne Amplitudengrenze nennen Zustandsbild und Leiste denselben Grund."""
     s = szene(tmp_path, grenze=None, nach_laden=NACH_LADEN)
     _lade_set(s, tmp_path)
     _waehle_punkt(s, 2)
-    grund = s.a.sitzung.probe_moeglich().text
-    assert "Amplitudengrenze" in grund
-    nr = s.a.sitzung.probe_start(AnregungsAuftrag(amplitude_v=0.5))  # an der Leiste vorbei
+    # an der Leiste vorbei: Die Steuerung sperrt selbst
+    nr = s.a.sitzung.probe_start(AnregungsAuftrag(amplitude_v=0.5), amplitude_max_v=None)
     s.bis(lambda: s.bild.probe_befehle_fertig >= nr)
-    assert s.bild.probe.phase == "gesperrt" and s.bild.probe.meldung == grund
+    grund = s.bild.probe.meldung or ""
+    assert s.bild.probe.phase == "gesperrt" and "Amplitudengrenze der Probe fehlt" in grund
     assert f"Start abgelehnt: {grund}" in s.seite.leiste.lbl_zustand.text()
     assert s.a.fabrik.anregungsaufrufe() == []
 

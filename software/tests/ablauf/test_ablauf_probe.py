@@ -7,6 +7,8 @@ ohne Anregungsaufruf am Gerät, jeder Pfad endet mit ``GeneratorsOn = False`` (R
 from __future__ import annotations
 
 import itertools
+import json
+import math
 import threading
 import time
 from pathlib import Path
@@ -17,7 +19,7 @@ from ablauf_hilfen import Aufbau, aufbau, messung
 import ldv_automation.ablauf.steuerung as steuerung_modul
 from ldv_automation.ablauf.anregung import (
     CODE_AMPLITUDE_MAX,
-    CODE_PUNKT_LASER,
+    CODE_OBERGRENZE,
     AnregungsAuftrag,
     AnregungsZustand,
 )
@@ -32,6 +34,7 @@ from ldv_automation.ablauf.probe import (
     ProbeLauf,
     ProbeMoeglich,
     ProbeVoraussetzungen,
+    probe_grenze,
     probe_moeglich,
 )
 from ldv_automation.ablauf.steuerung import AblaufKonfiguration, DurchgangZustand
@@ -62,18 +65,8 @@ DIRTY = BuildInfo(paket_version="0.1.0", git_hash="a" * 40, git_dirty=True, quel
 UNBEKANNT = BuildInfo(paket_version="0.1.0", git_hash=None, git_dirty=None, quelle="test")
 
 
-def _haken(
-    *, sperre: bool | None = True, laser: bool = True, gesehen: list[int] | None = None
-) -> ProbeHaken:
-    def pruefung(nr: int) -> str | None:
-        if gesehen is not None:
-            gesehen.append(nr)
-        return None
-
-    return ProbeHaken(
-        sperre_gehalten=(lambda: sperre) if sperre is not None else None,
-        punkt_laser_pruefung=pruefung if laser else None,
-    )
+def _haken(*, sperre: bool | None = True) -> ProbeHaken:
+    return ProbeHaken(sperre_gehalten=(lambda: sperre) if sperre is not None else None)
 
 
 def _bereit(
@@ -110,8 +103,10 @@ def _auftrag(**kw: float) -> AnregungsAuftrag:
     )
 
 
-def _start(a: Aufbau, auftrag: AnregungsAuftrag | None = None) -> int:
-    nummer = a.steuerung.probe_start(auftrag or _auftrag())
+def _start(
+    a: Aufbau, auftrag: AnregungsAuftrag | None = None, *, eingabe: float | None = GRENZE_V
+) -> int:
+    nummer = a.steuerung.probe_start(auftrag or _auftrag(), amplitude_max_v=eingabe)
     a.steuerung.schritt()
     assert a.steuerung.momentaufnahme().probe_befehle_fertig >= nummer
     return nummer
@@ -150,8 +145,6 @@ def _voraussetzungen(**kw: object) -> ProbeVoraussetzungen:
         "verbunden": True,
         "ruhe": True,
         "betriebssperre_gehalten": True,
-        "amplitude_max_v": GRENZE_V,
-        "laserpruefung_vorhanden": True,
     }
     basis.update(kw)
     return ProbeVoraussetzungen(**basis)  # type: ignore[arg-type]
@@ -170,7 +163,6 @@ def test_probe_moeglich_alle_erfuellt() -> None:
         "verbunden",
         "ruhe",
         "betriebssperre_gehalten",
-        "laserpruefung_vorhanden",
     ],
 )
 def test_probe_moeglich_jede_bedingung_einzeln_sperrt(feld: str) -> None:
@@ -184,24 +176,84 @@ def test_probe_moeglich_kennt_keinen_git_stand() -> None:
         _voraussetzungen(git_dirty=True)
 
 
-@pytest.mark.parametrize("grenze", [None, 0.0, -1.0, float("nan"), float("inf"), True])
-def test_probe_moeglich_ohne_gueltige_amplitudengrenze_gesperrt(grenze: object) -> None:
-    ergebnis = probe_moeglich(_voraussetzungen(amplitude_max_v=grenze))
-    assert not ergebnis.moeglich and "Amplitudengrenze" in ergebnis.text
-
-
 def test_probe_moeglich_wahrheitstabelle_gegen_unabhaengiges_orakel() -> None:
     bools = ("einstellungen_gesetzt", "messpunkt_gesetzt", "verbunden", "ruhe",
-             "betriebssperre_gehalten", "laserpruefung_vorhanden")  # fmt: skip
+             "betriebssperre_gehalten")  # fmt: skip
     for werte in itertools.product((False, True), repeat=len(bools)):
-        for grenze in (None, 0.0, 2.0):
-            kw = dict(zip(bools, werte, strict=True))
-            erwartet = all(werte) and grenze == 2.0
-            ergebnis = probe_moeglich(_voraussetzungen(amplitude_max_v=grenze, **kw))
-            assert ergebnis.moeglich is erwartet, (kw, grenze)
-            # jede verletzte Bedingung steht als eigener Grund da
-            verletzt = sum(1 for w in werte if not w) + (grenze != 2.0)
-            assert len(ergebnis.gruende) == verletzt
+        kw = dict(zip(bools, werte, strict=True))
+        ergebnis = probe_moeglich(_voraussetzungen(**kw))
+        assert ergebnis.moeglich is all(werte), kw
+        # jede verletzte Bedingung steht als eigener Grund da
+        assert len(ergebnis.gruende) == sum(1 for w in werte if not w)
+
+
+# --- Amplitudengrenze: Pflichteingabe (S-40) ---------------------------------------------------
+
+UNGUELTIG = [None, 0.0, -1.0, float("nan"), float("inf"), True, "2", 10**400, 10**5000]
+IDS = [str(k) for k in range(len(UNGUELTIG))]  # 10**5000 hat keine Textdarstellung
+
+
+@pytest.mark.parametrize("eingabe", UNGUELTIG, ids=IDS)
+@pytest.mark.parametrize("konfig", [None, 1.0])
+def test_probe_grenze_ohne_gueltige_eingabe_gibt_es_keine(
+    eingabe: object, konfig: float | None
+) -> None:
+    """Die Konfiguration ersetzt die Eingabe nie; es wird kein Wert ergänzt."""
+    g = probe_grenze(eingabe, konfig)
+    assert g.wert_v is None and g.code == CODE_AMPLITUDE_MAX and "Amplitudengrenze" in g.grund
+
+
+@pytest.mark.parametrize(
+    ("eingabe", "konfig", "erwartet"),
+    [(2.0, None, 2.0), (2.0, 1.0, 1.0), (1.0, 2.0, 1.0), (10.0, None, 10.0), (3, None, 3.0)],
+)
+def test_probe_grenze_minimum_aus_eingabe_und_konfiguration(
+    eingabe: float, konfig: float | None, erwartet: float
+) -> None:
+    g = probe_grenze(eingabe, konfig)
+    assert g.wert_v == erwartet and g.grund == "" and g.code is None
+
+
+def test_probe_grenze_ueber_der_obergrenze_wird_abgelehnt_nicht_gekuerzt() -> None:
+    g = probe_grenze(math.nextafter(10.0, 11.0), 1.0)
+    assert g.wert_v is None and g.code == CODE_OBERGRENZE
+
+
+@pytest.mark.parametrize("eingabe", [None, 0.0, -1.0, float("nan"), float("inf"), 10.5, 10**400])
+def test_start_ohne_gueltige_eingabe_gesperrt_ohne_geraeteaufruf(
+    tmp_path: Path, eingabe: float | None
+) -> None:
+    a = _bereit(tmp_path)  # Konfiguration nennt eine gültige Grenze: genügt nicht
+    assert a.steuerung.probe_moeglich().moeglich
+    _start(a, eingabe=eingabe)
+    status = _probe(a)
+    assert status.phase == PHASE_GESPERRT and "Amplitudengrenze" in (status.meldung or "")
+    assert _anregungsaufrufe(a) == [] and a.sim.anregung_phase is None and _generator_aus(a)
+    json.dumps(status.als_dict(), allow_nan=False)  # NaN/inf stehen nie im Protokoll
+
+
+@pytest.mark.parametrize(
+    ("eingabe", "konfig", "amplitude", "laeuft"),
+    [
+        (1.5, None, 1.5, True),
+        (1.5, None, 1.6, False),
+        (3.0, 1.5, 1.6, False),
+        (3.0, 1.5, 1.5, True),
+        (1.5, 3.0, 1.6, False),
+    ],
+)
+def test_wirksame_grenze_beim_start(
+    tmp_path: Path, eingabe: float, konfig: float | None, amplitude: float, laeuft: bool
+) -> None:
+    a = _bereit(tmp_path, grenze=konfig)
+    _start(a, _auftrag(amplitude_v=amplitude), eingabe=eingabe)
+    status = _probe(a)
+    assert status.phase == (PHASE_AUSGABE if laeuft else PHASE_GESPERRT)
+    assert status.amplitude_max_v == min(eingabe, konfig if konfig is not None else eingabe)
+    assert status.amplitude_max_eingabe_v == eingabe
+    if laeuft:
+        _stopp(a)
+    assert _generator_aus(a)
 
 
 @pytest.mark.parametrize("build", [DIRTY, UNBEKANNT], ids=["lokal_geaendert", "unbekannt"])
@@ -220,14 +272,13 @@ def test_probe_laeuft_trotz_unbekanntem_oder_geaendertem_git_stand(
 
 
 def test_normalpfad_start_takt_stopp_und_protokoll(tmp_path: Path) -> None:
-    gesehen: list[int] = []
-    a = _bereit(tmp_path, haken=_haken(gesehen=gesehen), messpunkt=3)
+    a = _bereit(tmp_path, messpunkt=3)
     assert a.steuerung.probe_moeglich().moeglich
     _start(a)
     stand = a.steuerung.momentaufnahme()
     assert stand.probe.phase == PHASE_AUSGABE and stand.probe.ok and stand.probe_aktiv
     assert stand.probe.ergebnis is not None and stand.probe.ergebnis.signalausgabe_ein is True
-    assert stand.probe.messpunkt == 3 and gesehen == [3]
+    assert stand.probe.messpunkt == 3
     assert not stand.probe_moeglich.moeglich  # keine Ruhe: Start ist ausgegraut
     # Takt: Aussteuerung und Generator werden live gelesen
     a.uhr.vorstellen(1.0)
@@ -264,7 +315,7 @@ def test_probe_steht_im_naechsten_messprotokoll_schema_4(tmp_path: Path) -> None
     a.steuerung.setze_einstellungen({"fft.linien": 800})
     a.steuerung.schritt()
     a.steuerung.setze_probe_messpunkt(2)
-    _start(a, _auftrag(amplitude_v=0.5, offset_v=0.25))
+    _start(a, _auftrag(amplitude_v=0.5, offset_v=0.25), eingabe=3.0)
     a.uhr.vorstellen(1.0)
     a.steuerung.schritt()
     _stopp(a)
@@ -278,7 +329,8 @@ def test_probe_steht_im_naechsten_messprotokoll_schema_4(tmp_path: Path) -> None
     probe = anregung["proben"][0]
     assert probe["phase"] == PHASE_BEENDET and probe["ok"] is True and probe["messpunkt"] == 2
     assert probe["auftrag"]["amplitude_v"] == 0.5 and probe["auftrag"]["offset_v"] == 0.25
-    assert probe["amplitude_max_v"] == GRENZE_V
+    assert probe["amplitude_max_v"] == GRENZE_V  # Konfiguration ist kleiner als die Eingabe
+    assert probe["amplitude_max_eingabe_v"] == 3.0
     assert probe["start_ergebnis"]["signalausgabe_ein"] is True
     assert probe["stopp"]["generator_aus_gelesen"] is True and probe["stopp"]["ok"] is True
     assert probe["aussteuerung_max_prozent"] == 35.0
@@ -297,20 +349,6 @@ def test_messprotokoll_ohne_probe_hat_anregung_null(tmp_path: Path) -> None:
 # --- Sicherheit: fail-closed ohne Amplitudengrenze (O16 offen) -------------------------------
 
 
-def test_ohne_amplitudengrenze_ist_jede_anregung_gesperrt_ohne_geraeteaufruf(
-    tmp_path: Path,
-) -> None:
-    a = _bereit(tmp_path, grenze=None)
-    assert not a.steuerung.probe_moeglich().moeglich
-    _start(a)
-    status = _probe(a)
-    assert status.phase == PHASE_GESPERRT and not status.ok
-    assert status.code == CODE_NICHT_MOEGLICH and "Amplitudengrenze" in (status.meldung or "")
-    assert _anregungsaufrufe(a) == []
-    assert not a.steuerung.momentaufnahme().probe_aktiv and a.sim.anregung_phase is None
-    assert _generator_aus(a)
-
-
 def test_zustandsmaschine_sperrt_auch_wenn_probe_moeglich_umgangen_wird(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -321,7 +359,7 @@ def test_zustandsmaschine_sperrt_auch_wenn_probe_moeglich_umgangen_wird(
         lambda v: ProbeMoeglich(True),
     )
     a = _bereit(tmp_path, grenze=None)
-    _start(a)
+    _start(a, eingabe=None)
     status = _probe(a)
     assert status.phase == PHASE_GESPERRT and status.code == CODE_AMPLITUDE_MAX
     assert _anregungsaufrufe(a) == [] and _generator_aus(a)
@@ -332,10 +370,8 @@ def test_zustandsmaschine_sperrt_auch_wenn_probe_moeglich_umgangen_wird(
     [
         ("einstellungen", {"einstellungen": False}),
         ("messpunkt", {"messpunkt": None}),
-        ("laserhaken", {"haken": _haken(laser=False)}),
         ("betriebssperre", {"haken": _haken(sperre=False)}),
         ("betriebssperre_ohne_haken", {"haken": _haken(sperre=None)}),
-        ("amplitudengrenze", {"grenze": None}),
     ],
 )
 def test_jede_fehlende_bedingung_sperrt_ohne_geraeteaufruf(
@@ -420,41 +456,11 @@ def test_messpunkt_waehrend_der_probe_nicht_aenderbar(tmp_path: Path) -> None:
     a.steuerung.setze_probe_messpunkt(2)
 
 
-# --- Laser / Punkt ---------------------------------------------------------------------------
-
-
-def test_laserpruefung_lehnt_ab_und_stoppweg_schliesst_alles(tmp_path: Path) -> None:
-    haken = ProbeHaken(sperre_gehalten=lambda: True, punkt_laser_pruefung=lambda nr: "Laser aus")
-    a = _bereit(tmp_path, haken=haken)
-    _start(a)
-    status = _probe(a)
-    assert status.phase == PHASE_GESPERRT and status.code == CODE_PUNKT_LASER
-    assert "Laser aus" in (status.meldung or "")
-    assert a.sim.anregung_phase is None and _generator_aus(a)
-    assert "schalte_signalausgabe" not in [n for n, _ in a.sim.aufrufe]
-    assert "starte_dauermessung" not in [n for n, _ in a.sim.aufrufe]
-    assert not a.steuerung.momentaufnahme().probe_aktiv
-
-
-def test_fehlerhafte_laserpruefung_lehnt_ab_statt_zu_werfen(tmp_path: Path) -> None:
-    def kaputt(nr: int) -> str | None:
-        raise RuntimeError("Haken defekt")
-
-    a = _bereit(
-        tmp_path, haken=ProbeHaken(sperre_gehalten=lambda: True, punkt_laser_pruefung=kaputt)
-    )
-    _start(a)
-    status = _probe(a)
-    assert status.phase == PHASE_GESPERRT and "Haken defekt" in (status.meldung or "")
-    assert a.steuerung.zustand is DurchgangZustand.BEREIT  # kein interner Fehler
-    assert "schalte_signalausgabe" not in [n for n, _ in a.sim.aufrufe]
-
-
 def test_fehlerhafte_sperrpruefung_sperrt(tmp_path: Path) -> None:
     def kaputt() -> bool:
         raise RuntimeError("Sperre defekt")
 
-    haken = ProbeHaken(sperre_gehalten=kaputt, punkt_laser_pruefung=lambda nr: None)
+    haken = ProbeHaken(sperre_gehalten=kaputt)
     a = _bereit(tmp_path, haken=haken)
     assert not a.steuerung.probe_moeglich().moeglich
     _start(a)
@@ -565,6 +571,10 @@ def test_start_scheitert_beim_rücklesen_stoppweg_schaltet_ab(tmp_path: Path) ->
     assert (
         status.phase == PHASE_FEHLER and not status.ok and "Start kaputt" in (status.meldung or "")
     )
+    # Ob ``Start`` angenommen wurde, ist offen: Generator aus, Fenster und Stop-Recht bleiben
+    assert _generator_aus(a) and a.sim.anregung_phase is not None
+    assert a.steuerung.momentaufnahme().probe_aktiv
+    _stopp(a)
     assert _generator_aus(a) and a.sim.anregung_phase is None
     assert not a.steuerung.momentaufnahme().probe_aktiv
 
@@ -712,7 +722,7 @@ def test_ende_des_geraete_threads_schaltet_die_probe_ab(tmp_path: Path) -> None:
     a = _bereit(tmp_path)
     a.steuerung.starte_thread()
     try:
-        nummer = a.steuerung.probe_start(_auftrag())
+        nummer = a.steuerung.probe_start(_auftrag(), amplitude_max_v=GRENZE_V)
         _warte(lambda: a.steuerung.momentaufnahme().probe_befehle_fertig >= nummer)
         assert a.steuerung.momentaufnahme().probe.phase == PHASE_AUSGABE
         assert a.sim.lies_generator().signalausgabe_ein is True
@@ -737,7 +747,8 @@ def test_probelauf_hat_keine_eigene_ausgabe_ohne_zustandsmaschine(tmp_path: Path
         _auftrag(),
         anfrage=1,
         messpunkt=1,
-        amplitude_max_v=None,
+        amplitude_max_eingabe_v=None,
+        konfig_max_v=GRENZE_V,
         haken=_haken(),
     )
     assert status.phase == PHASE_GESPERRT and status.code == CODE_AMPLITUDE_MAX
