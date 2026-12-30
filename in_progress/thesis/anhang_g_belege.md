@@ -63,3 +63,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Aufgenommen: Werkzeuge und Regeln, Stand der Darstellungen, Prüfung der Oberfläche, Versuchsplanung, synthetische Raster (aus 4.5, 4.6, 5.1, 5.2). Entfallen: Abdeckungswerte 97,21 % und 95,43 % einzelner Zwischenläufe.
+
+## FINAL-TH-5 (2026-12-30)
+
+Prüfanleitung für den nächsten Termin: versuche/naechster-termin_messrechner/gesamttest_0.4.0.md, Teile 0 bis 10, nicht durchgeführt.

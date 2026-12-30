@@ -163,7 +163,6 @@ Weil der Leser das Fenster nicht liest (Abschnitt~\ref{sec:daten-fenster-mittelu
 Nennt ein passendes Messprotokoll für einzelne Kanäle der Datei kein bekanntes Fenster, führt die Software diese Kanäle in einem Hinweis auf.
 Bei unbekanntem Fenster rechnet die Auswertung mit $W_\mathrm{RBW} = 1{,}0$ nach Gl.~\eqref{eq:sv-wrbw} und führt den Wert mit diesem Status in der Liste der Annahmen (vgl.\ Abschnitt~\ref{sec:ausw-konventionen}).
 Wegen $(\sum_n w_n)^2 \le N\sum_n w_n^2$ (Ungleichung von Cauchy-Schwarz) gilt $W_\mathrm{RBW} \ge 1$ für jedes Fenster; der so gerechnete Effektivwert eines Bandes ist daher eine obere Grenze, und die Software weist ihn als \glqq $\le \dots$, Fenster unbekannt\grqq{} aus.
-Frequenzgang, Kohärenz und Punktmittel hängen nicht vom Faktor $W_\mathrm{RBW}$ ab.
 Haben Antwort und Referenz verschiedene Fenster, kürzt sich der Fenstereinfluss im Frequenzgang nicht, und die Software warnt davor.
 Beim Fenster Tapered Hanning bleibt der Wert eine Obergrenze (Status \glqq Annahme (Fensterparameter unbekannt)\grqq), und für Exponential und Force gibt es keinen Effektivwert; er ist NaN.
 Halbwertsbreite und Dämpfung können bei unbekanntem oder nicht rechteckigem Fenster zu groß sein; die Software weist darauf hin, geprüft ist das nicht.
@@ -265,7 +264,7 @@ Tabelle~\ref{tab:ausw-annahmen} zeigt den Stand der Annahmen nach den Prüfungen
     M6 & Deutung des Punktstatus & bestätigt am 2.~November 2026 für die Codes eins und drei (PSV: \SI{13,3}{\percent} \glqq gültig\grqq, \SI{86,7}{\percent} \glqq optimal\grqq; \num{18} Punkte mit Code eins, \num{117} mit Code drei); die Gültigkeit der Punkte ist ein Ergebnis je Datei; andere Codes liegen in keiner Datei vor \\
     M8 & $s_c = +1$ für Ref1 und Ref2 & \textbf{offen}: relative Polarität von Ref1 und Ref2 invertiert, welcher Kanal gedreht ist, ist nicht entschieden \\
     M10 & Band einschließlich beider Grenzlinien & bestätigt \\
-    M11 & Modenfit gegen Peak-Fit von PSV & \textbf{offen}: keine Toleranz festgelegt (Abschnitt~\ref{sec:validierung-psv}) \\
+    M11 & Modenfit gegen Peak-Fit von PSV & \textbf{offen}: kein belastbarer Vergleich, keine Toleranz festgelegt (Abschnitt~\ref{sec:val-spitzen}) \\
     M12 & 3D-Komponenten im Koordinatensystem der Geometrie & Leser gleich PSV bestätigt; Bezug zum Geometriesystem nur Indiz \\
     M13 & Bezugsrichtung der Normalen $+z$ & plausibel: Die $z$-Achse zeigt in PSV zu den Scanköpfen, Abstand \SI{2,82}{\metre}; nicht formal geprüft; betrifft das Vorzeichen der Normalkomponente \\
     M14 & Elementindizes nullbasiert & \textbf{offen}: Abgleich der Eckpunkt-Labels eines Elements in PSV steht aus \\

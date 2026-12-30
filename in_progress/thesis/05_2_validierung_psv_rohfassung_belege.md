@@ -54,3 +54,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Vergleich mit PSV ausdrücklich an einer Datei; H1 und Bandnorm am Punkt 132, Punktmittel über 135 Punkte. Tabelle je Darstellung nach Anhang G (sec:app-pr-darstellung).
+
+## FINAL-TH-5 (2026-12-30)
+
+„Ein belastbarer Vergleich“ statt „Ein Vergleich“; Zahlen und Termin bleiben nach der Festlegung vom 21.12.2026 draußen. Alternative Fassung nur als Kommentar, Einsatz nur nach Entscheidung des Verfassers.

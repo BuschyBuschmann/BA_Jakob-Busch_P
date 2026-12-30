@@ -57,3 +57,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Stufen wie in 5.1.6; R-020/R-023 über das Trockenlaufprotokoll vom 23.11.2026 (Δf 12,5 Hz, 400 Linien, 5000 Hz).
+
+## FINAL-TH-5 (2026-12-30)
+
+Installationsweg je Termin: 2.11. mit Paketen aus dem Internet, 23.11. offline (Laborbuch; Anhang C).

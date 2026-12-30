@@ -24,7 +24,7 @@ Das Standardformat ist $1366\times768$ Pixel, die Mindestgröße \SI{1100}{\px}$
 % Konstanten FENSTER_MIN_BREITE_PX, FENSTER_MIN_HOEHE_PX in gui/tokens.py.
 Eine Mobil- oder Touchansicht gibt es nicht.
 
-Eine Statuszeile und ein Hinweisband gehören zu allen Reitern.
+Eine Statuszeile am oberen Rand und ein Hinweisband gehören zu allen Reitern.
 Das Hinweisband zeigt genau einen Hinweis, den ranghöchsten; weitere Hinweise stehen im Tooltip oder hinter dem Knopf \glqq Details\grqq.
 Alle Hinweise tragen Symbol und Text, Farbe allein trägt keine Information; Symbole kommen ausschließlich aus \texttt{tokens.symbol()} mit ASCII-Rückfall.
 Farben, Schriftgrößen und Abmessungen stammen aus einer Datei mit Gestaltungsvorgaben (\texttt{tokens.py}); neue Elemente führen keine neuen Farben ein.
@@ -210,12 +210,10 @@ Der Vorschlag $\Delta f_\mathrm{tol} = 2\,\Delta f$ ist einstellbar; bei verschi
 Ungepaarte Spitzen bilden neue Zeilen, in denen die anderen Messungen eine Lücke haben.
 Jede Spitze steht in genau einer Zeile, und jede Zeile hat höchstens eine Spitze je Messung.
 Bei drei Messungen kann die Zuordnung von der Reihenfolge abhängen (Kette A--B und B--C, aber nicht A--C); deshalb ist die Bezugsmessung fest, und die Ausgabe nennt sie.
-Die Frequenznähe ist ein Näherungskriterium.
-Bei Verschiebungen über $\Delta f_\mathrm{tol}$ zerfallen Moden in getrennte Zeilen.
 
 Die Werte stammen unverändert aus den Einzelmessungen.
 Die Methode ist je Zeile einheitlich: Liegt das Ergebnis des Modenfits für die Spitze in allen Messungen der Zeile vor, gilt es für alle, sonst gilt die $-3$-dB-Breite für alle.
-Bei gemischten Methoden wäre ein Spaltenvergleich verzerrt, weil $\zeta$ aus der Breite bei Auflösungsgrenze systematisch größer ausfällt als aus dem Fit (synthetisch: $0{,}0066$ statt $0{,}005$).
+Den Grund nennt Abschnitt~\ref{sec:ausw-kennwerte}.
 
 Als Amplitude gilt die Höhe im Betragsmittel, weil sie ohne neue Rechnung vorliegt.
 Sie hängt von $B/\Delta f$ und der Rasterlage ab: Im Referenzfall liegt die Höhe bei Auflösungsgrenze \SI{34}{\percent} unter dem wahren Wert ($\SI{0,1058}{(\metre\per\second)\per\newton}$ statt $\SI{0,1592}{(\metre\per\second)\per\newton}$, synthetisch).
@@ -239,14 +237,11 @@ Die folgenden Eigenschaften des MAC nach Gl.~\eqref{eq:mac} und das Zufallsnivea
 Der MAC ist gleich eins genau für Formen, die sich um einen komplexen Faktor unterscheiden; er ist invariant gegen Skalierung, globale Phasenverschiebung, Permutation der Punkte und gemeinsame Drehung der Komponenten.
 Er ist nicht invariant gegen punkt- oder komponentenabhängige Phasen; für $a = (1,\dots,1)$ und ein $b$, das auf der Hälfte der Punkte mit dem Faktor $\mathrm{i}$ multipliziert ist (Phasendrehung um $90^\circ$), ergibt sich $0{,}5$.
 Die Software verschiebt deshalb die Phasen nie komponentenweise.
-Der MAC sagt nichts über gleiche Amplituden; dafür dient die Kennwerttabelle.
 
 Für zwei zufällige komplexe Vektoren in $\mathbb C^N$ ist der Erwartungswert des MAC $1/N$; ein MAC in dieser Größe heißt \glqq kein Zusammenhang\grqq.
 Daraus folgen zwei Regeln.
 Bei weniger als zwei gemeinsamen Punkten ist der MAC NaN mit dem Kennzeichen \texttt{zu\_wenige\_punkte}; das folgt aus der Definition.
 Bei weniger als zehn gemeinsamen Punkten setzt die Software das Kennzeichen \texttt{wenige\_punkte}; der Wert ist eine eigene, einstellbare Festlegung nach $1/N > 0{,}1$.
-Eine Schwelle für \glqq gleich\grqq{} oder \glqq verschieden\grqq{} legt die Software nicht fest.
-Das PSV-Handbuch wertet MAC-Werte unter $0{,}9$ als verschieden, über $0{,}9$ als ähnlich und den Wert eins als gleich \cite[S.~9-38]{polytec2022psvhandbuch}; die Software zeigt nur den Zahlenwert.
 Die Software berechnet den MAC auch bei verschiedenen Frequenzachsen, weil jede Form auf der eigenen Spitzenlinie liegt.
 Bei verschiedener Phasenkonvention ($\mathcal C$ oder $s_c$ einer Antwortkomponente) gibt sie dagegen NaN mit Hinweis aus, weil sonst gleiche Strukturformen scheinbar verschieden wären.
 

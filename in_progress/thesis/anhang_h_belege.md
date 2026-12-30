@@ -34,3 +34,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Aufgenommen: Animation, MAC-Eigenschaften, Kennwertzeilen, Diagramme, zwei Abbildungen (aus 4.4, 4.5). Aufnahme der Einstellungen: Simulator mit Bandpassfilter und lesbarem Eingangsbereich (abbildungen/oberflaeche.py).
+
+## FINAL-TH-5 (2026-12-30)
+
+Sätze gestrichen, die schon in 4.4.5 stehen (MAC-Schwelle, Frequenznähe, gemischte Methoden).

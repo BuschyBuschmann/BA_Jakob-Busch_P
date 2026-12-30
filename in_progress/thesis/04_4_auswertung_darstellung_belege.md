@@ -265,3 +265,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Nach Anhang H verschoben: Eigenschaften des MAC, Bildung der Kennwertzeilen, Gleichungen der Animation (sec:app-gui-animation), Achsen und Diagramme (sec:app-gui-diagramme). Phasenkollinearität als C_φ. Kohärenzkarte: Grauskala ab 0,25 (Minimum 0,287).
+
+## FINAL-TH-5 (2026-12-30)
+
+Offene Annahmen um M13 bis M15 ergänzt (Tabelle in Anhang F); Schwelle 0,9 als einstellbare Maske erläutert (FG-09, 3.1); Wertung des PSV-Handbuchs vervollständigt (S. 9-38).

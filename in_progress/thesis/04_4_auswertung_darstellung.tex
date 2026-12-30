@@ -61,8 +61,9 @@ Beide Parameter und ihr Status (\glqq Annahme\grqq{} oder \glqq bestätigt am \d
 
 Die Deutung der Datei beruht auf nummerierten Annahmen (Kürzel M), die Tabelle~\ref{tab:ausw-annahmen} in Anhang~\ref{sec:app-geraet-annahmen} mit ihrem Stand nennt.
 Am Messrechner bestätigt sind die fehlende Konjugation (M1), die erste Linie bei $\Delta f$ (M2), zwei Codes des Punktstatus (M6) und die Bandgrenzen (M10); die Skalierung (M4) ist nur innerhalb von PSV bestätigt.
-Art und Anzahl der Mittelungen (M5) sind plausibel.
-Offen sind das Vorzeichen der Referenzkanäle (M8), der Vergleich des Modenfits mit PSV (M11) und der Bezug der 3D-Komponenten zum Koordinatensystem der Geometrie (M12), für den nur ein Indiz vorliegt.
+Art und Anzahl der Mittelungen (M5) und die Bezugsrichtung der Normalen (M13) sind plausibel.
+Offen sind das Vorzeichen der Referenzkanäle (M8), der Vergleich des Modenfits mit PSV (M11), die Zählweise der Elementindizes (M14) und die Bedeutung der Zeitstempel (M15).
+Für den Bezug der 3D-Komponenten zum Koordinatensystem der Geometrie (M12) liegt nur ein Indiz vor.
 Die Software führt für jede Datei einen eigenen Satz und nennt dort als \glqq bestätigt\grqq{} nur, was an dieser Datei belegt ist.
 
 \subsection{Spektren, Punktmittel und Übertragungsfunktion}
@@ -186,7 +187,7 @@ Gruppenbildung, Fitband, Gütemaße und Kennzeichen des Fits mit ihren einstellb
 Kurvenanpassungen dieser Art sind üblich: Der ECSS-Standard beschreibt die iterative Kleinste-Quadrate-Anpassung eines Modalmodells an die Übertragungsfunktion mit Restgliedern für Moden außerhalb des Bandes und weist auf die Abhängigkeit von den Startwerten hin \cite[Anhang~B.3.2.1, S.~69~f.]{ecss2008modalsurvey}; das Modalmodell mit unterem und oberem Restglied nennt \cite[Gl.~2.21 bis~2.23, S.~8]{volkmar2025ama}.
 Die Umsetzung in dieser Arbeit ist eine eigene Herleitung.
 
-Der Vergleich mit dem Peak-Fit von PSV steht aus (Abschnitt~\ref{sec:val-spitzen}).
+Ein belastbarer Vergleich mit dem Peak-Fit von PSV steht aus (Abschnitt~\ref{sec:val-spitzen}).
 Der Fit ist kein Ersatz für eine vollständige Modalanalyse: Es gibt kein Stabilisierungsdiagramm, keine Modellordnungswahl und keinen globalen Fit mit gemeinsamen Polen (R-054).
 
 \subsection{Betriebsschwingform und lokales Koordinatensystem}
@@ -281,7 +282,7 @@ Das PSV-Handbuch gibt die Formel $\lvert\mathrm{Mean}(A_1\cdot\overline{B_1})\rv
 Der MAC ist gleich eins genau für Formen, die sich nur um einen komplexen Faktor unterscheiden; er sagt nichts über gleiche Amplituden, dafür dient die Kennwerttabelle.
 Jede Form stammt von der eigenen Spitzenlinie ihrer Messung, und alle Matrixelemente verwenden dieselbe gemeinsame Punktmenge.
 Weil der Erwartungswert für zwei zufällige Formen an $N$ Punkten $1/N$ beträgt (eigene Herleitung), kennzeichnet die Software Werte aus weniger als zehn gemeinsamen Punkten.
-Eine Schwelle für \glqq gleich\grqq{} oder \glqq verschieden\grqq{} legt sie nicht fest, obwohl das PSV-Handbuch Werte über $0{,}9$ als ähnlich wertet \cite[S.~9-38]{polytec2022psvhandbuch}.
+Eine Schwelle für \glqq gleich\grqq{} oder \glqq verschieden\grqq{} legt sie nicht fest, obwohl das PSV-Handbuch Werte über $0{,}9$ als ähnlich und Werte darunter als verschieden wertet \cite[S.~9-38]{polytec2022psvhandbuch}.
 Eigenschaften, Punktzuordnung und Sonderfälle nennt Anhang~\ref{sec:app-gui-vergleich}.
 
 Der MAC der Spitzenformen vergleicht Betriebsschwingformen.
@@ -297,6 +298,7 @@ Kennwerttabelle und MAC sind an synthetischen Referenzfällen geprüft; eine Anw
 Vier Maße beschreiben die Qualität und die innere Konsistenz einer Messung (R-079).
 Sie werden nur ausgegeben: Für keines liegt eine belegte Schwelle vor, deshalb nennt die Software weder einen Grenzwert noch ein Urteil.
 Definitionen und Referenzfälle sind eigene Herleitungen; Tabelle~\ref{tab:ausw-qualitaet} fasst sie mit den Werten der Beispieldatei zusammen.
+Die Grenze \num{0,9} in der Kohärenzkarte ist die einstellbare Schwelle $\gamma^2_\mathrm{min}$ aus Abschnitt~\ref{sec:ausw-spektren}; sie markiert Punkte und bewertet die Messung nicht.
 
 \begin{table}[htbp]
   \centering

@@ -50,3 +50,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Nur sprachlich geändert (Präsens, Satzteilung, COM-Objekt).
+
+## FINAL-TH-5 (2026-12-30)
+
+Verweis auf Tabelle tab:fehler-befunde ergänzt.

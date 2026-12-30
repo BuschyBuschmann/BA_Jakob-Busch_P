@@ -55,3 +55,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Aufgenommen: Stand der Datenübernahme, Rangfolge der Fensterquellen, Angaben der Betreuer (aus 4.3 und 4.6).
+
+## FINAL-TH-5 (2026-12-30)
+
+Wiederholten Satz zu W_RBW gestrichen (steht in 4.3); M11 präzisiert.

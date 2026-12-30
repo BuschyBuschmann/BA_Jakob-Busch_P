@@ -158,7 +158,7 @@ Reviews ersetzen weder eine Prüfung am Gerät noch eine Sicherheitsbewertung.
 \label{sec:app-pr-achse}
 Der Abgleich der Frequenzachse (R-024) ist durch Modultests mit einem Ersatz für den Dateileser und durch einen Leser-Test an der Beispieldatei (1600 Linien, $\Delta f = \SI{0,625}{\hertz}$) abgedeckt.
 Die Mutationsprobe dazu nennt Abschnitt~\ref{sec:app-pr-mutation}.
-Eine Prüfanleitung für den Messrechner (Schritte 0 bis 5) liegt vor und ist nicht ausgeführt.
+Die Prüfung am Messrechner ist Teil des Gesamttests (Abschnitt~\ref{sec:app-pr-plan}) und nicht durchgeführt.
 
 \section{Stand der Ansteuerung}
 \label{sec:app-pr-stand}
@@ -188,7 +188,7 @@ Tabelle~\ref{tab:ansteuerung-stand} stellt je Anforderung zusammen, was nur im S
     R-024 Achsenabgleich & getestet (Simulator, Ersatz für den Dateileser) & nein \\
     R-025 Benachrichtigung & umgesetzt und getestet (Logik, Attrappe); Outlook am Gerät unbestätigt, Versand über Webex nicht umgesetzt & nein \\
     R-080 Skript-Schnittstelle & Trockenlauf und Sperre bestätigt (3.\,12.), Nur lesen über die Oberfläche; Messen über R-081 nur mit Freigabe-Objekt, am Gerät nicht erprobt; \texttt{lade\_\allowbreak set\_\allowbreak datei} im Simulator getestet & teilweise \\
-    R-081 Messung ohne Person & umgesetzt, getestet (Simulator), auch mit Anregung und ohne vorherigen Trockenlauf; Prüfanleitung nicht ausgeführt & nein \\
+    R-081 Messung ohne Person & umgesetzt, getestet (Simulator), auch mit Anregung und ohne vorherigen Trockenlauf; Gesamttest nicht durchgeführt & nein \\
     R-090, R-091 Einstellungen & umgesetzt (Simulator, nachgebildetes COM-Objekt) & nein \\
     R-092 Probe-Anregung & umgesetzt (Simulator, nachgebildetes COM-Objekt); Pflichtgrenze je Start, keine Laserprüfung & nein \\
     \bottomrule
@@ -234,8 +234,8 @@ Tabelle~\ref{tab:ausw-stand} nennt je Funktion die Prüfung ohne Gerät und den 
     \midrule
     Spektren, Punktmittel, $H_1$ & Referenzfälle & Vergleichsdatei, Label 132: CPH bitgleich, $H_1$ relativ $\le\num{5,8e-8}$; in der Datei gespeicherte PSV-Punktmittel über 135~Punkte: $\le\num{9,3e-7}$; PSV-Anzeige offen \\
     Bänder & Referenzfälle & Bandnorm \SI{50,4776}{\milli\meter\per\second\per\newton} gegen \SI{50,48}{\milli\meter\per\second\per\newton} (PSV-Anzeige) \\
-    Spitzen, $-3$-dB-Breite & Referenzfälle & Vergleich mit PSV steht aus \\
-    Modenfit & Referenzfälle & Vergleich der Dämpfung mit der Peak-Anpassung von PSV steht aus; keine Toleranz festgelegt \\
+    Spitzen, $-3$-dB-Breite & Referenzfälle & belastbarer Vergleich mit PSV steht aus \\
+    Modenfit & Referenzfälle & belastbarer Vergleich der Dämpfung mit der Peak-Anpassung von PSV steht aus; keine Toleranz festgelegt \\
     Schwingform, Phase & Referenzfälle & absolute Phase hängt an M8 (offen) \\
     Lokales System & Referenzfälle; Oberfläche ohne Bildschirm & nicht am Gerät bestätigt (Annahme M12) \\
     Zeitdaten, Massenlinie & Referenzfälle (nur Rechenkern) & PSV-Gegenprobe offen; nicht am Gerät bestätigt \\
@@ -336,4 +336,6 @@ Der Versuchsplan sieht zwei Teile vor: drei Prüfdateien (R, A und B), die direk
 Als Ausgangsstand dient die Einstellungsdatei der Beispielmessung; sie wird als Kopie geladen, auf das $3 \times 3$-Raster reduziert und unter neuem Namen gespeichert, das Original bleibt unverändert.
 Die Prüfdateien werden nacheinander bei unverändertem Aufbau und Verstärker gemessen.
 Nach jeder Datei wird eine Kopie angelegt, die Einstellungen werden gelesen und die SHA-256-Prüfsumme der Rohdatei ins Protokoll übernommen; Rohdaten werden nicht überschrieben.
+Für den nächsten Termin am Messrechner fasst die Prüfanleitung \texttt{gesamttest\_0.4.0.md} die Installation und alle offenen Prüfungen in elf Teilen zusammen: Installation, Simulator, Lesen, Trockenlauf, Scan ohne Anregung, Warteschlange, Einstellungen, Anregung, Auswertung mit Bericht und Benachrichtigung, Prüfdateien und Abschluss.
+Sie ist nicht durchgeführt.
 Messdateien, Protokolle und Auswertungen zu diesen Schritten liegen nicht vor, weil keiner davon durchgeführt ist.
