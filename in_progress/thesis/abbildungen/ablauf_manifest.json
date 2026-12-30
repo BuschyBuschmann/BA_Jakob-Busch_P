@@ -1,8 +1,8 @@
 {
   "skript": "in_progress/thesis/abbildungen/ablauf.py",
-  "erzeugt_utc": "2026-12-30T00:41:49Z",
-  "git_hash": "d6a117f63ef494cebd0c04038642d2fe84a50aae",
-  "git_dirty": true,
+  "erzeugt_utc": "2026-12-30T13:12:58Z",
+  "git_hash": "9093e8a34b8f2818c25f1b0e4011e05a5dece338",
+  "git_dirty": false,
   "paket_version": "0.4.0",
   "quellen": [
     {
@@ -11,7 +11,7 @@
     },
     {
       "datei": "software/src/ldv_automation/ablauf/steuerung.py",
-      "sha256": "b21fda8a89a811b6d684ae2a970a463fdbedbfee026d36eb859b7b7a1cc19246"
+      "sha256": "a6c5dfe5ed4ec1ad9a2833c84d6b09753e4c6d1d26edee6d492255d32a2de76d"
     }
   ],
   "dateien": [

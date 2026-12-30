@@ -1,0 +1,136 @@
+{
+  "umgebung": {
+    "datei": "20261012_ref_Mitte.svd",
+    "rechner": "Entwicklungsrechner (Linux-Container)",
+    "sitzungsart": "lokal",
+    "system": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "frequenz_hz": "105,000",
+    "python": "3.11.18",
+    "numpy": "2.4.6",
+    "matplotlib": "3.11.2",
+    "pyside6": "6.11.3",
+    "qt_plattform": "offscreen"
+  },
+  "messungen": [
+    {
+      "nr": "M1",
+      "name": "Bild voll (Achsen, Panes, Ticks)",
+      "median_ms": 80.8619985000405,
+      "max_ms": 171.9504020002205,
+      "n": 60,
+      "notiz": ""
+    },
+    {
+      "nr": "M1",
+      "name": "Bild mit vereinfachten Achsen",
+      "median_ms": 68.71096550048605,
+      "max_ms": 86.53422800034605,
+      "n": 60,
+      "notiz": ""
+    },
+    {
+      "nr": "M1",
+      "name": "Drehschritt (view_init und Zeichnen), vereinfacht",
+      "median_ms": 62.71678049961338,
+      "max_ms": 138.46891600042,
+      "n": 60,
+      "notiz": ""
+    },
+    {
+      "nr": "M1",
+      "name": "Drehschritt (view_init und Zeichnen), voll",
+      "median_ms": 222.6342740000291,
+      "max_ms": 283.1284930007314,
+      "n": 60,
+      "notiz": ""
+    },
+    {
+      "nr": "M2",
+      "name": "Wiedergabe bei Soll 5 Bildern/s",
+      "median_ms": 64.93618300009985,
+      "max_ms": null,
+      "n": 25,
+      "notiz": "effektiv 5,0 Bilder/s, 0 von 25 Bildern ausgelassen; Median = Zeichenzeit je Bild; „langsam“ gemeldet: nein"
+    },
+    {
+      "nr": "M2",
+      "name": "Wiedergabe bei Soll 10 Bildern/s",
+      "median_ms": 67.45048700031475,
+      "max_ms": null,
+      "n": 49,
+      "notiz": "effektiv 9,8 Bilder/s, 1 von 50 Bildern ausgelassen; Median = Zeichenzeit je Bild; „langsam“ gemeldet: nein"
+    },
+    {
+      "nr": "M2",
+      "name": "Wiedergabe bei Soll 20 Bildern/s",
+      "median_ms": 58.996413499698974,
+      "max_ms": null,
+      "n": 80,
+      "notiz": "effektiv 16,0 Bilder/s, 20 von 100 Bildern ausgelassen; Median = Zeichenzeit je Bild; „langsam“ gemeldet: nein"
+    },
+    {
+      "nr": "M3",
+      "name": "Mausziehen bis sichtbares Neuzeichnen",
+      "median_ms": 63.24594700026864,
+      "max_ms": 113.16892900049424,
+      "n": 60,
+      "notiz": ""
+    },
+    {
+      "nr": "M4",
+      "name": "Phasenregler ziehen, je Schritt",
+      "median_ms": 80.13247949975266,
+      "max_ms": 97.5595420004538,
+      "n": 60,
+      "notiz": ""
+    },
+    {
+      "nr": "M4",
+      "name": "Phasenregler loslassen (Voll-Neuzeichnen)",
+      "median_ms": 75.1299650000874,
+      "max_ms": 109.95389899926522,
+      "n": 60,
+      "notiz": ""
+    },
+    {
+      "nr": "M5",
+      "name": "animation_daten, drei Kanalpaare, kalt",
+      "median_ms": 182.55009299991798,
+      "max_ms": 200.29164500010666,
+      "n": 6,
+      "notiz": ""
+    },
+    {
+      "nr": "M5",
+      "name": "animation_daten, drei Kanalpaare, warm",
+      "median_ms": 15.851826499783783,
+      "max_ms": 18.89379000022018,
+      "n": 6,
+      "notiz": ""
+    },
+    {
+      "nr": "M5",
+      "name": "Arbeitsspeicher-Zuwachs der drei Kanalpaare (RSS)",
+      "median_ms": null,
+      "max_ms": null,
+      "n": 6,
+      "notiz": "größter Zuwachs 89,7 MiB"
+    },
+    {
+      "nr": "M6",
+      "name": "Standbild speichern (PNG)",
+      "median_ms": 810.4479995004112,
+      "max_ms": 1189.0534509993813,
+      "n": 6,
+      "notiz": "257,8 KiB"
+    },
+    {
+      "nr": "M6",
+      "name": "Standbild speichern (PDF)",
+      "median_ms": 471.75027899947963,
+      "max_ms": 505.09433999923203,
+      "n": 6,
+      "notiz": "36,1 KiB"
+    }
+  ]
+}

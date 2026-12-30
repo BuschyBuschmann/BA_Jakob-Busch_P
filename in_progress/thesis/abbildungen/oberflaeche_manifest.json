@@ -1,8 +1,8 @@
 {
   "skript": "in_progress/thesis/abbildungen/oberflaeche.py",
-  "erzeugt_utc": "2026-12-30T00:42:42Z",
-  "git_hash": "d6a117f63ef494cebd0c04038642d2fe84a50aae",
-  "git_dirty": true,
+  "erzeugt_utc": "2026-12-30T13:13:49Z",
+  "git_hash": "9093e8a34b8f2818c25f1b0e4011e05a5dece338",
+  "git_dirty": false,
   "paket_version": "0.4.0",
   "quellen": [
     {

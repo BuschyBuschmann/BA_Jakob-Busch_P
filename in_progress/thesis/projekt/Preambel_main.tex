@@ -121,12 +121,12 @@
 \newcommand{\belegfehlt}[1]{\textcolor{red}{\textbf{[BELEG FEHLT: #1]}}}
 \newcommand{\xrefoffen}[1]{\textcolor{red}{\textbf{[Verweis: #1]}}}
 % Ergebnisse des Abschlusslaufs der Software: hier einmal zentral eintragen (Text: Anhang G).
-% Vorlaeufig rot "??"; Beispiel: \renewcommand{\testsstandard}{\num{1234}}
+% Stand: Schlusslauf 30.12.2026, Commit 47f4519
 \newcommand{\werteoffen}{\textcolor{red}{\textbf{??}}}
-\newcommand{\testsstandard}{\werteoffen}    % Zahl bestandener Tests ohne Oberflaeche
-\newcommand{\testsgui}{\werteoffen}         % Zahl bestandener Oberflaechentests
-\newcommand{\testabdeckung}{\werteoffen}    % Zahl in Prozent ohne Einheit, z. B. 93,3
-\newcommand{\softwareversion}{\werteoffen}  % Versionsnummer, z. B. 1.0.0
+\newcommand{\testsstandard}{\num{6179}}    % Zahl bestandener Tests ohne Oberflaeche
+\newcommand{\testsgui}{\num{1200}}         % Zahl bestandener Oberflaechentests
+\newcommand{\testabdeckung}{93}    % Zahl in Prozent ohne Einheit, z. B. 93,3
+\newcommand{\softwareversion}{0.4.0}  % Versionsnummer, z. B. 1.0.0
 % Bindet eine Kapiteldatei aus in_progress/thesis/ ein (Pfad relativ zu projekt/).
 \newcommand{\kapitelinput}[1]{%
   \IfFileExists{../#1.tex}{\input{../#1}}{\todo{Datei \texttt{#1.tex} fehlt beim Lauf}}}
