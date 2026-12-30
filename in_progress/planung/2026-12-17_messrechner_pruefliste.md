@@ -1,5 +1,7 @@
 # Messrechner-Prüfliste
 
+> **Überholt seit 2026-12-30** durch `in_progress/versuche/naechster-termin_messrechner/gesamttest_0.4.0.md`. Block J gilt nicht mehr: Die Probe-Anregung ist mit Pflichtgrenze je Start möglich (ADR-059).
+
 **Stand:** 2026-12-17, Block F und Sicherheitsrahmen nachgeführt am 2026-12-21 (nach Sperren-Umbau und A5-3) · **Status:** ungeprüft. Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat.
 Ergebnisse werden in der Spalte „Ergebnis“ eingetragen und danach per `/laborbuch` festgehalten.
 
