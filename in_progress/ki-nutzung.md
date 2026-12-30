@@ -316,3 +316,4 @@ Nutzer hat das Ergebnis geprüft und verantwortet es.
 | 2026-12-29/30 | `versuche/naechster-termin_messrechner/` (Testanleitung, Protokoll, `stick_bauen.py`, Werkzeuge) | Anleitung und Installationspaket | software-engineer (opus) | offen; Gerätetest offen |
 | 2026-12-29/30 | ADR-058 bis ADR-061, Laborbuch, Matrix, `TODO.md`, `kapitel-map.md` | Dokumentation | Orchestrator (opus) | offen |
 | 2026-12-29/30 | Schlussreviews und Gutachten (Software, Auslieferung, Thesis) | Prüfung | reviewer, thesis-gutachter (opus) | – |
+| 2026-12-30 | `thesis/02_stand_der_technik.tex` (Absatz zu Rohe 2015), `literatur/` | Volltext beschafft und ausgewertet, Beleg ergänzt | Orchestrator (opus) | offen |

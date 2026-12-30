@@ -71,7 +71,7 @@ Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) di
 Ersetzt die Angabe zu `imecpolytec` im Nachtrag FINAL-TH-2.
 
 - PolytecController: `../literatur/imecpolytec.md` (Commit 2119224, Quelltext gelesen, nicht ausgeführt). Verbindung, `.set`, Einzelscan, Warten: `polysoft.py:73-108`; Protokoll nur auf Aufruf: `polysoft.py:131-136`; kein Zeitlimit, keine Warteschlange, keine Generatorsteuerung, kein Simulator: Tabelle der Notiz.
-- `rohe2015polytecscripts`: nur Metadaten; im Text nur als vorhanden genannt, Gegenstand nach dem Titel.
+- `rohe2015polytecscripts`: Bericht am 2026-12-30 gelesen (`literatur/volltexte/`; Text S. 1 bis 9, Skript in Anhang B nicht vollständig). COM-Zugriff mit win32com und Liste der Möglichkeiten einschließlich Scanstart: S. 2 f.; Klickskript: S. 3 bis 6; Skript zum 3D-Abgleich: S. 6 bis 8.
 - Lücke (2.4) auf die Verbindung der vier Punkte und die ausgewerteten Quellen begrenzt; kein Vorteil im Messbetrieb behauptet. Herstellerprodukte (z. B. RoboVib) nicht untersucht.
 - Einleitung, Kurzfassung, Abstract: keine Neuheitsaussage gefunden, nicht geändert.
 

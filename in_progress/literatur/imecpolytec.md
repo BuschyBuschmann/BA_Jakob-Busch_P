@@ -55,7 +55,7 @@ Aussage nur für den genannten Commit und nur aus dem Quelltext; am Gerät nicht
 | Treffer | Steuert es PSV? | Prüfung |
 |---|---|---|
 | `imec-int/PolytecController` | ja, Einzelscan | Quellcode, siehe oben |
-| `rohe2015polytecscripts` (Sandia, SAND2015-7121R) | Python-Skripte zum Einrichten von 3D-Messungen (Ausrichten der Laser) | nur Metadaten und Suchauszug; Host nicht freigegeben |
+| `rohe2015polytecscripts` (Sandia, SAND2015-7121R) | Python-Skripte zum Einrichten von 3D-Messungen (Ausrichten der Laser) | 2026-12-30 gelesen, `literatur/volltexte/` |
 | `smits2022polytecacq` (`Valtuda/polytec_acquisition_control`) | nein; spricht Vibrometer per IP über die Polytec-Bibliothek `polytec.io` an, ohne PSV-Software | Quellcode, `Vibrometer.py:5-12`, `:71-74`, `:202-216`, `:318-331` |
 | `mando1967/PvdReader`, `JXNICHOLAS/rock-vib-burial-depth` | nein; lesen Dateien über `PolyFile.PolyFile` | Textsuche im Quellcode |
 | `OscarDemeu/polytec-vibrometer-py`, `ifsm/pylotec`, `nakul-s-deshpande/vibrometer`, `PasaOpasen/Wave-animation-from-svd` | nach Beschreibung nein; werten exportierte oder gespeicherte Daten aus | nur Beschreibung, bei `pylotec` auch Textsuche |

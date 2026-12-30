@@ -436,5 +436,10 @@ Vollständige Zuordnung: `2026-12-29_belegliste_final.md`. Entschärft durch fre
 
 | Priorität | bibkey / Angabe | Grund | Beschaffung |
 |---|---|---|---|
-| A | rohe2015polytecscripts (SAND2015-7121R, OSTI 1213303) | Python-Skripte zum Einrichten von 3D-Messungen mit Polytec; berührt die Lücke in 2.4 unmittelbar | frei bei OSTI, Host in der Sitzung nicht freigegeben; herunterladen nach `Input/literatur/` |
+| A | rohe2015polytecscripts (SAND2015-7121R, OSTI 1213303) | Python-Skripte zum Einrichten von 3D-Messungen mit Polytec; berührt die Lücke in 2.4 unmittelbar | **erledigt 2026-12-30:** gelesen, `literatur/volltexte/` |
 | B | Polytec, Broschüre „Automation“ (OM_PB_Automation_E_52167) und RoboVib (OM_PB_RoboVib_E_52214) | Umfang der Automatisierung, die der Hersteller selbst anbietet | frei auf polytec.com, Host nicht freigegeben |
+
+## Nachtrag 2026-12-30: Versuch, Volltexte zu laden
+
+Freigegeben und geprüft: OSTI (Rohe 2015 geladen); Wiley, IRIS Univpm und Loughborough (Browser-Prüfung gegen automatische Zugriffe, nicht umgangen); sandv.com (Zertifikat abgelaufen, nicht geladen).
+Von Hand zu laden und nach `Input/literatur/` zu legen: Rothberg 2017, Peeters 2004 (Open Access), Allemang 2003, Allemang/Brown 1998 und 1982, Bendat/Piersol, Ewins, Harris 1978, Brandt.
