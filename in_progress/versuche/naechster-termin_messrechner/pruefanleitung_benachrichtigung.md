@@ -1,10 +1,12 @@
 # Prüfanleitung Benachrichtigung per Outlook am Messrechner (R-025, Gerätetest C8)
 
-Stand: 2026-12-10, Paket A6-1 (Logik und Skript, ohne Oberfläche), für den nächsten Termin am Messrechner.
+> **Gültig für Version 0.4.0** (angepasst 2026-12-30). Vertiefung zu GT-811 und GT-812. Installation, Variablen (`$PY`, `$ARB`, `$T`, `$S`, `$KON`, `$REF`) und Reihenfolge stehen in `gesamttest_0.4.0.md`, Abschnitt 0; Ergebnisse kommen in `protokoll_gesamttest_0.4.0.md`.
+
+Stand: 2026-12-30 (ursprünglich 2026-12-10, Paket A6-1). Geprüft wird hier das Skript; in der Oberfläche gibt es dafür den
+Dialog „Benachrichtigung“ mit „Testnachricht senden“ (Schritt BN12).
 Grundlage: `software/docs/skript.md` Abschnitt 11, `software/src/ldv_automation/benachrichtigung/`,
 `software/tools/beispiele/skript_benachrichtigung.py`, Gesamtplan Zeile A6 und C8, offene Frage O10
-(W1 bis W8). Die Software-Version mit Paket A6 ist noch zu bauen und zu installieren
-(`installation_0.3.0.md` als Muster; Hash und Version des Builds hier eintragen: ________).
+(W1 bis W8).
 
 **Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat** (danach `/laborbuch`; erst dann
 setzt sich der Stand „am Gerät bestätigt“). In der Cloud ist alles mit einer Attrappe und einem
@@ -40,7 +42,10 @@ Die Variablen **in jedem neuen Terminal-Tab neu setzen**. Platzhalter ohne die s
 ```powershell
 $PY   = "D:\Messdaten\DAL\BA Jakob Busch\PyCharmProject\.venv\Scripts\python.exe"
 $ARB  = "D:\Messdaten\DAL\BA Jakob Busch"
-$BN   = "$ARB\tools\skript_benachrichtigung.py"      # Beispielskript aus dem Build (Pfad ggf. anpassen)
+$T    = "$ARB\gesamttest_0.4.0"
+$S    = "$T\paket"
+$BN   = "$S\tools\skript_benachrichtigung.py"        # Beispielskript aus dem Offline-Paket
+$env:PYTHONUTF8 = 1
 $BUCH = "$ARB\benachrichtigung.json"                  # lokale Adressbuchdatei, NICHT im Repository
 $KONF = "$ARB\konfig_benachrichtigung.json"           # lokale Konfiguration für diesen Test
 ```
@@ -58,7 +63,7 @@ Inhalt, andere Schlüssel haben Standardwerte):
 }
 ```
 
-Adressbuch `$BUCH` (Vorlage `software/konfig/beispiel_benachrichtigung.json`; echte Adressen nur hier
+Adressbuch `$BUCH` (Vorlage `$S\konfig\beispiel_benachrichtigung.json`; echte Adressen nur hier
 eintragen, optional zusätzlich ein Eintrag „Jakob“ mit der eigenen Adresse für BN5):
 
 ```json
@@ -108,7 +113,8 @@ der Durchgang). Der Durchgang läuft im Simulator, die PSV wird nicht berührt.
 | Nr | Befehl / Handlung | Erwartet | Ergebnis / Beobachtung | Jakob bestätigt |
 |---|---|---|---|---|
 | BN10 | `& $PY $BN --konfig $KONF --an Jakob --durchgang` danach `$LASTEXITCODE` | Ausgabe: Testnachricht `uebergeben`, dann „Durchgang (Simulator)“ und **drei** Zeilen `uebergeben`; Rückgabewert 0. Eingang (4 Mails: Test, „Messung fertig – Platte_Mitte“, „Messung fertig – Platte_Rand“, „Durchgang abgeschlossen“), jede mit Durchgangsname `simulator` und Uhrzeit; **kein** Pfad, kein Fehlertext, kein Messwert | | |
-| BN11 | Protokolle prüfen (keine Adresse, nur Namen und SHA): Der Messdaten-Ordner ist temporär und wird nach dem Lauf gelöscht; deshalb den Lauf mit festem Ordner wiederholen: `& $PY $BN --konfig $KONF --an Jakob --durchgang --messdaten "$ARB\bn_test"`. Dann `$D = Get-ChildItem "$ARB\bn_test" -Directory \| Sort-Object LastWriteTime \| Select-Object -Last 1` und `Select-String -Path "$($D.FullName)\*" -Pattern "<Domain der eigenen Adresse, z. B. rwth-aachen.de>"` sowie `Select-String -Path "$($D.FullName)\durchgang.ereignisse.jsonl" -Pattern benachrichtigung` | Erster Befehl: **keine Treffer** (keine Adresse in Messprotokoll oder Ereignisprotokoll). Zweiter: Zeilen mit `"art": "benachrichtigung"` (Anlass, Messungsname, Durchgangsname) und `benachrichtigung_zustellung` (Status `uebergeben`, Empfängername, Kanal `outlook`); im Messprotokoll (`01_Platte_Mitte.protokoll.json`, Feld `konfiguration.benachrichtigung`): `kanaele ["outlook"]`, `empfaenger ["Jakob"]`, `adressbuch_sha256` = Wert aus BN2. Die Adressbuchdatei und `$KONF` enthalten die Adresse nur dort, wo sie hingehört (`$BUCH`), nicht in `$KONF` | | |
+| BN11 | Protokolle prüfen (keine Adresse, nur Namen und SHA): Der Messdaten-Ordner ist temporär und wird nach dem Lauf gelöscht; deshalb den Lauf mit festem Ordner wiederholen: `& $PY $BN --konfig $KONF --an Jakob --durchgang --messdaten "$ARB\bn_test"`. Dann `$D = Get-ChildItem "$ARB\bn_test" -Directory \| Sort-Object LastWriteTime \| Select-Object -Last 1` und `Select-String -Path "$($D.FullName)\*" -Pattern "<Domain der eigenen Adresse, z. B. rwth-aachen.de>"` sowie `Select-String -Path "$($D.FullName)\durchgang.ereignisse.jsonl" -Pattern benachrichtigung` | Erster Befehl: **keine Treffer** (keine Adresse in Messprotokoll oder Ereignisprotokoll). Zweiter: Zeilen mit `"art": "benachrichtigung"` (Anlass, Messungsname, Durchgangsname) und `benachrichtigung_zustellung` (Status `uebergeben`, Empfängername, Kanal `outlook`); im Messprotokoll (`JJJJ-MM-TT_Messergebnis.protokoll.json`, Feld `konfiguration.benachrichtigung`): `kanaele ["outlook"]`, `empfaenger ["Jakob"]`, `adressbuch_sha256` = Wert aus BN2. Die Adressbuchdatei und `$KONF` enthalten die Adresse nur dort, wo sie hingehört (`$BUCH`), nicht in `$KONF` | | |
+| BN12 | Oberfläche mit `--simulator --konfig $KONF` starten, den Knopf mit dem Briefsymbol drücken (Dialog „Benachrichtigung“), nur den eigenen Namen wählen, „Testnachricht senden“ | Dialog zeigt nur Namen, keine Adressen; Status „übergeben“; die Mail kommt an | | |
 
 **Bekannte Einschränkungen (Nutzerentscheidung, nicht als Fehler werten):** `GERAET_UNKLAR` während einer
 Probe-Anregung außerhalb eines Durchgangs löst keine Nachricht aus. Zustellergebnisse nach Durchgangsende
@@ -117,7 +123,7 @@ Probe-Anregung außerhalb eines Durchgangs löst keine Nachricht aus. Zustellerg
 
 ## Auswertung und Ergebnis
 
-- Befunde mit Nummer, Meldung, Rückgabewert und Uhrzeit in `protokoll.md` eintragen. Bildschirmfotos
+- Befunde mit Nummer, Meldung, Rückgabewert und Uhrzeit in das Protokoll (GT-812) eintragen, ohne Adressen. Bildschirmfotos
   nur ohne Adressen.
 - **Gesamtbild für die Thesis:** Ob Outlook per COM aus einem Hintergrund-Thread Mails übergibt (BN5,
   BN6), ob Sicherheitsdialog oder geschlossenes Outlook den Versand verhindern (BN7, BN8), ob das „neue

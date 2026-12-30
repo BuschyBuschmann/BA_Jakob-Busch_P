@@ -53,3 +53,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Tabelle tab:ausblick-offen entfernt, Inhalt in tab:bew-grenzen (5.5.3).
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+Zeile Oberfläche: Überarbeitung der Animation ungeprüft.

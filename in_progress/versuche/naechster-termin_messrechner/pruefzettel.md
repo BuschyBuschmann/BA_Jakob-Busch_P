@@ -1,5 +1,7 @@
 # Prüfzettel: nächster Termin am Messrechner (Kurzliste zum Abhaken)
 
+> **Überholt durch [gesamttest_0.4.0.md](gesamttest_0.4.0.md) (2026-12-30).** Nur noch als Verlauf aufgehoben; Befehle, Pfade und Nummern hier nicht mehr verwenden.
+
 > **Verschoben auf Montag 2026-11-23, ganzer Tag; der Termin am 2026-11-09 ist ausgefallen (Messrechner nicht verfügbar), keiner seiner Punkte wurde durchgeführt.** Aktualisiert 2026-11-18 (P-TERMIN-23).
 
 Datum: 2026-11-23 · Start ____ · Ende ____ · Termin: ganzer Tag (Nutzer 2026-11-18), Tagesreihenfolge: [checkliste_montag.md](checkliste_montag.md); Zeitverlust: Ablaufplan 4.2 · Daniel erreichbar: ja / nein · Anregung freigegeben: ja / nein (Name, Uhrzeit: ________)

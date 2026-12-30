@@ -17,3 +17,7 @@ Pfade ohne Zusatz liegen unter `software/src/ldv_automation`, `software/` oder `
 ## FINAL-TH-6 (2026-12-30)
 
 Amplitudengrenze im Startdialog: ADR-061, gui/dialoge.py; Zahleneingabe: gui/einstellungen_modell.py (_parse_zahl).
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+Amplitudengrenze: gui/anregungsleiste.py grenze_aus_eingabe (auch gui/dialoge.py), Test test_gui_start_generator.py mit „1.234“.

@@ -79,3 +79,7 @@ Tabelle der Grenzen um die Spalte „offener Nachweis“ ergänzt; sie ersetzt d
 ## FINAL-TH-6 (2026-12-30)
 
 Zeile Anregung und Laser um den Weg über die Oberfläche ergänzt (ADR-061, Konsequenzen).
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+Tabelle offener Punkte: Überarbeitung der Animation am Messrechner nicht geprüft.

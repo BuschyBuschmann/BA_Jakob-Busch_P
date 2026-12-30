@@ -1,11 +1,12 @@
 """Messrechner-Skript (R-080): Warteschlange, Parameter, Trockenlauf - ohne zu messen.
 
-Gehoert zur Pruefanleitung ``pruefanleitung_skript.md`` (Termin 2026-12-03). Es entsteht auf Basis
-von ``software/tools/beispiele/skript_trockenlauf.py`` und steuert dieselbe Ablaufsteuerung wie die
-Oberflaeche (Paket ``ldv_automation``, Version 0.3.0).
+Gehoert zu ``pruefanleitung_skript.md`` und ``gesamttest_0.4.0.md``. Es entsteht auf Basis von
+``software/tools/beispiele/skript_trockenlauf.py`` und steuert dieselbe Ablaufsteuerung wie die
+Oberflaeche (Paket ``ldv_automation``, Version 0.4.0).
 
-**Dieses Skript misst nie.** Aus Skripten ist echtes Messen gesperrt (R-081); Betriebsart MESSEN
-wird nur im Modus ``messen-sperre`` angefasst, und dort nur, um zu pruefen, dass die Sperre greift.
+**Dieses Skript misst nie.** Echtes Messen aus einem Skript braucht eine ausdrueckliche Freigabe
+(R-081); dieses Skript erteilt sie nie. Der Modus ``messen-sperre`` prueft, dass ``starte_messung``
+ohne Freigabe verweigert wird. Echte Messungen macht ``skript_messen_pruefung.py``.
 
 Modi (``--modus``)
 ------------------
@@ -17,15 +18,15 @@ Modi (``--modus``)
     Legt die Warteschlange an und fuehrt einen Trockenlauf gegen die echte PSV aus. Der
     Trockenlauf laedt die ``.set`` in PSV und ersetzt dabei den in PSV geladenen Abgleich.
 ``messen-sperre``
-    Verbindet mit der echten PSV und ruft ``starte_messung`` auf. Erwartet wird ``MessenGesperrt``
-    (R-081); es wird nichts gestartet. Sollte doch ein Durchgang entstehen, bricht das Skript ihn
-    sofort ab und endet mit Rueckgabewert 3.
+    Verbindet mit der echten PSV und ruft ``starte_messung`` ohne ``freigabe`` auf. Erwartet
+    wird ``MessenGesperrt`` (R-081); es wird nichts gestartet. Sollte doch ein Durchgang
+    entstehen, bricht das Skript ihn sofort ab und endet mit Rueckgabewert 3.
 
 Aufruf (PowerShell, ``$PY`` ist die Python-Datei der venv, siehe Pruefanleitung)::
 
-    & $PY "$ARB\\tools\\skript_messrechner_trockenlauf.py"
-    & $PY "$ARB\\tools\\skript_messrechner_trockenlauf.py" --modus nur-lesen --halten
-    & $PY "$ARB\\tools\\skript_messrechner_trockenlauf.py" --modus trockenlauf
+    & $PY "$S\\tools\\skript_messrechner_trockenlauf.py"
+    & $PY "$S\\tools\\skript_messrechner_trockenlauf.py" --modus nur-lesen --halten
+    & $PY "$S\\tools\\skript_messrechner_trockenlauf.py" --modus trockenlauf
 
 Rueckgabewerte: 0 in Ordnung (bzw. Erwartung erfuellt), 1 Fehler, 2 Geraet belegt (Sperre),
 3 ``messen-sperre`` haette gestartet, 130 Abbruch mit Strg+C.
@@ -64,11 +65,11 @@ from ldv_automation.skript import (
 ARBEITSORDNER = Path(r"D:\Messdaten\DAL\BA Jakob Busch")
 """Arbeitsordner auf dem Messrechner (nicht unter ``PyCharmProject``)."""
 
-MESSDATEN_ORDNER = ARBEITSORDNER / "termin_2026-12-03" / "daten_skript"
+MESSDATEN_ORDNER = ARBEITSORDNER / "gesamttest_0.4.0" / "daten_skript"
 """Ablage der Durchgangsordner dieses Skripts (Protokolle, Ereignisse); die Oberflaeche nutzt
-``termin_2026-12-03\\daten``, damit sich beide nicht mischen."""
+``gesamttest_0.4.0\\daten``, damit sich beide nicht mischen."""
 
-SET_DATEI = ARBEITSORDNER / "termin_2026-12-03" / "vorlagen" / "test_5000Hz.set"
+SET_DATEI = ARBEITSORDNER / "gesamttest_0.4.0" / "vorlagen" / "test_5000Hz.set"
 """Test-Einstellungsdatei vom 2026-11-23 (FFT 0 bis 5 kHz, 400 Linien, Mittelung komplex 3)."""
 
 BANDBREITE_HZ = 6250.0
@@ -205,6 +206,7 @@ def lauf(
     politik: Politik | None = None,
     fehlerprobe: str | None = None,
     halten: bool = False,
+    konfig: Path | None = None,
     pause_fragen: bool = False,
     eingabe: Callable[[str], str] = input,
 ) -> int:
@@ -226,6 +228,8 @@ def lauf(
         ``"parameter"`` oder ``"einstellungsdatei"`` (siehe :func:`baue_warteschlange`).
     halten : bool
         ``True``: nach dem Modus bleibt die Verbindung bis ENTER bestehen (Sperrprobe).
+    konfig : pathlib.Path, optional
+        Konfigurationsdatei des Messrechners (Prozessname, Fristen); ohne sie Standardwerte.
     pause_fragen : bool
         ``True``: An einem Pausenpunkt fragt das Skript per ENTER nach (Politik ``ANHALTEN``).
     eingabe : callable
@@ -236,7 +240,8 @@ def lauf(
     politik = politik or Politik(pausenpunkt=PausenPolitik.BESTAETIGEN)
     print(f"Modus: {modus}  (PSV: {'ja' if psv else 'nein, Simulator'})")
     print(f"Prozess-ID: {os.getpid()}  Messdaten: {messdaten}  .set: {einstellungsdatei}")
-    with oeffne(messdaten=messdaten, psv=psv, betriebsart=betriebsart) as s:
+    zusatz = {} if konfig is None else {"konfig": konfig}
+    with oeffne(messdaten=messdaten, psv=psv, betriebsart=betriebsart, **zusatz) as s:
         print("Verbunden." + (" Sperre fuer die Oberflaeche gehalten." if psv else ""))
         rueckgabe = 0
         if modus in ("simulator", "trockenlauf", "messen-sperre"):
@@ -292,6 +297,7 @@ def main(argv: Sequence[str] | None = None, eingabe: Callable[[str], str] = inpu
     parser.add_argument("--modus", choices=MODI, default="simulator")
     parser.add_argument("--messdaten", type=Path, default=MESSDATEN_ORDNER)
     parser.add_argument("--set", type=Path, default=SET_DATEI, dest="set_datei")
+    parser.add_argument("--konfig", type=Path, help="Konfigurationsdatei des Messrechners")
     parser.add_argument("--bandbreite-hz", type=float, default=BANDBREITE_HZ)
     parser.add_argument("--mittelungen", type=int, default=MITTELUNGEN)
     parser.add_argument(
@@ -327,6 +333,7 @@ def main(argv: Sequence[str] | None = None, eingabe: Callable[[str], str] = inpu
             politik=politik,
             fehlerprobe=args.fehlerprobe,
             halten=args.halten,
+            konfig=args.konfig,
             pause_fragen=pause_fragen,
             eingabe=eingabe,
         )

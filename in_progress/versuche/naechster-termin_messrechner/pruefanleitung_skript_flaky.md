@@ -1,5 +1,7 @@
 # Kurzprüfung Skriptanbindung nach Korrektur K-FLAKY (R-080, ADR-032/033, AN-FLAKY)
 
+> **Gültig für Version 0.4.0** (angepasst 2026-12-30). Vertiefung zu GT-308. Die Korrektur K-FLAKY ist in 0.4.0 enthalten. Installation, Variablen (`$PY`, `$ARB`, `$T`, `$S`, `$KON`, `$REF`) und Reihenfolge stehen in `gesamttest_0.4.0.md`, Abschnitt 0; Ergebnisse kommen in `protokoll_gesamttest_0.4.0.md`.
+
 Stand 2026-12-04. Geändert ist nur `skript.py`: Der Beantwortungsmerker von `Durchgang.warte` hängt
 jetzt an der Identität des Wartezustands (Messung + Versuch bzw. Pausenpunkt), nicht mehr am
 Ereigniszähler. Zuvor konnten `bei_fehler`/`bei_pausenpunkt` im Thread-Betrieb ausnahmsweise
@@ -7,7 +9,7 @@ zweimal laufen. Es wird **nicht** gemessen; Sicherheitsrahmen, Vorbereitung und 
 `pruefanleitung_skript.md`. Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat
 (danach `/laborbuch`). Abweichung: Meldung, Rückgabewert und Uhrzeit notieren, nichts ändern.
 
-Neues Build/Wheel mit dem K-FLAKY-Stand installieren (Git-Hash notieren), dann die vier Punkte
+Version 0.4.0 installiert (GT-006), dann die vier Punkte
 aus `pruefanleitung_skript.md` erneut ausführen. Ausschlaggebend ist jeweils, was **zusätzlich**
 zur dortigen Erwartung gilt:
 

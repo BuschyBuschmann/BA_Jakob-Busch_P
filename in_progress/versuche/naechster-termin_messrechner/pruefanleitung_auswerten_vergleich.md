@@ -1,10 +1,11 @@
 # Prüfanleitung Auswerten: Achsenleiste, Vergleich und eigenes Diagramm am Messrechner (UI-38)
 
+> **Gültig für Version 0.4.0** (angepasst 2026-12-30). Vertiefung zu GT-802, GT-803 und GT-810. Installation, Variablen (`$PY`, `$ARB`, `$T`, `$S`, `$KON`, `$REF`) und Reihenfolge stehen in `gesamttest_0.4.0.md`, Abschnitt 0; Ergebnisse kommen in `protokoll_gesamttest_0.4.0.md`.
+
 Stand: 2026-11-14, Paket U-AUSW2-C. Grundlage: Plan `in_progress/planung/plaene/2026-11-09_P-AUSW2_umsetzungsplan.md`
 (S3, S7, S9, S10, Abschnitt 12 Risiken), Brief `2026-11-09_K1-AUSW2_design-brief.md` (UI-4, UI-9 bis UI-21,
 UI-34 bis UI-38), ADR-028, KONVENTIONEN (kompakte Anzeige unter 1200 px, Zahlenfelder). Ergänzt
-`pruefanleitung_auswerten.md` (W1 bis W10); Voraussetzung ist dieselbe Installation (`installation_0.2.0.md`,
-bei neuem Build mit dem Wheel dieses Stands).
+`pruefanleitung_auswerten.md` (W1 bis W10); Voraussetzung ist dieselbe Installation.
 
 **Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat** (danach `/laborbuch`; erst dann
 setzt sich der Stand „am Gerät bestätigt“, UI-38). Die Spalte „Erwartet“ nennt den Sollwert aus der
@@ -12,26 +13,26 @@ Planung oder dem Test; Zeiten und Speicherzahlen stammen aus einem **Linux-Conta
 offscreen) und sind am Messrechner **zu belegen oder zu widerlegen**. Eine Abweichung ist ein Befund,
 kein Fehler der Anleitung: Zahl notieren, weitermachen, nichts vor Ort ändern.
 
-**Nicht Teil dieser Anleitung:** Phasenregler und Animation (Ansicht 4, R-071) gehören zu UI-38, sind
-aber noch nicht gebaut; ihre Prüfpunkte kommen mit dem Animationspaket dazu. UI-38 bleibt deshalb auch
-nach diesem Dokument **offen**.
+**Nicht Teil dieser Anleitung:** Phasenregler und Animation (Ansicht 4, R-071) gehören ebenfalls zu UI-38; ihre
+Prüfpunkte stehen in `pruefanleitung_animation.md`. UI-38 bleibt deshalb nach diesem Dokument allein **offen**.
+Die Vergleichsansicht 6 prüft GT-802.
 
 ## Sicherheitsrahmen
 
 - Reine Auswertung: Es wird **nichts gemessen**, kein PSV gestartet, keine COM-Verbindung genutzt und
   nichts an Messdateien geändert (die Software liest `.svd` nur).
-- Es wird nur in den Ausgabeordner `$ARB` geschrieben (Bilder, `speicher.json`), nie in den Ordner der
+- Es wird nur in den Ausgabeordner `$T\ergebnisse` geschrieben (Bilder, `speicher.json`), nie in den Ordner der
   Messdaten. Als Messdatei dient eine **Kopie** der Beispieldatei `20261012_ref_Mitte.svd`; für
   den Vergleich eine zweite Datei (am besten eine andere echte Messung, sonst dieselbe Kopie unter
   anderem Namen, dann sind beide Messungen inhaltlich gleich und der Vergleich zeigt zwei deckungsgleiche
   Linien).
-- Alles in `$PY`-Syntax wie im Ablaufplan. Fenstergröße und Windows-Skalierung vorher notieren.
+- Alles in `$PY`-Syntax wie im Gesamttest. Fenstergröße und Windows-Skalierung vorher notieren.
 
 ## A Speicher und Messungsgrenze (R-058, Annahme zu OF-5)
 
 | Nr | Prüfung | Erwartet | Ergebnis / Beobachtung | Jakob bestätigt |
 |---|---|---|---|---|
-| V1 | Freien Arbeitsspeicher notieren (Task-Manager, Leistung) und `& $PY tools\auswertung\speicher_messen.py "<Kopie1.svd>" "<Kopie2.svd>" --wiederholen 2 --json "$ARB\speicher.json"` (vier Öffnungen) | Läuft ohne Fehler; Tabelle mit Zuwachs je Messung, Summe darunter. Planungsrichtwert (Container, Beispieldatei, zwei Kanalpaare): rund 115 MiB je Messung, also rund 460 MiB bei vier Messungen; am Messrechner nur zu lesen, **[offen: Sollwert]** | | |
+| V1 | Freien Arbeitsspeicher notieren (Task-Manager, Leistung) und `& $PY "$S\tools\auswertung\speicher_messen.py" "<Kopie1.svd>" "<Kopie2.svd>" --wiederholen 2 --json "$T\ergebnisse\speicher.json"` (vier Öffnungen) | Läuft ohne Fehler; Tabelle mit Zuwachs je Messung, Summe darunter. Planungsrichtwert (Container, Beispieldatei, zwei Kanalpaare): rund 115 MiB je Messung, also rund 460 MiB bei vier Messungen; am Messrechner nur zu lesen, **[offen: Sollwert]** | | |
 | V2 | Zahl aus V1 gegen den freien Speicher aus V1 legen | Summe der vier Messungen passt mit deutlichem Abstand in den freien Speicher (der Abstand ist dein Urteil, es gibt keinen Sollwert). Sonst Befund „Grenze 4 zu hoch“: Zahlen sichern, `MESSUNGEN_MAX` nicht vor Ort ändern | | |
 | V3 | Im Reiter „Auswerten“ vier Messungen öffnen (`Messung hinzufügen …`, Datei 2 bis 4), danach Speicher im Task-Manager (Python-Prozess) ablesen | Wert in der Größenordnung von V1; die Oberfläche bleibt beim Laden bedienbar (Reiter „Messen“ per Alt+1 anklicken: Wechsel sofort) | | |
 | V4 | Fünfte Messung versuchen | `Messung hinzufügen …` ist gesperrt, Tooltip nennt den Grund | | |
@@ -78,7 +79,7 @@ Zwei bis vier Messungen offen. Strg+5 wechselt zu Ansicht 5.
 | D2 | Dasselbe als PDF | Datei beginnt mit `%PDF`, öffnet im PDF-Betrachter, Text im Stempel lesbar | | |
 | D3 | Eine Serie ausblenden, erneut speichern | Die Datei der ausgeblendeten Serie steht **nicht** im Stempel | | |
 | D4 | Phase-Serie mit Punkt speichern | Zusätzliche Zeile „⚠ enthält unbestätigte Größen (M8)“; ohne Phase fehlt sie | | |
-| D5 | Git-Hash im Stempel gegen `_build_info.json` des Wheels (vgl. I6 im Protokoll) | Gleiche ersten 12 Zeichen; bei geändertem Arbeitsbaum steht „(Arbeitsbaum geändert)“ | | |
+| D5 | Git-Hash im Stempel gegen `_build_info.json` des Wheels (vgl. GT-006) | Gleiche ersten 12 Zeichen; bei geändertem Arbeitsbaum steht „(Arbeitsbaum geändert)“ | | |
 | D6 | Nur nicht darstellbare oder ausgeblendete Serien | `Bild speichern …` gesperrt, Tooltip nennt den Grund | | |
 
 ## E Tastatur und Lesbarkeit (UI-34, UI-35, UI-36)
@@ -92,7 +93,7 @@ Zwei bis vier Messungen offen. Strg+5 wechselt zu Ansicht 5.
 
 ## Hinweise zur Auswertung
 
-- Befunde mit Nummer, Zahl und ggf. Foto in `protokoll.md` eintragen; Nachweise gehen über
+- Befunde mit Nummer, Zahl und ggf. Foto in das Protokoll eintragen; Nachweise gehen über
   `/laborbuch` in die Nachverfolgung ein. Der Stand „am Gerät bestätigt“ gilt erst nach Jakobs
   Bestätigung der jeweiligen Zeile.
 - Wird V2 verfehlt (Speicher knapp) oder B2 deutlich verzögert: `speicher.json` und die Zeitangabe sichern. Die

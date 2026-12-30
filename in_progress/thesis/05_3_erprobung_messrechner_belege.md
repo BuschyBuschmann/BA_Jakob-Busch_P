@@ -61,3 +61,7 @@ Stufen wie in 5.1.6; R-020/R-023 über das Trockenlaufprotokoll vom 23.11.2026 (
 ## FINAL-TH-5 (2026-12-30)
 
 Installationsweg je Termin: 2.11. mit Paketen aus dem Internet, 23.11. offline (Laborbuch; Anhang C).
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+Mängel vom 23.11. in 0.4.0 bearbeitet (Code, Tests); keine Nachprüfung am Messrechner.

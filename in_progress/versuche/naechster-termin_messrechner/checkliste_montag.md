@@ -1,5 +1,7 @@
 # Checkliste Montag 2026-11-23 (Messrechner, ganzer Tag)
 
+> **Überholt durch [gesamttest_0.4.0.md](gesamttest_0.4.0.md) (2026-12-30).** Nur noch als Verlauf aufgehoben; Befehle, Pfade und Nummern hier nicht mehr verwenden.
+
 > **Verschoben auf Montag 2026-11-23, ganzer Tag. Der Termin am 2026-11-09 ist ausgefallen (Messrechner nicht verfügbar); keiner seiner Punkte wurde durchgeführt.** Aktualisiert am 2026-11-18 (Paket P-TERMIN-23). Neu eingehängt: Abgleich lesen (Block 4a), Auswerten-Prüfungen und bedingte Animation (Block 6a). Ordner- und Dateinamen mit `2026-11-09` (Versuchsplan, Laborbuch) bleiben unverändert.
 
 Zum Abhaken. Tagesreihenfolge: [Versuchsplan 5.3](../2026-11-09_pruefdateien-warteschlange/versuchsplan.md). Weiter, Abbruch und Ersatz: [ablaufplan.md](ablaufplan.md). Eintragen: [protokoll.md](protokoll.md) (Termin) und für R, A, B, T4 bis T6 zusätzlich [Warteschlangen-Protokoll](../2026-11-09_pruefdateien-warteschlange/protokoll.md), Abschnitte 2 und 3. Muss-Punkte sind **fett**. Dauern sind Annahmen [A]. Anleitungen der neuen Prüfungen: `pruefanleitung_abgleich.md` (AB), `pruefanleitung_auswerten.md` (W), `pruefanleitung_auswerten_vergleich.md` (**AV**, Abschnitte A bis E mit Zeilen V1 bis V4, B1 bis B9, C1 bis C9, D1 bis D6, E1 bis E4; zur Unterscheidung von den Ablaufplan-Punkten B1, C1, D1, E1 immer mit Präfix AV).

@@ -320,7 +320,10 @@ Ohne gültige Phase, also ohne Referenz, gibt es keine Animation; die Anfrage en
 Die Animation liegt als Modus in Ansicht~4 neben dem Standbild.
 Eine Leiste enthält Abspielen und Pause, Einzelschritt, Phase, Tempo, Überhöhung und Blickknöpfe; mit der Maus lässt sich drehen, mit dem Mausrad zoomen, und alle Funktionen liegen auch auf Tasten.
 Damit die Wiedergabe bei vielen Punkten flüssig bleibt, zeichnet die Oberfläche in Stufen: Stufe L0 vereinfacht die Achsen nur in der Wiedergabe und beim Drehen, L1 zusätzlich beim Ziehen des Phasenreglers, und L2 zeichnet erst beim Loslassen neu und kennt statt der Wiedergabe nur den Einzelschritt.
-Ist die Ist-Bildrate niedriger als das Soll, zeigt die Oberfläche den Hinweis \glqq langsam\grqq.
+Ändert sich nur der Phasenwinkel, zeichnet sie die bewegten Punkte und die Textzeilen mit dem Winkel neu und übernimmt den übrigen Bildinhalt aus dem Speicher; der Export zeichnet immer vollständig.
+Erreicht die Wiedergabe weniger als etwa \SI{91}{\percent} der Soll-Bildrate oder füllt das Zeichnen mehr als \SI{90}{\percent} des Bildintervalls, zeigt die Oberfläche den Hinweis \glqq langsam\grqq.
+Würden sich Punktnummern gegenseitig oder die Marker in Ruhelage überdecken, zeigt sie nur jede zweite, dritte oder weitere Nummer oder keine und nennt das im Hinweis; ausgelenkte Punkte können während der Bewegung über einer Nummer liegen.
+Zahlen und Titel der Achsen, die sich überdecken würden, rücken auseinander oder entfallen.
 Ein Standbild lässt sich als PNG und PDF mit Stempel speichern (Phase, Frequenz, Überhöhung oder Skalierung, Blick, M8 und M12); eine Tabelle der Auslenkungswerte steht als Dialog zur Verfügung.
 
 \section{Zeichenschicht und Abbildungen}

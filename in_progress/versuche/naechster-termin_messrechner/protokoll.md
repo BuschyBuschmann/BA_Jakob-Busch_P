@@ -1,5 +1,7 @@
 # Protokoll: nächster Termin am Messrechner (zum Ausfüllen)
 
+> **Überholt durch [gesamttest_0.4.0.md](gesamttest_0.4.0.md) und [protokoll_gesamttest_0.4.0.md](protokoll_gesamttest_0.4.0.md) (2026-12-30).** Eintragungen bleiben unverändert; nur noch als Verlauf aufgehoben; Befehle, Pfade und Nummern hier nicht mehr verwenden.
+
 > **Verschoben auf Montag 2026-11-23, ganzer Tag. Der Termin am 2026-11-09 ist ausgefallen (Messrechner nicht verfügbar); keiner seiner Punkte wurde durchgeführt.** Aktualisiert am 2026-11-18 (Paket P-TERMIN-23): neu die Abschnitte 10.15 (Abgleich lesen), 10.16 (Auswerten) und 10.17 (Animation, bedingt) sowie Zeilen für Arbeitsspeicher, `git status` und weitere Fragen im Kopf.
 
 Zum Ausfüllen am Messrechner (Ausdruck oder Datei). Ablauf und Ersatzpläne: [ablaufplan.md](ablaufplan.md); Kurzliste: [pruefzettel.md](pruefzettel.md).

@@ -1,5 +1,7 @@
 # Installation Version 0.3.0 (Skriptschnittstelle, Betriebssperre, Bandbreite als PSV-Stufe) am PSV-Messrechner
 
+> **Überholt durch [gesamttest_0.4.0.md](gesamttest_0.4.0.md) (2026-12-30).** Nur noch als Verlauf aufgehoben; Befehle, Pfade und Nummern hier nicht mehr verwenden.
+
 Stand: 2026-12-02, Paket TV-1, für den Termin 2026-12-03. Ersetzt `installation_0.2.0.md` für diesen
 Termin (die alte Datei bleibt als Verlauf stehen). Ergänzt `ablaufplan_2026-12-03.md` Block A.
 

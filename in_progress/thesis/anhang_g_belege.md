@@ -71,3 +71,7 @@ Prüfanleitung für den nächsten Termin: versuche/naechster-termin_messrechner/
 ## FINAL-TH-6 (2026-12-30)
 
 Zeile zur Anregung über die Oberfläche; Test test_integration_messen_generator_oberflaeche.py.
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+tab:app-pr-bildzeiten: Messrechner aus versuche/2026-11-23_messrechner/messungen/animation_lokal.md (M1 bis M4; Mausziehen M3 102,0 ms), 6,3 s aus dem Protokoll. Entwicklungsrechner vorher/nachher: Messung im Paket FINAL-SW-3, vom Orchestrator übermittelt; eine Ablage im Repo fehlt. Feldrechnung: auswertung/plausibilitaet.py _spitzenlinien.

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "art": "ldv-warteschlange",
+  "erstellt_utc": "2026-12-30T00:42:34.074939+00:00",
+  "paket_version": "0.4.0",
+  "git_hash": null,
+  "eintraege": [
+    {
+      "art": "messung",
+      "id": "b816d93c-100d-4aa1-8e3d-0fd582461593",
+      "name": "Wiederholung 1",
+      "einstellungsdatei": "D:\\Messdaten\\DAL\\BA Jakob Busch\\gesamttest_0.4.0\\vorlagen\\kurz_9punkte.set",
+      "parameter": {},
+      "zeitlimit_s": 600.0,
+      "notiz": "Gesamttest 0.4.0, ohne Anregung, unveraenderte Einstellungen",
+      "dateiname": null
+    },
+    {
+      "art": "messung",
+      "id": "83cd6775-9f82-426a-9523-3c565ecd18f4",
+      "name": "Wiederholung 2",
+      "einstellungsdatei": "D:\\Messdaten\\DAL\\BA Jakob Busch\\gesamttest_0.4.0\\vorlagen\\kurz_9punkte.set",
+      "parameter": {},
+      "zeitlimit_s": 600.0,
+      "notiz": "Gesamttest 0.4.0, ohne Anregung, unveraenderte Einstellungen",
+      "dateiname": null
+    },
+    {
+      "art": "messung",
+      "id": "5c62ca9e-ae6c-4bae-b317-ad44b6975b97",
+      "name": "Wiederholung 3",
+      "einstellungsdatei": "D:\\Messdaten\\DAL\\BA Jakob Busch\\gesamttest_0.4.0\\vorlagen\\kurz_9punkte.set",
+      "parameter": {},
+      "zeitlimit_s": 600.0,
+      "notiz": "Gesamttest 0.4.0, ohne Anregung, unveraenderte Einstellungen",
+      "dateiname": null
+    }
+  ]
+}

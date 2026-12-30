@@ -42,3 +42,7 @@ Sätze gestrichen, die schon in 4.4.5 stehen (MAC-Schwelle, Frequenznähe, gemis
 ## FINAL-TH-6 (2026-12-30)
 
 Paragraph Startdialog: gui/dialoge.py, gui/anzeige.py.
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+Folgebilder: animation_folgebild.py; „langsam“: gui/animationsflaeche.py (LANGSAM_ZEICHENANTEIL 0,9, LANGSAM_PERIODENFAKTOR 1,1); Punktnummern, Achsen: darstellung/animation3d.py (label_schritt, _ticks_anpassen, _titel_anpassen, _entferne_konflikte).

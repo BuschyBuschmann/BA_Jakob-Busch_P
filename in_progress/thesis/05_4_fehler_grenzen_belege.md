@@ -54,3 +54,7 @@ Nur sprachlich geändert (Präsens, Satzteilung, COM-Objekt).
 ## FINAL-TH-5 (2026-12-30)
 
 Verweis auf Tabelle tab:fehler-befunde ergänzt.
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+Befundzeile Animation ergänzt (Bildrate, fehlende Meldung), neue Zeile Plausibilitätsprüfung 6,3 s (Protokoll 23.11., W2); Stand: in 0.4.0 bearbeitet, am Gerät nicht bestätigt.

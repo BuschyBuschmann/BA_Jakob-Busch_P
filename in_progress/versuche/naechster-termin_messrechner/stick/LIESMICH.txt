@@ -1,102 +1,34 @@
-LIESMICH – Stick/Download-Paket nächster Termin am Messrechner
-=============================================================
+LIESMICH - Offline-Paket ldv-automation 0.4.0 für den Messrechner
+=================================================================
 
-STAND FÜR DEN TERMIN 2026-12-03 (Paket TV-1, Stand dieses Blocks: 2026-12-02)
------------------------------------------------------------------------------
-Software: ldv-automation 0.3.0 (neue Versionsnummer, KONVENTIONEN: jeder ausgelieferte Stand). Neu gegenüber 0.2.0
-(Build cebac63, am 2026-11-23 installiert): Skriptschnittstelle (R-080) mit Betriebssperre und Befehl
-"python -m ldv_automation sperre", Messprotokoll schema_version 3 (Schema 2 bleibt lesbar), Bandbreite nur als PSV-Stufe
-mit Von/Bis (ADR-031). Keine neuen Abhängigkeiten; die Abhängigkeits-Wheels unten gelten unverändert.
-Git: 01a0ef9e15717029bb1bc6bc9a83b0dd6ec4da2c (Hash des Builds)   Build-Info git_dirty: false
-Installation: installation_0.3.0.md (Wheel von GitHub, Branch claude/wizardly-carson-mii3uf). Ablauf: ablaufplan_2026-12-03.md.
-Prüfanleitungen: pruefanleitung_bandbreite.md (Ordner 2026-11-23_messrechner), pruefanleitung_skript.md.
-SHA-256 (mit Get-FileHash prüfen):
-972b22d20304bfba9d0acaba21a75da21a39678d7fe0a44b029bde14b80507bb  wheelhouse/ldv_automation-0.3.0-py3-none-any.whl
-593b4b67aa701eb29607227326cef2664e953bd5699cad191930f626b4e50763  tools/skript_messrechner_trockenlauf.py  (Messrechner-Skript, Stand 2026-12-02, Ziel am Rechner: $ARB\tools\; bei jeder Änderung neu berechnen)
-Das Wheel ldv_automation-0.2.0 (Build cebac63) ist aus wheelhouse/ entfernt (Entscheidung Nutzer 2026-12-02; bleibt in der Git-Historie, SHA-256
-c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d), damit nicht versehentlich der alte Stand installiert wird.
-Nicht am Messrechner geprüft. Der Text darunter ist der Stand für den Termin 2026-11-23 (Verlauf; Version 0.2.0).
+Version, Git-Hash und Prüfsumme des Wheels stehen in STAND.txt. Alle Prüfsummen stehen in SHA256SUMS.txt.
+Installation, Prüfung und alle Tests in einer Reihenfolge: gesamttest_0.4.0.md
+(im zusammengestellten Paket unter anleitung/, im Repository einen Ordner höher).
+Kein Test an der echten PSV gilt als bestanden, bevor Jakob ihn bestätigt hat.
 
-=====================================================================================================================
-(Verlauf) Stand für den Termin 2026-11-23
-=====================================================================================================================
-Software: ldv-automation 0.2.0 (Version bleibt 0.2.0, Nutzerentscheidung 2026-11-18; 0.2.0 wurde nie am
-Messrechner ausgeliefert), Git cebac63e5e9c25d66a76e3d87b073a64bbf1e177 (Build 2026-11-21; Build-Info git_dirty: false; Wheel-SHA-256 unten).
-Termin: Montag 2026-11-23, ganzer Tag (der Termin am 2026-11-09 ist ausgefallen). Stand dieses Textes: 2026-11-21.
-ACHTUNG: Das unter wheelhouse/ liegende ldv_automation-0.2.0-Wheel ist der Build cebac63. Frühere Builds
-(1208ea2, a0ee2fc, 6d84318, f66af80, b5300e1 und ein Zwischenstand) sind ersetzt und dürfen nicht installiert werden. Der neue Build enthält zusätzlich: Abgleich
-lesen/prüfen (R-003a/b), Auswerten Etappen A bis C und die Animation in Ansicht 4 (AN7 bis AN9). Der Konfig-Schlüssel
-abgleich_pruefung in konfig/beispiel_messrechner.json wird nur von diesem neuen Build gelesen (ein früherer Build
-lehnt unbekannte Schlüssel ab). Nicht am Messrechner geprüft.
+Inhalt
+------
+wheelhouse/                    ldv-automation 0.4.0 und alle Laufzeitpakete (CPython 3.11, Windows x64)
+requirements_messrechner.txt   dieselben Pakete mit Version und SHA-256 aus uv.lock, für pip
+STAND.txt, SHA256SUMS.txt      erzeugt von stick_bauen.py
+konfig/                        beispiel_messrechner.json, beispiel_benachrichtigung.json (nur Beispieladressen),
+                               Warteschlangen GT5 (3 x dieselbe Messung), T4 und T6 (3x3-Raster)
+vorlagen/test_5000Hz.set       Einstellungsdatei vom 2026-11-23 für Trockenläufe
+tools/skript_messrechner_trockenlauf.py  Skript ohne Messung: Simulator, nur lesen, Trockenlauf, Messsperre
+tools/skript_messen_pruefung.py          Messen aus einem Skript mit Freigabe (auch Block "Anregung")
+tools/scan_ablauf_messen.py              ein Scan ohne Anregung mit Zeitprotokoll (blockiert ScanEx?)
+tools/punkte_lesen.py                    Mittelungszahl je Messpunkt über File Access (nur lesen)
+tools/skript_benachrichtigung.py, tools/skript_trockenlauf.py  Beispielskripte
+tools/auswertung/              Zeit- und Speichermessungen der Auswertung, Beispielabbildungen
+tools/erkundung/               Erkundungsskripte, nur lesen (README.md dort)
 
-Abhängigkeiten gegenüber 530af41 (neu, vor dem Wheel installieren; Stand 2026-11-05, unverändert):
-matplotlib==3.11.2 mit contourpy==1.3.3, cycler==0.12.1, fonttools==4.68.0, kiwisolver==1.5.1,
-packaging==26.3, pillow==13.0.0, pyparsing==3.3.3, python-dateutil==3.0.0, six==1.17.0,
-tzdata==2026.6 sowie olefile==0.47. Genaue Befehle: installation_0.2.0.md, Abschnitte 1 und 3.
-Unverändert: numpy==2.4.6, pyside6-essentials==6.11.3, shiboken6==6.11.3, pywin32==312.
-Wer ohne Internet installieren muss, nimmt die Abhängigkeits-Wheels aus
-in_progress/versuche/2026-11-02_prototyp/stick/wheelhouse/ (dort mit SHA-256). Die neuen Pakete
-liegen dort nicht; sie kommen aus stick/wheelhouse/ dieses Sticks, Stand: 2026-11-05 (12 Wheels, SHA-256 unten).
+Hinweis zu PySide6
+------------------
+Liegt in wheelhouse/ keine Datei pyside6_essentials-6.11.3-..., stammt der Ordner direkt aus dem Repository.
+Dort fehlt sie wegen ihrer Größe (77 MB). Das vollständige Paket erzeugt auf einem Rechner mit dem Repository:
 
-Update in die vorhandene PyCharm-venv: Ablaufplan Block A1, Schritt 3 (zuerst die neuen Pakete,
-dann pip install --upgrade --no-deps <Wheel>).
-Skripte aus erkundung/ nach $ARB kopieren, alte Fassungen vorher als *_alt.py beiseitelegen (A1, Schritt 4).
+    python in_progress/versuche/naechster-termin_messrechner/stick_bauen.py zusammenstellen --ziel E:/ldv_0.4.0
 
-SHA-256 (prüfen mit Get-FileHash, ins Protokoll übernehmen):
-c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d  wheelhouse/ldv_automation-0.2.0-py3-none-any.whl  (neuer Build 0.2.0, Git cebac63; die SHA-256 der früheren Builds gelten nicht mehr)
-3519428f6be58431c56581f1694ba8e50626f2dd550af225f82fb5f5814d2a42  wheelhouse/contourpy-1.3.3-cp311-cp311-win_amd64.whl
-85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30  wheelhouse/cycler-0.12.1-py3-none-any.whl
-35425bba603cf9d72c9f3c173ea6c98632164f3bdfb1ce1a3dcc928979c6ec6d  wheelhouse/fonttools-4.68.0-cp311-cp311-win_amd64.whl
-1a7587dc335f2c0f5bd577fd0540bd16c66006bdb60f759a1059f025e6c4f071  wheelhouse/kiwisolver-1.5.1-cp311-cp311-win_amd64.whl
-a24d5fd36e4f0e742c3851dcd20810e56a95633a342e4bf6cb591c678e8fe61f  wheelhouse/matplotlib-3.11.2-cp311-cp311-win_amd64.whl
-543c7da2a7adadf21214938bb79c83ea12b473a4b6ee4ad4bf854e7715e13d1f  wheelhouse/olefile-0.47-py2.py3-none-any.whl
-d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c  wheelhouse/packaging-26.3-py3-none-any.whl
-d7710eb676e9bb68965cb045be0d333b4c0d7f9dfbaa7fbf121385b1588683d3  wheelhouse/pillow-13.0.0-cp311-cp311-win_amd64.whl
-ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4  wheelhouse/pyparsing-3.3.3-py3-none-any.whl
-3c79630202e4152c6add678446984236efe4f57e84d8e892aab0637bab82e9fd  wheelhouse/python_dateutil-3.0.0-py2.py3-none-any.whl
-4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274  wheelhouse/six-1.17.0-py2.py3-none-any.whl
-0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec  wheelhouse/tzdata-2026.6-py2.py3-none-any.whl
-ebea5825a7af80a9eaa1877350b2cbdbdd974e2e9c7df18eacc742ecad406bb4  erkundung/README.md
-d9779870b3743ade705e389bbc42d46f3e7778237397e0f9db30326b4f4a5181  erkundung/daten_lesen.py
-7bc6611a93213e171d4e8a10303e8a43d9c9420835c53bef4c7f2c72f31b2ad9  erkundung/einstellungen_lesen.py
-a90d45f135fcfe2594f195191fc2ba48cb189e4a8e42431bc23ffa1616a148d7  erkundung/erkundung.py
-db98f78ee5b7ec78be4910c9803e7b2ad65c56d785a122c59fab4437735b5dba  konfig/beispiel_messrechner.json  (Stand 2026-11-18: mit abgleich_pruefung "warnen"; früher 1fa6e3df…, ersetzt)
-1095f5815b620c015d94ed5248fe12dd9adb98bcd07f117519729a5cdf34ad0a  tools/auswertung/darstellung_beispiel.py
-b4394fe10fa2d50b0b64f57ffb5eadf4d6abfe9086383cb234dc22ccd04d4e15  tools/auswertung/zeiten_messen.py
-e600f45d06dc7e46221fcc498d797d1d1bf4bc4e201098577adbee4458fcbcbb  konfig/T4_eine_messung.warteschlange.json  (Stand 2026-11-18: nur Hinweistext zum verschobenen Termin geändert; früher ee789c6f…)
-2e55985af1780f5b79461dbf199b32afa05b163fa0a94a17583b71d1d9d58d2c  konfig/T6_drei_messungen.warteschlange.json
+Für die Aktualisierung der vorhandenen Installation auf dem Messrechner ist PySide6 nicht nötig (seit 23.11. installiert).
 
-Ergänzung 2026-11-08 (Stand Git 321e99b):
-- tools/auswertung/ nach $ARB\tools\auswertung\ kopieren (Pfad wie in pruefanleitung_auswerten.md, W1).
-  zeiten_messen.py: Zeitmessung W1. darstellung_beispiel.py: Vorschau der Thesis-Abbildungen,
-  Ausgabe nur in einen Ordner außerhalb von PyCharmProject und Input; endgültige Abbildungen
-  entstehen in der Cloud (ADR-027). Beide in der Cloud mit einem früheren Build (ersetzt)
-  in frischer venv geprüft (Linux; Vorschau an der Beispieldatei Exit 0, Build-Info-Quelle build_info); mit dem neuen Build erneut prüfen.
-- konfig/T4_…, T6_…: Warteschlangendateien für T4/T6 (Versuchsplan im Ordner 2026-11-09_pruefdateien-warteschlange, 5.2; Termin verschoben auf 2026-11-23); in der
-  Oberfläche laden, Pfad der .set (D:\Messdaten\DAL\BA Jakob Busch\vorlagen\mess_3x3.set [Annahme])
-  prüfen bzw. anpassen.
-- Weiterhin nötig: numpy, PySide6-Essentials, shiboken6, pywin32 aus
-  in_progress/versuche/2026-11-02_prototyp/stick/wheelhouse/ (falls ohne Internet installiert wird).
-
-Ergänzung 2026-11-18 (Paket P-TERMIN-23):
-- konfig/beispiel_messrechner.json: abgleich_pruefung = "warnen" (nur lesen; keine Grenzwerte, keine Standardwerte; nie
-  Messung verweigern; Nutzerentscheidung 2026-11-18). Grenzen trägt Jakob nur bei Bedarf vor Ort in der Kopie ein.
-  Die Vorlage ist mit lade_konfig geprüft (Modus warnen, alle Grenzen leer).
-- Neue Prüfanleitungen im Ordner darüber: pruefanleitung_abgleich.md (AB1 bis AB11), pruefanleitung_auswerten.md
-  (W1 bis W10), pruefanleitung_auswerten_vergleich.md (AV: V1 bis E4). Einordnung in den Tag: ablaufplan.md, 4.4.
-- tools/auswertung/speicher_messen.py (Voraussetzung für AV V1), SHA-256:
-  c2017ec85335253ab6d8f3351c2396c3028335a9fdda30d3c589b5fe1ce47422
-  Prüfanleitung der Animation (Paket U-AUSW3-89): pruefanleitung_animation.md (Ordner darüber). Sie gilt für diesen Build (AN8/AN9); das Messskript liegt auf dem Stick:
-  tools/auswertung/animation_messen.py (braucht speicher_messen.py im selben Ordner), SHA-256:
-  f6b48e0c1c959708594173da7c513fab092d09cf082d61c28a98b2ce942c53c7
-
-Ergänzung 2026-11-19 (Pakete B-020-23, B2-020-23):
-- Build gebaut (Git cebac63, Version 0.2.0); Abhängigkeits-Wheels unverändert (byte-identisch zu einem frischen
-  pip download mit den PINS). konfig/beispiel_messrechner.json und die Skripte sind unverändert (SHA-256 oben gültig).
-- Animation: der Build enthält AN7 bis AN9 (Modusschalter „Standbild/Animation“, Knopf „Werte als Tabelle“); Messungen M1 bis M6 mit animation_messen.py sind durchführbar.
-- Anleitung für Jakobs privaten Windows-Rechner (nur Auswerten und Simulator): installation_privat.md (Ordner darüber).
-
-Ergänzung 2026-11-21 (Paket B3-020-23):
-- Build neu gebaut (Git cebac63, Version 0.2.0, git_dirty false) und ersetzt den Build 1208ea2 auf dem Stick. Wheel-SHA-256 siehe oben.
-- Abhängigkeits-Wheels weiterhin byte-identisch zu einem frischen pip download mit den PINS. Die vier Skripte unter tools/auswertung/
-  sind identisch mit software/tools/auswertung/ (SHA-256 oben gültig). konfig/: nur die zwei Warteschlangen-Vorlagen liegen zusätzlich auf dem Stick.
+Frühere Stände (0.2.0, 0.3.0) mit ihren Prüfsummen stehen in der Git-Historie dieser Datei.

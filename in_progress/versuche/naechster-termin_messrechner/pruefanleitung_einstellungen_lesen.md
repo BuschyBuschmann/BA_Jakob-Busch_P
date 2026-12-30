@@ -1,5 +1,7 @@
 # Prüfanleitung PSV-Einstellungen lesen (M0 von PL-090, nur Lesen)
 
+> **Gültig für Version 0.4.0** (angepasst 2026-12-30). Vertiefung zu GT-205. Installation, Variablen (`$PY`, `$ARB`, `$T`, `$S`, `$KON`, `$REF`) und Reihenfolge stehen in `gesamttest_0.4.0.md`, Abschnitt 0; Ergebnisse kommen in `protokoll_gesamttest_0.4.0.md`.
+
 Stand: 2026-12-04. Grundlage: Plan `in_progress/planung/2026-12-03_PL-090_plan-messeinstellungen.md`, Prüfliste V1, V2 (nur lesend), V4 (Filter-ProgID), Fensterparameter aus O15 (`in_progress/analysen/2026-12-03_O15_psv-einstellungen-com.md`, Abschnitte 2.2 bis 2.9, 8).
 
 **Kein Punkt gilt als bestanden, bevor Jakob ihn bestätigt hat** (danach `/laborbuch`). Alle COM-Namen stammen aus dem Handbuch und sind am Gerät unbestätigt; ein Fehlereintrag im Bericht ist ein **Befund, kein Fehler der Anleitung**. Nichts vor Ort korrigieren.
@@ -16,11 +18,13 @@ Stand: 2026-12-04. Grundlage: Plan `in_progress/planung/2026-12-03_PL-090_plan-m
 
 ```powershell
 $PY  = "D:\Messdaten\DAL\BA Jakob Busch\PyCharmProject\.venv\Scripts\python.exe"
-$SK  = "D:\Messdaten\DAL\BA Jakob Busch\tools\psv_einstellungen_erkunden.py"
-$OUT = "D:\Messdaten\DAL\BA Jakob Busch\termin_2026-12-xx\erkundung_einstellungen"
+$T   = "D:\Messdaten\DAL\BA Jakob Busch\gesamttest_0.4.0"
+$SK  = "$T\paket\tools\erkundung\psv_einstellungen_erkunden.py"
+$OUT = "$T\ergebnisse\erkundung"
+$env:PYTHONUTF8 = 1
 ```
 
-3. Skript aus dem Repo (`software/tools/erkundung/`) nach `$SK` kopieren; SHA-256 notieren: `Get-FileHash $SK`.
+3. Das Skript liegt im Offline-Paket; seine Prüfsumme ist mit GT-002 geprüft.
 
 ## Schritte
 
@@ -31,7 +35,7 @@ $OUT = "D:\Messdaten\DAL\BA Jakob Busch\termin_2026-12-xx\erkundung_einstellunge
 | 3 | PSV ansehen | keine Dialoge, kein Laser-/Spiegelzug, Generator unverändert aus |
 | 4 | `.md` öffnen: Abschnitt „ProgIDs (Registry, V4)“ | Liste von `PolyDigitalFilters.*` mit CLSID; leere Liste notieren (Befund) |
 | 5 | `.md`: Abschnitte „Kanäle“, „Trigger“, „SE“, „Generator“ | je Property Wert (Enum als Zahl) oder `FEHLER ...`; erwartet u. a. `InputRange` am Vibrometerkanal mit Fehler „unterstützt keinen Eingangsbereich“ |
-| 6 | `.md`: `WindowFunction` und `WindowFunctionParams` je Kanal | aktuelle Werte (Standard nach Umstellen der Fensterart wird erst in M7 geprüft, hier nur Ist-Stand) |
+| 6 | `.md`: `WindowFunction` und `WindowFunctionParams` je Kanal | aktuelle Werte (Standard nach Umstellen der Fensterart wird erst in `pruefanleitung_einstellungen_schreiben.md`, ES10, geprüft, hier nur Ist-Stand) |
 | 7 | `.md`: „Inv.“-Zusammenhang: Kanäle mit angehaktem „Inv.“ in PSV notieren, `Unit`/`Calibration` dieser Kanäle ablesen | nur Dokumentation (Ref1 am 2026-11-23: `m/s² / V`, 987,91) |
 | 8 | `.md`: „Vibrometer Weg A“ und „Weg B“ vergleichen | je Weg Properties mit Wert oder Fehler; notieren, welcher Weg überhaupt lesbar ist und ob Bereichsnamen erscheinen |
 | 9 | Beide Dateien (`.json`, `.md`) durchsehen: Benutzername/Pfade ungeschwärzt? Dann vor dem Upload entfernen | Ordner `in_progress/versuche/` (neuer Unterordner), Rechnername steht im Klartext |
@@ -50,4 +54,4 @@ Exit-Codes: 0 gelesen, 2 Aufruffehler (z. B. `--out` unter PyCharmProject), 3 PS
 
 ## Was daraus folgt (für M1/M2, nur Auswertung am Schreibtisch)
 
-Verfügbarkeit und Enum-Zahlen je Property (V1), nutzbarer Vibrometerweg lesend (V2, Schreiben bleibt M7), Filter-ProgID (V4), Fensterparameter-Ist-Stand. Hardwaretest-Status bis zur Bestätigung durch Jakob: **nicht bestätigt**.
+Verfügbarkeit und Enum-Zahlen je Property (V1), nutzbarer Vibrometerweg lesend (V2, Schreiben: `pruefanleitung_einstellungen_schreiben.md`), Filter-ProgID (V4), Fensterparameter-Ist-Stand. Hardwaretest-Status bis zur Bestätigung durch Jakob: **nicht bestätigt**.

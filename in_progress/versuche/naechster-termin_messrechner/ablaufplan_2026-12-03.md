@@ -1,5 +1,7 @@
 # Ablaufplan Messrechner-Termin 2026-12-03 (BEOWOLF)
 
+> **Überholt durch [gesamttest_0.4.0.md](gesamttest_0.4.0.md) (2026-12-30).** Nur noch als Verlauf aufgehoben; Befehle, Pfade und Nummern hier nicht mehr verwenden.
+
 **Status:** Entwurf für Jakob (Paket TV-1, Stand 2026-12-02) · **Rechner:** BEOWOLF (Windows, PSV 10.4) ·
 **Software:** ldv-automation 0.3.0 · **Bearbeiter am Rechner:** Jakob (mit dem Orchestrator)
 

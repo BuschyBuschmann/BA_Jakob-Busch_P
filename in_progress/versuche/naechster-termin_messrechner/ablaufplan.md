@@ -1,5 +1,7 @@
 # Ablaufplan: nächster Termin am Messrechner
 
+> **Überholt durch [gesamttest_0.4.0.md](gesamttest_0.4.0.md) (2026-12-30).** Nur noch als Verlauf aufgehoben; Befehle, Pfade und Nummern hier nicht mehr verwenden.
+
 **Status:** FREIGEGEBEN durch Jakob am 2026-11-21 (überarbeitet nach Fachprüfung FD-P3) · **Datum:** 2026-11-23 (Mo, F3, verschoben) · **Rechner:** BEOWOLF
 **Bearbeiter am Rechner:** Jakob (mit dem Orchestrator direkt, KONVENTIONEN „Arbeitsweise bei Terminen vor Ort“)
 Paket P3 (Planung). Dazu gehören [protokoll.md](protokoll.md) (zum Ausfüllen) und [pruefzettel.md](pruefzettel.md) (Kurzliste zum Abhaken).

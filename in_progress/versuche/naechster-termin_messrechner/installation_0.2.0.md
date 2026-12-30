@@ -1,5 +1,7 @@
 # Installation Version 0.2.0 (Auswertungsoberfläche) am PSV-Messrechner
 
+> **Überholt durch [gesamttest_0.4.0.md](gesamttest_0.4.0.md) (2026-12-30).** Nur noch als Verlauf aufgehoben; Befehle, Pfade und Nummern hier nicht mehr verwenden.
+
 Stand: 2026-11-05, Paket U-AUSW-T5; aktualisiert 2026-11-18 (P-TERMIN-23: Termin verschoben auf Montag 2026-11-23, Version bleibt 0.2.0, Build 2026-11-21 (ersetzt Build 1208ea2): Git cebac63e5e9c25d66a76e3d87b073a64bbf1e177, SHA-256 des Wheels c193caa70a1ed17bd85d47cfc7f6b9682807c5cee538b80db1156faee687960d; Animation AN7 bis AN9 enthalten; Anleitung für den privaten Rechner: `installation_privat.md`). Ergänzt `ablaufplan.md` Block A1 (dort Wheel 0.2.0) und
 `../2026-11-02_prototyp/installation_messrechner.md` (Prüfschritte I1 bis I7, Python,
 Rückbau); Letzteres bleibt gültig, hier steht nur, was für den neuen Build 0.2.0 neu ist.

@@ -269,3 +269,7 @@ Nach Anhang H verschoben: Eigenschaften des MAC, Bildung der Kennwertzeilen, Gle
 ## FINAL-TH-5 (2026-12-30)
 
 Offene Annahmen um M13 bis M15 ergänzt (Tabelle in Anhang F); Schwelle 0,9 als einstellbare Maske erläutert (FG-09, 3.1); Wertung des PSV-Handbuchs vervollständigt (S. 9-38).
+
+## FINAL-TH-7 (2026-12-30): Animation und Plausibilitätsprüfung in 0.4.0
+
+Folgebilder pixelgleich: darstellung/animation_folgebild.py, Tests test_gui_animation_folgebild.py. Punktnummern ohne Überdeckung mit Hinweis: darstellung/animation3d.py (label_schritt, Text „nur jedes n. gezeigt (Dichte)“). Sichtprüfung nicht bestanden: Protokoll 2026-11-23.
