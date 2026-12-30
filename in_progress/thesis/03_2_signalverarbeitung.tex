@@ -9,23 +9,22 @@
 %   in_progress/literatur/2026-12-18_kapitel23_quellen.md (Abschnitt 3.2);
 %   literatur.bib: polytec2015theory (volltext teilweise, Abschn. 3.2, 3.4, 5.1, 5.4, 6.4, Tab. 5.1, Tab. 6.1);
 %   Laborbuch 2026-11-02_k-achse-frequenzachse; KONVENTIONEN.md (Polytec-Konventionen, Vorzeichen).
-%   Fachbücher zur Signalanalyse (Bendat/Piersol u. a.) sind nicht gelesen und nur in \belegfehlt genannt.
+%   Fachbücher zur Signalanalyse (Bendat/Piersol u. a.) sind nicht gelesen und nicht zitiert.
+%
+% Überarbeitet im Paket FINAL-TH-2 (2026-12-29): Theory Manual Gl. 3.7 bis 3.13 sind jetzt gelesen
+%   (Belegliste FINAL-LIT, Abschnitt 2); neu ecss2008modalsurvey 3.2.4.
 %
 % Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx, amsmath
 % und booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen und vor Abgabe zu
 % entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
 % K1a (2026-12-22): gekürzt; Ausgelagertes steht in projekt/APPENDIX/anhang_d.tex (Anhang D), Labels sind mitgenommen.
 
 \section{Signalverarbeitung für Schwingungsmessungen}
 \label{sec:signalverarbeitung}
 
 Dieser Abschnitt definiert die Größen der Messdatei in den Konventionen der Arbeit: Spektrum, Frequenzachse, Fenster, Mittelung, Frequenzgang und Kohärenz.
-Die Signalverarbeitung der Erfassung läuft in der PSV-Software (Polytec Scanning Vibrometer); das Softwarepaket liest die gespeicherten Spektren und rechnet mit ihnen weiter (Abschnitt~\ref{sec:datenuebernahme}).
-Die Festlegungen stammen aus der Fachgrundlage dieser Arbeit; Herstellerangaben sind als solche zitiert.
-Herleitungen, Tabellen und Fehlerformeln stehen in Anhang~\ref{sec:fg-signal}.
+Die Signalverarbeitung der Erfassung läuft in der PSV-Software; das Softwarepaket liest die gespeicherten Spektren und rechnet mit ihnen weiter (Abschnitt~\ref{sec:datenuebernahme}).
+Herleitungen, Tabellen und Fehlerformeln stehen in Anhang~\ref{sec:fg-signal}; Angaben des Herstellers sind als solche zitiert.
 
 \subsection{Spektrum und Frequenzachse}
 \label{sec:sv-spektrum}
@@ -46,7 +45,7 @@ mit den Einheiten $[a]^2$, $[a]\cdot[b]$ und $[a]$.
 Als kohärentes Spektrum $\mathrm{CPH}_{ab}$ mit der Einheit $[a]$ speichert die Datei die Antwort mit der Phase relativ zur Referenz; sein Betrag stimmt mit $\lvert\mathrm{CP}_{ab}\rvert/\sqrt{\mathrm{AP}_b}$ auf \SI{0,6}{\percent} überein.
 % K2: Tabelle tab:ausw-groessen aus 4.4.1 hier eingearbeitet (ABS, CPH, Einheiten).
 
-Bei der PSV-Software gilt für die schnelle Fourier-Transformation (FFT) $f_s = 2{,}5\cdot BW$ mit der Bandbreite $BW$ und der Abtastfrequenz $f_s$; die Blocklänge ist $N = 2{,}5\cdot n_\mathrm{FFT}$ Abtastwerte bei $n_\mathrm{FFT}$ Linien.
+Bei der PSV-Software gilt für die FFT $f_s = 2{,}5\cdot BW$ mit der Bandbreite $BW$ und der Abtastfrequenz $f_s$; die Blocklänge ist $N = 2{,}5\cdot n_\mathrm{FFT}$ Abtastwerte bei $n_\mathrm{FFT}$ Linien.
 Die Frequenzauflösung ist
 \begin{equation}
   \Delta f = \frac{BW}{n_\mathrm{FFT}} = \frac{f_s}{N} = \frac{1}{T}, \qquad f_k = k\,\Delta f
@@ -88,11 +87,12 @@ Aus den Größen in Gl.~\eqref{eq:sv-leistungen} entstehen die Schätzer des Fre
   \gamma^{2}_{ab} = \frac{\lvert\mathrm{CP}_{ab}\rvert^{2}}{\mathrm{AP}_a\,\mathrm{AP}_b} = \frac{H_1}{H_2} \in [0,1] .
   \label{eq:sv-frf}
 \end{equation}
-Bei der Antwort Vib in \si{\metre\per\second} und der Kraft Ref1 in \si{\newton} ist $H_1$ eine Mobilität in $(\si{\metre\per\second})/\si{\newton}$; die Beschleunigung Ref2 gegenüber Ref1 ergibt die Akzeleranz in $(\si{\metre\per\second\squared})/\si{\newton}$.
-Der Hersteller beschreibt $H_1$ als abhängig hauptsächlich vom Rauschen im Eingang (der Referenz) und $H_2$ hauptsächlich vom Rauschen im Ausgang (dem Vibrometer): Bei Eingangsrauschen fällt $H_1$ kleiner, bei Ausgangsrauschen $H_2$ größer aus als der wahre Frequenzgang \cite[S.~3-5]{polytec2015theory}.
+Der Hersteller definiert die drei Größen ebenso \cite[Gl.~3.7 bis~3.9, S.~3-5]{polytec2015theory}.
+Bei der Schwinggeschwindigkeit des Vibrometers (Kanal Vib) in \si{\metre\per\second} als Antwort und der Kraft (Referenzkanal Ref1) in \si{\newton} als Bezug ist $H_1$ eine Mobilität in $(\si{\metre\per\second})/\si{\newton}$; die Beschleunigung (Kanal Ref2) gegenüber Ref1 ergibt die Akzeleranz in $(\si{\metre\per\second\squared})/\si{\newton}$.
+Der Hersteller beschreibt $H_1$ als abhängig hauptsächlich vom Rauschen im Eingang (der Referenz) und $H_2$ hauptsächlich vom Rauschen im Ausgang (dem Vibrometer): Bei Eingangsrauschen fällt $H_1$ kleiner, bei Ausgangsrauschen $H_2$ größer aus als der wahre Frequenzgang \cite[Gl.~3.10 und~3.11, S.~3-5]{polytec2015theory}.
 Bei Scanmessungen überwiegt meist das Vibrometerrauschen; deshalb ist $H_1$ für die Betriebsschwingform günstiger \cite[S.~3-6]{polytec2015theory}.
-Die Kohärenz ist das Maß für den Anteil der Ausgangsleistung, der vom Eingang stammt: Eins bedeutet, alles stammt vom Eingang, null, nichts \cite[Abschn.~3.4, S.~3-4]{polytec2015theory}.
-\belegfehlt{Standardherleitung von H1, H2 und Kohärenz sowie Rauschmodell aus der Fachliteratur (Bendat und Piersol; Brandt): Volltexte fehlen; die Formeln stützen sich auf Fachgrundlage FG-02 und das Theory Manual ohne Bildformeln}
+Die Kohärenz misst, wie weit Ein- und Ausgang je Frequenz linear und rauschfrei zusammenhängen; bei einem solchen Zusammenhang ist sie eins \cite[Abschn.~3.2.4, S.~10]{ecss2008modalsurvey}.
+Anschaulich gibt sie den Anteil der Ausgangsleistung an, der vom Eingang stammt \cite[Abschn.~3.4, S.~3-4]{polytec2015theory}.
 Das Rauschmodell zu beiden Schätzern sowie die Umrechnung der Schnelle in Weg und Beschleunigung stehen in Anhang~\ref{sec:fg-schaetzer}.
 
 Aus endlich vielen Blöcken folgen Schätzfehler; die Näherungsformeln und ihre Prüfung stehen in Anhang~\ref{sec:fg-zufall}.

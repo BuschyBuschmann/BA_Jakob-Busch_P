@@ -1,7 +1,6 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
-% Anhang H „Grafische Benutzeroberfläche“ (Paket K1b, 2026-12-22): aus den Abschnitten 4.4 und 4.5 ausgelagert,
-% Wortlaut bis auf Überleitungen unverändert. Belegstellen: ../../anhang_h_belege.md.
-% Unterlagen: siehe Kopfkommentare von 04_4_auswertung_darstellung.tex und 04_5_benutzeroberflaeche.tex.
+% Anhang H „Grafische Benutzeroberfläche“; Einzelheiten zu den Abschnitten 4.4 und 4.5. Überarbeitet im Paket FINAL-TH-3 (2026-12-29).
+% Unterlagen und Belegstellen: ../../anhang_h_belege.md und die Kopfkommentare der Abschnitte 4.4 und 4.5.
 \chapter{Grafische Benutzeroberfläche}
 \label{app:gui}
 
@@ -11,24 +10,18 @@ Alle Angaben beschreiben die Umsetzung; den Prüfstand nennt Anhang~\ref{sec:app
 \section{Schichten und Hauptfenster}
 \label{sec:app-gui-schichten}
 % Test: software/tests/test_importrichtung.py.
-Für die Auswertung darf \texttt{gui} zusätzlich die Pakete \texttt{auswertung}, \texttt{darstellung} und \texttt{hintergrund} importieren; \texttt{darstellung} greift nur auf \texttt{auswertung} zu, und \texttt{hintergrund} verwendet nur die Standardbibliothek, weil es im Arbeitsprozess läuft.
+Für die Auswertung darf \texttt{gui} zusätzlich die Pakete \texttt{auswertung}, \texttt{darstellung}, \texttt{bericht} und \texttt{hintergrund} importieren; \texttt{darstellung} greift nur auf \texttt{auswertung} zu, und \texttt{hintergrund} verwendet nur die Standardbibliothek, weil es im Arbeitsprozess läuft.
 Die Pakete \texttt{skript}, \texttt{zusammenbau} und \texttt{sperre} darf die Oberfläche nicht importieren; die umgekehrte Richtung ist für \texttt{skript} und \texttt{zusammenbau} ebenfalls ausgeschlossen.
-Ein Vorschlag, die Regel als \glqq GUI importiert nur \texttt{sitzung}\grqq{} in die Projektkonventionen aufzunehmen, liegt dem Verfasser zur Entscheidung vor und gilt daher nicht als festgelegt; die tatsächlich geprüfte Regel ist die oben genannte.
 
 Die Logik der Ansichten liegt in Zustandsmodulen ohne Qt (Abschnitt~\ref{sec:benutzeroberflaeche}).
 Beispiele sind \texttt{anzeige}, \texttt{tokens} und \texttt{fassade} im Messreiter, \texttt{achsen\_zustand} für die Achseneinstellung und \texttt{ks\_zustand} für das lokale Koordinatensystem.
 Für \texttt{ks\_zustand} prüft ein Test, dass weder Qt noch matplotlib geladen werden.
-% Akzeptanzkriterium UI-19 des Design-Briefs B2.
-
 Die Regel für Hintergrundrechnungen gilt unter anderem für den Vergleich in Ansicht~6 (Abschnitt~\ref{sec:ui-ansicht6}).
-Die Regeln zum Ausführer (Teilgrößen der Übergabe, Abfrage und Abbruch jedes Auftrags) stehen in den Projektkonventionen.
 
 Das Hauptfenster trägt in dieser Reihenfolge drei Reiter: \glqq Messen\grqq, \glqq Auswerten\grqq{} und \glqq Einstellungen\grqq.
 % Reihenfolge: addTab-Aufrufe in gui/hauptfenster.py.
 Das Standardformat ist $1366\times768$ Pixel, die Mindestgröße \SI{1100}{\px}$\,\times\,$\SI{680}{\px}.
 % Konstanten FENSTER_MIN_BREITE_PX, FENSTER_MIN_HOEHE_PX in gui/tokens.py.
-Der Design-Brief des Reiters \glqq Einstellungen\grqq{} (im Folgenden \glqq Brief\grqq) verlangt, dass die Beschriftung bei einer Systemschrift bis \SI{125}{\percent} lesbar bleibt.
-% Design-Brief UI-K1.
 Eine Mobil- oder Touchansicht gibt es nicht.
 
 Eine Statuszeile und ein Hinweisband gehören zu allen Reitern.
@@ -40,8 +33,6 @@ Farben, Schriftgrößen und Abmessungen stammen aus einer Datei mit Gestaltungsv
 \label{sec:app-gui-messen}
 Der Reiter \glqq Messen\grqq{} bildet die Warteschlange ab (R-010 bis R-018): Messungen und Pausenpunkte werden in einem Editor angelegt, in der Reihenfolge der Warteschlange gelistet und über einen Startdialog als Durchgang gestartet.
 Die Nummern der Einträge sind vorläufig, bis die Sitzung die endgültige Dateinummer vergibt; die Oberfläche kennzeichnet vorläufige Nummern.
-Dieser Teil entsteht am 27.~Oktober 2026 nach einem eigenen Design-Brief; für ihn liegt eine Checkliste für einen Handtest vor.
-% Paket U4; Checkliste: in_progress/versuche/2026-11-02_prototyp/handtest_U4_gui.md.
 Der Editor fragt bei ungespeicherten Eingaben nach, bevor die Auswahl wechselt.
 
 \paragraph{Dateiname je Messung (R-026).}
@@ -49,34 +40,26 @@ Im Editor gibt es das Feld \glqq Name / Datei\grqq{} mit dem Platzhalter \glqq D
 Ohne Eingabe gilt der Standardname \texttt{JJJJ-MM-TT\_Messergebnis}, bei einer Kollision mit Zähler (\texttt{\_2}, \texttt{\_3}), bei einer Wiederholung mit \texttt{\_v<k>}.
 Ein gewählter Name, der bereits existiert, wird in der Vorprüfung abgewiesen, bevor das Gerät angesprochen wird; eine Datei wird nie überschrieben.
 Die Namensregeln stehen in \texttt{domaene/dateiname.py}: erlaubt sind Buchstaben, Ziffern, Leerzeichen und \texttt{\_ - . + ( ) ,}, höchstens 100 Zeichen, keine reservierten Windows-Namen; eine Endung \texttt{.svd} wird entfernt.
-Zeichensatz und Längengrenze sind in der Umsetzung gewählt; der Verfasser hat sie nicht ausdrücklich bestätigt.
-Die Namensregel ohne Präfix \texttt{NN\_} ist eine Entscheidung des Verfassers.
-Das Verhalten auf NTFS und an der Grenze \texttt{MAX\_PATH} ist nicht geprüft, und die Sichtprüfung des Felds und des Startdialogs bei \SI{125}{\percent} Schrift steht aus.
+Zeichensatz und Längengrenze sind eigene Festlegungen; das Verhalten an der Grenze \texttt{MAX\_PATH} von Windows ist nicht geprüft.
 
 \paragraph{Benachrichtigung (R-025).}
-Eine Schaltfläche in der Statuszeile zeigt den Zustand der Benachrichtigung immer als Symbol und Wort an und öffnet einen nicht modalen Dialog nach einem eigenen Design-Brief.
-% Design-Brief A6-2, Akzeptanzkriterien UI-1 bis UI-19.
+Eine Schaltfläche in der Statuszeile zeigt den Zustand der Benachrichtigung immer als Symbol und Wort an und öffnet einen nicht modalen Dialog.
 Der Dialog bietet die Empfängerwahl aus dem lokalen Adressbuch (nur Namen, nie Adressen), eine Testnachricht an alle gewählten Empfänger, den Kanalstatus und die Liste der letzten Zustellungen (höchstens 20).
 \glqq Als Standard speichern\grqq{} schreibt nur die Namen; ohne diesen Knopf bleibt die Datei \texttt{benachrichtigung.json} byte-gleich.
 Die Datei wird nicht geschrieben, wenn sie sich seit dem Lesen geändert hat (SHA-256-Prüfung).
 Der Startdialog zeigt eine Zeile zur Benachrichtigung und blockiert den Start nie.
 Ein Zustellfehler erscheint im Hinweisband mit dem Stil \glqq warn\grqq{} und nie als Alarm; die Messung läuft weiter.
 Der Wortlaut ist festgelegt: Eine erfolgreiche Übergabe heißt \glqq an Outlook übergeben\grqq, nie \glqq zugestellt\grqq, weil der Empfang der E-Mail nicht geprüft wird.
-Das Programm startet auch ohne gültiges Adressbuch; der Chip zeigt dann \glqq nicht eingerichtet\grqq.
-Das ist eine bewusste Änderung: In der früheren Fassung bricht das Programm in diesem Fall mit dem Code~2 ab; der Skriptpfad wirft weiterhin einen Fehler.
-Der Verfasser hat diese Verhaltensänderung noch zu bestätigen.
-Beim Schließen des Fensters schließt die Oberfläche offene Nachrichten ab; die Wartezeit beträgt höchstens die Frist (Standard \SI{30}{\second}), die Taktung des Arbeitsprozesses kann etwa \SI{0,2}{\second} darüber liegen, am Gerät ist das nicht gemessen.
-Der Outlook-Versand am Messrechner (elf Prüfpunkte), die Darstellung des Briefumschlag- und des Sanduhrsymbols am Messrechner und die Sichtprüfung bei \SI{125}{\percent} Schrift sind offen; eine Bestätigung liegt in den gesichteten Unterlagen nicht vor \belegfehlt{Bestätigung der Prüfpunkte BN1 bis BN11 am Messrechner}.
-% Prüfpunkte BN1 bis BN11 (Laborbuch 2026-12-11_a6-2-benachrichtigung-gui).
+Das Programm startet auch ohne gültiges Adressbuch; die Schaltfläche zeigt dann \glqq nicht eingerichtet\grqq.
+Beim Schließen des Fensters schließt die Oberfläche offene Nachrichten ab; die Wartezeit beträgt höchstens etwa die eingestellte Frist (Standard \SI{30}{\second}).
+Der Versand über Outlook ist am Messrechner nicht geprüft.
+% Nach dem Test am Messrechner hier ergänzen: Versand über Outlook (Prüfpunkte BN1 bis BN11).
 Die Architektur der Zustellung beschreibt Abschnitt~\ref{sec:ansteuerung-fehler}.
 
 \section{Reiter \glqq Einstellungen\grqq}
 \label{sec:app-gui-einstellungen}
-\texttt{editor.py} bleibt unverändert und für die Warteschlange zuständig.
-Die vier Schlüssel des Editors (Bandbreite, Von, Bis, Mittelung) erscheinen im neuen Reiter nur lesend mit dem Zusatz \glqq im Reiter Messen einzustellen\grqq.
-Eine Zusammenführung beider ist nicht Teil dieser Umsetzung; bis dahin gibt es für diese vier Größen zwei Bedienwege, von denen nur einer schreibt.
+Bandbreite, Linienzahl sowie Anzahl und Typ der Mittelung ändert der Editor des Reiters „Messen“; der Reiter „Einstellungen“ zeigt diese vier Größen nur an und verweist darauf.
 
-Der Reiter folgt dem am 3.~Dezember 2026 freigegebenen Brief.
 Oben steht eine Kopfleiste mit der Quelle (\glqq .set laden\grqq{} oder \glqq komplett neu\grqq), den Knöpfen \glqq Aus PSV zurücklesen\grqq, \glqq Als .set speichern\grqq{} und \glqq Einstellungen übernehmen\grqq{} sowie einem Zustandstext.
 Darunter liegen links eine senkrechte Liste der neun Unterreiter (Allgemein, Kanäle, Filter, Frequenz, Fenster, Trigger, SE, Vibrometer, Generator), rechts die Formularfläche und unten die Anregungsleiste (Abschnitt~\ref{sec:ui-anregung}).
 
@@ -92,40 +75,55 @@ Der Quellenwechsel bei nicht übernommenen Änderungen öffnet einen Dialog mit 
 Der Kanalreiter zeigt eine Zeile je Kanal (am Gerät neun) und hält die Kanalnamen beim waagerechten Scrollen sichtbar.
 
 Die Bedienung ist vollständig per Tastatur möglich, jedes bedienbare Element trägt einen sichtbaren Fokusrahmen von \SI{2}{\px}, und Strg+Enter löst das Übernehmen nur im nicht gesperrten Zustand aus; Strg+1 bis Strg+9 wählen den Unterreiter.
-Abbildung~\ref{fig:ui-einstellungen} ist als Platz für die Aufnahme des Reiters vorgesehen.
+Den Aufbau zeigt Abbildung~\ref{fig:ui-einstellungen}.
 
-\begin{figure}[H]
+% Erzeugt mit in_progress/thesis/abbildungen/oberflaeche.py
+\begin{figure}[htbp]
   \centering
-  % PLATZHALTER: keine Datei vorhanden. Nach KONVENTIONEN.md entstehen Abbildungen nur per Skript aus
-  % gespeicherten Daten; ein Skript für diesen Reiter existiert nicht (noch zu erstellen).
-  \fbox{\parbox[c][5cm][c]{0.8\textwidth}{\centering Platzhalter: Reiter \glqq Einstellungen\grqq{} mit Kopfleiste, Unterreiterliste, Formular und Anregungsleiste}}
-  \caption{Reiter \glqq Einstellungen\grqq{} (Aufbau nach dem Design-Brief). \todo{Abbildung fehlt: Sie muss per Skript aus gespeicherten Daten entstehen; ein solches Skript existiert nicht und ist zu erstellen. Danach Auflösung und Softwarestand nennen}}
+  \includegraphics[width=\textwidth]{../abbildungen/ui_einstellungen.png}
+  \caption[Oberfläche: Einstellungen und Anregungsleiste]{Reiter „Einstellungen“ gegen den Simulator, Bereich „Frequenz“ mit Soll, Ist und Status; unten die Anregungsleiste mit den Bedingungen und dem Pflichtfeld für die Amplitudengrenze. Alle Werte stammen vom Simulator, der hier für jedes Feld einen Wert liefert}
   \label{fig:ui-einstellungen}
 \end{figure}
 
+
 \paragraph{Messung ohne .set-Datei (R-091).}
-Seit der Umsetzung vom 9.~Dezember 2026 ist eine Messung auch ohne .set-Datei möglich;
-der Eintrag trägt eine Quelle (\texttt{set} oder \texttt{neu}), und das Protokollschema bleibt unverändert (Entscheidung des Verfassers).
-% Paket M5 (Laborbuch 2026-12-09_R090-M5-M6-umsetzung). Der Satzteil war bis K1b versehentlich auskommentiert.
+Eine Messung ist auch ohne .set-Datei möglich; der Eintrag trägt dann die Quelle \texttt{neu} statt \texttt{set}.
 Die Wirkung im Ablauf beschreibt Abschnitt~\ref{sec:ansteuerung-warteschlange-ablauf}.
 
 \paragraph{Anregungsleiste.}
+Der Startknopf wird frei, wenn die Einstellungen übernommen sind, ein Messpunkt gewählt ist, das Gerät verbunden und in Ruhe ist, die Betriebssperre gehalten wird und das Pflichtfeld der Amplitudengrenze eine zulässige Zahl enthält (Abschnitt~\ref{sec:ansteuerung-probe}).
+Die gewählte Punktnummer gelangt nur ins Protokoll; ob der Laser dort steht, prüft die Software nicht.
 Während \glqq Vorbereiten\grqq{} und \glqq Anregung läuft\grqq{} ist der Start gesperrt, Stopp ist aktiv und hervorgehoben, und Generatorreiter und Amplitude sind mit dem Text \glqq Anregung läuft; zum Ändern stoppen und neu starten\grqq{} gesperrt.
 Nach dem Stopp erscheint \glqq Generator aus (zurückgelesen)\grqq.
 Beim Schließen des Fensters stoppt die Oberfläche die Anregung zuerst.
 Die Aussteuerung erscheint als Balken mit Prozentzahl und dem Text \glqq übersteuert\grqq{} ab einer Schwelle, die das Gerät oder die Fachlogik liefert; fehlen Lesewerte, steht \glqq keine Daten\grqq, und die Anregung läuft weiter.
 Die Anzeige aktualisiert höchstens zweimal je Sekunde und verschiebt weder Fokus noch Layout.
-Die Amplitude für den Balken stammt aus \texttt{geraete\_stand.\allowbreak generator.\allowbreak amplitude\_v}, weil die Gesamtlesung keine Generatorfelder liefert; Einheit und Kanalreihenfolge am Gerät sind nicht bestätigt.
+Einheit und Kanalreihenfolge der Aussteuerung am Gerät sind nicht bestätigt.
 
 \section{Reiter \glqq Auswerten\grqq}
 \label{sec:app-gui-auswerten}
 Die Darstellung selbst erzeugt die gemeinsame Zeichenschicht; sie ist in Abschnitt~\ref{sec:ausw-zeichenschicht} beschrieben und wird hier nicht wiederholt.
-Die Auswahlspalte links trägt die Punktliste, die Kanalpaarwahl und, je nach Ansicht, weitere Gruppen; sie ist \SI{260}{\px} breit.
+Die Auswahlspalte links trägt die Punktliste, die Kanalpaarwahl und, je nach Ansicht, weitere Gruppen; sie ist \SI{260}{\px} breit (Abbildung~\ref{fig:ui-auswerten}).
+In Ansicht~4 lässt sich statt der Schwingform die Kohärenz an der gewählten Linie als Karte über die Messpunkte zeigen (Abbildung~\ref{fig:ausw-kohaerenzkarte}).
+Der Prüfdialog listet die Plausibilitätsprüfungen und nennt die Werte des Antriebspunkts (Abschnitt~\ref{sec:ausw-qualitaet}).
+Der Knopf „Bericht~\dots“ (Strg+B) erzeugt das Notebook zur angezeigten Messdatei im Hintergrund (Abschnitt~\ref{sec:ausw-bericht}); ein vorhandener Bericht wird nicht überschrieben.
+
+% Erzeugt mit in_progress/thesis/abbildungen/oberflaeche.py
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../abbildungen/ui_auswerten.png}
+  \caption[Oberfläche: Auswerten]{Reiter „Auswerten“ mit der Beispieldatei (135 Punkte): Ansicht~1 mit dem über die Punkte gemittelten Spektrum, darüber die Parameterzeile mit den Einstellungen der Datei}
+  \label{fig:ui-auswerten}
+\end{figure}
+
 
 \subsection{Mehrere Messungen, Diagramme und Achsen}
 \label{sec:app-gui-diagramme}
 \paragraph{Achsen (R-073).}
-Das Modul \texttt{achsen} der Schicht \texttt{darstellung} enthält die Achsenoptionen aus Abschnitt~\ref{sec:ausw-mehrere}: den Bereich je Achse und die Skala der Frequenzachse.
+Die Achsenoptionen gehören zu den Zeichenfunktionen der Schicht \texttt{darstellung} und nicht zur Oberfläche.
+Oberfläche, Arbeitsbild und Thesis-Skript steuern die Achsen deshalb über dieselbe Option: ein Bereich je Achse, bei dem jede Seite automatisch oder fest sein kann, sowie die Skala der Frequenzachse.
+Die Einstellung bleibt beim Wechsel des Messpunkts erhalten; ein Test der Oberfläche prüft das.
+Das Modul \texttt{achsen} der Schicht \texttt{darstellung} enthält diese Optionen.
 Die Skala der Amplitude bleibt in den Optionen der jeweiligen Zeichenfunktion.
 Das Modul rechnet nichts Fachliches; es setzt Grenzen und prüft Eingaben.
 Frequenz und Betrag stehen in der Einheit der Größe, die Phase in Grad.
@@ -138,9 +136,15 @@ Werte unter $0{,}001$ und ab $10^6$ erscheinen als Mantisse mal Zehnerpotenz; di
 Die y-Bereiche bleiben beim Wechsel der Ansicht erhalten; in Ansicht~5 gelten die Felder je Größe.
 
 \paragraph{Messungen (R-058).}
+Der Reiter \glqq Auswerten\grqq{} hält bis zu vier geladene Messungen, wie es das Lastenheft verlangt.
+Die Ansichten 1 bis 4 arbeiten auf der aktiven Messung; Ansicht~5 greift auf alle zu.
+Eine Messung mit zwei Kanalpaaren belegt etwa \SI{115}{\mebi\byte} Arbeitsspeicher; am Messrechner ist das nicht gemessen.
 Jede Messung hat eine stabile Kennung und einen eindeutigen Kurznamen von höchstens zwölf Zeichen; Serien beziehen sich auf die Kennung, damit eine Umbenennung oder das Entfernen einer anderen Messung eine Serie nicht verändert.
 
 \paragraph{Diagramme (R-058, R-059).}
+Ansicht~5 zeigt bis zu vier Serien.
+Die Serien erscheinen überlagert in einer Achse oder nebeneinander in höchstens vier Teilbildern.
+Ein Teilbild trägt genau eine Einheit; bei überlagerten Serien gilt die Einheit der ersten sichtbaren Serie, und für Serien anderer Einheit nennt die Oberfläche eine Begründung.
 Eine Serie legt Messung, Messpunkt (Label oder Mittel über die gültigen Punkte), Größe und bei Bedarf Komponente und Kanalpaar fest.
 Zur Auswahl stehen Spektrum, $\lvert H_1\rvert$, $\lvert H_2\rvert$, Kohärenz $\gamma^2$ und Phase; die Phase ist beim Mittel nicht darstellbar, weil das Betragsmittel keine Phase besitzt.
 Die Zeichenfunktion \texttt{zeichne\_diagramm} kennt zwei Anordnungen.
@@ -157,37 +161,26 @@ Serien lassen sich aus der aktuellen Ansicht 1 bis 3 übernehmen, bearbeiten und
 \label{sec:ui-ansicht3}
 
 Die Spitzentabelle hat sieben Spalten (Nr, $f$, $\zeta$, untere und obere Bandgrenze, Methode, Kennzeichen); in der Beispieldatei enthält sie beim Kanalpaar Vib~X/Ref1 111 Spitzen.
-Der Design-Brief der Auswerteansichten sieht sie in der \SI{260}{\px} breiten Auswahlspalte vor, wo sieben Spalten keinen Platz finden; zugleich müssen Plot und Tabelle gleichzeitig sichtbar sein, damit der Klick auf eine Zeile die Spitze im Plot markiert.
-Der Verfasser entscheidet sich am 5.~November 2026 (Anhang~\ref{sec:ent-register}) für einen Splitter unter dem Plot mit den Reitern \glqq Spitzen\grqq{} und \glqq Bänder\grqq, einer Standardhöhe von mindestens sechs Zeilen und einer gemerkten Position.
-Die Entscheidung stützt sich auf die Design-Abnahme.
-% ADR-026 mit Nachtrag 1 und 2; Design-Brief K-AUSW.
-Zwei Ergänzungen der Entscheidung am selben Tag ziehen Folgerungen aus dem Platzmangel bei $1366\times768$: Mit sechs Tabellenzeilen bleiben nur etwa \SI{140}{\px} Plot, mit fünf Zeilen eine Plotachse von \SI{98}{\px}, weil Legende, Teilstriche und Werkzeugleiste etwa \SI{170}{\px} beanspruchen.
-Die Angaben der gewählten Spitze stehen deshalb als Textblock in der Auswahlspalte, im Plot bleibt ein Ring, und die Legende (mit Mittelformel und Punktzahl) wandert ebenfalls in die Auswahlspalte.
-Standard sind vier Tabellenzeilen; gemessen ergibt das eine Achse von \SI{203}{\px} bei $1366\times768$ und von \SI{115}{\px} bei $1100\times680$.
-Die Abweichung von der ursprünglichen Forderung, den Marker im Plot zu beschriften, ist bewusst.
-Thesis-Abbildungen und Arbeitsbild behalten Legende, Streifen und Kasten in der Voreinstellung der Zeichenfunktion; die Optionen der Oberfläche gelten dort nicht.
+In der \SI{260}{\px} breiten Auswahlspalte finden sieben Spalten keinen Platz; zugleich müssen Diagramm und Tabelle gleichzeitig sichtbar sein, damit der Klick auf eine Zeile die Spitze im Diagramm markiert.
+Die Tabelle liegt deshalb unter dem Diagramm in einem verstellbaren Bereich mit den Reitern \glqq Spitzen\grqq{} und \glqq Bänder\grqq{} (Anhang~\ref{sec:ent-register}).
+Die Angaben der gewählten Spitze stehen als Textblock in der Auswahlspalte, im Diagramm bleibt ein Ring, und die Legende (mit Mittelformel und Punktzahl) steht ebenfalls dort.
+Standard sind vier Tabellenzeilen; das ergibt eine Achse von \SI{203}{\px} bei $1366\times768$ und von \SI{115}{\px} bei $1100\times680$.
+Gespeicherte Bilder tragen die Legende im Bild.
 
 \subsection{Ansicht~6 \glqq Vergleich\grqq{} (R-075, R-076)}
 \label{sec:ui-ansicht6}
 
 Die Ansicht bindet Kennwerttabelle und MAC-Vergleich (Abschnitt~\ref{sec:ausw-vergleich}) an die Oberfläche an.
-Vor dem Design-Brief der Ansicht entscheidet der Verfasser: eine eigene Ansicht statt eines Dialogs, Berechnung im Hintergrund, kein Export, Passpunkte, Kanalpaar und Quelle aus den vorhandenen Einstellungen nur als Textzeile, und ein Ergebnis bleibt bei Wechsel der Auswahl als \glqq veraltet\grqq{} stehen.
-Der Auftrag selbst liegt in \texttt{auswertung/jobs.py} und nicht in der Sitzungsfassade (Korrektur der Architektur).
-% ADR-041.
-Er ist ohne Qt, startet über den Prozessausführer im \texttt{spawn}-Prozess, ist abbrechbar und prüft die SHA-256-Summen der Eingaben; bei Abweichung bricht er ab (fail-closed).
+Die Berechnung läuft im Hintergrund; Passpunkte, Kanalpaar und Quelle stammen aus den vorhandenen Einstellungen und erscheinen als Textzeile.
+Ändert sich die Auswahl, bleibt das Ergebnis stehen und trägt das Kennzeichen \glqq veraltet\grqq; einen Export gibt es nicht.
+Der Auftrag ist abbrechbar und prüft die SHA-256-Summen der Eingaben; bei Abweichung bricht er ab.
 
-Die Ansicht ersetzt die Zonen Auswahlspalte und Auswahlzone.
 Links steht eine Einstellspalte von \SI{340}{\px} mit der Messungswahl (zwei bis drei Messungen, die erste gewählte ist der Bezug), den Parametern und den Knöpfen \glqq Berechnen\grqq{} und \glqq Abbrechen\grqq; rechts folgen Hinweisband, Fortschrittszeile und die Reiter \glqq Kennwerte\grqq{} und \glqq MAC\grqq.
-Zwei Parameter sind einstellbar und als Vorgabe ohne Beleg gekennzeichnet: der Faktor der Frequenztoleranz $\Delta f_\mathrm{tol}$ (Standard 2) und die Warnung unter $N$ gemeinsamen Punkten (Standard 10).
+Zwei Parameter sind einstellbar, ihre Vorgaben sind eigene Festlegungen: der Faktor der Frequenztoleranz $\Delta f_\mathrm{tol}$ (Standard 2) und die Warnung unter $N$ gemeinsamen Punkten (Standard 10).
 Die Ansicht kennt die Zustände leer, läuft, fertig, Fehler, abgebrochen und veraltet.
-Sie zeigt keine Diagramme, keine Ampeln und kein Urteil, weil die Fachgrundlage keine Schwelle festlegt.
+Sie zeigt keine Diagramme, keine Ampeln und kein Urteil, weil keine belegte Schwelle vorliegt.
 Eine feste Spalte \glqq Nr\grqq{} bleibt beim waagerechten Scrollen sichtbar.
-Die Ansicht hat das Tastaturkürzel Strg+6; \glqq Abbrechen\grqq{} liegt auf Alt+A, weil der Design-Brief der Ansicht Alt+B doppelt belegt.
-% Design-Brief B1.
-
-Befunde des Reviews (nur MINOR) und der Design-Abnahme sind behoben.
-Nach den beiden letzten Korrekturen folgt nur eine gezielte Nachprüfung, kein erneuter Gesamtlauf.
-Nicht geprüft sind der Pfad des Prozessausführers mit zwei verschiedenen echten Messdateien (im Review läuft er von Hand zweimal mit derselben Datei, in \SI{8,3}{\second} bei einer MAC-Matrix von $111\times111$ für das Kanalpaar Vib~X/Ref1), die Darstellung bei \SI{125}{\percent} Schrift, ein Mausklick auf die feste Spalte und die Animation beim Wechsel von Ansicht~4 zu Ansicht~6.
+Nicht geprüft ist der Vergleich mit zwei verschiedenen echten Messdateien, weil nur eine Beispieldatei vorliegt; mit derselben Datei auf beiden Seiten ergibt sich die Auto-MAC-Matrix.
 
 \subsection{Kennwerttabelle und Punktzuordnung des MAC}
 \label{sec:app-gui-vergleich}
@@ -211,6 +204,25 @@ Tabelle~\ref{tab:ausw-kennwerte} legt die Spalten der Kennwerttabelle fest (Absc
   \end{tabularx}
 \end{table}
 
+\paragraph{Bildung der Zeilen.}
+Die Software paart Spitzen der weiteren Messungen mit den Repräsentanten der Zeilen über gegenseitig nächste Nachbarn, wenn $\lvert f^X_s - f_\mathrm{rep}\rvert \le \Delta f_\mathrm{tol}$ gilt.
+Der Vorschlag $\Delta f_\mathrm{tol} = 2\,\Delta f$ ist einstellbar; bei verschiedenen Auflösungen gilt der größere Linienabstand.
+Ungepaarte Spitzen bilden neue Zeilen, in denen die anderen Messungen eine Lücke haben.
+Jede Spitze steht in genau einer Zeile, und jede Zeile hat höchstens eine Spitze je Messung.
+Bei drei Messungen kann die Zuordnung von der Reihenfolge abhängen (Kette A--B und B--C, aber nicht A--C); deshalb ist die Bezugsmessung fest, und die Ausgabe nennt sie.
+Die Frequenznähe ist ein Näherungskriterium.
+Bei Verschiebungen über $\Delta f_\mathrm{tol}$ zerfallen Moden in getrennte Zeilen.
+
+Die Werte stammen unverändert aus den Einzelmessungen.
+Die Methode ist je Zeile einheitlich: Liegt das Ergebnis des Modenfits für die Spitze in allen Messungen der Zeile vor, gilt es für alle, sonst gilt die $-3$-dB-Breite für alle.
+Bei gemischten Methoden wäre ein Spaltenvergleich verzerrt, weil $\zeta$ aus der Breite bei Auflösungsgrenze systematisch größer ausfällt als aus dem Fit (synthetisch: $0{,}0066$ statt $0{,}005$).
+
+Als Amplitude gilt die Höhe im Betragsmittel, weil sie ohne neue Rechnung vorliegt.
+Sie hängt von $B/\Delta f$ und der Rasterlage ab: Im Referenzfall liegt die Höhe bei Auflösungsgrenze \SI{34}{\percent} unter dem wahren Wert ($\SI{0,1058}{(\metre\per\second)\per\newton}$ statt $\SI{0,1592}{(\metre\per\second)\per\newton}$, synthetisch).
+Bei verschiedener Auflösung oder verschiedener Punktzahl der Spalten gibt die Software deshalb einen Hinweis.
+Fehlt das Kanalpaar oder die Spitze in einer Messung, bleibt die Zelle leer.
+
+\paragraph{Punktzuordnung des MAC.}
 Die Kreuz-MAC-Matrix eines Messungspaars hat so viele Zeilen und Spalten wie gewählte Tabellenzeilen; die Diagonale liegt bei gleicher Tabellenzeile.
 Jede Form nimmt die Software an der eigenen Spitzenlinie ihrer Messung, weil sich die Spitze zwischen Messungen verschieben kann.
 Die Punkte ordnet sie über das Punktlabel zu.
@@ -221,73 +233,108 @@ Doppelte Labels in einer Messung sind ein Fehler.
 Bei 3D werden die Komponenten X, Y, Z je Punkt hintereinander gestapelt; ist nur eine Messung 3D, fallen beide auf die Komponente des Kanalpaars zurück, mit Hinweis.
 Identische Messungen ergeben die Auto-MAC-Matrix mit Diagonale eins.
 
+\paragraph{Eigenschaften und Sonderfälle des MAC.}
+Die folgenden Eigenschaften des MAC nach Gl.~\eqref{eq:mac} und das Zufallsniveau sind eigene Herleitungen mit numerischer Prüfung.
+
+Der MAC ist gleich eins genau für Formen, die sich um einen komplexen Faktor unterscheiden; er ist invariant gegen Skalierung, globale Phasenverschiebung, Permutation der Punkte und gemeinsame Drehung der Komponenten.
+Er ist nicht invariant gegen punkt- oder komponentenabhängige Phasen; für $a = (1,\dots,1)$ und ein $b$, das auf der Hälfte der Punkte mit dem Faktor $\mathrm{i}$ multipliziert ist (Phasendrehung um $90^\circ$), ergibt sich $0{,}5$.
+Die Software verschiebt deshalb die Phasen nie komponentenweise.
+Der MAC sagt nichts über gleiche Amplituden; dafür dient die Kennwerttabelle.
+
+Für zwei zufällige komplexe Vektoren in $\mathbb C^N$ ist der Erwartungswert des MAC $1/N$; ein MAC in dieser Größe heißt \glqq kein Zusammenhang\grqq.
+Daraus folgen zwei Regeln.
+Bei weniger als zwei gemeinsamen Punkten ist der MAC NaN mit dem Kennzeichen \texttt{zu\_wenige\_punkte}; das folgt aus der Definition.
+Bei weniger als zehn gemeinsamen Punkten setzt die Software das Kennzeichen \texttt{wenige\_punkte}; der Wert ist eine eigene, einstellbare Festlegung nach $1/N > 0{,}1$.
+Eine Schwelle für \glqq gleich\grqq{} oder \glqq verschieden\grqq{} legt die Software nicht fest.
+Das PSV-Handbuch wertet MAC-Werte unter $0{,}9$ als verschieden, über $0{,}9$ als ähnlich und den Wert eins als gleich \cite[S.~9-38]{polytec2022psvhandbuch}; die Software zeigt nur den Zahlenwert.
+Die Software berechnet den MAC auch bei verschiedenen Frequenzachsen, weil jede Form auf der eigenen Spitzenlinie liegt.
+Bei verschiedener Phasenkonvention ($\mathcal C$ oder $s_c$ einer Antwortkomponente) gibt sie dagegen NaN mit Hinweis aus, weil sonst gleiche Strukturformen scheinbar verschieden wären.
+
 \subsection{Lokales Koordinatensystem in den Ansichten (R-070)}
 \label{sec:ui-lokal-ks}
 
-Die fachliche Konstruktion steht in Abschnitt~\ref{sec:ausw-lokal-ks}; hier folgt die Anbindung (Entscheidung im Anhang~\ref{sec:ent-register}).
-% Paket G1, ADR-048.
-% HINWEIS FÜR DEN VERFASSER (stand bisher sichtbar im Fließtext): Die zugrunde liegenden Entscheidungen (Design-Brief B2
-% und Korrekturentscheidungen K-G1) hat er am 16.12.2026 getroffen; der Wortlaut der ADR-048 ist ein Entwurf des
-% Assistenzsystems, den er noch nicht gesichtet hat.
+Die fachliche Konstruktion steht in Abschnitt~\ref{sec:ausw-lokal-ks}; hier folgt die Anbindung.
 Eine Gruppe \glqq Lokales KS\grqq{} in der Auswahlspalte der Ansichten 1, 2 und 4 enthält die Kästchen \glqq Lokales KS verwenden\grqq{} und \glqq Normale umkehren\grqq{} und eine Statuszeile mit dem Sicherheitsgrad.
 Der KS-Punkt ist der in der Punktliste gewählte Punkt; es gibt keine zweite Punktwahl.
-Alle Ansichten teilen eine gecachte Instanz der Annahmen der Stufe~2 je Reiter, sodass Hinweisband, Stempel und Darstellung denselben Status der Annahme M12 zeigen.
+Alle Ansichten lesen die Annahmen der Stufe~2 aus einer Quelle, sodass Hinweisband, Stempel und Darstellung denselben Status der Annahme M12 zeigen.
 Bei einem ungültigen KS (Punkt ohne Element, entartete Normale) gibt es keinen stillen Rückfall auf das Ursprungssystem, weil sonst falsche Komponenten als lokal erscheinen würden: Ansicht~6 nennt den Grund, nicht transformierbare Größen (\texttt{AP}, Kohärenz, $H_2$) zeigen \glqq--\grqq{} und sind deaktiviert statt versteckt.
-Bei der Wahl \glqq Mittel\grqq{} bleibt das KS intern an und wirkt wieder; die Anzeige lautet \glqq KS pausiert\grqq{} (Entscheidung des Verfassers).
+Bei der Wahl \glqq Mittel\grqq{} bleibt das KS intern an und wirkt wieder; die Anzeige lautet \glqq KS pausiert\grqq{}.
 In Ansicht~4 bleiben die Orte im Ursprungssystem, die Ebene wird nicht gedreht, und ein Hinweis nennt das; die Kennwerttabelle in Ansicht~6 erhält eine Spalte \glqq Amplitude lokal\grqq{} nur bei einem KS-Ergebnis.
 Das Ergebnis des Vergleichs trägt das KS als Stempel.
 Die Annahme M12 (Richtung der Komponenten im Geometriesystem) bleibt als Hinweis \glqq M12 Annahme\grqq{} dauerhaft sichtbar.
-Die Oberfläche folgt ihrem Design-Brief bis auf wenige Abweichungen, die die Design-Abnahme als akzeptabel bewertet: Das Hinweisband sitzt in der Auswahlzone statt in Zone~C, Details erscheinen über einen Meldungsdialog, und es gibt keine Alt-Kürzel.
+Geprüft ist die Darstellung nur ohne Bildschirm.
 
-Die Fachgrundlage zum lokalen Koordinatensystem ist am 16.~Dezember 2026 freigegeben.
-Die Anbindung an die Oberfläche (R-070) ist umgesetzt: Eine Gruppe \glqq Lokales KS\grqq{} in den Ansichten 1, 2 und 4 sowie eine Spalte \glqq Amplitude lokal\grqq{} in Ansicht~6; die Orte in Ansicht~4 bleiben im Ursprungssystem.
-An der Oberfläche ist nur die Darstellung ohne Bildschirm (offscreen) geprüft; die Sichtprüfung bei \SI{125}{\percent} Schrift und $1366\times768$ Pixeln, die Animation mit lokalem Koordinatensystem und Ansicht~6 mit gefüllter Tabelle stehen aus.
-
-\subsection{Bedienung der Animation}
+\subsection{Berechnung und Bedienung der Animation}
 \label{sec:app-gui-animation}
 Die Animation der Betriebsschwingform (Abschnitt~\ref{sec:ausw-animation}) trägt Kennzeichen zu den Annahmen M8 (Polarität der Referenzkanäle) und M12 (Richtung der Komponenten im Geometriesystem).
 Diese Kennzeichen stehen im Kopf, im Bild und in der Textalternative aus einer Quelle.
-Die Drehung ins Geometriesystem wird in der Animation nicht angewendet; das Kennzeichen M12 bleibt deshalb auch bei bestätigtem Annahmenstatus bestehen (fail-closed, nach einem Befund des Reviews).
-Doppelte Punkte, deren Abstand die Nachbarabstandsrechnung verfälscht, folgen einer Duplikatregel mit Hinweis in der Oberfläche.
+Die Drehung ins Geometriesystem wird in der Animation nicht angewendet; das Kennzeichen M12 bleibt deshalb auch bei bestätigter Annahme bestehen.
+Doppelte Punkte, die den mittleren Nachbarabstand verfälschen würden, fasst die Software zusammen und weist darauf hin.
 
+\paragraph{Größe und Zeitverlauf.}
+Aus der gemessenen Schnelle $\hat v$ berechnet die Software die Auslenkung.
+Mit der Zeitabhängigkeit $e^{+\mathrm{i}\omega t}$ gilt für die komplexe Auslenkungsamplitude \cite[Modal Tutorial~02]{rohe2026sdynpy}
+\begin{equation}
+  \hat d = \frac{\hat v}{\mathrm{i}\omega} = -\mathrm{i}\,\frac{\hat v}{\omega},\qquad
+  \omega = 2\pi f_{k^\ast},
+  \label{eq:animation-auslenkung}
+\end{equation}
+wobei $f_{k^\ast}$ die Frequenz der gewählten Linie ist und nicht die eingegebene Frequenz.
+Die Auslenkung hat die Einheit \si{\metre}; bei der Quelle $H_1$ ist $\hat d$ die Auslenkung je Newton in \si{\metre\per\newton} und wird so beschriftet.
+Der Winkel $\theta = \omega t$ ist die Phase der Uhr.
+Der Ort eines animierten Punkts $p$ ist
+\begin{equation}
+  \vec x_p(\theta) = \vec X_p + s\sum_{j\in\{X,Y,Z\}} \vec e_j\,\mathrm{Re}\{\hat d_{pj}\,e^{\mathrm{i}\theta}\},
+  \label{eq:animation-ort}
+\end{equation}
+mit der Ruhelage $\vec X_p$ aus den gemessenen Koordinaten, den Achsenvektoren $\vec e_j$ und der Überhöhung $s$.
+Alle drei Komponenten eines Punkts laufen mit demselben $\theta$ und jeweils eigener Phase; ihre Bahn ist im Allgemeinen eine Ellipse.
+
+\paragraph{Phasenbezug.}
+Prüfkriterium ist der Zeitpunkt des positiven Maximums.
+Ein Punkt mit der Phase $\varphi_p=\arg\hat v_p$ erreicht ihn bei $\theta_{\max,p} = \pi/2 - \varphi_p$ (Auslenkung; bei der Schnelle $-\varphi_p$), und ein Punkt mit Phasenvorlauf $\Delta\varphi$ erreicht ihn um $\Delta\varphi/\omega$ früher.
+Beim absoluten Bezug ist $\theta=0$ der Zeitpunkt, an dem das Referenzsignal Ref1 sein positives Maximum hat; den Einfluss der Polarität und den relativen Bezug nennt Abschnitt~\ref{sec:ausw-animation}.
+
+\paragraph{Überhöhung und Pflichtangaben.}
+Die reale Auslenkung ist bei Punktabständen von Zentimetern unsichtbar klein; $\lvert\hat v\rvert=\SI{1}{\milli\metre\per\second}$ bei \SI{100}{\hertz} ergibt nur \SI{1,59}{\micro\metre}.
+Die Animation überhöht daher mit einem einzigen Faktor $s$ für alle Punkte, Komponenten und Bilder, damit Amplitudenverhältnisse, Richtungen und Bahnellipsen richtig bleiben.
+Die Voreinstellung ist
+\begin{equation}
+  s = \alpha\,\frac{d_\mathrm{NN}}{D_\mathrm{ref}},\qquad \alpha = 0{,}25,
+  \label{eq:animation-ueberhoehung}
+\end{equation}
+mit dem Median $d_\mathrm{NN}$ der Abstände zum nächsten Nachbarn und der größten Spitzenauslenkung $D_\mathrm{ref}$ der animierten Punkte.
+Der Wert $\alpha$ ist ein Gestaltungsvorschlag und keine fachliche Größe; der Anwender kann $s$ einstellen.
+Jedes Bild nennt den Überhöhungsfaktor, $D_\mathrm{ref}$ mit Einheit, die Frequenz der Linie, die Größe (Auslenkung oder Schnelle, Quelle) sowie Referenz und Phasenbezug; ohne diese Angaben wäre das Bild eine falsche Aussage über die Verformung.
+
+\paragraph{Ungültige Punkte und Annahmen.}
+Punkte mit $\gamma^2<\gamma^2_\mathrm{min}$, Punkte, deren Status nach der Regel der Software nicht gültig ist, und Punkte mit nicht endlicher Amplitude stehen in der Ruhelage und tragen dasselbe Kennzeichen wie in der Phasenansicht; sie gehen nicht in $D_\mathrm{ref}$ ein.
+Ist $\gamma^2$ nur deshalb NaN, weil keine Mittelung vorliegt ($n_d = 1$), ist die Kohärenz nicht prüfbar: Der Punkt bewegt sich und wird in Legende und Tabelle als \glqq nicht prüfbar\grqq{} vermerkt.
+\glqq Steht\grqq{} bedeutet dabei \glqq unbekannt\grqq{}, nicht \glqq Auslenkung null\grqq.
+Ein 3D-Punkt bewegt sich nur, wenn alle drei Komponenten gültig sind.
+Ohne gültige Phase, also ohne Referenz, gibt es keine Animation; die Anfrage endet mit einem Fehler, und es werden keine Phasen erfunden.
+
+\paragraph{Bedienung und Zeichenstufen.}
 Die Animation liegt als Modus in Ansicht~4 neben dem Standbild.
-Eine Leiste enthält Abspielen und Pause, Einzelschritt, Phase, Tempo, Überhöhung und Blickknöpfe; mit der Maus lässt sich drehen, mit dem Mausrad zoomen, und zwölf Tasten sind belegt, ohne mit anderen Aktionen zu kollidieren.
+Eine Leiste enthält Abspielen und Pause, Einzelschritt, Phase, Tempo, Überhöhung und Blickknöpfe; mit der Maus lässt sich drehen, mit dem Mausrad zoomen, und alle Funktionen liegen auch auf Tasten.
 Damit die Wiedergabe bei vielen Punkten flüssig bleibt, zeichnet die Oberfläche in Stufen: Stufe L0 vereinfacht die Achsen nur in der Wiedergabe und beim Drehen, L1 zusätzlich beim Ziehen des Phasenreglers, und L2 zeichnet erst beim Loslassen neu und kennt statt der Wiedergabe nur den Einzelschritt.
 Ist die Ist-Bildrate niedriger als das Soll, zeigt die Oberfläche den Hinweis \glqq langsam\grqq.
-Ein erstes Review findet, dass die Bildrate unbemerkt einbricht, weil der Timer nach dem Zeichnen noch das volle Intervall wartet (Ist \num{2,93} statt 5 Bilder je Sekunde, nach der Korrektur \num{4,98}).
 Ein Standbild lässt sich als PNG und PDF mit Stempel speichern (Phase, Frequenz, Überhöhung oder Skalierung, Blick, M8 und M12); eine Tabelle der Auslenkungswerte steht als Dialog zur Verfügung.
-Nach der Härtung gegen fremde matplotlib-Konfigurationen bleiben Oberfläche und Thesis-Abbildungen von einer vorhandenen \texttt{matplotlibrc} unabhängig (38 Prüfsummen der Thesis-Abbildungen unverändert).
 
 \section{Zeichenschicht und Abbildungen}
 \label{sec:app-gui-zeichenschicht}
-Für die in Abschnitt~\ref{sec:auswertung-darstellung} beschriebenen Ansichten gibt es je eine Funktion: \texttt{zeichne\_spektrum}, \texttt{zeichne\_frf}, \texttt{zeichne\_spitzen} und \texttt{zeichne\_schwingform}.
+Für die Ansichten aus Abschnitt~\ref{sec:auswertung-darstellung} gibt es je eine Funktion: \texttt{zeichne\_\allowbreak spektrum}, \texttt{zeichne\_\allowbreak frf}, \texttt{zeichne\_\allowbreak spitzen} und \texttt{zeichne\_\allowbreak schwingform}.
 Dazu kommen \texttt{zeichne\_diagramm} (Mehrfachdiagramme, R-058, R-059; Abschnitt~\ref{sec:ausw-mehrere}) und \texttt{zeichne\_animation} (R-071; Abschnitt~\ref{sec:ausw-animation}).
 Ein Arbeitsbild entsteht aus einer neuen \texttt{Figure} mit derselben Funktion und dem Stempel \glqq Arbeitsansicht -- nicht für die Thesis\grqq; die Bildschirmfigur bleibt unverändert.
-Das ältere Skript \texttt{tools/auswertung/abbildungen.py} verwendet weiterhin \texttt{pyplot} und widerspricht damit der Regel; die vorgesehene Migration ist im Repository nicht erkennbar.
 
 Die Abbildungen folgen festen Regeln: Farbe trägt keine Information (Linienarten unterscheiden die Serien), kein Gelb, keine Rot-Grün-Unterscheidung, Achsen \glqq Größe [Einheit]\grqq, kein Diagrammtitel, Dezimalkomma.
 $\zeta$-Angaben nennen Methode, Bandgrenzen und Warnkennzeichen mit zwei signifikanten Stellen.
-Die Beschriftung muss auch bei A5 lesbar sein; die Sichtprüfung im Druck und in Graustufen steht aus.
 
-Das Skript bricht bei unsauberem Git-Stand ab; eine Ausnahme verlangt den Schalter \texttt{--erlaube-dirty} und erscheint im Manifest.
-Je Abbildung entstehen PNG und PDF sowie eine Begleitdatei; das Manifest hält Aufruf, SHA-256 der Messdatei, Git-Hash, Annahmen mit Status und die Zahl der Punkte mit $\gamma^2 < \gamma^2_\mathrm{min}$ fest.
-Ein Lauf an \texttt{20261012\_ref\_Mitte.svd} erzeugt 16 Dateien (fünf Abbildungen zu je PNG, PDF und JSON sowie das Manifest); ein zweiter Lauf ist bitgleich, die Rohdatei bleibt unverändert, und die Spektrumkurve an Label 132 stimmt mit dem PSV-CPH überein (relative Toleranz $10^{-5}$).
-Abbildung~\ref{fig:ausw-ansichten} ist für die Ansichten Spektrum, FRF mit Kohärenz und Spitzen vorgesehen und liegt noch nicht als Datei vor.
-Offen sind Fehlermeldungen beim Anlegen des Ordners und bei einem halb geschriebenen Manifest sowie die doppelte Referenzwahl der Schwingform in Skript und Oberfläche; am Messrechner kann die Hash-Quelle ein fremdes Git-Repository treffen.
+Die Abbildungen der Beispieldatei in dieser Arbeit (Abbildungen~\ref{fig:ausw-spektrum} bis~\ref{fig:ausw-kohaerenzkarte}) entstehen mit denselben Funktionen aus einem Skript.
+Neben den Abbildungen liegt ein Manifest mit der Prüfsumme der Messdatei, dem Softwarestand, den Annahmen und der Zahl der Punkte mit $\gamma^2 < \gamma^2_\mathrm{min}$.
 
-\begin{figure}[H]
-  \centering
-  % PLATZHALTER: Datei noch nicht in in_progress/thesis/abbildungen/ abgelegt.
-  % Erzeugendes Skript: software/tools/auswertung/darstellung_beispiel.py
-  % (<Stem>_spektrum, <Stem>_frf, <Stem>_spitzen; Aufruf, Messdatei-SHA-256 und Git-Hash im Manifest).
-  \fbox{\parbox[c][5cm][c]{0.8\textwidth}{\centering Platzhalter: Spektrum, FRF und Spitzen der Beispieldatei\\(\texttt{darstellung\_beispiel.py})}}
-  \caption{Spektrum, FRF mit Kohärenz und Spitzen der Beispieldatei. \todo{je Ansicht eigene Abbildung oder Teilabbildung festlegen; Mittelformel, Punktzahl, Skript und Git-Hash in die Unterschrift}}
-  \label{fig:ausw-ansichten}
-\end{figure}
-
-\section{Anforderungen der Design-Briefe}
+\section{Gestaltungsregeln}
 \label{sec:app-gui-briefe}
-Für Qt gilt seit einer Entscheidung des Verfassers vom 18.~November 2026 zusätzlich: Nach jedem Umbau eines Layouts zur Laufzeit ruft der Code \texttt{updateGeometry()} am umgebauten Widget auf, damit das Elternlayout keine veraltete Größe verwendet.
-
-Die Briefe fordern für alle Elemente: nur vorhandene Gestaltungsvorgaben, Status nie nur als Farbe, Tastaturbedienung mit sichtbarem Fokus, Namen und Beschreibungen für Screenreader (\texttt{accessibleName}, \texttt{accessibleDescription}), Kontrast von mindestens 4,5:1 für Text und 3:1 für Rahmen, deutsche Klartexte und eine Mindestgröße von \SI{1100}{\px}$\,\times\,$\SI{680}{\px}.
-Die Kontrastwerte beruhen auf Vorgaben der Briefe; die Messung der Farbpaare ist ungeprüft, ein Nachweis liegt in den gesichteten Unterlagen nicht vor \belegfehlt{Messung der Kontrastverhältnisse der Farbpaare in \texttt{tokens.py}}.
+Für alle Elemente gelten dieselben Regeln: ein Zustand ist nie nur an der Farbe erkennbar, jede Funktion ist mit der Tastatur erreichbar und der Fokus sichtbar, Bedienelemente tragen Namen und Beschreibungen für Bildschirmleser (\texttt{accessibleName}, \texttt{accessibleDescription}), und Meldungen sind deutsche Klartexte.
+Das Kontrastverhältnis beträgt mindestens 4,5:1 für Text und 3:1 für Linien und Rahmen; automatisierte Tests berechnen es für die festgelegten Farbpaare aus den Farbwerten.
+Die Lesbarkeit am Messrechner bei \SI{125}{\percent} Schriftgröße ist nicht geprüft.

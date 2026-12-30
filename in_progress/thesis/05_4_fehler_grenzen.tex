@@ -8,49 +8,47 @@
 %   ADR-031 (Bandbreite, nur Verweis); Fachgrundlagen FG-02, FG-03 (nur über die Laborbuch-Einträge);
 %   in_progress/versuche/2026-11-02_prototyp/ergebnisse_7b.md (nicht neu gelesen, nur über Laborbuch);
 %   Literatur: polytec2022psvhandbuch (Prüfstand volltext teilweise, S. 9-11).
-% Interne Unterlagen sind hier nicht als Quelle zitiert; Verweise auf den Anhang sind Platzhalter.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29).
 
 \section{Fehler, Grenzen und Unsicherheiten}
 \label{sec:fehler-grenzen}
 
-Dieser Abschnitt stellt zusammen, was bei der Entwicklung und der Erprobung fehlschlug, was die Software nicht leistet und welche Unsicherheiten bleiben.
+Dieser Abschnitt stellt zusammen, was bei der Entwicklung und der Erprobung fehlschlägt, was die Software nicht leistet und welche Unsicherheiten bleiben.
 Er ordnet die Befunde nach der Quelle: eigener Fehler, Verhalten von PSV und Grenzen des Vorgehens.
 
 \subsection{Fehler der Frequenzachse}
 \label{sec:fehler-achse}
 
 % K2: Vollfassung (vorher auch in 3.2, 4.1.5, 4.3.3, 4.4.1 und 5.1.3).
-Am 2.~November 2026 zeigt sich am Messrechner beim Vergleich mit File Access und dem Export von PSV, dass der eigene Leser für die Beispieldatei eine falsche Frequenzachse annimmt: $\Delta f = \SI{1,5625}{\hertz}$ statt $\Delta f = \SI{0,625}{\hertz}$ (Faktor~2,5); die Achse läuft tatsächlich von \SI{0,625}{\hertz} bis \SI{1000}{\hertz} bei 1600 Linien.
+Am 2.~November 2026 zeigt sich am Messrechner beim Vergleich mit File Access und dem Export von PSV, dass der eigene Leser für die Beispieldatei eine falsche Frequenzachse annimmt.
+Er rechnet mit $\Delta f = \SI{1,5625}{\hertz}$ statt $\Delta f = \SI{0,625}{\hertz}$ (Faktor~2,5); die Achse läuft tatsächlich von \SI{0,625}{\hertz} bis \SI{1000}{\hertz} bei 1600 Linien.
 Der Leser deutet das zugehörige Feld der FFT-Einstellungen als Bandbreite; nach der Prüfung enthält es die Abtastfrequenz von \SI{2500}{\hertz}.
 Alle daraus berechneten Frequenzen der Beispieldatei sind dadurch zu hoch; dimensionslose Größen wie Dämpfungsgrad, Güte, Kohärenz und MAC sowie alle Angaben in Linien bleiben unberührt.
 Ursache ist ein Zirkelschluss: Die Achse wird aus einem Satzfeld \glqq Blockdauer \SI{0,64}{\second}\grqq{} abgeleitet, ist damit nur als plausibel belegt und wird dennoch in zwei Auswertestufen übernommen.
-Die Fachprüfung bestätigt die richtige Achse mehrfach unabhängig, unter anderem durch Integration in PSV und eine Zeitstempel-Regression ($T = \SI{1,600 \pm 0,017}{\second}$).
-Der Leser berechnet seither $\Delta f = f_\mathrm{s}/N$ mit der Abtastfrequenz $f_\mathrm{s}$ und der Zahl $N$ der Abtastwerte je Block und prüft die Felder auf Konsistenz; die Frequenzachse wird immer gegen die Achsdaten der Datei oder ein Golden File geprüft, und die Tests mit dem Golden File sind angepasst.
-Die Abbildungen der Auswertung werden nach der Korrektur neu erzeugt; die Validierung des Datenwegs steht in Abschnitt~\ref{sec:val-datenweg}.
+Mehrere unabhängige Prüfungen bestätigen die richtige Achse, darunter der Export aus PSV und eine Regression über die Zeitstempel der Punkte ($T = \SI{1,600 \pm 0,017}{\second}$).
+Der Leser berechnet seither $\Delta f = f_\mathrm{s}/N$ mit der Abtastfrequenz $f_\mathrm{s}$ und der Zahl $N$ der Abtastwerte je Block und prüft die Felder auf Konsistenz; ein Test vergleicht die Achse mit den aus PSV exportierten Werten.
+Die Abbildungen dieser Arbeit entstehen nach der Korrektur.
 Dass die Annahme erst am Messrechner auffällt, zeigt die Grenze rein rechnerischer Verifikation (Abschnitt~\ref{sec:verif-referenz}): Ein Referenzfall prüft den Code gegen die Festlegung, nicht die Festlegung gegen das Gerät.
-\belegfehlt{Der Anteil der Folgewirkung auf bereits erzeugte Zwischenergebnisse außerhalb der Beispieldatei ist nicht dokumentiert}
 
 \subsection{Befunde bei der Ansteuerung von PSV}
 \label{sec:fehler-psv}
 
 \begin{table}[t]
   \centering
-  \caption{Befunde der Erprobung am Messrechner (Quelle: Laborbuch 2.\,11., 23.\,11., 3.\,12.)}
+  \caption{Befunde der Erprobung am Messrechner 2026}
   \label{tab:fehler-befunde}
-  \begin{tabular}{p{0.24\textwidth}p{0.40\textwidth}p{0.26\textwidth}}
+  \small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.40\textwidth}>{\raggedright\arraybackslash}p{0.29\textwidth}@{}}
     \toprule
     Befund & Beobachtung & Stand \\
     \midrule
     COM nicht registriert & bei parallelen PSV-Versionen keine ProgID registriert (2.\,11.) & am 23.\,11. registriert, Verbindung gelingt \\
     COM ohne Messköpfe & im Erfassungsmodus nicht erreichbar; \glqq Abbrechen\grqq{} im Dialog schließt PSV (23.\,11.) & behoben durch Anschluss der Köpfe und Neustart des Rechners \\
     Bandbreite nicht in Stufenliste & \SI{5600}{\hertz} still nicht übernommen (zurückgelesen \SI{5000}{\hertz}) (23.\,11.) & Bandbreite nur als PSV-Stufe zulässig; am 3.\,12.\ am Gerät bestätigt \\
-    \glqq Bis\grqq{} nicht gesetzt & bei \SI{6250}{\hertz} blieb \glqq Bis\grqq{} bei \SI{5}{\kilo\hertz} (23.\,11.); \SI{4000}{\hertz} abgelehnt mit \glqq Ungültiger Wert\grqq & Von und Bis werden mitgesetzt; am 3.\,12.\ am Gerät bestätigt \\
-    Einstellungen gesperrt & drei Fehlversuche, solange der Einstellungsdialog in PSV offen war (23.\,11.) & Hinweis; keine Software-Abhilfe dokumentiert \\
+    \glqq Bis\grqq{} nicht gesetzt & bei \SI{6250}{\hertz} bleibt \glqq Bis\grqq{} bei \SI{5}{\kilo\hertz} (23.\,11.); \SI{4000}{\hertz} abgelehnt mit \glqq Ungültiger Wert\grqq & Von und Bis werden mitgesetzt; am 3.\,12.\ am Gerät bestätigt \\
+    Einstellungen gesperrt & drei Fehlversuche, solange der Einstellungsdialog in PSV offen ist (23.\,11.) & Hinweis; keine Software-Abhilfe dokumentiert \\
     Oberfläche verbindet nach Skriptende nicht selbst & \glqq Verbinden\grqq{} nötig (3.\,12.) & offen \\
-    UI-38 Animation (Tempo und Lesbarkeit, Sichtprüfung) & ruckelt leicht, Beschriftungen überlappen (23.\,11.; Abschnitt~\ref{sec:erprobung-termin2}) & nicht bestanden, Nacharbeit offen \\
+    Tempo und Lesbarkeit der Animation & ruckelt leicht, Beschriftungen überlappen (23.\,11.; Abschnitt~\ref{sec:erprobung-termin2}) & Sichtprüfung nicht bestanden \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -58,28 +56,25 @@ Dass die Annahme erst am Messrechner auffällt, zeigt die Grenze rein rechnerisc
 Aus den Befunden zur Bandbreite folgt die Stufenregel in Abschnitt~\ref{sec:ansteuerung-com}; die Stufenliste von PSV und die Einzelwerte nennt Anhang~\ref{sec:app-geraet-bandbreite}.
 
 Beim Abgleich der Scanköpfe liegt Index~2 mit \SI{1,527}{\milli\metre} über dem Soll von \SI{1,5}{\milli\metre}; Index~0 liefert $\approx \SI{1e-10}{\metre}$.
-Die Bedeutung dieser Werte und sinnvolle Grenzwerte sind offen und als Fragen an den Betreuer gerichtet.
-Die Testgrenze von \SI{1,5}{\milli\metre} dient nur zum Test der Modi \glqq warnen\grqq{} und \glqq verweigern\grqq{} und ist kein Betriebswert.
+Sinnvolle Grenzwerte sind offen; die verwendete Grenze von \SI{1,5}{\milli\metre} dient nur zum Test der Modi \glqq warnen\grqq{} und \glqq verweigern\grqq.
 
 \subsection{Grenzen der Auswertung gegenüber PSV}
 \label{sec:grenzen-psv}
 
 Die Definition der PSV-Dämpfung in Abschnitt~\ref{sec:ods-spitzen} stammt aus dem PSV-Handbuch zur Version~10.1 \cite[S.~9-11]{polytec2022psvhandbuch}; erprobt wird mit PSV~10.4, und die Übereinstimmung der Berechnung beider Versionen ist nicht geprüft.
 Den ausstehenden Vergleich mit dem Modenfit behandelt Abschnitt~\ref{sec:val-spitzen}.
-Eine PCA-Auswertung steht nicht zur Verfügung: Die Lizenz am Messrechner enthält die Option nicht.
+Eine Hauptkomponentenanalyse (PCA) in PSV steht nicht zur Verfügung: Die Lizenz am Messrechner enthält die Option nicht.
 
 \subsection{Offene Unsicherheiten}
 \label{sec:unsicherheiten}
 
 \paragraph{Polarität der Referenzkanäle.}
-Die relative Polarität von Ref1 (Kraft) und Ref2 (Beschleunigung) erscheint invertiert; der Befund ist nach der Fachanalyse unabhängig von der Frequenzachse.
-Ob die Ursache die Polarität am Impedanzkopf, die Einstellung \glqq Inv.\grqq{} bei Ref1 oder die Verkabelung ist, ist offen (Annahme M8, Kontrollversuch D2 ausstehend).
-\belegfehlt{Datenblatt des Impedanzkopfs PCB 288D01 (Vorzeichenkonvention) liegt nicht vor; Ergebnis des Kontrollversuchs fehlt}
+Die relative Polarität von Ref1 (Kraft) und Ref2 (Beschleunigung) erscheint invertiert (Abschnitt~\ref{sec:ausw-qualitaet}).
+Ob die Ursache die Polarität am Impedanzkopf, die Einstellung \glqq Inv.\grqq{} bei Ref1 oder die Verkabelung ist, ist offen (Annahme M8).
+Ein Kontrollversuch steht aus, und das Datenblatt des Impedanzkopfs mit der Vorzeichenkonvention liegt nicht vor.
 
 \paragraph{Grenzen der Erprobung.}
-Alle Aussagen dieses Kapitels zum Zusammenspiel mit dem Gerät beruhen auf Trockenläufen und dem Lesemodus; was Simulator und COM-Fake nicht abbilden, nennt Abschnitt~\ref{sec:verif-simulator}.
-Messunsicherheiten der Messgrößen (Vibrometer, Kraftsensor, Lagerung des Prüflings) sind nicht quantifiziert.
-\belegfehlt{Messunsicherheit des Vibrometers und des Impedanzkopfs: Datenblatt bzw.\ Messung fehlen}
-\belegfehlt{Einfluss der Lagerung (Aufhängung an zwei Seilen) auf die Moden: keine Messung oder Rechnung vorhanden}
-
-Behoben und am Gerät bestätigt sind damit die COM-Anbindung im Lese- und Trockenlaufbetrieb, die Bandbreite als PSV-Stufe und das Setzen von Von und Bis (3.\,12.). Offen sind UI-38, das Verbinden der Oberfläche nach Skriptende, der gesperrte Einstellungsdialog (keine Software-Abhilfe) und der Abgleich der Frequenzachse nach einem Scan am Gerät. Die Genauigkeit der Ergebnisse einer echten Messung ist nicht belegt.
+Alle Aussagen dieses Kapitels zum Zusammenspiel mit dem Gerät beruhen auf Trockenläufen und dem Lesemodus; was Simulator und nachgebildetes COM-Objekt nicht abbilden, nennt Abschnitt~\ref{sec:verif-simulator}.
+Die Messunsicherheit von Vibrometer und Kraftmessung ist nicht quantifiziert, weil Kalibrierscheine und Datenblätter der eingesetzten Geräte nicht vorliegen.
+Wie die Aufhängung an zwei Seilen die Moden beeinflusst, ist weder gemessen noch gerechnet.
+% Nach dem Termin am Messrechner hier ergänzen: Ergebnis des Kontrollversuchs zur Polarität, neue Fehlerbefunde.

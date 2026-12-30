@@ -84,3 +84,11 @@ Es gelten unverändert die Listen „Nicht belegt / Nutzer muss PDF liefern“ u
 - Gl. `eq:sv-wrbw` ist als eigene Herleitung gekennzeichnet (FG-08 5.1): Das Theory Manual nennt W_RBW nur „Window factor“ (Gl. 3.14, Tab. 5.1); die Werte der Tabelle stimmen mit der Formel überein. `\belegfehlt` zu Harris 1978 bleibt und nennt nun auch die Fachquelle für die Formel.
 - Effektivwert eines Bandes: `polytec2015theory` Gl. 3.17, S. 3-8 zitiert.
 - Gl. 3.6 bis 3.13 bleiben ungelesen (`\belegfehlt` in Abschnitt D.1.1 unverändert).
+
+## Nachtrag FINAL-TH-1 (2026-12-29)
+
+Geht den Angaben oben vor.
+
+- `\belegfehlt` jetzt 0. Theory Manual, gedruckte S. 3-4 bis 3-6 (PDF-S. 14 bis 16), als Seitenbild gelesen: Gl. 3.4 CP_RV = R*V, 3.5 CP_VR = CP_RV*, 3.7 H1 = CP_RV/AP_RR, 3.8 H2 = AP_VV/CP_VR, 3.9 COH = H1/H2 (gemittelte Größen). Gleich Gl. (Schätzer) des Textes.
+- Amplitudenfehler: eigene Herleitung aus dem Dirichlet-Kern für große N (2/pi - 1 = -36,3 %; 8/(3 pi) - 1 = -15,1 %). RF-S2 liefert für N endlich -36,24 % und -15,12 %. Die Lage „Mitte zwischen zwei Linien“ steht auch in Schulung 03 (PDF-S. 17: „Wenn genau in der Mitte: um 36%“; PDF-S. 24, 28: -36 %/-15 %); nicht zitiert, weil kein Eintrag in `literatur.bib`.
+- Zufallsfehler: Herleitung aus FG-08 3.1. Formel für die Streuung der Kohärenz nur numerisch geprüft (FG-02 3.4), so im Text. Satz zu Bendat und Piersol entfernt (Volltext nicht gelesen).

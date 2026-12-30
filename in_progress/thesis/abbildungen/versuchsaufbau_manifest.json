@@ -1,0 +1,28 @@
+{
+  "skript": "in_progress/thesis/abbildungen/foto.py",
+  "erzeugt_utc": "2026-12-30T00:42:42Z",
+  "git_hash": "d6a117f63ef494cebd0c04038642d2fe84a50aae",
+  "git_dirty": true,
+  "paket_version": "0.4.0",
+  "quellen": [
+    {
+      "datei": "in_progress/versuche/2026-11-02_prototyp/fotos/foto_06_42a858ee.jpg",
+      "sha256": "9893ef9ff3589d388c1e4e1608adef019b1b492fb4818d2de9979893dc93e1b8"
+    }
+  ],
+  "dateien": [
+    "versuchsaufbau.jpg"
+  ],
+  "zahlen": {
+    "ausschnitt_px": [
+      150,
+      600,
+      1400,
+      1365
+    ],
+    "groesse_px": [
+      1250,
+      765
+    ]
+  }
+}

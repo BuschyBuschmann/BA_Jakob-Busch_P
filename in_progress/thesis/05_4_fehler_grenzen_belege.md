@@ -38,3 +38,15 @@ Abschnittsnummern nach Stand K2.
 - 5.4.1 ist Vollfassung des Achsenfehlers; aus 4.3.3 und 5.1.3 übernommen: Entdeckung beim Vergleich mit File Access und PSV-Export, unberührte dimensionslose Größen, „plausibles“ Satzfeld, seitherige Prüfung.
 - 5.4.2 ist Vollfassung des Bandbreitenbefunds.
 - 5.4.4: Beispiel `CDispatch` nur noch in 5.1.1.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Befunde unverändert, Marker als Grenze formuliert | Tabelle oben |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Nur sprachlich geändert (Präsens, Satzteilung, COM-Objekt).

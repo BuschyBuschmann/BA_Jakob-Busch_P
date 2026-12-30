@@ -64,3 +64,15 @@ Abschnittsnummern nach Stand K2.
 
 - 3.3 ist Vollfassung für Linienwahl, komplexe Amplitude, 3D-Kennwerte (d_max, d_min, v_3D), Spitzensuche und PSV-Definition der Dämpfung; aus 4.4 übernommen: Empfehlung von H1 bei schwankender Anregung, Ungleichung der Kennwerte, Methode der kleinsten Quadrate (PSV-Handbuch S. 9-10 f.).
 - Index `H_{1,pc}` zu `H_{1,pj}` berichtigt (Komponentenindex j wie im selben Satz).
+
+## Nachtrag FINAL-TH-2 (2026-12-29)
+
+Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) dieser Datei sind geschlossen. Fundstellen nach `../literatur/2026-12-29_belegliste_final.md`, an den Quellen gegengelesen.
+
+- Betriebsschwingform: Definition bleibt eine Festlegung der Arbeit; Zweck `winter2019a400m` S. 8122, Messung `polytec2023psvaufbau` Folie 5, Eigenform `ecss2008modalsurvey` 3.2.34.
+- Halbwertsbreite und Gültigkeit: `ecss2008modalsurvey` B.3.1.1, S. 68 f. (informativ).
+- Modenfit: `ecss2008modalsurvey` B.3.2.1, S. 69 f.; `volkmar2025ama` S. 8. `allemang1998unified`, `peeters2004polymax` nur Verweis.
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Restglied des Modenfits als C_0 bezeichnet; Glossareintrag Cnull.

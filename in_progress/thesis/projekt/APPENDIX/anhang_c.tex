@@ -11,32 +11,28 @@
 \emergencystretch=3em
 \chapter{Versuchsprotokolle}
 \label{app:protokolle}
+\label{sec:app-pr-termine}% bisher Abschnitt in Anhang G; Verweise aus 05_3 zeigen hierher
 
-\todo{Rohfassung aus den Laborbüchern, vom Verfasser zu prüfen: Auswahl, Umfang und Wortlaut der drei Protokolle.}
-
-Dieser Anhang enthält die Protokolle der drei Termine am Messrechner (Rechnername BEOWOLF) am 2.~November, 23.~November und 3.~Dezember 2026.
+Dieser Anhang enthält die Protokolle der drei Termine am Messrechner am 2.~November, 23.~November und 3.~Dezember 2026.
 Die Angaben stammen aus den Laborbüchern der Termine; die Bewertung \glqq bestanden\grqq{} steht nur dort, wo der Verfasser sie am Gerät so festgehalten hat.
 Eine echte Messung mit Scan und Anregung ist an keinem der drei Termine Teil des Versuchs.
-Abschnitt~\ref{sec:erprobung-messrechner} wertet die Termine aus; die Ergebnistabellen der Termine am 23.~November und 3.~Dezember stehen auch in Anhang~\ref{sec:app-pr-termine}.
-Den Gerätestand je Anforderung fasst Abschnitt~\ref{sec:erprobung-geraetestand} zusammen; dieser Anhang führt keine eigene Fassung.
-Eine echte Messung, auch aus dem Skript, ist nicht erprobt; bestätigt ist nur ihre Ablehnung (SK20).
-Nicht erprobt sind die Anregung und die Probe-Anregung, \texttt{lade\_\allowbreak set\_\allowbreak datei} mit dem zugehörigen Betriebsartwechsel und das Laden einer fremden \texttt{.set}-Datei.
+Abschnitt~\ref{sec:erprobung-messrechner} wertet die Termine aus, Abschnitt~\ref{sec:erprobung-geraetestand} fasst den Gerätestand je Anforderung zusammen.
+Nicht erprobt sind auch die Anregung und die Probe-Anregung, \texttt{lade\_\allowbreak set\_\allowbreak datei} mit dem zugehörigen Betriebsartwechsel und das Laden einer fremden \texttt{.set}-Datei.
 
 \paragraph{Kürzel.}
 Die Kürzel stammen aus den Laborbüchern der Termine.
 \begin{itemize}
   \item FG-02, FG-03: Fachgrundlagen zur Auswertung (Anhang~\ref{app:fachgrundlagen}).
-  \item M1 bis M15: Annahmen der Auswertung (Tabelle~\ref{tab:ausw-annahmen}).
-  \item AM1 bis AM7: Messungen und Sichtprüfung der Animation am 23.~November; das Laborbuch führt sie als M1 bis M7 und nummeriert sie damit anders als die Annahmen M1 bis M15. Die Bezeichnung AM ist nur in diesem Anhang gewählt.
+  \item M1 bis M15: Annahmen der Auswertung (Tabelle~\ref{tab:ausw-annahmen}). M7 ist erledigt; M3 (Punktindex) und M9 (Zeitzone der Dateizeit) sind Prüfschritte zum Dateiformat und keine Annahmen der Auswertung.
+  \item AM1 bis AM7: Messungen und Sichtprüfung der Animation am 23.~November (im Laborbuch M1 bis M7).
   \item I1 bis I7, N1 bis N7: Prüfschritte der Installation (I am 2.~November, N am 23.~November und 3.~Dezember).
   \item Stufe~0, 1 und 1b: Stufen des Erkundungswerkzeugs; Stufe~0 läuft ohne laufendes PSV, Stufe~1 gegen PSV über COM, Stufe~1b über File Access an einer Datei.
   \item T0 bis T2, A0, A1, B1 bis B3: Schritte des Ablaufplans vom 23.~November; Test~1 bis~3 und Test~7 sind Zusatztests desselben Termins.
   \item W1 bis W10: Prüfpunkte der Prüfanleitung zur Auswertung; W1 und W2 betreffen Antwortzeiten der Oberfläche, W3 bis W10 Darstellung und Bedienung. Nur W1 und W2 sind durchgeführt.
-  \item D1 bis D3: Anregungsversuche; nicht durchgeführt.
+  \item D1 bis D3: Anregungsversuche (nicht durchgeführt). T4 bis T6, R, A, B: geplante Messungen (Tabelle~\ref{tab:aufbau-ablauf}).
   \item SK8 bis SK24: Prüfpunkte der Prüfanleitung zur Skriptanbindung (3.~Dezember).
-  \item O13: offene Frage des Lastenhefts, was bei einer Messung aus dem Skript die Bestätigung durch eine Person ersetzt (beantwortet, siehe R-081).
   \item Golden File: Vergleichsdatei mit den Werten aus PSV für einen Messpunkt (Abschnitt~\ref{sec:val-datenweg}).
-  \item X1: Test des Desktop-Modus von PSV. B5: Test von \texttt{PolyMath.PeakFit} über COM. AV: Prüfpunkte zum Vergleich mehrerer Messungen in der Auswertung.
+  \item UI-38: Prüfpunkt, nach dem die Animation am Messrechner und über Remotedesktop flüssig und lesbar ist.
 \end{itemize}
 
 \section{Termin am 2.~November 2026}
@@ -45,7 +41,7 @@ Die Kürzel stammen aus den Laborbüchern der Termine.
 \begin{description}
   \item[Art und Zeit] Hardwaretest (teilweise) und Laborversuch zur Prüfung der Auswertung an PSV; 14:30 bis 17:00 Uhr.
   \item[Ziel] Laut Ablaufplan sind die Installation der Software (Prüfschritte I1 bis I7), die Erkundung der Stufen~0 und~1, Schalter und Konfigurationsdatei sowie die Prüfung des Prototyps (T0 bis T2) am Gerät vorgesehen. Als Soll dienen die Auswertungsprüfungen mit den Annahmen M1 bis M15 aus den Fachgrundlagen FG-02 und FG-03.
-  \item[Aufbau und Softwarestand] Messrechner BEOWOLF; Wheel 530af41 (\texttt{git\_dirty} falsch), installiert über eine PyCharm-venv mit Paketen aus dem Internet statt aus dem Wheelhouse. Auf dem Rechner sind PSV~10.2, 10.3 und 10.4 parallel installiert; laufend ist 10.4.0.1. Blech frei an zwei Seilen, drei PSV-Scanköpfe, Impedanzkopf PCB~288D01 (Kraft an Ref1 mit \SI{40,31}{\newton\per\volt}, Beschleunigung an Ref2 mit \SI{97,85}{\metre\per\second\squared\per\volt}) und TMS Mini SmartShaker (Aufbau in Abschnitt~\ref{sec:aufbau-pruefling}). Am Termin entstehen Fotos von Aufbau, Impedanzkopf und Shaker; sie sind in diesen Anhang nicht eingebunden.
+  \item[Aufbau und Softwarestand] Messrechner; Installationspaket der Software (Build 530af41), installiert über eine PyCharm-venv mit Paketen aus dem Internet statt aus dem Wheelhouse. Auf dem Rechner sind PSV~10.2, 10.3 und 10.4 parallel installiert; laufend ist 10.4.0.1. Blech frei an zwei Seilen, drei PSV-Scanköpfe, Impedanzkopf PCB~288D01 (Kraft an Ref1 mit \SI{40,31}{\newton\per\volt}, Beschleunigung an Ref2 mit \SI{97,85}{\metre\per\second\squared\per\volt}) und TMS Mini SmartShaker (Aufbau in Abschnitt~\ref{sec:aufbau-pruefling}). Am Termin entstehen Fotos von Aufbau, Impedanzkopf und Shaker; sie sind in diesen Anhang nicht eingebunden.
 \end{description}
 
 \paragraph{Vorgehen.}
@@ -55,7 +51,7 @@ Danach laufen die Auswertungsprüfungen an Kopien der Datei \texttt{20261012\_re
 
 \paragraph{Beobachtete Ergebnisse.}
 \begin{itemize}
-  \item Installation: I1 bis I7 bestanden (Python 3.11.9, 64~Bit, alle Pakete, \texttt{win32com} ok, Selbsttest bestanden, Git-Hash 530af419, GUI-Simulator mit Symbolen).
+  \item Installation: I1 bis I7 bestanden (Python 3.11.9, 64~Bit, alle Pakete, \texttt{win32com} ok, Selbsttest bestanden, Oberfläche startet mit dem Simulator und zeigt alle Symbole).
   \item Die COM-Klassen von PSV sind nicht registriert: Es gibt keine ProgID \texttt{PSV.\allowbreak AcquisitionInstance}, \texttt{PSV.\allowbreak PresentationInstance} oder \texttt{PSV.\allowbreak Application} und keine \glqq Polytec PSV Type Library\grqq{}. Laut Laborbuch (Auszug aus den Release Notes der Version~10.4; die Datei liegt nicht vor, siehe Anhang~\ref{app:geraet}) ist bei parallel installierten Versionen \texttt{PSV.exe \allowbreak/regserver} als Administrator oder eine Reparaturinstallation nötig.
   \item Startmodi: Die Verknüpfung \glqq PSV 10.4 Deutsch\grqq{} startet PSV mit \texttt{/Acquisition}, \glqq PSV 10.4 Desktop Deutsch\grqq{} mit \texttt{/Desktop}.
   \item Die Frequenzachse der Auswertung ist falsch: Die Datei hat $\Delta f = \SI{0,625}{\hertz}$, den Bereich \SIrange{0,625}{1000}{\hertz}, \num{1600} Linien, die Abtastrate \SI{2500}{\hertz} und die Blockdauer \SI{1,6}{\second} (File Access, Erfassungseinstellungen und Statuszeile von PSV). Der eigene Leser nimmt \SI{1,5625}{\hertz} und \SI{2500}{\hertz} an, also einen Faktor~\num{2,5}.
@@ -76,7 +72,7 @@ Offen sind die COM-Registrierung (der Verfasser klärt sie mit dem Betreuer, bis
 \begin{description}
   \item[Art] Hardwaretest.
   \item[Ziel] Software~0.2.0 installieren und gegen PSV~10.4 über COM prüfen (Erkundung, Nur lesen, Trockenlauf), Auswertung und Animation am Messrechner messen; keine echte Messung.
-  \item[Aufbau und Softwarestand] Messrechner BEOWOLF unter Windows~10 mit PSV~10.4.0.1; Software~0.2.0, Build cebac63 (\texttt{git\_dirty} falsch), Repository-Stand 16da17a. Installation offline aus dem Wheelhouse in die PyCharm-venv (Python 3.11.9); die SHA-256-Prüfsumme des Wheels wurde geprüft. Eine zweite venv (nur comtypes 1.4.17 und pywin32~312) blieb unverändert.
+  \item[Aufbau und Softwarestand] Messrechner unter Windows~10 mit PSV~10.4.0.1; Software~0.2.0, Build cebac63. Installation offline aus dem Wheelhouse in die PyCharm-venv (Python 3.11.9); die SHA-256-Prüfsumme des Installationspakets ist geprüft. Eine zweite Umgebung (nur comtypes 1.4.17 und pywin32~312) bleibt unverändert.
 \end{description}
 
 \paragraph{Vorgehen.}
@@ -93,7 +89,7 @@ Die Spalte \glqq Bewertung\grqq{} übernimmt die Angaben des Laborbuchs: \glqq b
 % longtable statt Gleitumgebung: Tabelle ist länger als eine Seite Rest; sonst Lücken
   {\footnotesize  \begin{longtable}{>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.60\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}}
   \caption{Protokoll des Termins am 23.~November 2026 (Quelle: Laborbuch 23.\,11.; Rohdaten nicht abgedruckt)}
-  \label{tab:prot-23-11} \\
+  \label{tab:prot-23-11}\label{tab:erprobung-23-11} \\
     \toprule
     Schritt & Beobachtung & Bewertung \\
     \midrule \endfirsthead
@@ -123,7 +119,7 @@ Die erste Test-\texttt{.set} trägt einen Namen mit Umlaut und irreführendem Wo
 \paragraph{Offene Punkte.}
 Software: Die Bandbreite soll nur in PSV-Stufen zulässig sein und \glqq Von\grqq{} und \glqq Bis\grqq{} mitsetzen (vor jeder echten Messung); der Abgleich-Hinweis, Dezimalkomma und Wortlaut der Meldungen, die Animation, Punktnummern und Achsenticks, die Meldung \glqq langsam\grqq{} bei 20 Bildern pro Sekunde, die Plausibilitätsprüfung von \SI{6,3}{\second} und der Versionszähler, der Fehlversuche zählt, sind zu überarbeiten.
 Fragen an den Betreuer: Bedeutung des 3D-Abgleichs Index~0 (nahe null) und Index~2 (\SI{1,527}{\milli\metre} über \SI{1,5}{\milli\metre}), sinnvolle Grenzwerte, Polarität \glqq Inv.\grqq{} bei Ref1 (M8).
-Nicht durchgeführt: echte Messungen T4 bis T6, Prüfdateien R, A und B, Anregung D1 bis D3, W3 bis W10, Remotedesktop, X1, B5 und AV.
+Nicht durchgeführt: echte Messungen T4 bis T6, Prüfdateien R, A und B, Anregung D1 bis D3, W3 bis W10, Prüfung über Remotedesktop, Desktop-Modus von PSV, \texttt{PolyMath.PeakFit} über COM und Vergleich mehrerer Messungen.
 
 \section{Termin am 3.~Dezember 2026}
 \label{sec:prot-03-12}
@@ -131,7 +127,7 @@ Nicht durchgeführt: echte Messungen T4 bis T6, Prüfdateien R, A und B, Anregun
 \begin{description}
   \item[Art] Hardwaretest.
   \item[Ziel] Version~0.3.0 installieren, die Bandbreitenprüfung (Pflicht vor jeder echten Messung) und die Skriptanbindung (R-080) mit Betriebssperre am Gerät prüfen.
-  \item[Aufbau und Softwarestand] Messrechner BEOWOLF mit PSV~10.4, Messköpfe angeschlossen, Generator aus, Shaker getrennt. Version~0.3.0, Build 01a0ef9 (\texttt{git\_dirty} falsch); Wheel, Messrechner-Skript und Test-\texttt{.set} einzeln von GitHub geladen.
+  \item[Aufbau und Softwarestand] Messrechner mit PSV~10.4, Messköpfe angeschlossen, Generator aus, Shaker getrennt. Version~0.3.0, Build 01a0ef9; Installationspaket, Messrechner-Skript und Test-\texttt{.set} einzeln aus dem Repository geladen.
 \end{description}
 
 \paragraph{Vorgehen.}
@@ -146,12 +142,12 @@ Tabelle~\ref{tab:prot-03-12} gibt die Ergebnisse des Laborbuchs wieder; die Bewe
   \centering
   \footnotesize
   \caption{Protokoll des Termins am 3.~Dezember 2026 (Quelle: Laborbuch 3.\,12.; Bewertung durch den Verfasser)}
-  \label{tab:prot-03-12}
+  \label{tab:prot-03-12}\label{tab:erprobung-03-12}
   \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.18\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.12\textwidth}}
     \toprule
     Prüfung & Beobachtung & Bewertung \\
     \midrule
-    Installation N1 bis N7 & 0.2.0 auf 0.3.0; \texttt{git\_hash} 01a0ef9e, \texttt{git\_dirty} falsch; Selbsttest bestanden; Sperrdatei \texttt{betrieb.sperre} im Ordner \texttt{ldv\_automation}, Meldung \glqq Frei.\grqq; Prüfsummen von Wheel, Skript und \texttt{.set} stimmen & bestanden \\
+    Installation N1 bis N7 & 0.2.0 auf 0.3.0; Selbsttest bestanden; Sperrdatei \texttt{betrieb.sperre} im Ordner \texttt{ldv\_automation}, Meldung \glqq Frei.\grqq; Prüfsummen von Wheel, Skript und \texttt{.set} stimmen & bestanden \\
     Stufenliste (Abschnitt~0) & lesbar, 38 Stufen von \SI{100}{\hertz} bis \SI{100}{\kilo\hertz}; \SI{6250}{\hertz} vorhanden, \SI{5600}{\hertz} nicht; \SI{4000}{\hertz} ist eine Stufe & bestanden \\
     \SI{6250}{\hertz}, Mittelung~5 (Abschnitt~3) & Soll gleich Ist für Bandbreite \SI{6250}{\hertz}, Start \SI{0}{\hertz}, Ende \SI{6250}{\hertz}, Mittelungsanzahl~5; Abtastfrequenz \SI{15625}{\hertz}, Auflösung \SI{15,625}{\hertz}, 400 Linien; am 23.\,11.\ blieb \glqq Bis\grqq{} bei \SI{5000}{\hertz} & bestanden \\
     \SI{5600}{\hertz} (Abschnitt~1) & Meldung \glqq Start abgelehnt \dots{} Bandbreite 5600 Hz ist keine PSV-Stufe\grqq; nichts an PSV geschrieben & bestanden \\
@@ -173,9 +169,7 @@ Beim Verschieben der Downloads wird zunächst die nicht vorhandene Variable \tex
 Nach SK11 ist die Oberfläche nicht verbunden, der erste SK12-Versuch daher nicht aussagekräftig; er wird mit verbundener Oberfläche wiederholt.
 
 \paragraph{Offene Punkte.}
-Befunde: Die Oberfläche verbindet sich nach dem Ende eines Skripts nicht selbst mit PSV (\glqq Verbinden\grqq{} ist nötig); die Stufenliste zeigt einen Dezimalpunkt statt eines Kommas.
-Aus dem Simulator beim Schreiben der Anleitung: Der Rückruf \texttt{bei\_pausenpunkt} mit \texttt{bestaetige()} löst \texttt{EntscheidungNoetig} aus.
-Aus dem Code: \texttt{oeffne(\dots, psv=True)} ohne \texttt{betriebsart} verbindet erst beim ersten Durchgang mit PSV.
+Die Oberfläche verbindet sich nach dem Ende eines Skripts nicht selbst mit PSV (\glqq Verbinden\grqq{} ist nötig); die Stufenliste zeigt einen Dezimalpunkt statt eines Kommas.
 Der PSV-Ausgangsstand wird nicht zurückgeladen; die Daten des Termins (Prüfläufe und Skriptläufe) sind laut Laborbuch noch nicht gesichert bzw.\ hochgeladen.
-Die echte Messung aus dem Skript (R-081) war zu diesem Zeitpunkt gesperrt.
+Die echte Messung aus dem Skript (R-081) ist zu diesem Zeitpunkt gesperrt.
 \endgroup

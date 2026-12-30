@@ -1,8 +1,264 @@
+% ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
+% Anhang A „Bedienungsanleitung“ (Paket FINAL-TH-3, 2026-12-29).
+% Unterlagen: software/docs/skript.md, software/docs/achsenabgleich.md, software/docs/pruefanleitung_skript_messen.md,
+% in_progress/versuche/2026-11-02_prototyp/installation_messrechner.md, software/tools/wheelhouse, software/konfig/beispiel_messrechner.json,
+% Hilfetexte von python -m ldv_automation, Beschriftungen aus software/src/ldv_automation/gui. Belege: ../../anhang_a_belege.md.
+% Etwas dehnbarere Wortabstände gegen überbreite Zeilen (lange Bezeichner); gilt bis zum Ende des Dokuments.
+\emergencystretch=4em
 \chapter{Bedienungsanleitung}
 \label{app:bedienung}
-% Quellen: software/docs/skript.md, software/docs/pruefanleitung_skript_messen.md, software/docs/achsenabgleich.md;
-% Installations- und Pruefanleitungen unter in_progress/versuche/. Inhalt nicht uebernommen (keine Erfindung).
-\begin{sloppypar}
-Dieser Anhang enth\"alt die Bedienungsanleitung des Softwarepakets (Oberfl\"ache und Skriptschnittstelle).
-\xrefoffen{Anhang A: Text aus \texttt{software/docs/skript.md}, \texttt{pruefanleitung\_skript\_messen.md} und \texttt{achsenabgleich.md} \"ubernehmen oder kondensieren; Entscheidung des Verfassers}
-\end{sloppypar}
+
+Diese Anleitung richtet sich an Personen, die mit dem Softwarepaket messen oder Messdateien auswerten; Kenntnisse der PSV-Software sind vorausgesetzt.
+Sie beschreibt Version~\softwareversion.
+Welche Schritte am Messrechner bestätigt sind, steht in Tabelle~\ref{tab:ansteuerung-stand}; Messung, Anregung und Bericht sind dort noch nicht erprobt.
+
+\section{Installation ohne Internetzugang}
+\label{sec:bed-installation}
+Der Messrechner braucht Windows, eine installierte PSV-Software, Python~3.11 (64~Bit) und den Ordner \texttt{wheelhouse} mit dem Installationspaket (Wheel) der Software und allen abhängigen Paketen.
+Diesen Ordner lädt ein Rechner mit Internetzugang; \texttt{software/tools/wheelhouse} enthält das Skript dafür.
+Die Installation läuft in einer eigenen virtuellen Umgebung, hier unter \texttt{C:\textbackslash ldv}.
+Statt \texttt{<Version>} steht die Versionsnummer aus dem Dateinamen.
+
+\begin{small}
+\begin{verbatim}
+py -3.11 -m venv C:\ldv\venv
+C:\ldv\venv\Scripts\python.exe -m pip install --no-index `
+  --find-links C:\ldv\wheelhouse `
+  "C:\ldv\wheelhouse\ldv_automation-<Version>-py3-none-any.whl[com]"
+C:\ldv\venv\Scripts\python.exe -m ldv_automation selbsttest
+\end{verbatim}
+\end{small}
+
+Der Zusatz \texttt{[com]} installiert \texttt{pywin32} für den Zugriff auf PSV.
+Der Selbsttest führt einen Durchgang im Simulator aus und spricht PSV nicht an.
+Meldet pip \texttt{No matching distribution}, fehlt ein Paket im Ordner \texttt{wheelhouse}.
+Ist bereits eine ältere Version installiert, ersetzt derselbe Befehl mit \texttt{-{}-upgrade} sie.
+In den folgenden Befehlen steht \texttt{python} für \texttt{C:\textbackslash ldv\textbackslash venv\textbackslash Scripts\textbackslash python.exe}.
+
+Damit sich die Software mit PSV verbinden kann, muss die COM-Schnittstelle der installierten PSV-Version registriert sein (Abschnitt~\ref{sec:app-geraet-com}).
+In PSV muss außerdem die Option \texttt{SuppressMessagesForAutomation} aktiv sein, sonst bleibt das Messen gesperrt.
+
+\section{Start und Betriebsarten}
+\label{sec:bed-start}
+Die Oberfläche startet mit einem der beiden Befehle:
+
+\begin{small}
+\begin{verbatim}
+python -m ldv_automation gui --simulator --messdaten D:\Messdaten
+python -m ldv_automation gui --psv --messdaten D:\Messdaten
+\end{verbatim}
+\end{small}
+
+\texttt{-{}-messdaten} nennt den Ordner, in dem jeder Durchgang einen eigenen Unterordner erhält; er lässt sich auch über „Einstellungen~\dots“ in der Kopfzeile setzen.
+\texttt{-{}-konfig} lädt eine Konfigurationsdatei des Messrechners mit Fristen und Kanälen; eine Vorlage liegt als \texttt{konfig/beispiel\_messrechner.json} bei.
+PSV wird vor der Software von Hand im Erfassungsmodus gestartet, mit angeschlossenen Messköpfen.
+
+Der Fenstertitel nennt die Betriebsart, der Knopf der Betriebsart in der Kopfzeile wechselt sie (Tabelle~\ref{tab:bed-betriebsarten}).
+„Verbinden“ stellt die Verbindung her, „Trennen“ löst sie und gibt PSV für andere Programme frei.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Betriebsarten}
+  \label{tab:bed-betriebsarten}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.27\textwidth}}
+    \toprule
+    Betriebsart & Wirkung & Zweck \\
+    \midrule
+    SIMULATOR & kein Zugriff auf PSV & Üben, Warteschlange vorbereiten \\
+    NUR LESEN & liest Zustand und Einstellungen & Verbindung prüfen \\
+    TROCKENLAUF & lädt und liest Einstellungen in PSV, scannt nicht & Einstellungen vor der Messung prüfen \\
+    MESSEN & scannt und speichert Messdateien & Messung \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+MESSEN ist kein Startparameter der Oberfläche.
+Der Dialog „Messen freischalten“ zeigt die Voraussetzungen: Die Verbindung steht und das Gerät ist gestoppt, PSV unterdrückt Meldungsfenster, und der Messdatenordner ist beschreibbar.
+Fehlt eine Voraussetzung, nennt der Dialog die Abhilfe.
+
+\section{Warteschlange}
+\label{sec:bed-warteschlange}
+Eine Warteschlange besteht aus Messungen und Pausenpunkten, die der Reihe nach laufen (Abbildung~\ref{fig:ui-warteschlange}).
+
+\begin{enumerate}
+  \item „+~Messung“ (Strg+N) legt eine Messung an.
+        Im Editor rechts stehen Dateiname, Einstellungsdatei (\texttt{.set}), geänderte Parameter und Zeitlimit.
+        Ohne Dateinamen heißt die Datei \texttt{JJJJ-MM-TT\_Messergebnis}.
+        „Übernehmen“ (Strg+Enter) speichert die Eingaben im Eintrag.
+  \item „+~Pausenpunkt“ (Strg+Umschalt+N) hält den Durchgang an, etwa zum Umsetzen eines Sensors.
+  \item Die Pfeilknöpfe ordnen wartende Einträge um, „Speichern~\dots“ (Strg+S) und „Laden~\dots“ (Strg+O) sichern und öffnen die Warteschlange.
+  \item „Start“ (F5) beginnt den Durchgang.
+        In der Betriebsart MESSEN öffnet sich zuvor der Startdialog mit Einstellungen, Messpunkten und Generatorzustand je Messung.
+        Der Start verlangt die Eingabe des Wortes \texttt{MESSEN}.
+  \item Während des Durchgangs pausiert F6 nach der laufenden Messung, F7 bestätigt einen Pausenpunkt, und F8 bricht ab.
+\end{enumerate}
+
+Empfohlen ist, jede neue Warteschlange zuerst als Trockenlauf auszuführen.
+Er zeigt, ob PSV die gewünschten Einstellungen annimmt, denn PSV kann Werte auf eine Stufe runden oder ablehnen (Abschnitt~\ref{sec:app-geraet-bandbreite}).
+
+Bei einem Fehler hält der Durchgang an und bietet Wiederholen, Überspringen und Abbrechen an.
+Das Kästchen „bei Fehler überspringen“ lässt gewöhnliche Messfehler ohne Rückfrage zur nächsten Messung übergehen; bei einem unklaren Gerätezustand hält die Software immer an.
+
+Zu jeder Messung liegen im Ordner des Durchgangs die Messdatei (\texttt{.svd}), ein Messprotokoll (\texttt{.protokoll.json}) und die gelesenen Einstellungen (\texttt{.einstellungen.set}).
+Vorhandene Dateien überschreibt die Software nicht.
+
+\section{Messeinstellungen}
+\label{sec:bed-einstellungen}
+Der Reiter „Einstellungen“ zeigt die Einstellungen in neun Bereichen mit Sollwert, gelesenem Istwert und Status (Abbildung~\ref{fig:ui-einstellungen}).
+„Aus PSV zurücklesen“ holt den aktuellen Stand, „Laden“ öffnet eine \texttt{.set}-Datei, und „Als .set speichern“ legt den Stand ab.
+Eine Eingabe wirkt erst mit „Einstellungen übernehmen“.
+Danach liest die Software alle Werte zurück; der Status zeigt, ob PSV einen Wert übernommen, auf eine Stufe gerundet oder abgelehnt hat.
+Felder mit Schloss kann die Software nicht schreiben, sie werden in PSV eingestellt.
+
+Messpunkte, Ausrichtung der Laser und Abgleich der Messköpfe richtet der Anwender in PSV ein.
+Die Software liest Messpunkte und Abgleich, ändert sie aber nicht.
+
+\section{Anregung und Sicherheitsregeln}
+\label{sec:bed-anregung}
+Die Probe-Anregung in der Leiste am unteren Rand des Reiters „Einstellungen“ dient dazu, vor einer Messung die Aussteuerung zu prüfen.
+Sie speichert keine Messdatei.
+
+\begin{enumerate}
+  \item In PSV den Messpunkt anfahren und den Laser einstellen.
+        Die Software bewegt den Laser nicht, schaltet ihn nicht und prüft beides nicht.
+  \item Generatoreinstellungen eintragen und übernehmen, in der Leiste den Messpunkt angeben; die Angabe dient nur dem Protokoll.
+  \item Die Amplitudengrenze in Volt eingeben.
+        Das Feld ist bei jedem Start leer, erlaubt sind höchstens \SI{10}{\volt}.
+        Amplitude und Betrag des Offsets dürfen zusammen die Grenze nicht überschreiten.
+  \item „Anregung starten“ drücken und die Aussteuerung der Kanäle ablesen.
+  \item Mit „Stopp“ oder Esc beenden und abwarten, bis „Generator aus (zurückgelesen)“ erscheint.
+\end{enumerate}
+
+Dabei gelten folgende Regeln:
+\begin{itemize}
+  \item Die Obergrenze von \SI{10}{\volt} schützt den Generator, nicht den Prüfling und nicht den Shaker.
+        Die zulässige Amplitude des eigenen Aufbaus ist vor der ersten Anregung mit der Betreuung festzulegen.
+  \item Ein Verstärker zwischen Generator und Shaker ist für die Software nicht sichtbar; die Spannung am Shaker kann höher sein als der eingestellte Wert.
+  \item Erscheint „Generator nicht bestätigt aus -- Shaker prüfen“, ist der Generator in PSV von Hand auszuschalten.
+  \item Der Stopp in der Software ersetzt keinen Not-Aus.
+  \item Für den Laser gelten die Vorschriften des Labors und des Geräteherstellers.
+\end{itemize}
+
+Eine Messung in der Oberfläche schaltet den Generator nicht selbst ein.
+Ist er in der Einstellungsdatei aktiv, startet ihn vermutlich der Scan; der Startdialog warnt davor.
+
+\section{Auswerten}
+\label{sec:bed-auswerten}
+Der Reiter „Auswerten“ öffnet mit „Öffnen~\dots“ (Strg+Umschalt+O) eine Messdatei und braucht keine Verbindung zu PSV.
+Strg+1 bis Strg+6 wechseln zwischen den Ansichten in Tabelle~\ref{tab:bed-ansichten}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Ansichten des Reiters „Auswerten“}
+  \label{tab:bed-ansichten}
+  \begin{tabularx}{\textwidth}{clX}
+    \toprule
+    Nr. & Ansicht & Inhalt \\
+    \midrule
+    1 & Spektrum & Amplitudenspektrum eines Punkts oder Mittel über die Punkte \\
+    2 & FRF und Kohärenz & Betrag, Phase und Kohärenz für ein Kanalpaar \\
+    3 & Spitzen und Bänder & erkannte Spitzen mit Frequenz, Dämpfung und Kennzeichen \\
+    4 & Schwingform & Betriebsschwingform als Standbild oder Animation, Kohärenzkarte \\
+    5 & Diagramm & eigene Diagramme aus bis zu vier Messungen \\
+    6 & Vergleich & Kennwerte und MAC zwischen Messungen \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Links stehen Punktliste und Kanalpaar.
+Die Achsenleiste setzt Bereich und Skala; „Zurücksetzen“ stellt die automatischen Grenzen wieder her.
+Der Prüfdialog zeigt die Plausibilitätsprüfungen der Datei und sollte vor jeder Auswertung gelesen werden: Er nennt zum Beispiel einen übersteuerten Kanal oder eine nicht bestätigte Annahme.
+„Daten exportieren~\dots“ (Strg+E) schreibt die Ergebnisse als NPZ-Datei mit einer JSON-Beschreibung, „Bild speichern~\dots“ (Strg+Umschalt+S) die aktuelle Ansicht.
+
+Dämpfung und Phase sind nur mit den Einschränkungen aus Abschnitt~\ref{sec:fehler-grenzen} zu deuten; insbesondere ist die Phase nur relativ zwischen Punkten aussagekräftig.
+
+\section{Bericht}
+\label{sec:bed-bericht}
+Der Knopf „Bericht~\dots“ (Strg+B) erzeugt zur angezeigten Messdatei ein Jupyter-Notebook mit Spektren, Übertragungsfunktionen, Spitzentabelle, Schwingformen, Qualitätsmaßen und Annahmen.
+Ohne Oberfläche leistet das der Befehl
+
+\begin{small}
+\begin{verbatim}
+python -m ldv_automation bericht D:\Messdaten\Messung.svd
+\end{verbatim}
+\end{small}
+
+Wird statt der Datei ein Ordner genannt, entsteht je Messdatei ein Bericht.
+Er heißt \texttt{<Messdatei>\_bericht.ipynb} und liegt neben der Messdatei; ein weiterer Bericht erhält den Zusatz \texttt{\_2}.
+Die Ergebnisse sind bereits enthalten.
+Zum Ansehen ist ein Rechner mit Jupyter oder einem Editor für Notebooks nötig; am Messrechner wird Jupyter nicht installiert.
+Zum erneuten Ausführen müssen dieselbe Version der Software und die Messdatei vorhanden sein.
+
+\section{Skriptschnittstelle}
+\label{sec:bed-skript}
+Ein Skript legt dieselbe Warteschlange an wie die Oberfläche.
+Das folgende Beispiel führt einen Trockenlauf im Simulator aus und ist so lauffähig; \texttt{platte.set} und der Ordner \texttt{daten} liegen im Arbeitsverzeichnis.
+% Am 2026-12-29 gegen den Simulator ausgeführt, Ausgabe: vollstaendig {'fertig': 2}
+
+\begin{small}
+\begin{verbatim}
+from pathlib import Path
+from ldv_automation.skript import oeffne, PausenPolitik, Politik
+
+with oeffne(messdaten=Path.cwd() / "daten") as s:      # Simulator
+    mitte = s.messung("Platte_Mitte", "platte.set",
+                      parameter={"fft.linien": 800})
+    s.pausenpunkt("Sensorkopf umsetzen")
+    s.messung("Platte_Rand", "platte.set")
+    s.setze_parameter(mitte, fft__bandbreite_hz=3125.0)
+    politik = Politik(pausenpunkt=PausenPolitik.BESTAETIGEN)
+    bericht = s.trockenlauf(politik=politik, timeout_s=120)
+print(bericht.ergebnis.value, dict(bericht.zusammenfassung))
+\end{verbatim}
+\end{small}
+
+Die Ausgabe lautet \texttt{vollstaendig \{'fertig': 2\}}.
+Die Politik \texttt{BESTAETIGEN} bestätigt den Pausenpunkt ohne Person; im Trockenlauf ist das unbedenklich, bei einer Messung muss der Handgriff dann entfallen können.
+
+Für eine echte Messung ändern sich drei Stellen: \texttt{oeffne} erhält \texttt{psv=True} und die Betriebsart, jede Messung ein Zeitlimit, und \texttt{messen} verlangt eine Freigabe.
+Mit ihr erklärt der Anwender, dass er Prüfling, Lagerung, Anregung und Laser geprüft hat.
+
+\begin{small}
+\begin{verbatim}
+from ldv_automation.skript import oeffne, SkriptFreigabe
+from ldv_automation.sitzung import Betriebsart
+
+with oeffne(messdaten=Path("D:/Messdaten"), psv=True,
+            betriebsart=Betriebsart.MESSEN) as s:
+    s.messung("Platte_Mitte", "D:/psv/platte.set", zeitlimit_s=300.0)
+    bericht = s.messen(freigabe=SkriptFreigabe(aufbau_geprueft=True))
+\end{verbatim}
+\end{small}
+
+Eine Messung mit Anregung braucht zusätzlich Amplitude und Offset als Parameter der Messung sowie in der Freigabe \texttt{anregung\_erlaubt=True} und \texttt{anregung\_amplitude\_max\_v}.
+Es gelten die Regeln aus Abschnitt~\ref{sec:bed-anregung}.
+Ein laufendes Skript darf nicht hart beendet werden, weil der Generator dann eingeschaltet bleiben kann; Strg+C löst den Stopp aus, danach ist das Ende des Skripts abzuwarten.
+Alle Aufrufe beschreibt die Datei \texttt{docs/skript.md} der Software.
+
+\section{Meldungen und Betriebssperre}
+\label{sec:bed-meldungen}
+Oberfläche und Skript sind nie gleichzeitig mit PSV verbunden.
+Das stellt eine Betriebssperre sicher, deren Stand der Befehl \texttt{python -m ldv\_automation sperre} zeigt.
+Endet ein Programm ohne Freigabe der Sperre, etwa durch einen Absturz, bleibt die Verbindung gesperrt.
+Dann ist zuerst an PSV zu prüfen, dass keine Messung läuft und der Generator aus ist; danach hebt der Befehl mit dem Zusatz \texttt{-{}-aufheben} die Sperre auf.
+Tabelle~\ref{tab:bed-meldungen} nennt häufige Meldungen.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Meldungen und Abhilfe}
+  \label{tab:bed-meldungen}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.33\textwidth}>{\raggedright\arraybackslash}X}
+    \toprule
+    Meldung oder Fehlerklasse & Bedeutung und Abhilfe \\
+    \midrule
+    „Gesperrt: Skript läuft“, \texttt{GeraetBelegt} & Ein anderes Programm ist mit PSV verbunden. Dessen Ende abwarten oder dort trennen \\
+    „Gesperrt: verwaiste Sperre“ & Ein Programm ist ohne Freigabe beendet. PSV prüfen, dann die Sperre aufheben \\
+    „Gerätezustand unklar“, \texttt{GeraetUnklar} & Stopp oder Scanstart ist nicht bestätigt. An PSV Messung stoppen und Generator ausschalten, danach neu verbinden \\
+    „Scanstart nicht bestätigt“ & PSV zeigt innerhalb der Anlauffrist weder einen aktiven Zustand noch eine fertige Messdatei. Vorgehen wie bei unklarem Zustand; startet PSV nur langsam, die Frist \texttt{scan\_anlauf\_frist\_s} erhöhen \\
+    „Warnung: Achse weicht von der Einstellung ab“ & Die Frequenzachse der Datei passt nicht zu den Einstellungen. Die Datei nicht ungeprüft auswerten \\
+    \texttt{MessenGesperrt}, \texttt{FreigabeAbgelehnt} & Freigabe, Zeitlimit oder eine andere Bedingung fehlt; die Meldung nennt jede einzeln \\
+    \texttt{EntscheidungNoetig} & Der Durchgang wartet an einem Fehler oder Pausenpunkt auf eine Antwort des Skripts \\
+    Bandbreite wird abgelehnt & Der Wert ist keine von PSV gemeldete Stufe. Eine Stufe aus der Liste wählen \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

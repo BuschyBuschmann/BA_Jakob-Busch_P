@@ -150,3 +150,19 @@ Abschnittsnummern nach Stand K2.
 - Regel zur Bandbreite (ADR-031) bleibt hier vollständig, der Befund steht in 5.4.2.
 - Einzelheiten vom 3.12. (`schema_version` 3, `quelle` `skript`, verwaiste Sperre nach hartem Beenden) in `tab:erprobung-03-12` (Anhang G.9).
 - 4.2.6: die sieben Bedingungen von `probe_moeglich` aus 4.5.4 übernommen. 4.2.7: nur im Simulator geprüfte Punkte und Hinweis zum unbekannten Softwarestand aus 3.5.5 übernommen.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Scanende erst nach nachgewiesenem Anlauf; 10 s Frist, 2 s Beruhigung, beides Annahme | ADR-060; software/src/ldv_automation/ablauf/scan_anlauf.py, konfig.py |
+| Grenze 10 V bzw. 3 V des Generators | polytec2022psvhandbuch S. 7-32, Gl. 7.8 und 7.9 |
+| Signalausgabe beginnt mit dem Scan bei aktivem Generator | polytec2022psvsoftware S. 8-3; für ScanEx nur Annahme (polytecbem, Thema ScanEx nennt es nicht) |
+| Pflichtgrenze je Start, keine Laserprüfung, fünf Bedingungen | ADR-059; ablauf/probe.py; docs/skript.md Abschnitt 10 |
+| Abbildung Messablauf | abbildungen/ablauf.py, ablauf_manifest.json |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Bestätigungswort MESSEN gilt nur im Startdialog der Oberfläche (gui/dialoge.py, BESTAETIGUNGSWORT). 4.2.8 (Stand) entfernt, Stand steht in 5.1.6 und Anhang G.

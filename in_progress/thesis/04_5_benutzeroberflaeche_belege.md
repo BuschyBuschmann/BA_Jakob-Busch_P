@@ -57,3 +57,18 @@ Abschnittsnummern nach Stand K2.
 ## Korrektur K3-KORR (2026-12-22)
 
 - Reiter „Messen“ am Gerät: Nur lesen (T1), Trockenlauf (T2), Pausenpunkt (Test 1), Freischaltung bis zum Startdialog (Test 3, abgebrochen), LB 2026-11-23; Messen offen. `tab:ui-stand` (Anhang G) entsprechend geändert.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Aufnahmen gegen den Simulator | abbildungen/oberflaeche.py, oberflaeche_manifest.json |
+| Prozessprüfung im Hintergrund, 8 s | ADR-055 |
+| Anregungsleiste | gui/anregungsleiste.py, ADR-059 |
+| Bericht-Knopf | gui/auswerten_reiter.py |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+4.5.6 und 4.5.7 nach Anhang G (sec:app-pr-ui); Abbildungen ui_auswerten und ui_einstellungen nach Anhang H.

@@ -39,3 +39,27 @@ Abschnittsnummern nach Stand K2.
 ## Nachtrag THESIS-FG08-K2 (2026-12-28)
 
 - R1: Datum des Commits 8ee21c8 auf 28.12.2026 korrigiert, Beleg `git log`/`git show` (siehe oben). R5: Bildunterschrift „Ein Strich bedeutet: keine Angabe, nicht gemessen oder nicht ausgeführt.“
+
+## Nachtrag FINAL-TH-1 (2026-12-29)
+
+Geht den Angaben oben vor.
+
+- `\belegfehlt` jetzt 0. Testhistorie (`tab:verif-laeufe`, neun Stände) durch Tabelle der Testbereiche ersetzt; Bereiche nach den Unterordnern von `software/tests/` und den Markern in `software/pyproject.toml`. Einzelstände stehen weiter in den Laborbüchern.
+- Zahlen des Abschlusslaufs nur über die Makros `\testsstandard`, `\testsgui`, `\testabdeckung`, `\softwareversion` in `projekt/Preambel_main.tex`.
+- Behalten: 88,3 % (Laborbuch 4.12., 8.12.), Abweichung 97,21/95,43 % (10.12.), vier Darstellungstests (22./23.12.).
+- Mutationsproben: Laborbuch 30.10., 10.12., 11.12., 17.12.2026. Review Generatorsicherheit: 1 BLOCKER, 2 MAJOR (Laborbuch 11.12.). Commits zu R-081: 25f8e34, eee52ca, 719bbe2, 7ad8d28.
+- Zeile FG-08 in `tab:verif-module`: Kopf von `test_aw_fg08_regeln.py`, FG-08 Abschnitt 9. Zeile R-002: `nachverfolgung.md`, ADR-055.
+- G.9 „Ergebnisse der Termine“ entfallen; Labels in Anhang C.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Referenzfälle der Qualitätsmaße | FG-09; tests/auswertung/test_aw_qualitaet.py |
+| Stand R-092 | ADR-059 |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Aufgenommen: Werkzeuge und Regeln, Stand der Darstellungen, Prüfung der Oberfläche, Versuchsplanung, synthetische Raster (aus 4.5, 4.6, 5.1, 5.2). Entfallen: Abdeckungswerte 97,21 % und 95,43 % einzelner Zwischenläufe.

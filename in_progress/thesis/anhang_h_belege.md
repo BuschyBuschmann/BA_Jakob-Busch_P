@@ -20,3 +20,17 @@ Bestätigung der Prüfpunkte BN1 bis BN11 am Messrechner; Messung der Kontrastve
 
 - Kanalpaar zu 111 Spitzen: Vib X/Ref1 (Plan `planung/plaene/2026-11-03_P-AUSW_umsetzungsplan.md`, Ansicht 3). Nachgerechnet am 2026-12-22 mit `werte_aus` an der Beispieldatei: Vib X/Ref1 111, Vib Z/Ref1 114 (davon 67 `aufloesungsbegrenzt`); kein anderes Paar hat 111. Die Zuordnung der MAC-Matrix 111×111 zu Vib X/Ref1 ist daraus erschlossen, das Laborbuch 2026-12-16_b1 nennt das Paar nicht.
 - Überleitungssätze in H.1, H.3.1 und zur Animation: Inhalt aus 4.4 und 4.5 sowie `darstellung/achsen.py` (Docstring).
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Kontraste 4,5:1 und 3:1 | tests/gui/test_gui_anzeige.py (UI-23), test_gui_anzeige_auswerten.py (UI-22) |
+| Vier Größen des Editors: Bandbreite, Linien, Anzahl und Typ der Mittelung | docs/skript.md Abschnitt 2; Aufnahme ui_warteschlange.png (frühere Fassung nannte irrtümlich Von und Bis) |
+| Kohärenzkarte, Prüfdialog, Bericht | gui/auswerten_reiter.py, gui/pruefdialog.py |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Aufgenommen: Animation, MAC-Eigenschaften, Kennwertzeilen, Diagramme, zwei Abbildungen (aus 4.4, 4.5). Aufnahme der Einstellungen: Simulator mit Bandpassfilter und lesbarem Eingangsbereich (abbildungen/oberflaeche.py).

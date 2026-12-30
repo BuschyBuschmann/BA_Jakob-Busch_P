@@ -22,3 +22,11 @@ Text: `01_einleitung.tex` (1.1 Motivation, 1.2 Zielsetzung und Abgrenzung, 1.3 A
 - Teilziel „Eignung an einem realen Strukturtest nachweisen“: in der Tabelle als nicht erreicht gekennzeichnet (Beleg: `thesis/05_3`, `05_5`).
 - `\belegfehlt` neu: Leitfrage (nicht mit den Betreuern abgestimmt), Bedeutung unbeaufsichtigter Messreihen/Industrie (nur Exposé). „Heutiger Ablauf … nach Angaben des Verfassers“ war bereits mit `\belegfehlt` markiert.
 - „KI-Assistent“ in der Abgrenzung erklärt (Lastenheft R-040: Warteschlange aus Beschreibung in Alltagssprache; gestrichen).
+
+## Nachtrag FINAL-TH-2 (2026-12-29)
+
+Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) dieser Datei sind geschlossen. Fundstellen nach `../literatur/2026-12-29_belegliste_final.md`, an den Quellen gegengelesen.
+
+- Heutiger Ablauf: Angabe des Verfassers (Exposé), im Text so benannt; Marker entfernt.
+- Bedeutung unbeaufsichtigter Messreihen für Institut und Industrie: ohne Beleg, Aussage gestrichen.
+- Leitfrage unverändert; ergänzt ist, wie die Arbeit sie beantwortet und was ohne Messreihe am Gerät offenbleibt (05_5). Nicht mit den Betreuern abgestimmt.

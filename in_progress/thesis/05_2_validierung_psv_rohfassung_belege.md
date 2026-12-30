@@ -42,3 +42,15 @@ Befunde 1-8 umgesetzt: Z.45 umformuliert (auch 05_4), H1-Behauptung gestrichen u
 Abschnittsnummern nach Stand K2.
 
 - 5.2.1 ist Vollfassung des Vergleichs mit dem Golden File (x, y, z bitgleich, Bedeutung des Labels, Zeitpunkt nach der Achskorrektur). 5.2.2 führt den offenen Vergleich des Modenfits mit der Peak-Anpassung (M11).
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Vergleichswerte unverändert | Tabelle oben |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Vergleich mit PSV ausdrücklich an einer Datei; H1 und Bandnorm am Punkt 132, Punktmittel über 135 Punkte. Tabelle je Darstellung nach Anhang G (sec:app-pr-darstellung).

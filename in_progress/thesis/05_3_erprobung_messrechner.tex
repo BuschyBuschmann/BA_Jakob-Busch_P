@@ -8,40 +8,38 @@
 %   in_progress/versuche/2026-11-23_messrechner/ (README, messungen/animation_lokal.md);
 %   Nachverfolgungsmatrix in_progress/anforderungen/nachverfolgung.md (nur Spalte Stand);
 %   Gliederung/kapitel-map.md.
-% Interne Unterlagen sind hier nicht als Quelle zitiert; Anhang C (Protokolle) enthält seit 2026-12-23 die Rohfassung der drei Terminprotokolle.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
-% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang G (Prüfungen) ausgelagert (Wortlaut dort unverändert); offene
-% Abschnittsverweise auf vorhandene Labels aufgelöst.
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29).
+% Aufbau: ein Unterabschnitt je Termin, danach der Gerätestand. Ein weiterer Termin ist eine Zeile in tab:erprobung-termine
+% und ein eigener Unterabschnitt vor „Gerätestand der Anforderungen“; dazu Protokoll in Anhang C, tab:verif-stand (5.1),
+% tab:ansteuerung-stand (Anhang G) und Anhang B nachführen.
 
 \section{Erprobung am Messrechner}
 \label{sec:erprobung-messrechner}
 
 Dieser Abschnitt berichtet, welche Prüfungen mit der Software und PSV~10.4 am Messrechner laufen und welche davon bestätigt sind; Abschnitt~\ref{sec:erprobung-geraetestand} fasst daraus den Gerätestand der Anforderungen zusammen.
 Als am Gerät bestätigt gilt nur, was der Verfasser nach dem jeweiligen Termin so bestätigt hat.
-Bis zum Stand dieser Arbeit liegen drei Termine am Messrechner vor (2.~November, 23.~November und 3.~Dezember 2026); eine echte Messung mit dem Vibrometer, also ein Scan mit Anregung, ist an keinem dieser Termine Teil der Erprobung.
-Alle Zahlen stammen aus den Terminprotokollen (Anhang~\ref{app:protokolle}) und den daraus abgelegten Ausgaben (nicht abgedruckt).
-Fehler und Grenzen, die dabei auftraten, bespricht Abschnitt~\ref{sec:fehler-grenzen}.
+Drei Termine liegen vor; ein Scan mit Anregung ist an keinem davon Teil der Erprobung.
+Alle Zahlen stammen aus den Terminprotokollen (Anhang~\ref{app:protokolle}).
 
 \subsection{Termine und Umfang}
 \label{sec:erprobung-termine}
 
 \autoref{tab:erprobung-termine} stellt die Termine zusammen.
-Der Messrechner (Rechnername BEOWOLF) läuft unter Windows~10 mit PSV~10.4.0.1.
-Die Software wird am Rechner aus einem Wheel installiert; die installierte Version steht je Termin in der Tabelle.
+Der Messrechner läuft unter Windows~10 mit PSV~10.4.0.1.
+Die Software wird dort ohne Internetzugang aus einem Paket installiert.
 
 \begin{table}[htbp]
   \centering
-  \caption{Termine am Messrechner und erprobter Umfang (Quelle: Laborbuch der Termine)}
+  \caption{Termine am Messrechner und erprobter Umfang}
   \label{tab:erprobung-termine}
-  \begin{tabular}{llp{0.55\textwidth}}
+  \begin{tabular}{@{}ll>{\raggedright\arraybackslash}p{0.7\textwidth}@{}}
     \toprule
     Datum & Software & Erprobter Umfang \\
     \midrule
-    2.\,11.\,2026 & Wheel 530af41 & Installation, COM-Erkundung, Prüfung des eigenen Datenwegs und der Auswertung an Kopien einer vorhandenen Messdatei; Software gegen PSV nicht erprobt (COM nicht registriert) \\
-    23.\,11.\,2026 & 0.2.0, Build cebac63 & Installation, Erkundung, Nur-Lesen, Trockenläufe, Auswertung und Animation \\
-    3.\,12.\,2026 & 0.3.0, Build 01a0ef9 & Bandbreiten-Prüfung und Skriptanbindung im Trockenlauf \\
+    2.\,11.\,2026 & Vorversion & Installation, COM-Erkundung, Prüfung des eigenen Datenwegs und der Auswertung an Kopien einer vorhandenen Messdatei; Software gegen PSV nicht erprobt (COM nicht registriert) \\
+    23.\,11.\,2026 & 0.2.0 & Installation, Erkundung, Nur-Lesen, Trockenläufe, Auswertung und Animation \\
+    3.\,12.\,2026 & 0.3.0 & Bandbreiten-Prüfung und Skriptanbindung im Trockenlauf \\
+    % Weiterer Termin mit Version 0.4.0: hier als Zeile ergänzen
     \bottomrule
   \end{tabular}
 \end{table}
@@ -59,51 +57,52 @@ Den an diesem Tag festgehaltenen Versuchsaufbau beschreibt Abschnitt~\ref{sec:au
 \subsection{Zweiter Termin am 23.~November 2026}
 \label{sec:erprobung-termin2}
 
-Am zweiten Termin wird Version~0.2.0 offline aus einem Wheelhouse installiert und die COM-Anbindung gegen PSV~10.4 geprüft.
-Zunächst sind die Messköpfe nicht angeschlossen; PSV zeigt dann den Dialog \glqq Es wurden keine Messköpfe gefunden\grqq, und im Erfassungsmodus ist COM nicht erreichbar.
-Nach dem Anschluss der Messköpfe und einem Neustart des Rechners laufen die Prüfungen.
+Am zweiten Termin wird Version~0.2.0 installiert und die COM-Anbindung gegen PSV~10.4 geprüft.
+Die Verbindung gelingt, nachdem die Messköpfe angeschlossen sind und der Rechner neu gestartet ist (Abschnitt~\ref{sec:com-zugang}).
 \autoref{tab:erprobung-23-11} in Anhang~\ref{sec:app-pr-termine} gibt die Ergebnisse wieder; die Bewertung in der letzten Spalte ist die des Verfassers am Gerät.
-Bestanden sind Installation, Nur-Lesen (T1, 318 Zugriffe ohne eine Verweigerung), die Prüfungen von Pausenpunkt, Abgleich und Freischaltung und das Laden der Auswertung (W1/W2); der Trockenlauf T2 ist mit dem Befund zur Bandbreite bestanden (Abschnitt~\ref{sec:fehler-psv}).
+Bestanden sind Installation, Nur-Lesen (318 Zugriffe ohne eine Verweigerung), die Prüfungen von Pausenpunkt, Abgleich und Freischaltung und das Laden der Auswertung; der Trockenlauf ist mit dem Befund zur Bandbreite bestanden (Abschnitt~\ref{sec:fehler-psv}).
 
 % K2: Vollfassung zu Bildzeiten und UI-38 (vorher auch in 4.4.7, 4.5.7).
 Für die Animation bei \SI{105}{\hertz} werden auf dem Messrechner lokal die Zeichenzeiten gemessen (Median je Bild \SI{126,4}{\milli\second} mit vollen Achsen, \SI{98,0}{\milli\second} mit vereinfachten Achsen).
 % Quelle: in_progress/versuche/2026-11-23_messrechner/messungen/animation_lokal.md
-Bei Soll~5, 10 und 20 Bildern pro Sekunde ergeben sich effektiv 5,0, 9,9 und 10,0 Bilder pro Sekunde; bei Soll~20 meldet die Oberfläche \glqq langsam\grqq{} nicht.
-Die lokale Sichtprüfung ist nicht bestanden: Die Wiedergabe ruckelt leicht, Punktnummern überlappen die Marker, und Achsenticks überlappen die Beschriftung.
-Der Teil des Prüfpunkts UI-38 über Remotedesktop ist offen; das Protokoll des Termins führt UI-38 als Ganzes als nicht bestanden (weitere Messwerte in Anhang~\ref{sec:app-pr-darstellung}).
-Eine Nachprüfung am Gerät liegt nicht vor \belegfehlt{Wiederholung der Sichtprüfung der Animation nach den am 23. November benannten Anpassungen}.
-Die Plausibilitätsprüfung der Beispieldatei dauert \SI{6,3}{\second}; die Zeiten werden ohne Bewertungsmaßstab berichtet.
-\belegfehlt{Anforderung an Reaktionszeiten der Oberfläche als Maßstab für die Bewertung dieser Zeiten; im Laborbuch steht nur UI-38 als nicht bestanden, ein Zahlengrenzwert ist hier nicht geprüft}
+Bei einem Soll von 20 Bildern pro Sekunde erreicht die Wiedergabe zehn, ohne dass die Oberfläche das meldet.
+Die lokale Sichtprüfung ist nicht bestanden: Die Wiedergabe ruckelt leicht, und Beschriftungen überlappen; über Remotedesktop ist sie nicht geprüft (Messwerte in Anhang~\ref{sec:app-pr-darstellung} und Tabelle~\ref{tab:prot-23-11}).
+Eine Nachprüfung am Gerät liegt nicht vor.
+Die Plausibilitätsprüfung der Beispieldatei dauert \SI{6,3}{\second}.
+Einen Zahlengrenzwert für Reaktionszeiten der Oberfläche legt das Lastenheft nicht fest; die Zeiten sind deshalb ohne Bewertung berichtet.
 
 \subsection{Dritter Termin am 3.~Dezember 2026}
 \label{sec:erprobung-termin3}
 
-Am dritten Termin wird Version~0.3.0 installiert (Prüfsummen von Wheel, Skript und Test-\texttt{.set} stimmen) und die Bandbreitenprüfung sowie die Skriptanbindung geprüft; Messköpfe sind angeschlossen, der Generator ist aus und der Shaker getrennt.
+Am dritten Termin wird Version~0.3.0 installiert; geprüft werden die Bandbreite und die Skriptanbindung. Messköpfe sind angeschlossen, der Generator ist aus und der Shaker getrennt.
 \autoref{tab:erprobung-03-12} in Anhang~\ref{sec:app-pr-termine} fasst die Ergebnisse zusammen.
 Alle sieben Prüfungen sind bestanden: die Stufenliste von PSV, die Trockenläufe mit \SI{6250}{\hertz} und \SI{4000}{\hertz}, die Ablehnung von \SI{5600}{\hertz}, die gegenseitige Betriebssperre, der Trockenlauf aus dem Skript und die Ablehnung des Messens aus dem Skript.
+
+% \subsection{Vierter Termin am …}
+% \label{sec:erprobung-termin4}
+% Hier den Test der Version 0.4.0 am Messrechner einfügen: Installation, Selbsttest, Trockenlauf, erste Messung mit
+% Scan-Anlauf, Achsenabgleich, Probe-Anregung, Bericht; Tabelle in Anhang C und G wie bei den früheren Terminen.
 
 \subsection{Gerätestand der Anforderungen}
 \label{sec:erprobung-geraetestand}
 
 % K2: Vollfassung des Gerätestands (vorher auch in 4.2.1, 4.2.8 und 5.1.5).
-Aus den drei Terminen ergibt sich folgender Stand am Gerät (Nachverfolgungsmatrix, Spalte Stand); für die Ansteuerung schlüsselt ihn Tabelle~\ref{tab:ansteuerung-stand} in Anhang~\ref{sec:app-pr-stand} je Anforderung auf.
+Aus den drei Terminen ergibt sich folgender Stand am Gerät; für die Ansteuerung schlüsselt ihn Tabelle~\ref{tab:ansteuerung-stand} in Anhang~\ref{sec:app-pr-stand} je Anforderung auf.
 
-Bestätigt sind das Verbinden mit PSV sowie das Lesen des Abgleichs und seine Auswertung mit Warnen bzw.\ Verweigern (R-003a, R-003b, ohne die Anzeige im Hinweisband; 23.\,11.).
-Teilweise bestätigt sind:
+Bestätigt sind das Verbinden mit PSV sowie das Lesen des Abgleichs und seine Auswertung mit Warnen bzw.\ Verweigern (R-003a, R-003b).
+Im Trockenlauf oder im Lesemodus am Gerät belegt, aber nicht mit einem Scan, sind:
 \begin{itemize}
   \item die Ansteuerung über COM (R-001) mit Nur-Lesen und Trockenlauf; der Modus Nur lesen ist über die Oberfläche bestätigt,
-  \item der Abgleich insgesamt (R-003); das Auslösen ist offen,
-  \item die Warteschlange (R-010) mit dem Pausenpunkt im Trockenlauf; das Messen selbst ist offen,
+  \item die Warteschlange (R-010) mit dem Pausenpunkt (R-017) im Trockenlauf; das Messen selbst ist offen,
   \item die Messung aus \texttt{.set} und Parametern (R-011) mit der Bandbreite als PSV-Stufe einschließlich Von und Bis (3.\,12.),
   \item die Skript-Schnittstelle (R-080) im Trockenlauf mit Betriebssperre und der Ablehnung des Messens (3.\,12.),
-  \item die Oberfläche (Nur lesen, Trockenlauf, Freischaltung).
+  \item das Messprotokoll mit Einstellungen, Versionen und Frequenzachse (R-020, R-023) in Trockenläufen,
+  \item die Oberfläche (R-030) mit Nur lesen, Trockenlauf und Freischaltung.
 \end{itemize}
 % Prüfanleitung: software/docs/pruefanleitung_skript_messen.md, software/docs/skript.md
 
 Alle übrigen Anforderungen der Ansteuerung sind am Gerät nicht bestätigt.
-Dazu gehören die Messung aus dem Skript ohne Person (R-081) einschließlich Direktstart in \texttt{MESSEN} und Anregung im Messweg, das Laden einer \texttt{.set} aus dem Skript (\texttt{lade\_set\_datei}) und der Betriebsartwechsel dabei, die Anregung über den Generator und die Probe-Anregung (R-092), die Einstellungsseite und die Anregungsleiste (nur Attrappen und Simulator), das Zurücklesen, Laden und Speichern der Einstellungen über \texttt{.set} in dieser Seite, das Nachweis-\texttt{.set} (die Funktion zum Speichern ist am Gerät unbestätigt), der Abgleich der Frequenzachse nach dem Scan (R-024), der Outlook-Versand (R-025) und die Einheit einzelner COM-Größen.
-Prüfanleitungen liegen vor, zum Beispiel für den Achsenabgleich; kein Punkt daraus gilt als bestanden.
-Nicht durchgeführt sind die echten Messungen T4 bis T6, der Prüfdateien-Versuch (Abschnitt~\ref{sec:aufbau-durchfuehrung}), die Anregungsversuche und die Prüfung über Remotedesktop.
-\belegfehlt{Ergebnisse einer echten Messung mit Scan und Anregung am Vibrometer; sie liegen nicht vor, und dieser Abschnitt behauptet keine}
+Dazu gehören die Messung mit und ohne anwesende Person (R-010, R-081), jede Anregung (R-092), das Setzen von Einstellungen über die Einstellungsseite (R-090), das Laden und Speichern von \texttt{.set}-Dateien aus dem Skript, der Achsenabgleich nach dem Scan (R-024) und der E-Mail-Versand (R-025).
+Nicht am Messrechner getestet sind auch die Funktionen, die nach dem dritten Termin entstehen, darunter Bericht (R-074) und Qualitätsmaße (R-079).
 
 Die Erprobung am Messrechner bestätigt damit die Anbindung an PSV im Lese- und Trockenlaufbetrieb; die Wirkung der Software in einer echten Messung ist nicht gezeigt.

@@ -1,0 +1,32 @@
+{
+  "skript": "in_progress/thesis/abbildungen/oberflaeche.py",
+  "erzeugt_utc": "2026-12-30T00:42:42Z",
+  "git_hash": "d6a117f63ef494cebd0c04038642d2fe84a50aae",
+  "git_dirty": true,
+  "paket_version": "0.4.0",
+  "quellen": [
+    {
+      "datei": "Input/20261012_ref_Mitte.svd",
+      "sha256": "7ef46262df0055f5a45470ae0fc5e6bde547624cdee6b5dc3838060a452e790b"
+    }
+  ],
+  "dateien": [
+    "ui_warteschlange.png",
+    "ui_einstellungen.png",
+    "ui_auswerten.png"
+  ],
+  "zahlen": {
+    "fenster_px": [
+      1366,
+      768
+    ],
+    "skalierung": 2,
+    "betriebsart": "SIMULATOR",
+    "simulator_filter": {
+      "typ": "Bandpass",
+      "guete": "Middle",
+      "eckfrequenz_hz": 10.0,
+      "eckfrequenz2_hz": 1000.0
+    }
+  }
+}

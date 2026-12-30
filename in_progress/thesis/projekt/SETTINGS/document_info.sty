@@ -6,10 +6,14 @@
 % Add your personal information here editing the fields marked with XXX-?-XXX
 % It uses iflanguage to determine the thesis language and
 
+% Eingabefelder: Angaben, die nur der Verfasser machen kann, erscheinen rot als [Eingabefeld: ...].
+% Vor der Abgabe jedes \eingabefeld{...} durch den Wert ersetzen (Suche nach: eingabefeld).
+\newcommand{\eingabefeld}[1]{\texorpdfstring{\textcolor{red}{\textbf{[Eingabefeld: #1]}}}{[#1]}}
+
 % Art der Arbeit (Studienarbeit, Dissertation, ...)
 \newcommand{\mythesistypede}{Bachelorarbeit}
 \newcommand{\mythesistypeen}{Bachelor thesis}
-\newcommand{\mythesisnumber}{XXX-BA2019-06-XXX} % BA / PA / MA + Year - Number
+\newcommand{\mythesisnumber}{\eingabefeld{Arbeitsnummer}} % Vergabe durch das Institut; Format der Vorlage: BA + Jahr - Nummer
 \newcommand{\mythesistypeshort}{BA}
 
 % Titel der Arbeit:
@@ -17,12 +21,12 @@
 \newcommand{\mytitleen}{Development of a Software Package for the Automation of Aerospace Structural Tests in Python}
 \newcommand{\mytitleshort}{Automatisierung von Strukturtests}
 
-\newcommand{\mysurname}{XXX-SURNAME-XXX}
-\newcommand{\myname}{XXX-NAME-XXX}
-\newcommand{\myemail}{XXX-my.mail@rwth-aachen.de-XXX}
-\newcommand{\mymatrnr}{XXX-123456-XXX}
-\newcommand{\mydeadlineMonth}{XXX-Month-XXX}
-\newcommand{\mydeadlineYYYY}{XXX-YEAR-XXX}
+\newcommand{\mysurname}{Busch}
+\newcommand{\myname}{Jakob}
+\newcommand{\myemail}{} % wird in der Arbeit nicht ausgegeben
+\newcommand{\mymatrnr}{\eingabefeld{Matrikelnummer}} % nur PDF-Metadaten
+\newcommand{\mydeadlineMonth}{\eingabefeld{Abgabemonat}}
+\newcommand{\mydeadlineYYYY}{\eingabefeld{Abgabejahr}}
   % kann auch manuell auf das Abgabedatum gesetzt werden, dann statt \today einfach
   % das Datum reinschreiben
 \newcommand{\myplace}{Aachen } % Ort, kann an der TU meist so bleiben
@@ -45,8 +49,8 @@
 \newcommand{\myinstituteshort}{SLA}
 
 \newcommand{\myprof}{Prof. Dr.-Ing. Kai-Uwe Schr\"oder}% Professor
-\newcommand{\myadvisorone}{XXX-ADVISOR-XXX}% Betreuer der Arbeit
+\newcommand{\myadvisorone}{Daniel Alboldt, M.Sc.}% Betreuer der Arbeit
 \newcommand{\myadvinstone}{SLA, RWTH Aachen}
-\newcommand{\myadvisortwo}{Titel und Name d. 2. Betreuers} % zweiter Betreuer, nur notwendig wenn es wie bei einer Studienarbeit keinen Pr�fer, aber zwei Betreuer gibt
-\newcommand{\myadvinsttwo}{Externe Institution}
+\newcommand{\myadvisortwo}{\eingabefeld{Titel und Name des zweiten Betreuers}} % zweiter Betreuer, nur notwendig wenn es wie bei einer Studienarbeit keinen Pr�fer, aber zwei Betreuer gibt
+\newcommand{\myadvinsttwo}{SLA, RWTH Aachen}
 \newcommand{\mykeywords}{}

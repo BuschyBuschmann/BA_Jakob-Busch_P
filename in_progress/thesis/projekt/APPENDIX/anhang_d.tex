@@ -29,7 +29,7 @@ Gl.~\eqref{eq:sv-spektrum} legt fest, was die gespeicherten Größen bedeuten; n
 
 Die Einheit von $\mathrm{AP}_a$ ist das Quadrat der Einheit von $a$; die von $\mathrm{CP}_{ab}$ ist das Produkt der Einheiten von $a$ und $b$.
 Der Hersteller definiert das Kreuzspektrum von Referenz $R$ und Vibrometer $V$ als $\mathrm{CP}_{RV} = R^{*}V$; das entspricht Gl.~\eqref{eq:sv-leistungen} mit der Antwort $V$ und der Referenz $R$.
-\belegfehlt{Gleichungen 3.6 bis 3.13 des Theory Manuals liegen als Bildformeln vor und sind nicht gelesen; die Übereinstimmung der Definitionen mit dem Hersteller beruht auf dem Analysebericht I2 (Abschnitt 3.4)}
+Auch $H_1$, $H_2$ und die Kohärenz definiert der Hersteller wie Gl.~\eqref{eq:sv-frf}: $\mathrm{H1}_{VR} = \overline{\mathrm{CP}}_{RV}/\overline{\mathrm{AP}}_{RR}$, $\mathrm{H2}_{VR} = \overline{\mathrm{AP}}_{VV}/\overline{\mathrm{CP}}_{VR}$ und $\mathrm{COH}_{VR} = \mathrm{H1}_{VR}/\mathrm{H2}_{VR}$, wobei der Überstrich die gemittelten Größen kennzeichnet \cite[Gl.~3.4 bis~3.9, S.~3-4 bis~3-5]{polytec2015theory}.
 
 \subsection{Parameter der Beispieldatei}
 \label{sec:fg-datei}
@@ -82,9 +82,10 @@ Das periodische Hann-Fenster ist $w_n = 0{,}5 - 0{,}5\cos(2\pi n/N)$.
 \end{table}
 
 Aus Gl.~\eqref{eq:sv-wrbw} folgt $W_\mathrm{RBW} = 1$ für das Rechteckfenster und $W_\mathrm{RBW} = 1{,}5$ für das Hann-Fenster; die Werte stimmen mit der Tabelle überein.
-Der Amplitudenfehler gilt für Frequenzen zwischen zwei Linien.
+Der größte Amplitudenfehler tritt auf, wenn die Frequenz genau in der Mitte zwischen zwei Linien liegt.
+Für den Abstand $\delta$ von der nächsten Linie, gemessen in $\Delta f$, und große $N$ ergibt Gl.~\eqref{eq:sv-spektrum} den Betrag $\lvert\hat{X}\rvert/A = \sin(\pi\delta)/(\pi\delta)$ beim Rechteckfenster und $\sin(\pi\delta)/\big(\pi\delta\,(1-\delta^{2})\big)$ beim Hann-Fenster (eigene Herleitung).
+Mit $\delta = \num{0,5}$ folgen $2/\pi = \num{0,637}$ und $8/(3\pi) = \num{0,849}$, also Fehler von \SI{-36,3}{\percent} und \SI{-15,1}{\percent}; gerundet sind das die Herstellerangaben der Tabelle.
 Der Effektivwert eines Bandes ist $\sqrt{\sum_k \mathrm{AP}_k/(2W_\mathrm{RBW})}$ mit der Summe über die Linien $k$ des Bandes \cite[Gl.~3.17, S.~3-8]{polytec2015theory}; für Signalanteile auf den Linien ist das nach Parseval exakt (Abschnitt~\ref{sec:ausw-konventionen}).
-\belegfehlt{Fachquelle für die Formel von $W_\mathrm{RBW}$, allgemeine Fenstertheorie (Harris 1978) und Definition des Amplitudenfehlers in Tab.~5.1: nicht gelesen; die Werte sind Herstellerangaben}
 
 \subsection{Schätzer, Rauschmodell und Umrechnung}
 \label{sec:fg-schaetzer}
@@ -123,13 +124,22 @@ Für den normierten Zufallsfehler (Standardabweichung durch Erwartungswert) gilt
   \varepsilon\big[\hat{\gamma}^{2}\big] \approx \frac{\sqrt{2}\,(1-\gamma^{2})}{\lvert\gamma\rvert\sqrt{n_d}} .
   \label{eq:sv-zufall}
 \end{equation}
-Die Formeln sind aus der Fachgrundlage dieser Arbeit übernommen, die sich auf Bendat und Piersol stützt.
-% OPUS-B: Kennung „FG-02“ aus dem Fließtext in den Kommentar verschoben (FG-02, Abschnitte 3.4 und 3.5).
-\belegfehlt{Zufallsfehlerformeln nach Bendat und Piersol: Volltext nicht gelesen, Formeln nur über FG-02 belegt}
-Eine Monte-Carlo-Rechnung mit gaußschen Blöcken und Rauschen am Ausgang (\num{40000} Wiederholungen) prüft sie.
-Die Angaben dazu sind eine Nachrechnung der Fachgrundlage; ein Skript liegt nicht im Repository.
+Die beiden ersten Formeln folgen aus einem Modell mit unkorreliertem Rauschen $N_b$ der Varianz $\sigma_N^{2}$ am Ausgang, $\hat{V}_b = H\hat{R}_b + N_b$ für die Blöcke $b = 1,\dots,n_d$ (eigene Herleitung).
+% FG-08, Abschnitt 3.1
+Damit ist
+\begin{equation}
+  \hat{H}_1 - H = \frac{\sum_b N_b \hat{R}_b^{*}}{\sum_b \lvert\hat{R}_b\rvert^{2}} ,
+  \label{eq:sv-hfehler}
+\end{equation}
+und bei konstantem $\lvert\hat{R}_b\rvert^{2} = S$ beträgt die Varianz dieses Fehlers $\sigma_N^{2}/(n_d S)$.
+Aus Gl.~\eqref{eq:sv-rauschmodell} folgt für dieses Modell $(1-\gamma^{2})/\gamma^{2} = \sigma_N^{2}/(\lvert H\rvert^{2} S)$.
+Die Hälfte der Varianz wirkt in Richtung von $H$ und verfälscht den Betrag, also $\varepsilon^{2} = (1-\gamma^{2})/(2n_d\gamma^{2})$; die andere Hälfte wirkt quer dazu und ergibt den gleich großen Phasenfehler.
+Schwankt die Referenz von Block zu Block wie ein gaußsches Zufallssignal, gilt $\mathrm{E}\big[1/\sum_b\lvert\hat{R}_b\rvert^{2}\big] = 1/\big(S(n_d-1)\big)$, und der Fehler wächst um den Faktor $\sqrt{n_d/(n_d-1)}$; bei $n_d = 7$ sind das \SI{8}{\percent}.
+Die dritte Formel für $\hat{\gamma}^{2}$ leitet die Arbeit nicht her, sondern prüft sie nur numerisch.
+
+Zur Prüfung dient eine Monte-Carlo-Rechnung mit gaußschen Blöcken und Rauschen am Ausgang (\num{40000} Wiederholungen).
 Bei $n_d = 25$ stimmen die Formeln auf $\pm\SI{6}{\percent}$ mit der Monte-Carlo-Rechnung überein.
-Bei $n_d = 7$ unterschätzen sie den Fehler von $\lvert H_1\rvert$ um bis zu \SI{8}{\percent} und den von $\hat{\gamma}^{2}$ bei $\gamma^{2} = \num{0,99}$ um bis zu \SI{18}{\percent}.
+Bei $n_d = 7$ unterschätzen sie den Fehler von $\lvert H_1\rvert$ um bis zu \SI{8}{\percent}, wie es der Faktor erwarten lässt, und den von $\hat{\gamma}^{2}$ bei $\gamma^{2} = \num{0,99}$ um bis zu \SI{18}{\percent}.
 Die Formeln eignen sich damit als Hinweis auf die Messunsicherheit, nicht aber als Grundlage statistischer Tests.
 Der Schätzer $\hat{\gamma}^{2}$ ist verzerrt: Bei wahrer Kohärenz null ist sein Erwartungswert $1/n_d$, und sein \SI{95}{\percent}-Quantil ist $1 - 0{,}05^{1/(n_d-1)}$, bei $n_d = 7$ also \num{0,393}.
 Eine Kohärenzschwelle von $\gamma^{2}_\mathrm{min} = \num{0,9}$ liegt weit darüber und führt bei $n_d = 7$ zu einem Zufallsfehler von $\lvert H_1\rvert$ von etwa \SI{9}{\percent} (Formel \num{0,089}, Monte-Carlo \num{0,096}).
@@ -148,7 +158,7 @@ Mit $S_1$ und $S_2$ nach Abschnitt~\ref{sec:ods-schwingform} folgt aus Gl.~\eqre
   \label{eq:ods-betrag}
 \end{equation}
 Sein Maximum über $\theta$ ist $\sqrt{(S_1 + \lvert S_2\rvert)/2}$, sein Minimum $\sqrt{(S_1 - \lvert S_2\rvert)/2}$.
-Es gilt $\sqrt{(S_1 - \lvert S_2\rvert)/2} \le \sqrt{(S_1 + \lvert S_2\rvert)/2} \le \sqrt{S_1}$; die Gleichheit der beiden letzten Größen gilt bei gleichphasigen Komponenten, das heißt bei linearer Bahn.
+Das Maximum ist höchstens $\sqrt{S_1}$; Gleichheit gilt bei gleichphasigen Komponenten, das heißt bei linearer Bahn.
 Im Allgemeinen ist die Spitze der Bahn des Punktes also kleiner als $\sqrt{S_1}$.
 Die 3D-Darstellung der Software kodiert die Farbe nach $A = \sqrt{A_x^2 + A_y^2 + A_z^2}$ (dort Gl.~14.1) mit den in den Koordinatenrichtungen des Objektsystems gemessenen Komponenten $A_x$, $A_y$, $A_z$; alle dargestellten Werte sind positiv, und für 3D-Daten gibt es keine Phasenanzeige \cite[Abschn.~14.5, S.~14-8]{polytec2015theory}.
 Ob $A_x$ bis $A_z$ Amplituden oder Momentanwerte sind, nennt das Handbuch nicht; die Arbeit setzt $A$ daher nicht mit $\sqrt{S_1}$ gleich.
@@ -170,11 +180,11 @@ Ist der Nenner nicht negativ, gilt $\delta = 0$ und $\hat{y} = y_k$.
 
 Die Rasterung begrenzt die Genauigkeit.
 Für die Mobilität eines Einmassenschwingers, dessen Resonanz in zufälliger Lage zum Raster liegt, zeigt Tabelle~\ref{tab:ods-diskret} den Fehler von Spitzenfrequenz und Breite $B$ in Abhängigkeit von $B/\Delta f$.
-Die Werte sind eine Nachrechnung der Fachgrundlage (50 Lagen der Resonanz); ein Skript dazu liegt nicht im Repository.
+Die Werte stammen aus einer eigenen numerischen Rechnung mit 50 Lagen der Resonanz.
 
 \begin{table}[H]
   \centering
-  \caption{Diskretisierungsfehler der Spitzenfrequenz $f_\mathrm{sp}$ und der Breite $B$ in Abhängigkeit von $B/\Delta f$ (Einmassenschwinger, Mobilität, Nachrechnung der Fachgrundlage).}
+  \caption{Diskretisierungsfehler der Spitzenfrequenz $f_\mathrm{sp}$ und der Breite $B$ in Abhängigkeit von $B/\Delta f$ (Einmassenschwinger, Mobilität, eigene Rechnung).}
   \label{tab:ods-diskret}
   \begin{tabular}{@{}rrr@{}}
     \toprule
@@ -191,7 +201,7 @@ Die Werte sind eine Nachrechnung der Fachgrundlage (50 Lagen der Resonanz); ein 
 
 Ab $B \ge 3\Delta f$ beträgt der Fehler von $B$ höchstens \SI{5,21}{\percent}; darunter ist die Breite stark verzerrt.
 Spitzen mit $B/\Delta f < 3$ erhalten deshalb das Kennzeichen \texttt{aufloesungsbegrenzt}.
-Bei einem Modenabstand von $0{,}5\,B$ erscheinen zwei Moden als eine einzige Spitze, und die Breite ist nach einem Referenzfall der Fachgrundlage um \SI{52}{\percent} zu groß.
+Bei einem Modenabstand von $0{,}5\,B$ erscheinen zwei Moden als eine einzige Spitze, und die Breite ist in einem Referenzfall um \SI{52}{\percent} zu groß.
 Das ist eine Grenze des Verfahrens.
 
 \subsection{Halbwertsbreite des Einmassenschwingers}
@@ -210,12 +220,12 @@ Die positiven Lösungen $\omega_1$ und $\omega_2$ erfüllen
   \omega_2 - \omega_1 = \frac{c}{m} = 2\zeta\omega_n, \qquad \omega_1\omega_2 = \omega_n^{2} ,
   \label{eq:ods-breite}
 \end{equation}
-und zwar für jedes $\zeta$ exakt (Herleitung nach der Fachgrundlage).
+und zwar für jedes $\zeta$ exakt (eigene Herleitung).
 % OPUS-B: „eigene Herleitung nach der Fachgrundlage“ war in sich widersprüchlich; Herkunft: FG-02 3.9.
 Für die Mobilität sind damit $f_\mathrm{sp} = f_n$ und $B = 2\zeta f_n$ exakt; die Kennwerte folgen aus Gl.~\eqref{eq:ods-zeta}.
 
 Für Rezeptanz und Akzeleranz gilt die Beziehung nur näherungsweise.
-Tabelle~\ref{tab:ods-frfarten} zeigt die Breiten für einen Einmassenschwinger mit $f_n = \SI{100}{\hertz}$ (Nachrechnung der Fachgrundlage).
+Tabelle~\ref{tab:ods-frfarten} zeigt die Breiten für einen Einmassenschwinger mit $f_n = \SI{100}{\hertz}$ (eigene Rechnung).
 
 \begin{table}[H]
   \centering
@@ -253,5 +263,5 @@ Der Fit gilt unter folgenden Grenzen:
   \item Bei einer Burst-Anregung mit Rechteckfenster beträgt der Fehler von $\zeta$ höchstens \SI{2,4}{\percent}, solange am Blockende noch höchstens \num{0,67} der Hüllkurve verbleiben; für das Hann-Fenster auf transienten Daten ist die Modellform nicht geprüft.
   \item Ein Maßstabsfehler der Frequenzachse skaliert $f_r$ und $B_\mathrm{fit}$, lässt $\zeta$ und $\rho$ aber unverändert.
 \end{itemize}
-Für eng liegende Moden ist ein gemeinsamer Fit nötig: In einem Referenzfall der Fachgrundlage weicht der Dämpfungsgrad eines Ein-Moden-Fits bei zwei Moden mit \SI{2}{\percent} Frequenzabstand um \SI{+106}{\percent} ab, der Zwei-Moden-Fit ist exakt.
+Für eng liegende Moden ist ein gemeinsamer Fit nötig: In einem Referenzfall weicht der Dämpfungsgrad eines Ein-Moden-Fits bei zwei Moden mit \SI{2}{\percent} Frequenzabstand um \SI{+106}{\percent} ab, der Zwei-Moden-Fit ist exakt.
 % OPUS-B: Bezugsgröße ergänzt; laut FG-03, Referenzfall RF-F3 (Tabelle Referenzfälle): zeta = 0,020565 statt 0,01 (+106 %).

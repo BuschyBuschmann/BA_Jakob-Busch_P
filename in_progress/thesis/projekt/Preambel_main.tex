@@ -120,6 +120,13 @@
 \newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
 \newcommand{\belegfehlt}[1]{\textcolor{red}{\textbf{[BELEG FEHLT: #1]}}}
 \newcommand{\xrefoffen}[1]{\textcolor{red}{\textbf{[Verweis: #1]}}}
+% Ergebnisse des Abschlusslaufs der Software: hier einmal zentral eintragen (Text: Anhang G).
+% Vorlaeufig rot "??"; Beispiel: \renewcommand{\testsstandard}{\num{1234}}
+\newcommand{\werteoffen}{\textcolor{red}{\textbf{??}}}
+\newcommand{\testsstandard}{\werteoffen}    % Zahl bestandener Tests ohne Oberflaeche
+\newcommand{\testsgui}{\werteoffen}         % Zahl bestandener Oberflaechentests
+\newcommand{\testabdeckung}{\werteoffen}    % Zahl in Prozent ohne Einheit, z. B. 93,3
+\newcommand{\softwareversion}{\werteoffen}  % Versionsnummer, z. B. 1.0.0
 % Bindet eine Kapiteldatei aus in_progress/thesis/ ein (Pfad relativ zu projekt/).
 \newcommand{\kapitelinput}[1]{%
   \IfFileExists{../#1.tex}{\input{../#1}}{\todo{Datei \texttt{#1.tex} fehlt beim Lauf}}}
@@ -237,10 +244,8 @@
 		nonumberlist] \cleardoublepage
 \printglossary[	type = notation,
 		style = symlongcolgrskip,
-		nonumberlist] \clearpage
-\printglossary[	type = subscripts,
-        	style = symlongcol,
 		nonumberlist] \cleardoublepage
+% Verzeichnis "Indizes" (type = subscripts) nicht ausgegeben: keine Eintraege, Indizes stehen bei den Symbolen.
 %
 %
 %--------------------------

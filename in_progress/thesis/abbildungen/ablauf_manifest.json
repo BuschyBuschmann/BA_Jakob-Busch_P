@@ -1,0 +1,24 @@
+{
+  "skript": "in_progress/thesis/abbildungen/ablauf.py",
+  "erzeugt_utc": "2026-12-30T00:41:49Z",
+  "git_hash": "d6a117f63ef494cebd0c04038642d2fe84a50aae",
+  "git_dirty": true,
+  "paket_version": "0.4.0",
+  "quellen": [
+    {
+      "datei": "software/konfig/beispiel_messrechner.json",
+      "sha256": "f9cd8cfb3e8d2aeb6c599fa7c8d7fe3a473b6b8f47cd972318efc311d8f68624"
+    },
+    {
+      "datei": "software/src/ldv_automation/ablauf/steuerung.py",
+      "sha256": "b21fda8a89a811b6d684ae2a970a463fdbedbfee026d36eb859b7b7a1cc19246"
+    }
+  ],
+  "dateien": [
+    "ablauf.pdf"
+  ],
+  "zahlen": {
+    "scan_anlauf_frist_s": 10,
+    "standard_zeitlimit_s": 600
+  }
+}

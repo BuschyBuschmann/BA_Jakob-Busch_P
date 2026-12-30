@@ -13,153 +13,157 @@
 %   KONVENTIONEN.md (Thesis-Formalien).
 %
 % Vorlagenneutral: ein Kapitel in einer Datei, die Kapitelüberschrift setzt die Hauptdatei, keine eigenen
-% Layout-Pakete. Benötigt booktabs und tabularx. Die drei Hilfsbefehle unten sind nur Markierungen für
-% offene Stellen und vor Abgabe zu entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+% Layout-Pakete. Benötigt booktabs und tabularx.
+% Überarbeitet im Paket FINAL-TH-2 (2026-12-29) nach literatur/2026-12-29_belegliste_final.md und den
+% Notizen 2026-12-29_FINAL-LIT_quellennotizen.md; PolytecController nach literatur/imecpolytec.md (FINAL-TH-2b). Gestrichen: goege2007gvt, castellini2006ldv,
+% polytecaerospace, starkey2013labscript, weber2021pymodaq (nur Metadaten). Nur als Verweis ohne
+% Inhaltsaussage: rothberg2017ldvreview, rohe2015polytecscripts.
 
 % Kapiteleinleitung (steht unter der Kapitelüberschrift, vor Abschnitt 2.1)
-Dieses Kapitel ordnet die Arbeit in den Stand der Technik ein.
-Es zeigt, wofür Schwingungsmessungen an Strukturen der Luft- und Raumfahrt eingesetzt werden, welche Mittel die Laser-Doppler-Vibrometrie und die Software des Herstellers bereitstellen und welche Ansätze zur Automatisierung von Messabläufen vorliegen.
-Abschnitt~\ref{sec:sdt-handlungsbedarf} benennt daraus den Handlungsbedarf, den der Verfasser der Arbeit zugrunde legt.
+Dieses Kapitel zeigt, wofür Schwingungsmessungen an Strukturen der Luft- und Raumfahrt eingesetzt werden, was die Laser-Doppler-Vibrometrie und die Software des Herstellers leisten und wie sich Messabläufe bisher automatisieren lassen.
+Abschnitt~\ref{sec:sdt-handlungsbedarf} leitet daraus die Lücke ab, die diese Arbeit behandelt.
 
 \section{Strukturtests in der Luft- und Raumfahrt}
 \label{sec:sdt-strukturtests}
 
-Schwingungsmessungen an Strukturen dienen in der Raumfahrt zunächst dazu, den Zustand eines Prüflings vor und nach einer Umweltbelastung zu vergleichen.
-Die Norm ECSS-E-ST-10-03C Rev.~1 verlangt dazu eine Resonanzsuche vor und nach den mechanischen Tests \cite{ecss2022testing}.
-Sie definiert die Resonanzsuche als Frequenzdurchlauf mit niedrigem Pegel, der die Hauptresonanzen charakterisiert, die höheren Pegel vorbereitet und mögliche Mängel der Fertigung als Folge dieser Pegel zeigt \cite[Abschn.~3.2.24, S.~18]{ecss2022testing}.
-Auf Geräteebene verlangt die Norm die Resonanzsuche vor und nach Random-, Sinus- und akustischen Tests \cite[S.~74 f.]{ecss2022testing}, auf Elementebene vor und nach Transient-, Sinus-Burst-, akustischen, Random- und Sinustests \cite[S.~115--119]{ecss2022testing}.
-Als Kriterium nennt sie für Moden mit einer effektiven Masse über \SI{10}{\percent} eine Frequenzverschiebung unter \SI{5}{\percent} und eine Amplitudenverschiebung unter \SI{20}{\percent}; bei akustischen Tests liegt die Amplitudenschwelle bei \SI{40}{\percent} \cite[S.~74 f., S.~115--119]{ecss2022testing}.
-Diese Schwellen sind Anforderungen an die Umweltqualifikation von Raumfahrthardware; in den gelesenen Klauseln sind sie nicht als Kriterium für die Wiederholbarkeit von Messreihen formuliert.
+In der Raumfahrt dienen Schwingungsmessungen unter anderem dazu, den Zustand eines Prüflings vor und nach einer Umweltbelastung zu vergleichen.
+Die Norm ECSS-E-ST-10-03C Rev.~1 der European Cooperation for Space Standardization (ECSS) definiert dafür die Resonanzsuche: einen Frequenzdurchlauf mit niedrigem Pegel, der die Hauptresonanzen charakterisiert, die höheren Pegel vorbereitet und mögliche Mängel der Fertigung als Folge dieser Pegel zeigt \cite[Abschn.~3.2.24, S.~18]{ecss2022testing}.
+Auf Geräteebene verlangt die Norm die Resonanzsuche vor und nach Random-, Sinus- und akustischen Tests \cite[S.~74 f.]{ecss2022testing}, auf Elementebene auch vor und nach Transient- und Sinus-Burst-Tests \cite[S.~115--119]{ecss2022testing}.
+Für Moden mit einer effektiven Masse über \SI{10}{\percent} nennt sie als Kriterium eine Frequenzverschiebung unter \SI{5}{\percent} und eine Amplitudenverschiebung unter \SI{20}{\percent}, bei akustischen Tests unter \SI{40}{\percent} \cite[S.~74 f., S.~115--119]{ecss2022testing}.
+Diese Schwellen gelten für die Umweltqualifikation von Raumfahrthardware; als Maß für die Wiederholbarkeit von Messreihen sind sie dort nicht formuliert.
 
-Die Norm ECSS-E-ST-32-11C beschreibt die Bewertung eines Modal Survey.
-Sie definiert unter anderem das Modal Assurance Criterion (MAC) und das AutoMAC \cite[Abschn.~3.2.3, S.~10; Abschn.~3.2.26, S.~15]{ecss2008modalsurvey}.
-Sie fordert außerdem eine Prüfung der Unversehrtheit anhand von Frequenzgängen vor und nach dem Test, nennt dafür aber keine Schwelle \cite[Abschn.~5.4.4~e]{ecss2008modalsurvey}.
+Die Norm ECSS-E-ST-32-11C behandelt die Bewertung eines Modal Survey, also der versuchstechnischen Bestimmung der modalen Eigenschaften.
+Sie definiert unter anderem das Modal Assurance Criterion (MAC), mit dem sich zwei Schwingformen vergleichen lassen, und das AutoMAC \cite[Abschn.~3.2.3, S.~10; Abschn.~3.2.26, S.~15]{ecss2008modalsurvey}.
+Außerdem fordert sie, die Unversehrtheit anhand von Frequenzgängen vor und nach dem Test zu prüfen, nennt dafür aber keine Schwelle \cite[Abschn.~5.4.4~e]{ecss2008modalsurvey}.
 
-Tabelle~\ref{tab:sdt-normen} fasst die belegten Aussagen zusammen.
+In der Luftfahrt ist die Sicherheit gegen Flattern ein Anlass für Schwingungsversuche.
+Flattern ist eine selbsterregte Schwingung aus der Kopplung von Strukturmoden und instationärer Aerodynamik, die zum Versagen der Struktur führen kann; um es vorherzusagen und zu vermeiden, werden die modalen Parameter am Boden und im Flug experimentell bestimmt \cite[Kurzfassung]{volkmar2025ama}.
+Die Analyse der aeroelastischen Stabilität ist ein wichtiger Teil von Entwurf und Zulassung eines Flugzeugs; vor ihr steht der Abgleich des Strukturmodells mit den Ergebnissen des Standschwingungsversuchs (Ground Vibration Test) \cite[S.~1]{tang2024flutter}.
+Der Standschwingungsversuch liefert Eigenfrequenzen, Dämpfungsgrade, Eigenformen und generalisierte Massen \cite[S.~5]{boeswald2011solar}.
+Weil der Erstflug kurz danach folgt, werten mehrere Ingenieure die Daten parallel aus; unterschiedliche Erfahrung führt dabei zu Abweichungen, vor allem bei den Dämpfungswerten \cite[Kurzfassung]{volkmar2025ama}.
 
-\begin{table}[htbp]
-  \centering
-  \caption{Belegte Aussagen der gelesenen Normen zu Schwingungsprüfungen. Die Normen sind nur teilweise gelesen.}
-  \label{tab:sdt-normen}
-  \begin{tabularx}{\textwidth}{@{}lXX@{}}
-    \toprule
-    Norm & Gegenstand & Aussage \\
-    \midrule
-    ECSS-E-ST-10-03C Rev.~1 \cite{ecss2022testing}
-      & Resonanzsuche vor und nach mechanischen und akustischen Tests
-      & Frequenzverschiebung unter \SI{5}{\percent}; Amplitudenverschiebung unter \SI{20}{\percent} (akustisch \SI{40}{\percent}), für Moden mit effektiver Masse über \SI{10}{\percent} \\
-    ECSS-E-ST-32-11C \cite{ecss2008modalsurvey}
-      & Bewertung eines Modal Survey
-      & Definition von MAC und AutoMAC; Unversehrtheitsprüfung per Frequenzgang vor und nach dem Test, ohne Schwelle \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
-
-Zum Standschwingungsversuch in der Luftfahrt (Ground Vibration Test) sei auf \cite{goege2007gvt} verwiesen.
-% OPUS-B: Hinweis aus dem Fließtext in den Kommentar verschoben: goege2007gvt ist nicht ausgewertet
-% (Prüfstand metadaten) und stützt keine Aussage dieser Arbeit.
-\belegfehlt{Rolle des Ground Vibration Tests im Zulassungsprozess der Luftfahrt (Flatterrechnung, Abgleich des Finite-Elemente-Modells): belegbar bisher nur über Kurzfassungen; Volltext zu goege2007gvt fehlt, eine Luftfahrtnorm zum Ground Vibration Test ist nicht gefunden}
-\belegfehlt{Normen oder Handbücher der NASA zur Schwingungsprüfung von Raumfahrtnutzlasten: Titel und Nummer nicht verifiziert; vom Verfasser zu nennen}
+Beide Bereiche verlangen also, Messungen miteinander zu vergleichen.
+Das gelingt nur, wenn Einstellungen und Auswerteverfahren jeder Messung bekannt sind.
+Diese Arbeit führt weder eine Umweltqualifikation noch einen Standschwingungsversuch durch; sie behandelt die Messkette, auf der solche Vergleiche beruhen.
 
 \section{Laser-Doppler-Vibrometrie in der Strukturdynamik}
 \label{sec:sdt-ldv}
 
-Die Laser-Doppler-Vibrometrie (LDV) misst die Schwingungsgeschwindigkeit einer Oberfläche berührungslos aus der Doppler-Verschiebung eines reflektierten Laserstrahls.
-Das Messprinzip behandelt Abschnitt~\ref{sec:messprinzip}.
-Auf die Luft- und Raumfahrt als Einsatzfeld scannender Vibrometer weist der Hersteller hin \cite{polytecaerospace}.
-Zur Vertiefung der LDV und ihrer Fehlerquellen sei auf die Übersichtsarbeiten \cite{rothberg2017ldvreview,castellini2006ldv} verwiesen, die in dieser Arbeit nicht ausgewertet sind.
-% OPUS-B: Hinweis aus dem Fließtext in den Kommentar verschoben: polytecaerospace ist Werbematerial
-% (metadaten) und kein inhaltlicher Beleg. rothberg2017ldvreview und castellini2006ldv (metadaten)
-% stützen keine Aussage dieser Arbeit.
-\belegfehlt{Stand der Technik der Scanning- und 3D-LDV aus begutachteter Literatur (Rothberg 2017; Castellini 2006; Rothberg und Tirabassi 2012): Volltexte fehlen, Bibliothekszugang der RWTH erforderlich}
+Die Laser-Doppler-Vibrometrie (LDV) misst die Schwingungsgeschwindigkeit einer Oberfläche berührungslos aus der Doppler-Verschiebung eines reflektierten Laserstrahls; das Messprinzip behandelt Abschnitt~\ref{sec:messprinzip}.
+Einfache Vibrometer erfassen an einem Punkt die Komponente in Strahlrichtung, 3D-Vibrometer alle drei Raumkomponenten.
+Scannende Vibrometer setzen das Geschwindigkeitsfeld einer Oberfläche aus einer Folge von Einzelmessungen zusammen \cite[S.~1]{zettel2023ldvdic}.
+Gegenüber Beschleunigungsaufnehmern entfällt die Zusatzmasse am Prüfling und damit die Verschiebung seiner Eigenfrequenzen.
+Dem steht die Messdauer gegenüber: Sie wächst linear mit der Zahl der Messpunkte und macht Messungen an großen Strukturen wie Flugzeugrümpfen zeitaufwendig \cite[S.~1 f.]{zettel2023ldvdic}.
+Lange Messungen sind deshalb eine Eigenschaft des Verfahrens und ein Grund, sie ohne ständige Bedienung ablaufen zu lassen.
+Zur Vertiefung sei auf \textcite{rothberg2017ldvreview} verwiesen.
 
-Das 3D-Scanning-Vibrometer, das diese Arbeit ansteuert, kombiniert drei Scanköpfe; die Umrechnung in die Raumrichtungen x, y und z erklärt Abschnitt~\ref{sec:mp-3d}.
+Diese Arbeit steuert ein Polytec PSV QTec 3D an (PSV: Polytec Scanning Vibrometer).
+Zum Lieferumfang gehören ein Scankopf PSV-I-680 mit Kamera und Geometrie-Scaneinheit und zwei Scanköpfe PSV-I-690 \cite[S.~2-1]{polytec2023qtec3d}.
+Gemessen wird mit einem Infrarotlaser der Klasse~1 (\SI{1549,7}{\nano\metre}); ein sichtbarer Pilotlaser der Klasse~2 (\SI{520}{\nano\metre}) zeigt den Messpunkt \cite[S.~3-2]{polytec2023qtec3d}.
+Das Frontend hat acht Referenzeingänge, an die sich etwa ein Impedanzkopf anschließen lässt \cite[S.~2-6]{polytec2023qtec3d}.
+Die drei Köpfe liefern gemeinsam die Komponenten in x-, y- und z-Richtung (Abschnitt~\ref{sec:mp-3d}).
 Ein gemeinsames Koordinatensystem erlaubt außerdem, Messungen aus mehreren Positionen zu kombinieren \cite[S.~14-1]{polytec2015theory}.
-Das Gerät dieser Arbeit ist ein Polytec PSV QTec 3D (PSV: Polytec Scanning Vibrometer); seine Angaben stehen in der Kurzbetriebsanleitung \cite{polytec2023qtec3d}.
-\belegfehlt{Aufbau und technische Daten des PSV QTec 3D (Scanköpfe, Frontend, Wellenlänge des Messlasers): Kurzbetriebsanleitung ist nur über Metadaten geprüft; Gegenlesen der Stellen nötig}
 
-Die Software PSV des Herstellers erfasst und wertet die Messdaten aus.
-Tabelle~\ref{tab:sdt-psv} nennt ihre Funktionen, soweit sie für diese Arbeit relevant sind; die Angaben beziehen sich auf die Handbücher zur Version~10.1.
-In der Auswertung der Software ist das gemittelte Spektrum ein Mittel der Beträge der gültigen Punkte und kein komplexes Mittel \cite[Abschn.~3.7.10.1, S.~3-67]{polytec2022psvdesktop}.
-Die Peak-Anpassung des Band-Cursors liefert die \SI{-3}{\decibel}-Breite, den Gütefaktor und den Dämpfungsgrad nach einem Modell für kleine Dämpfung \cite[S.~9-10 f.]{polytec2022psvhandbuch}; Abschnitt~\ref{sec:ods-daempfung-3db} stellt diese Definition der Software dar.
+Die Software des Herstellers, im Folgenden ebenfalls PSV genannt, erfasst die Messdaten und wertet sie aus.
+Tabelle~\ref{tab:sdt-psv} nennt ihre Funktionen, soweit sie für diese Arbeit relevant sind.
+Zwei Eigenschaften sind für den Vergleich mit eigenen Auswertungen wichtig.
+Das gemittelte Spektrum der Software ist ein Mittel der Beträge der gültigen Punkte und kein komplexes Mittel \cite[Abschn.~3.7.10.1, S.~3-67]{polytec2022psvdesktop}.
+Die Peak-Anpassung des Band-Cursors liefert die \SI{-3}{\decibel}-Breite, den Gütefaktor und den Dämpfungsgrad nach einem Modell für kleine Dämpfung \cite[S.~9-10 f.]{polytec2022psvhandbuch}; Abschnitt~\ref{sec:ods-daempfung-3db} stellt diese Definition dar.
 
 \begin{table}[htbp]
   \centering
-  % OPUS-B: Herkunftsangabe aus der Bildunterschrift in den Kommentar verschoben: Funktionsliste nach
-  % Analysebericht I2 (Abschnitt 4.1), Handbücher der Version 10.1, nicht am Handbuch gegengelesen.
-  \caption{Funktionen der PSV-Software (Version~10.1) mit Bezug zu dieser Arbeit.}
+  \caption{Funktionen der PSV-Software (Version~10.1) mit Bezug zu dieser Arbeit}
   \label{tab:sdt-psv}
-  \begin{tabularx}{\textwidth}{@{}lX@{}}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.25\textwidth}@{}}
     \toprule
-    Bereich & Funktion \\
+    Bereich & Funktion & Fundstelle \\
     \midrule
-    Erfassung & FFT (Fast-Fourier-Transformation), Zeitsignal, Terzanalyse und RMS (Effektivwert); Auto- und Kreuzspektren, Frequenzgänge H1 und H2, Kohärenz, spektrale Leistungsdichte \\
-    Anzeige & Flächen-, Draht-, Isolinien- und Pfeilansicht in 2D und 3D; Banddaten, Punktdaten, einzelner Scanpunkt, gemitteltes Spektrum \\
-    Bänder und Spitzen & manuelle und automatische Spitzensuche; RMS je Band \\
-    Cursor & Band-Cursor mit Peak-Anpassung; Differenz-Cursor; harmonischer Cursor \\
-    Animation & phasenbezogene Animation der Schwingung, nur mit Trigger oder Referenz; Export als Video \\
-    Datenaufbereitung & Filtern, Interpolieren, Markieren ungültiger Punkte, Status je Punkt \\
-    Export & UFF (Universal File Format), ASCII und weitere Formate \\
-    Automatisierung & Makros und COM-Schnittstelle \\
+    Erfassung & FFT (Fast-Fourier-Transformation), Terzanalyse und RMS (Effektivwert), optional Zeitsignal; Auto- und Kreuzspektren, Frequenzgänge H1 und H2, Kohärenz, spektrale Leistungsdichte & \cite[S.~7-3, 9-19]{polytec2022psvhandbuch}, \cite[S.~3-31]{polytec2022psvdesktop} \\
+    Anzeige & Flächen-, Draht-, Isolinien- und Pfeilansicht in 2D und 3D; Banddaten, Punktdaten, einzelner Scanpunkt, gemitteltes Spektrum & \cite[S.~3-23, 3-25]{polytec2022psvdesktop} \\
+    Bänder und Spitzen & manuelle und automatische Spitzensuche; Effektivwert je Band & \cite[S.~4-12 bis 4-15]{polytec2022psvdesktop} \\
+    Cursor & Band-Cursor mit Peak-Anpassung; Differenz-Cursor; harmonischer Cursor & \cite[S.~9-10 bis 9-12]{polytec2022psvhandbuch} \\
+    Animation & phasenbezogene Animation der Schwingung, nur mit Trigger oder Referenz; Export als Video & \cite[S.~4-23, 4-26]{polytec2022psvdesktop} \\
+    Daten\-aufbereitung & Filtern, Interpolieren, Markieren ungültiger Punkte, Status je Punkt & \cite[S.~4-6 bis 4-8]{polytec2022psvdesktop} \\
+    Export & UFF (Universal File Format), ASCII und weitere Formate & \cite[S.~4-6]{polytec2022psvdesktop} \\
+    Automatisierung & Makros und COM-Schnittstelle & \cite[S.~2-21, 2-27]{polytec2022psvhandbuch}, \cite{polytecbem} \\
     \bottomrule
   \end{tabularx}
 \end{table}
-\belegfehlt{Gegenlesen der Handbuchstellen zu Tabelle~\ref{tab:sdt-psv}: Die Funktionsliste und die Aussage zum gemittelten Spektrum stützen sich auf den Analysebericht I2 (Abschnitt 4.1) und ist im Literatureintrag der Handbücher nur teilweise als gelesen geführt}
 
 \section{Automatisierung von Messabläufen über Softwareschnittstellen}
 \label{sec:sdt-automatisierung}
 
 % K2: Einstiegsobjekte, Ablauf, DCOM, Python-Beispiel und Sharing Violation stehen vollständig in Abschnitt 4.1.
-Der Hersteller stellt die Fernsteuerung der PSV-Software über das Component Object Model (COM) von Windows bereit \cite[Folie~2]{polytec2025com}.
-Sein Beispiel zeigt den Start eines einzelnen Scans und das Warten auf dessen Ende \cite[Folie~12]{polytec2025com}.
-Das Objektmodell, die Bindung an die Typbibliothek und der Zugriff auf Schnittstellen sind im Basic Engine Manual beschrieben \cite{polytecbem}.
+\paragraph{Schnittstellen zum PSV-System.}
+Der Hersteller stellt die Fernsteuerung der PSV-Software über das Component Object Model (COM) von Windows bereit \cite[Folie~2]{polytec2025com}; das Objektmodell beschreibt das Basic Engine Manual \cite{polytecbem}.
+Sein Beispiel für ein externes Programm startet einen einzelnen Scan und wartet auf dessen Ende \cite[Folie~12]{polytec2025com}.
+Eine Folge mehrerer Messungen, ein Protokoll oder das Verhalten nach einem Fehler zeigt das Beispiel nicht.
 Messdateien lassen sich mit Polytec File Access lesen, ebenfalls über COM \cite{polytecpfa}; Beispiele für Matlab und Excel liegen als Schulungsunterlage vor \cite{polytec2021fileaccessmatlab}.
-Einstiegsobjekte, vorgesehener Ablauf und Grenzen der Schnittstelle sowie ihre Bewertung für diese Arbeit sind Gegenstand von Abschnitt~\ref{sec:com-analyse}.
+Möglichkeiten und Grenzen der Schnittstelle untersucht Abschnitt~\ref{sec:com-analyse}.
 
-Ein frei verfügbares Python-Paket zur Steuerung von Polytec-Vibrometern existiert \cite{imecpolytec}; sein Funktionsumfang ist nicht geprüft.
-Skriptgesteuerte Experimentsteuerungen in Python gibt es auch in anderen Fachgebieten, etwa \cite{starkey2013labscript,weber2021pymodaq}; ausgewertet sind diese Arbeiten hier nicht.
-\belegfehlt{Begutachtete Quelle zur Automatisierung von Strukturtests oder von Messsoftware über COM: bisher belegt sind nur Herstellerunterlagen (graue Literatur)}
+Auch aus Python wird das PSV-System bereits angesprochen.
+Die Strukturdynamik-Bibliothek SDynPy der Sandia National Laboratories liest PSV-Messdateien über Polytec File Access; das zuständige Modul \texttt{sdynpy\_psv} setzt deshalb Windows voraus und steuert keine Messung \cite{rohe2026sdynpy}.
+Weiter geht das quelloffene Paket PolytecController des Forschungsinstituts imec \cite{imecpolytec}.
+Es verbindet sich über COM mit PSV, lädt eine gespeicherte Einstellungsdatei, startet je Aufruf einen Scan, wartet auf dessen Ende und liest Punktdaten aus den Messdateien.
+Im ausgewerteten Quelltext (Stand 6.~Mai 2026) finden sich keine Warteschlange, keine Steuerung des Generators, kein Zeitlimit für einen Scan und kein Simulator.
+Einzelne Messparameter setzt das Paket nicht und liest sie auch nicht zur Kontrolle zurück; die Einstellungen schreibt es nur auf Aufruf als Text in eine Datei.
+Das Paket verfolgt einen anderen Zweck; der Vergleich beschreibt den Funktionsumfang und bewertet das Paket nicht.
+Außerdem gibt es von den Sandia National Laboratories einen Bericht zu zwei Python-Skripten für die Einrichtung von 3D-Messungen mit einem Polytec-Vibrometer \cite{rohe2015polytecscripts}, der für diese Arbeit nicht im Volltext vorliegt.
+Der Zugriff auf PSV aus Python und der Start eines einzelnen Scans sind für sich genommen also nicht neu.
+
+\paragraph{Automatisierte Strukturmessung.}
+Wie weit sich eine Vibrometermessung automatisieren lässt, zeigen \textcite{winter2019a400m} am Rumpf eines Airbus A400M.
+Ihr System aus einem Einpunkt-Vibrometer und einer motorisierten Spiegeleinheit misst \num{17514} Punkte selbsttätig, mit \SI{15}{\second} je Punkt und einer Positioniergenauigkeit unter \SI{5}{\milli\metre}; die Dauer ist so ausgelegt, dass eine Messung auch bei einer Störung innerhalb von vier Tagen abgeschlossen ist \cite[S.~8121 f.]{winter2019a400m}.
+Die Autoren nennen auch Einschränkungen: Das System erkennt nicht, ob ein Rasterpunkt auf der Struktur oder etwa auf einem Kabel liegt, und 980 Punkte sind wegen Messfehlern zu entfernen \cite[S.~8122]{winter2019a400m}.
+Ohne Bediener muss die Prüfung der Daten also nach der Messung erfolgen und dafür auf Angaben zu jedem Punkt zurückgreifen.
+Das System ist eine Sonderanfertigung für diesen Rumpf; eine Schnittstelle zu PSV beschreibt der Beitrag nicht.
+
+\paragraph{Mess- und Regelsoftware in Python.}
+Zwei quelloffene Pakete zeigen Lösungen außerhalb der Vibrometrie.
+NOMAD CAMELS stammt aus der Experimentalphysik.
+\textcite{fuchs2024camels} begründen es damit, dass Laborsoftware einzelner Forscher oft unvollständig dokumentiert ist und dass Geräteeinstellungen und Messschritte selten mitgespeichert werden, was eine Wiederholung nahezu unmöglich macht.
+Das Paket übersetzt in einer Oberfläche zusammengestellte Messabläufe in ausführbare Python-Skripte und legt Messdaten und Metadaten in einer gemeinsamen HDF5-Datei (Hierarchical Data Format) ab \cite[S.~1 f.]{fuchs2024camels}.
+Rattlesnake regelt Schwingprüfungen mit mehreren Erregern.
+Es unterstützt mehrere Hardwaregeräte, kann einen Versuch ohne Hardware simulieren \cite[S.~3]{rohe2024rattlesnake} und führt zeitlich geplante Abfolgen von Operationen aus \cite[S.~41]{rohe2024rattlesnake}.
+Eine Anbindung an ein Vibrometer beschreibt keine der beiden Veröffentlichungen.
+
+Drei Gedanken lassen sich auf diese Arbeit übertragen: Einstellungen und Messdaten gemeinsam speichern, verschiedene Geräte unter demselben Ablauf unterstützen und den Ablauf ohne Gerät erproben.
 
 \section{Handlungsbedarf}
 \label{sec:sdt-handlungsbedarf}
 
-% OPUS-B: Quellenangabe „Exposé“ aus dem Fließtext in den Kommentar verschoben (Angaben des Verfassers
-% im Exposé, Abschnitt Motivation).
-Der Handlungsbedarf beruht vor allem auf den Angaben des Verfassers zum heutigen Ablauf am Institut (Abschnitt~\ref{sec:motivation}); er ist keine aus der Literatur belegte Lücke.
-Die Abschnitte~\ref{sec:sdt-strukturtests} bis~\ref{sec:sdt-automatisierung} liefern dafür nur Teilbefunde.
-Die Normen verlangen eine Resonanzsuche vor und nach Tests; daraus folgt nach Einschätzung des Verfassers der Bedarf, zwei Messungen vergleichbar auszuwerten.
-Die Herstellerunterlagen zeigen die COM-Schnittstelle und ihre Möglichkeiten, aber kein Beispiel für Messreihen.
-Tabelle~\ref{tab:sdt-bedarf} stellt vier Gesichtspunkte dem Befund und den Abschnitten gegenüber, die sie behandeln.
+% Angaben zum heutigen Ablauf: Verfasser im Exposé, Abschnitt Motivation (siehe Belegdatei).
+Die ausgewerteten Ansätze decken jeweils einen Teil der Aufgabe ab.
+Den Start eines einzelnen Scans aus Python löst bereits PolytecController.
+In den ausgewerteten Quellen findet sich dagegen kein Ansatz, der für das PSV-System vier Dinge verbindet: eine Messreihe ohne Bediener, ein Protokoll der tatsächlichen Einstellungen je Messung, eine nachprüfbare Auswertung in Python und eine Prüfung des Ablaufs ohne Gerät.
+Diese Verbindung ist Gegenstand der Arbeit; sie baut auf der COM-Schnittstelle von PSV auf und ersetzt die PSV-Software nicht.
 
-\begin{table}[htbp]
+Die Aussage gilt nur für die ausgewerteten Quellen: Eine systematische Literaturübersicht ist nicht Teil der Arbeit, und Automatisierungsprodukte des Herstellers sind nicht untersucht.
+Sie betrifft außerdem nur Konzept und Prüfung ohne Gerät; ein Vorteil im Messbetrieb ist nicht gezeigt, weil ein Scan am Vibrometer mit dem entwickelten Paket noch aussteht (Abschnitt~\ref{sec:erprobung-geraetestand}).
+
+Tabelle~\ref{tab:sdt-bedarf} ordnet dem Bedarf am Institut (Abschnitt~\ref{sec:motivation}) den Befund und die behandelnden Abschnitte zu.
+
+\begin{table}[!htbp]
   \centering
-  \caption{Handlungsbedarf (Motivation des Verfassers), Befund und Abschnitte der Arbeit, die ihn behandeln.}
+  \caption{Handlungsbedarf, Befund und Abschnitte der Arbeit, die ihn behandeln}
   \label{tab:sdt-bedarf}
-  \begin{tabularx}{\textwidth}{@{}p{3.2cm}XX@{}}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
     \toprule
     Gesichtspunkt & Befund & Behandelt in \\
     \midrule
     Messreihen ohne Anwesenheit
-      & Der Verfasser beschreibt den heutigen Ablauf als an die Software am Messrechner gebunden; Messungen werden einzeln eingegeben und gestartet. Das Herstellerbeispiel für COM startet einen einzelnen Scan (Abschnitt~\ref{sec:sdt-automatisierung}).
+      & Scannende Messungen dauern lange; am Institut wird jede einzeln gestartet, Herstellerbeispiel und PolytecController starten je Aufruf einen Scan.
       & Abschnitte~\ref{sec:ansteuerung-warteschlange} und~\ref{sec:benutzeroberflaeche} \\
-    Reproduzierbarkeit und Dokumentation
-      & Der Verfasser nennt die Reproduzierbarkeit und die Dokumentation der verwendeten Einstellungen und Dateien als weiteres Thema.
-      & Abschnitt~\ref{sec:ansteuerung-warteschlange} \\
-    Auswertung über die Standardfunktionen hinaus
-      & Die Software wertet nach Standardfunktionen aus (Tabelle~\ref{tab:sdt-psv}); die Peak-Anpassung gilt nur für kleine Dämpfung. Die Norm verlangt Resonanzsuchen vor und nach Tests (Abschnitt~\ref{sec:sdt-strukturtests}); der Vergleich zweier Messungen ist als Kann-Anforderung vorgesehen. Der Betreuer nennt dafür Konfigurationen, nicht zeitliche Unterschiede.
-      & Abschnitte~\ref{sec:auswertung-darstellung}, \ref{sec:ausw-vergleich} und~\ref{sec:grenzen-psv} \\
-    Nachweis der Eignung
-      & Aus der gelesenen Literatur ist keine Prüfung eines solchen Pakets an einem Strukturtest belegt.
-      & Abschnitte~\ref{sec:verifikation-software} bis~\ref{sec:fehler-grenzen} \\
+    Dokumentation und Wiederholbarkeit
+      & Vergleiche vor und nach einem Test setzen bekannte Einstellungen voraus; am Institut hängt ihre Aufzeichnung heute vom Bediener ab, und PolytecController schreibt sie nur auf Aufruf mit.
+      & Abschnitte~\ref{sec:ansteuerung-warteschlange} und~\ref{sec:bewertung-reproduzierbarkeit} \\
+    Nachprüfbare Auswertung
+      & PSV wertet mit festen Funktionen aus, die Peak-Anpassung gilt nur für kleine Dämpfung; Dämpfungswerte hängen vom Auswertenden ab.
+      & Abschnitte~\ref{sec:auswertung-darstellung} und~\ref{sec:validierung-psv} \\
+    Prüfung ohne Gerät
+      & Rattlesnake kann einen Versuch ohne Hardware simulieren; für die COM-Schnittstelle von PSV beschreibt keine der ausgewerteten Quellen einen Simulator.
+      & Abschnitte~\ref{sec:softwarekonzept} und~\ref{sec:verifikation-software} \\
     \bottomrule
   \end{tabularx}
 \end{table}
-\belegfehlt{Heutiger Ablauf einer Messung am Institut: Angaben des Verfassers vom 29.10.2026 (Exposé), am Messrechner am 02.11.2026 teilweise präzisiert; Quelle für die Darstellung in Abschnitt 1.1 abstimmen}
-
-Die Arbeit greift diese Gesichtspunkte auf, indem sie die vorhandene COM-Schnittstelle nutzt und die PSV-Software nicht ersetzt.
-Sie entwickelt ein Python-Paket, das Messungen in einer Warteschlange automatisch nacheinander ausführt, die Einstellungen dokumentiert und eigene Auswertungen bereitstellt.
-Ob dieser Bedarf auch in der Fachliteratur als offen gilt, ist nicht belegt, weil dazu keine begutachtete Quelle ausgewertet ist (siehe die Hinweise in den Abschnitten~\ref{sec:sdt-ldv} und~\ref{sec:sdt-automatisierung}).
-Das folgende Kapitel legt die Grundlagen, die Anforderungen und das Konzept fest, auf denen die Umsetzung aufbaut.

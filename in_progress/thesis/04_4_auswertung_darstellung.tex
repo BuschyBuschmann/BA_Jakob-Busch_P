@@ -25,22 +25,18 @@
 %   polytec2015theory, allemang1982mac, allemang2003mac, hunter2007matplotlib (nur Verweise ohne inhaltliche Aussage;
 %   Prüfstände siehe Belegliste).
 %
-% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx
-% (in der SLA-Vorlage geladen), amsmath, booktabs, graphicx. Die drei Hilfsbefehle unten sind
-% nur Markierungen für offene Stellen und vor Abgabe zu entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
-% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang D (vorhanden), F, G, H und I ausgelagert (Wortlaut dort unverändert); offene
-% Abschnittsverweise auf vorhandene Labels aufgelöst.
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29); zusätzlich: FG-09 (R-079), ADR-054 bis ADR-058, Fachabnahme zur Spitzensuche,
+%   ecss2008modalsurvey (S. 69 f.), volkmar2025ama, rohe2026sdynpy, siemensmac, librosa2026, pharr2023pbrt.
+% Abbildungen: in_progress/thesis/abbildungen/messdatei.py (Zahlen und Git-Hash in messdatei_manifest.json).
+% Vorlagenneutral: ein Abschnitt in einer Datei. Tabellen und Einzelheiten stehen in Anhang D, F, G, H und I.
 
 \section{Auswertung und Darstellung}
 \label{sec:auswertung-darstellung}
 
 Dieser Abschnitt beschreibt, wie das Softwarepaket aus den Daten einer PSV-Messdatei Spektren, Übertragungsfunktionen, Spitzen, Dämpfungsangaben, Schwingformen und Vergleichsgrößen berechnet und darstellt.
-Die theoretischen Herleitungen stehen in den Abschnitten~\ref{sec:signalverarbeitung} und~\ref{sec:ods-daempfung} sowie in Anhang~\ref{app:fachgrundlagen}; hier folgen die Festlegungen, die Parameter und der Zusammenhang mit dem Code.
-Danach folgen der Vergleich von Messungen mit Kennwerttabelle und MAC (R-075, R-076), die Darstellung mehrerer Messungen, eigener Diagramme und einstellbarer Achsen (R-058, R-059, R-073) und die Animation der Betriebsschwingform (R-071).
-Der Abschnitt schließt mit der gemeinsamen Zeichenschicht für Oberfläche und Thesis-Abbildungen und mit den Grenzen der Auswertung; die Prüfung gegen PSV steht in Abschnitt~\ref{sec:validierung-psv}.
+Die Herleitungen stehen in den Abschnitten~\ref{sec:signalverarbeitung} und~\ref{sec:ods-daempfung} sowie in Anhang~\ref{app:fachgrundlagen}; hier folgen die Festlegungen, die Parameter und der Zusammenhang mit dem Code.
+Die Prüfung gegen PSV steht in Abschnitt~\ref{sec:validierung-psv}.
+Alle Abbildungen dieses Abschnitts zeigen die Beispieldatei \texttt{20261012\_ref\_Mitte.svd} mit 135 Messpunkten.
 
 \subsection{Datengrundlage und Konventionen}
 \label{sec:ausw-konventionen}
@@ -50,29 +46,24 @@ Die Auswertung rechnet nicht aus Zeitdaten, sondern mit den Auto- und Kreuzspekt
 Die Größen $\mathrm{AP}$, $\mathrm{CP}$, $\mathrm{ABS}$ und $\mathrm{CPH}$, ihre Skalierung und die Zeitabhängigkeit $e^{+\mathrm{i}\omega t}$ legt Abschnitt~\ref{sec:sv-spektrum} fest.
 
 Die Frequenzachse kommt immer aus der Datei.
-Die Beispieldatei \texttt{20261012\_ref\_Mitte.svd} hat \num{1600} Linien bis \SI{1000}{\hertz} mit dem Linienabstand $\Delta f = \SI{0,625}{\hertz}$, ein Rechteckfenster und eine komplexe Mittelung mit der eingestellten Anzahl sieben (Tabelle~\ref{tab:aufbau-parameter} in Anhang~\ref{sec:app-geraet-aufbau}).
+Die Beispieldatei hat \num{1600} Linien bis \SI{1000}{\hertz} mit dem Linienabstand $\Delta f = \SI{0,625}{\hertz}$, ein Rechteckfenster und eine komplexe Mittelung mit der eingestellten Anzahl sieben (Tabelle~\ref{tab:aufbau-parameter} in Anhang~\ref{sec:app-geraet-aufbau}).
 Bei eingeschaltetem Signal Enhancement ist die Zahl $n_d$ der gemittelten Blöcke eine Größe je Punkt.
-Die Software übernimmt sie nach bisheriger Deutung (Status \glqq plausibel\grqq) je Punkt aus dem Punktfeld \texttt{feld\_3c} der Datei; der Wert $-1$ steht für einen nicht gemessenen Punkt und gilt als unbekannt, und der Zufallsfehler ist dort NaN.
-Liegt der Wert über dem Fünffachen der eingestellten Anzahl, verwendet die Software die eingestellte Anzahl und meldet das als Warnung; das Fünffache ist die Obergrenze der Mittelungen mit Signal Enhancement, die der Hersteller angibt \cite[S.~7-25]{polytec2022psvsoftware}\cite[S.~13-7]{polytec2015theory}.
-In der Beispieldatei haben \num{102} Punkte $n_d = 7$ und \num{33} Punkte Werte von \num{8} bis \num{25}; der Status ist \glqq plausibel\grqq.
-Eine grobe Schätzung aus der Streuung von $H_1$ zwischen Nachbarlinien stützt, dass die zusätzlichen Blöcke mitgemittelt werden; die direkte Gegenprobe an einem Punkt mit $n_d \ne 7$ am Messrechner steht aus.
-Der Hersteller gewichtet die Einzelmessungen bei Signal Enhancement nach dem Rauschpegel, wobei Messungen mit niedrigem Rauschpegel höher gewichtet werden \cite[Abschn.~13.6, S.~13-7]{polytec2015theory}; eine Schulungsunterlage nennt die Gewichtung $1/\text{Rauschpegel}^2$ \cite[Folie~15]{polytec2023messeinstellungen}.
-Die Gewichtung der Blöcke bei Signal Enhancement steht nicht in der Datei; die Software vermerkt \glqq SE-Gewichtung nicht berücksichtigt\grqq.
-Mit dem Wert je Punkt ist der Zufallsfehler an den \num{33} Punkten gegenüber der eingestellten Anzahl kleiner, bis zum Faktor \num{1,89}.
+Die Software übernimmt sie je Punkt aus der Datei (Status \glqq plausibel\grqq); bei einem nicht gemessenen Punkt ist sie unbekannt und der Zufallsfehler NaN.
+In der Beispieldatei haben \num{102} Punkte $n_d = 7$ und \num{33} Punkte Werte von \num{8} bis \num{25}; der Zufallsfehler ist dort gegenüber der eingestellten Anzahl kleiner, bis zum Faktor \num{1,89}.
+Werte über dem Fünffachen der eingestellten Anzahl ersetzt die Software durch die eingestellte Anzahl und warnt; das Fünffache ist nach Herstellerangabe die Obergrenze \cite[S.~7-25]{polytec2022psvsoftware}\cite[S.~13-7]{polytec2015theory}.
+Der Hersteller gewichtet die Einzelmessungen bei Signal Enhancement nach dem Rauschpegel \cite[Abschn.~13.6, S.~13-7]{polytec2015theory}; die Gewichte stehen nicht in der Datei, und die Software vermerkt, dass sie sie nicht berücksichtigt.
+Belege und die offene Gegenprobe am Messrechner nennt Anhang~\ref{sec:app-geraet-fenster}.
 
 Zwei Parameter wirken auf alle Kreuzspektren: das Vorzeichen $s_c\in\{+1,-1\}$ je Kanal und die Option der komplexen Konjugation $\mathcal C$.
 Die Rohdaten werden vor jeder Rechnung zu $\mathrm{CP}_{ab} \leftarrow s_a s_b\,\mathcal C(\mathrm{CP}^\mathrm{roh}_{ab})$ umgesetzt; $\mathrm{AP}$ und $\mathrm{ABS}$ bleiben unverändert.
 Voreingestellt sind $s_c = +1$ und keine Konjugation.
 Beide Parameter und ihr Status (\glqq Annahme\grqq{} oder \glqq bestätigt am \dots\grqq) stehen in allen Ausgaben und Exporten.
-Tabelle~\ref{tab:ausw-annahmen} in Anhang~\ref{sec:app-geraet-annahmen} zeigt den Stand der Annahmen nach den Prüfungen am Messrechner vom 2.~November 2026 (Abschnitt~\ref{sec:validierung-psv}).
-Bestätigt sind die fehlende Konjugation (M1), die erste Linie bei $\Delta f$ (M2), die Deutung des Punktstatus (M6, nur die Codes eins und drei) und die Bandgrenzen (M10); mit Einschränkung bestätigt ist die Skalierung (M4, absolute Kalibrierung nicht geprüft).
-Bei der Mittelung (M5) sind Art und Anzahl aus der Datei gelesen und plausibel, und das Fenster ist nur für die Beispieldatei bestätigt.
-Die Gültigkeit der Punkte ist kein Annahmenstatus, sondern ein Ergebnis je Datei, das die Software aus dem Punktstatus rechnet.
-Die Status von M1, M2, M4 und M5 gelten je Datei: Die Software führt für jede Messung einen eigenen Satz und nennt dort als \glqq bestätigt\grqq{} nur, was an dieser Datei belegt ist.
-Die Bandregel (M10) gilt unabhängig von der Datei; die Deutung des Punktstatus (M6) ist nur für die Codes eins und drei bestätigt, bei anderen dokumentierten Codes gilt sie als Annahme, bei offenen Bits als offen.
-Das Fenster einer anderen Datei stammt aus dem Messprotokoll der eigenen Software oder ist unbekannt (Abschnitt~\ref{sec:daten-fenster-mittelung}).
-Bei den 3D-Komponenten (M12) ist nur die Übereinstimmung von Leser und PSV bestätigt; für den Bezug zum Koordinatensystem der Geometrie liegt nur ein Indiz vor.
-Offen sind das Vorzeichen der Referenzkanäle (M8) und der Vergleich des Modenfits mit PSV (M11).
+
+Die Deutung der Datei beruht auf nummerierten Annahmen (Kürzel M), die Tabelle~\ref{tab:ausw-annahmen} in Anhang~\ref{sec:app-geraet-annahmen} mit ihrem Stand nennt.
+Am Messrechner bestätigt sind die fehlende Konjugation (M1), die erste Linie bei $\Delta f$ (M2), zwei Codes des Punktstatus (M6) und die Bandgrenzen (M10); die Skalierung (M4) ist nur innerhalb von PSV bestätigt.
+Art und Anzahl der Mittelungen (M5) sind plausibel.
+Offen sind das Vorzeichen der Referenzkanäle (M8), der Vergleich des Modenfits mit PSV (M11) und der Bezug der 3D-Komponenten zum Koordinatensystem der Geometrie (M12), für den nur ein Indiz vorliegt.
+Die Software führt für jede Datei einen eigenen Satz und nennt dort als \glqq bestätigt\grqq{} nur, was an dieser Datei belegt ist.
 
 \subsection{Spektren, Punktmittel und Übertragungsfunktion}
 \label{sec:ausw-spektren}
@@ -93,16 +84,32 @@ Der 3D-Betrag je Linie ist $\sqrt{\sum_{j\in\{X,Y,Z\}}\lvert\mathrm{CPH}_j\rvert
 Für $\mathrm{CPH}$, $\mathrm{ABS}$ und $\lvert H_1\rvert$ entspricht das Betragsmittel nach Gl.~\eqref{eq:punktmittel} den in der Datei gespeicherten PSV-Punktmitteln (Abschnitt~\ref{sec:val-datenweg}).
 Das komplexe Mittel gehört nicht zur ersten Auswertestufe, weil es sich an Knotenlinien auslöscht.
 Alle Punkte gehen mit gleichem Gewicht ein.
-Eine Gewichtung nach der Kohärenz entfällt bewusst: Verschiedene Punkte sind verschiedene Größen, und die Gewichtung würde Punkte mit großer Antwort bevorzugen.
-Abbildungen mit Mittelwerten nennen die Mittelformel und die Punktzahl.
+Eine Gewichtung nach der Kohärenz entfällt: Verschiedene Punkte sind verschiedene Größen, und die Gewichtung würde Punkte mit großer Antwort bevorzugen.
+Abbildung~\ref{fig:ausw-spektrum} zeigt das Betragsmittel für zwei Komponenten.
+
+% Erzeugt mit in_progress/thesis/abbildungen/messdatei.py (spektrum.pdf)
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../abbildungen/spektrum.pdf}
+  \caption[Gemitteltes Schnellespektrum der Beispieldatei]{Schnellespektrum der Beispieldatei: Betragsmittel $\frac{1}{135}\sum_p\lvert\mathrm{CPH}_p\rvert$ über 135 Punkte, kohärent mit Ref1, Komponenten X und Z}
+  \label{fig:ausw-spektrum}
+\end{figure}
 
 Die Übertragungsfunktionen $H_1$ und $H_2$ und die Kohärenz $\gamma^2_{ab}$ berechnet die Software nach Gl.~\eqref{eq:sv-frf}.
-Ob diese Definitionen mit denen im Theory Manual des Herstellers übereinstimmen, ist nicht geprüft, weil die Formelbilder des Handbuchs nicht ausgewertet sind \cite{polytec2015theory}.
+Die Definitionen stimmen mit denen des Herstellers überein \cite[Gl.~3.4 bis~3.13, S.~3-4 bis~3-6]{polytec2015theory}.
 Ohne Mittelung ($n_d = 1$) ist die Kohärenz stets eins und ohne Aussage; dann gibt die Software dafür NaN aus und nennt $H_1$ nur \glqq FRF\grqq.
-NaN heißt dabei \glqq nicht prüfbar\grqq{} und nicht \glqq unter der Schwelle\grqq; mit $\gamma^2 = 1$ ergäbe die Formel für den Zufallsfehler formal $\varepsilon = 0$, also scheinbar fehlerfreie Daten, und deshalb gibt die Software auch $\varepsilon$ als NaN aus.
-Ist $\gamma^2$ dagegen bei $n_d \ne 1$ NaN, etwa weil das Autospektrum null ist, liegt ein Datenmangel vor.
+Mit $\gamma^2 = 1$ ergäbe die Formel für den Zufallsfehler formal $\varepsilon = 0$, also scheinbar fehlerfreie Daten; auch $\varepsilon$ ist dann NaN.
 Eine Kohärenzschwelle von $\gamma^2_\mathrm{min} = 0{,}9$ (einstellbar) kennzeichnet Linien mit geringerer Kohärenz in Spitzensuche, Prüfungen und Abbildungen; den zugehörigen Zufallsfehler nennt Abschnitt~\ref{sec:sv-zufall}.
 Die Linien bleiben im Datensatz, damit Spektren und FRF mit PSV vergleichbar bleiben.
+Abbildung~\ref{fig:ausw-frf} zeigt Übertragungsfunktion und Kohärenz der Beispieldatei.
+
+% Erzeugt mit in_progress/thesis/abbildungen/messdatei.py (frf.pdf)
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../abbildungen/frf.pdf}
+  \caption[Übertragungsfunktion und Kohärenz der Beispieldatei]{Übertragungsfunktion $\lvert H_1\rvert$ (oben, Betragsmittel) und Kohärenz $\gamma^2$ (unten, arithmetisches Mittel) für Vib~Z/Ref1, jeweils über 135 Punkte der Beispieldatei}
+  \label{fig:ausw-frf}
+\end{figure}
 
 \subsection{Spitzen, Dämpfung und Bänder}
 \label{sec:ausw-spitzen}
@@ -113,9 +120,24 @@ Die Linien bleiben im Datensatz, damit Spektren und FRF mit PSV vergleichbar ble
 Die Spitzensuche nach Abschnitt~\ref{sec:ods-spitzen} läuft auf $y_k = \lvert H_{1,k}\rvert$ eines Punkts oder auf dem Betragsmittel (R-053).
 Randlinien sind nie Kandidaten, und der Wert muss mindestens um den Faktor $p_\mathrm{min} = 2$ über dem höheren der beiden Minima liegen, die links und rechts der Linie in je einem Fenster von $W = 20$ Linien gesucht werden.
 Bei $\Delta f = \SI{0,625}{\hertz}$ sind das $\pm\SI{12,5}{\hertz}$.
-Diese Auswahl ist eine Heuristik ohne Literaturbeleg.
-Frequenz und Höhe folgen aus der Parabel nach Gl.~\eqref{eq:ods-parabel}, Breite, Güte und Dämpfungsgrad aus Gl.~\eqref{eq:ods-zeta}.
-Anders als PSV verwendet die Software in dieser Stufe die Interpolation und rechnet die Anpassung getrennt (Abschnitt~\ref{sec:ausw-modenfit}).
+Diese Auswahl ist eine eigene Festlegung.
+Abbildung~\ref{fig:ausw-spitzen} zeigt das Ergebnis in einem Ausschnitt.
+
+Das Fenster begrenzt die auffindbare Breite.
+Für einen Einmassenschwinger folgt aus dem Betragsabfall $1/\sqrt{1+(2w/B)^2}$ im Abstand $w = W\,\Delta f$ die Bedingung $B \le 2W\,\Delta f/\sqrt{p_\mathrm{min}^2-1} \approx 23\,\Delta f$, bei $\Delta f = \SI{0,625}{\hertz}$ also rund \SI{14}{\hertz}.
+Breitere Moden sowie flache oder dicht benachbarte Maxima werden nicht als Spitze gemeldet.
+Die Zahl der gefundenen Spitzen hängt damit von der Einstellung ab: In der Beispieldatei sind es 114 bei $W = 20$ und 127 bei $W = 40$.
+
+% Erzeugt mit in_progress/thesis/abbildungen/messdatei.py (spitzen.pdf)
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../abbildungen/spitzen.pdf}
+  \caption[Spitzensuche an der Beispieldatei]{Spitzensuche auf dem Betragsmittel von $\lvert H_1\rvert$ (Vib~Z/Ref1) über 135 Punkte im Ausschnitt von \SIrange{50}{300}{\hertz} mit 51 der 114 Spitzen.
+    Für die hervorgehobene Spitze bei \SI{160,6}{\hertz} liefert die $-3$-dB-Breite zwischen \SI{160,341}{\hertz} und \SI{160,913}{\hertz} den Dämpfungsgrad $\zeta \approx \num{0,0018}$; der Wert ist auflösungsbegrenzt}
+  \label{fig:ausw-spitzen}
+\end{figure}
+
+Frequenz und Höhe einer Spitze folgen aus der Parabel nach Gl.~\eqref{eq:ods-parabel}, Breite, Güte und Dämpfungsgrad aus Gl.~\eqref{eq:ods-zeta}.
 Jede Dämpfungsangabe nennt Methode und Bandgrenzen (R-055).
 
 \subsubsection{Warnkennzeichen}
@@ -124,7 +146,7 @@ Jede Dämpfungsangabe nennt Methode und Bandgrenzen (R-055).
 Jede Spitze trägt Warnkennzeichen, wenn die Voraussetzungen der Breitenbestimmung verletzt sind (Tabelle~\ref{tab:ausw-kennzeichen}).
 Die Schwelle $B/\Delta f < 3$ folgt aus dem Diskretisierungsfehler der Breite (Abschnitt~\ref{sec:ods-spitzen}, Tabelle~\ref{tab:ods-diskret}).
 In der Beispieldatei tragen beim Kanalpaar Vib~Z/Ref1 67 von 114 Spitzen das Kennzeichen \texttt{aufloesungsbegrenzt}.
-Zwei Moden, die enger als etwa $B$ beieinander liegen, erscheinen als eine Spitze ohne Kennzeichen; diese Grenze des Verfahrens vermerkt die Software in den Ausgaben.
+Zwei Moden, die enger als etwa $B$ beieinander liegen, erscheinen als eine Spitze ohne Kennzeichen; diese Grenze nennt die Software im Export und im Bericht.
 
 \begin{table}[htbp]
   \centering
@@ -148,8 +170,9 @@ Zwei Moden, die enger als etwa $B$ beieinander liegen, erscheinen als eine Spitz
 Ein Band $[f_u, f_o]$ ist geschlossen, beide Grenzlinien zählen mit (Annahme M10, am Messrechner bestätigt; der Vergleich steht in Abschnitt~\ref{sec:validierung-psv}).
 Die Software gibt drei Größen aus.
 Der physikalische Effektivwert ist $\sqrt{\sum_{k}\mathrm{AP}_k/(2W_\mathrm{RBW})}$ \cite[Gl.~3.17, S.~3-8]{polytec2015theory}; der Fensterfaktor $W_\mathrm{RBW}$ beträgt nach dem Hersteller \num{1,00} für das Rechteck-, \num{1,50} für das Hanning- und \num{3,77} für das Flat-Top-Fenster \cite[Tab.~5.1, S.~5-7]{polytec2015theory}.
-Das Theory Manual nennt $W_\mathrm{RBW}$ nur \glqq Window factor\grqq{} und gibt keine Formel an; die Formel nach Gl.~\eqref{eq:sv-wrbw} ist eine eigene Herleitung \belegfehlt{Fachquelle für die Formel des Rauschbandbreitenfaktors $W_\mathrm{RBW}$ (Harris 1978, Brandt 2011); beide Quellen stehen aus}.
-\texttt{rms\_psv} entspricht den PSV-Banddaten der Datei nur für das Rechteckfenster (belegt an der Beispieldatei); bei anderem oder unbekanntem Fenster darf der Wert nicht als PSV-Wert bezeichnet werden. Die \texttt{bandnorm} $\sqrt{\sum\lvert H_k\rvert^2/2}$ ist für $H_1$ kein physikalischer Effektivwert und wird so gekennzeichnet.
+Eine Formel gibt das Theory Manual nicht an; die Software rechnet mit der äquivalenten Rauschbandbreite nach Gl.~\eqref{eq:sv-wrbw}, wie sie auch \cite[Funktion \texttt{window\_bandwidth}]{librosa2026} angibt.
+Der zweite Wert \texttt{rms\_psv} entspricht den Banddaten von PSV nur für das Rechteckfenster und ist nur dort als PSV-Wert zu verstehen (belegt an der Beispieldatei).
+Die dritte Größe, die \texttt{bandnorm} $\sqrt{\sum\lvert H_k\rvert^2/2}$, ist für $H_1$ kein physikalischer Effektivwert und wird so gekennzeichnet.
 Ein leeres Band ergibt NaN mit Hinweis, ein teilweise außerhalb der Achse liegendes Band den Hinweis \glqq Band abgeschnitten\grqq.
 Beim Rechteckfenster geht Energie eines Sinus zwischen den Linien außerhalb eines schmalen Bands verloren (\SI{-3,0}{\percent} bei $\pm$ drei Linien), beim Hann-Fenster ist der Fehler vernachlässigbar.
 
@@ -160,9 +183,11 @@ Wo die Breite auf dem Raster nicht ausreicht, schätzt der komplexe Fit nach Abs
 Eng liegende Moden verlangen einen gemeinsamen Fit; seine Genauigkeit bei Rauschen und bei zwei Moden beziffert Anhang~\ref{sec:fg-fit} an synthetischen Referenzfällen.
 Gruppenbildung, Fitband, Gütemaße und Kennzeichen des Fits mit ihren einstellbaren Schwellen nennt Anhang~\ref{sec:app-geraet-parameter}.
 
+Kurvenanpassungen dieser Art sind üblich: Der ECSS-Standard beschreibt die iterative Kleinste-Quadrate-Anpassung eines Modalmodells an die Übertragungsfunktion mit Restgliedern für Moden außerhalb des Bandes und weist auf die Abhängigkeit von den Startwerten hin \cite[Anhang~B.3.2.1, S.~69~f.]{ecss2008modalsurvey}; das Modalmodell mit unterem und oberem Restglied nennt \cite[Gl.~2.21 bis~2.23, S.~8]{volkmar2025ama}.
+Die Umsetzung in dieser Arbeit ist eine eigene Herleitung.
+
 Der Vergleich mit dem Peak-Fit von PSV steht aus (Abschnitt~\ref{sec:val-spitzen}).
-Der Fit ist kein Ersatz für eine vollständige Modalanalyse: Es gibt kein Stabilisierungsdiagramm, keine Modellordnungswahl und keinen globalen Fit mit gemeinsamen Polen (R-054, gestuft).
-\belegfehlt{Quellen für Kurvenanpassung und Mehr-Moden-Fit (Ewins, \texttt{ewins2000modal}; Maia und Silva, \texttt{maia1997theoretical}) liegen nur als Metadaten vor; die Herleitung ist eigen}
+Der Fit ist kein Ersatz für eine vollständige Modalanalyse: Es gibt kein Stabilisierungsdiagramm, keine Modellordnungswahl und keinen globalen Fit mit gemeinsamen Polen (R-054).
 
 \subsection{Betriebsschwingform und lokales Koordinatensystem}
 \label{sec:ausw-schwingform}
@@ -173,34 +198,34 @@ Ohne Referenz oder Trigger zeigt die Software nur den Betrag $\sqrt{\mathrm{AP}_
 Je Punkt gibt sie den PSV-Betrag $\hat v_\mathrm{3D}$ und die Halbachsen $d_\mathrm{max}$ und $d_\mathrm{min}$ der Bahnellipse aus (eigene Herleitung, Anhang~\ref{sec:fg-momentan}); den Radikanden von $d_\mathrm{min}$ begrenzt sie nach unten auf null.
 Im Code heißen die drei Größen \texttt{betrag\_3d\_psv}, \texttt{auslenkung\_max} und \texttt{auslenkung\_min}; von dort stammt die Bezeichnung $d$.
 Trotz dieses Namens tragen $d_\mathrm{max}$ und $d_\mathrm{min}$ die Einheit von $\hat v$, hier \si{\metre\per\second}, und beschreiben die Ellipse der komplexen Amplitude, keine Verschiebung in Metern.
+
 \subsubsection{Darstellung der Phase}
 \label{sec:ausw-phase}
 
 Die Phase ist eine zyklische Größe von $-180^\circ$ bis $+180^\circ$.
 In Graustufen lässt sie sich nicht eindeutig über die Helligkeit darstellen, weil jeder Grauwert auf dem Kreis mindestens zweimal vorkommt.
-Nach der Entscheidung vom 5.~November 2026 (ADR-025, Anhang~\ref{sec:ent-auswertung}) zeichnet die Software einen Pfeil konstanter Länge (etwa das \num{0,8}-Fache des Punktabstands) mit hellem Rand; der Betrag steht in der Markergröße, die Füllung nutzt \texttt{twilight}, und eine Kreislegende mit Vorzeichentext erklärt den Winkel.
-Damit steht die Phase immer zusätzlich als Winkel im Bild und nie nur in Farbe oder Helligkeit.
+Die Software zeichnet deshalb je Punkt einen Pfeil konstanter Länge, dessen Winkel die Phase angibt; der Betrag steht in der Markergröße, die Füllung nutzt die zyklische Farbskala \texttt{twilight}, und eine Kreislegende erklärt den Winkel (Alternativen in Anhang~\ref{sec:ent-auswertung}).
+In Diagrammen über der Frequenz unterbricht sie die Phasenlinie am Sprung bei $\pm180^\circ$ und ergänzt Randpunkte; die Daten bleiben unverändert.
 Punkte mit $\gamma^2 < \gamma^2_\mathrm{min}$ und Punkte, deren Status nach der Regel der Software nicht gültig ist, bleiben im Bild, sind gekennzeichnet und tragen keinen Pfeil.
 
 Die Phase zeigt die Software entweder absolut gegen Ref1 oder relativ zu einem Bezugspunkt.
 Die absolute Darstellung hängt an der Polarität der Referenzkanäle (Annahme M8, offen) und trägt in der Oberfläche den Hinweis \glqq unbestätigt\grqq.
-Thesis-Abbildungen der Phase verwenden deshalb nur die relative Phase, solange M8 offen ist.
-Abbildung~\ref{fig:ausw-schwingform} zeigt den vorgesehenen Platz.
+Abbildung~\ref{fig:ausw-schwingform} verwendet deshalb die relative Phase.
 
+% Erzeugt mit in_progress/thesis/abbildungen/messdatei.py (schwingform.pdf)
 \begin{figure}[htbp]
   \centering
-  % PLATZHALTER: Datei noch nicht in in_progress/thesis/abbildungen/ abgelegt.
-  % Erzeugendes Skript: software/tools/auswertung/darstellung_beispiel.py
-  % (Ausgaben <Stem>_schwingform_phase.{png,pdf}, Aufruf und Git-Hash im Manifest <Stem>_manifest.json, ADR-027).
-  \fbox{\parbox[c][6cm][c]{0.8\textwidth}{\centering Platzhalter: Betriebsschwingform mit relativer Phase\\(\texttt{darstellung\_beispiel.py})}}
-  \caption{Betriebsschwingform der Beispieldatei an der Spitzenlinie der stärksten Spitze, relative Phase gegen einen Bezugspunkt. Pfeilwinkel und Füllfarbe tragen die Phase, die Markergröße den Betrag. \todo{Frequenz, Bezugspunkt, Punktzahl und Mittelformel aus dem Manifest eintragen; Skript und Git-Hash nennen}}
+  \includegraphics[width=0.72\textwidth]{../abbildungen/schwingform.pdf}
+  \caption[Betriebsschwingform mit relativer Phase]{Betriebsschwingform der Beispieldatei an der Linie \SI{160,625}{\hertz}, Komponente Z an 135 Punkten.
+    Die Markerfläche gibt den Betrag an, Pfeilwinkel und Füllung die Phase relativ zum Punkt mit dem Label 302.
+    Ein Punkt liegt unter der Kohärenzschwelle $\gamma^2_\mathrm{min} = \num{0,9}$ und trägt keinen Pfeil}
   \label{fig:ausw-schwingform}
 \end{figure}
 
 \subsubsection{Lokales Koordinatensystem}
 \label{sec:ausw-lokal-ks}
 
-Eine Anforderung des Betreuers vom 9.~November 2026 verlangt die Transformation in ein lokales Koordinatensystem, etwa bei gekrümmten Formen mit der z-Achse in Normalenrichtung (R-070).
+R-070 verlangt die Transformation in ein lokales Koordinatensystem, etwa bei gekrümmten Formen mit der z-Achse in Normalenrichtung.
 In der Messdatei ist keine Normale lesbar; die Software verwendet die flächengewichteten Punktnormalen aus dem Elementnetz.
 Die z-Achse $z'$ ist die Normale $\vec n$, ausgerichtet auf die Bezugsrichtung zum Scankopf; $x'$ ist die auf die Tangentialebene projizierte globale x-Achse,
 \begin{equation}
@@ -210,64 +235,41 @@ Die z-Achse $z'$ ist die Normale $\vec n$, ausgerichtet auf die Bezugsrichtung z
   \label{eq:lokal-ks}
 \end{equation}
 mit $a = x_g$.
-Ist der Nenner in Gl.~\eqref{eq:lokal-ks} kleiner als $0{,}1$, ersetzt $a = y_g$ die x-Achse und die Software setzt das Kennzeichen \texttt{tangentialachse\_ersatz}.
-Der Wert $0{,}1$ ist eine Konvention ohne Beleg.
-Die Konstruktion ist eine eigene Herleitung \belegfehlt{Lehrbuch- oder Aufsatzbeleg für die Konstruktion einer Orthonormalbasis aus einer Einheitsnormalen; ein Kandidat ist nicht bestätigt}.
+Die Konstruktion entspricht dem Verfahren von Gram und Schmidt, ergänzt um ein Kreuzprodukt \cite[Abschn.~3.3.2, Gl.~3.2 und~3.3]{pharr2023pbrt}.
+Ist der Nenner in Gl.~\eqref{eq:lokal-ks} kleiner als $0{,}1$, ersetzt $a = y_g$ die x-Achse, und die Software kennzeichnet das; Schwelle und Ersatzachse sind eigene Festlegungen.
 Das lokale System wird an einem gewählten Punkt bestimmt und gilt für alle Punkte der Darstellung.
 Mit $R$ aus Gl.~\eqref{eq:lokal-ks} werden nur Größen transformiert, die in der Antwortkomponente linear sind: $\mathrm{CP}$, $\mathrm{CPH}$ und $H_1$.
 $\mathrm{AP}$, $\mathrm{ABS}$, $H_2$ und die Kohärenz einer lokalen Komponente lassen sich aus den Dateigrößen nicht bilden; die Oberfläche zeigt dort \glqq--\grqq{} mit Hinweis.
 Resonanzfrequenz und Dämpfung bleiben vom Koordinatensystem unabhängig, weil sie aus der Betragsgröße oder aus dem Ursprungssystem stammen; im lokalen System kommen nur Amplituden je Komponente hinzu.
 
-\paragraph{Stand.}
-% Belege: Etappen K1 bis K3 des Kerns, Referenzfälle RF-L1 bis RF-L8 (siehe Belegliste).
-Das Modul \texttt{lokal\_ks} setzt die Konstruktion um; die acht Referenzfälle der Fachgrundlage laufen als automatisierte Tests.
-Am Gerät ist nichts bestätigt.
-Der Sicherheitsgrad ist höchstens \glqq plausibel\grqq, weil Annahme M12 (3D-Komponenten im selben System wie die Koordinaten) nur für die z-Richtung indiziert und nicht am Gerät bestätigt ist; die Ergebnisse tragen den Hinweis \glqq M12 Annahme\grqq.
-Die Anbindung an die Oberfläche (R-070) ist umgesetzt und nur ohne Bildschirm (offscreen) geprüft (Anhang~\ref{sec:ui-lokal-ks}).
+Der Bezug der 3D-Komponenten zum Koordinatensystem (M12) ist am Gerät nicht bestätigt; alle lokalen Ergebnisse tragen deshalb den Hinweis \glqq M12 Annahme\grqq.
 Ein Gerätetest mit einem Prüfkörper bekannter Neigung steht aus.
 
 \subsection{Kennwerttabelle und MAC-Vergleich}
 \label{sec:ausw-vergleich}
 
-Der Betreuer wünscht seit dem Termin vom 9.~November 2026, Messungen zu vergleichen und Auswertungen nebeneinander darzustellen.
-% Betreuervorgaben B4 und B5 (Laborbuch 2026-11-09).
-Am 4.~Dezember 2026 präzisiert er: Verglichen werden keine zeitlichen Unterschiede, sondern verschiedene Konfigurationen, und eine Auswertefunktion, die zwei Messungen an bestimmten Parametern ideal vergleicht, wäre praktisch.
-Welche Parameter das sind, ist offen (offene Frage zu den Anforderungen aus Abschnitt~\ref{sec:anforderungen}).
-Daraus entstehen R-075 (Kennwerttabelle für bis zu drei Messungen) und R-076 (Schwingformvergleich mit dem MAC).
-Das Nebeneinanderlegen und Überlagern von Kurven (R-058, R-059) und die Achseneinstellung (R-073) beschreibt Abschnitt~\ref{sec:ausw-mehrere}, die Animation der Betriebsschwingform (R-071) Abschnitt~\ref{sec:ausw-animation}.
+Messungen verschiedener Konfigurationen vergleicht die Software über eine Kennwerttabelle für bis zu drei Messungen (R-075) und über die Ähnlichkeit ihrer Schwingformen (R-076).
+Welche Parameter die Betreuer im Einzelnen vergleichen möchten, ist offen.
 
 \subsubsection{Zeilenbildung und Kennwerttabelle}
 \label{sec:ausw-kennwerte}
 
 Die Tabelle ordnet die Spitzen von bis zu drei Messungen Moden zu.
-Diese Grenze ist gewollt (R-075: \glqq bis zu drei\grqq) und gilt für Kennwerttabelle und MAC (\texttt{MESSUNGEN\_MAX} $=3$ in \texttt{kennwerte}); in den Reiter \glqq Auswerten\grqq{} lassen sich dagegen bis zu vier Messungen laden (Abschnitt~\ref{sec:ausw-mehrere}).
 Als Bezug gilt die erste Messung; ihre Spitzen bilden die Zeilen.
-Die Software paart Spitzen der weiteren Messungen mit den Repräsentanten der Zeilen über gegenseitig nächste Nachbarn, wenn $\lvert f^X_s - f_\mathrm{rep}\rvert \le \Delta f_\mathrm{tol}$ gilt.
-Der Vorschlag $\Delta f_\mathrm{tol} = 2\,\Delta f$ ist einstellbar; bei verschiedenen Auflösungen gilt der größere Linienabstand (Festlegung des Verfassers, 10.~Dezember 2026).
-Ungepaarte Spitzen bilden neue Zeilen, in denen die anderen Messungen eine Lücke haben.
-Jede Spitze steht in genau einer Zeile, und jede Zeile hat höchstens eine Spitze je Messung.
-Bei drei Messungen kann die Zuordnung von der Reihenfolge abhängen (Kette A--B und B--C, aber nicht A--C); deshalb ist die Bezugsmessung fest, und die Ausgabe nennt sie.
-Die Frequenznähe ist ein Näherungskriterium.
-Bei Verschiebungen über $\Delta f_\mathrm{tol}$ zerfallen Moden in getrennte Zeilen; eine Paarung nach dem höchsten MAC ist als Alternative nicht vorgesehen.
+Die Software paart Spitzen der weiteren Messungen mit den Zeilen über gegenseitig nächste Nachbarn innerhalb einer einstellbaren Toleranz (Vorschlag $2\,\Delta f$); ungepaarte Spitzen bilden neue Zeilen mit Lücken.
+Die Frequenznähe ist ein Näherungskriterium: Bei größeren Verschiebungen zerfällt eine Mode in getrennte Zeilen.
 
 Die Tabelle nennt je Messung Frequenz, Dämpfung, Band, Methode, Amplitude und Kennzeichen (Tabelle~\ref{tab:ausw-kennwerte} in Anhang~\ref{sec:app-gui-vergleich}).
-Die Werte stammen unverändert aus den Einzelmessungen.
-Die Methode ist je Zeile einheitlich: Liegt das Ergebnis des Modenfits für die Spitze in allen Messungen der Zeile vor, gilt es für alle, sonst gilt die $-3$-dB-Breite für alle.
-Bei gemischten Methoden wäre ein Spaltenvergleich verzerrt, weil $\zeta$ aus der Breite bei Auflösungsgrenze systematisch größer ausfällt als aus dem Fit (synthetisch: $0{,}0066$ statt $0{,}005$).
-
-Als Amplitude gilt die Höhe im Betragsmittel (Festlegung des Verfassers), weil sie ohne neue Rechnung vorliegt.
-% Entscheidung B1, Option a (Laborbuch 2026-12-10).
-Sie hängt von $B/\Delta f$ und der Rasterlage ab: Im Referenzfall liegt die Höhe bei Auflösungsgrenze \SI{34}{\percent} unter dem wahren Wert ($\SI{0,1058}{(\metre\per\second)\per\newton}$ statt $\SI{0,1592}{(\metre\per\second)\per\newton}$, synthetisch).
-Bei verschiedener Auflösung oder verschiedener Punktzahl der Spalten gibt die Software deshalb einen Hinweis.
-Fehlt das Kanalpaar oder die Spitze in einer Messung, bleibt die Zelle leer.
+Die Methode der Dämpfung ist je Zeile einheitlich, weil $\zeta$ aus der $-3$-dB-Breite bei Auflösungsgrenze systematisch größer ausfällt als aus dem Fit (synthetisch: $0{,}0066$ statt $0{,}005$).
+Als Amplitude gilt die Höhe im Betragsmittel; sie hängt von Auflösung und Punktzahl ab, und die Software weist auf Unterschiede zwischen den Spalten hin.
 
 \subsubsection{Modal Assurance Criterion}
 \label{sec:ausw-mac}
 
-Das Modal Assurance Criterion (MAC) dient als Maß für die Ähnlichkeit zweier Formen; zum MAC siehe \cite{allemang1982mac,allemang2003mac}.
+Das Modal Assurance Criterion (MAC) dient als Maß für die Ähnlichkeit zweier Formen \cite{allemang1982mac,allemang2003mac}.
 Die Definition im ECSS-Standard gilt für reelle Formen mit dem transponierten Vektor im Zähler \cite[S.~15]{ecss2008modalsurvey}.
 Die Schwingformen der Messung sind komplex.
-Die Software verwendet deshalb die hermitesche Form
+Die Software verwendet deshalb wie \cite[Datei \texttt{sdynpy\_correlation.py}]{rohe2026sdynpy} und \cite{siemensmac} das konjugierte Skalarprodukt, also die hermitesche Form
 \begin{equation}
   \mathrm{MAC}(a,b) = \frac{\lvert a^\mathsf{H}b\rvert^2}{(a^\mathsf{H}a)(b^\mathsf{H}b)} = \cos^2\Theta\in[0,1],
   \label{eq:mac}
@@ -275,151 +277,134 @@ Die Software verwendet deshalb die hermitesche Form
 mit $a^\mathsf{H} = \bar a^\mathsf{T}$.
 Die transponierte Zählerform wäre für komplexe Vektoren falsch: Für $v = (1,\mathrm{i})/\sqrt 2$ ergibt sie $0$ statt $1$ im Vergleich von $v$ mit sich selbst.
 Das PSV-Handbuch gibt die Formel $\lvert\mathrm{Mean}(A_1\cdot\overline{B_1})\rvert^2/(\mathrm{Mean}\lvert A_1\rvert^2\cdot\mathrm{Mean}\lvert B_1\rvert^2)$ an \cite[S.~9-38]{polytec2022psvhandbuch}; sie ist mit Gl.~\eqref{eq:mac} identisch, weil sich der Faktor $1/N$ der Mittelwerte kürzt.
-Die Herleitung der hermiteschen Form und die Eigenschaften unten sind eigene Herleitungen mit numerischer Prüfung \belegfehlt{Lehrbuch-Quelle für die hermitesche (komplexe) MAC-Form und das Zufallsniveau $1/N$; \texttt{allemang2003mac} und \texttt{allemang1982mac} liegen nur als Metadaten vor, Volltext ist zu beschaffen}.
 
-Der MAC ist gleich eins genau für Formen, die sich um einen komplexen Faktor unterscheiden; er ist invariant gegen Skalierung, globale Phasenverschiebung, Permutation der Punkte und gemeinsame Drehung der Komponenten.
-Er ist nicht invariant gegen punkt- oder komponentenabhängige Phasen; für $a = (1,\dots,1)$ und ein $b$, das auf der Hälfte der Punkte mit dem Faktor $\mathrm{i}$ multipliziert ist (Phasendrehung um $90^\circ$), ergibt sich $0{,}5$.
-Die Software verschiebt deshalb die Phasen nie komponentenweise.
-Der MAC sagt nichts über gleiche Amplituden; dafür dient die Kennwerttabelle.
-
-Jede Form stammt von der eigenen Spitzenlinie ihrer Messung, und alle Matrixelemente verwenden dieselbe gemeinsame Punktmenge, zugeordnet über das Punktlabel (Anhang~\ref{sec:app-gui-vergleich}).
-
-Für zwei zufällige komplexe Vektoren in $\mathbb C^N$ ist der Erwartungswert des MAC $1/N$; ein MAC in dieser Größe heißt \glqq kein Zusammenhang\grqq.
-Daraus folgen zwei Regeln.
-Bei weniger als zwei gemeinsamen Punkten ist der MAC NaN mit dem Kennzeichen \texttt{zu\_wenige\_punkte}; das folgt aus der Definition.
-Bei weniger als zehn gemeinsamen Punkten setzt die Software das Kennzeichen \texttt{wenige\_punkte}; der Wert ist eine Festlegung des Verfassers ohne Beleg, einstellbar und beruht auf $1/N > 0{,}1$.
-Eine Schwelle für \glqq gleich\grqq{} oder \glqq verschieden\grqq{} legt die Software nicht fest.
-Das PSV-Handbuch wertet MAC-Werte unter $0{,}9$ als verschieden, über $0{,}9$ als ähnlich und den Wert eins als gleich \cite[S.~9-38]{polytec2022psvhandbuch}; die Software zeigt nur den Zahlenwert.
-Die Software berechnet den MAC auch bei verschiedenen Frequenzachsen, weil jede Form auf der eigenen Spitzenlinie liegt. Bei verschiedener Phasenkonvention ($\mathcal C$ oder $s_c$ einer Antwortkomponente) gibt sie dagegen NaN mit Hinweis aus, weil sonst gleiche Strukturformen scheinbar verschieden wären.
+Der MAC ist gleich eins genau für Formen, die sich nur um einen komplexen Faktor unterscheiden; er sagt nichts über gleiche Amplituden, dafür dient die Kennwerttabelle.
+Jede Form stammt von der eigenen Spitzenlinie ihrer Messung, und alle Matrixelemente verwenden dieselbe gemeinsame Punktmenge.
+Weil der Erwartungswert für zwei zufällige Formen an $N$ Punkten $1/N$ beträgt (eigene Herleitung), kennzeichnet die Software Werte aus weniger als zehn gemeinsamen Punkten.
+Eine Schwelle für \glqq gleich\grqq{} oder \glqq verschieden\grqq{} legt sie nicht fest, obwohl das PSV-Handbuch Werte über $0{,}9$ als ähnlich wertet \cite[S.~9-38]{polytec2022psvhandbuch}.
+Eigenschaften, Punktzuordnung und Sonderfälle nennt Anhang~\ref{sec:app-gui-vergleich}.
 
 Der MAC der Spitzenformen vergleicht Betriebsschwingformen.
 Liegen Moden dicht beieinander, überlagern sich mehrere; dann hängt die Form vom Anregungsort ab, und ein MAC unter eins ist auch bei derselben Struktur möglich.
 Eine Betriebsschwingform ist keine Eigenform im modalen Sinn.
 
-\paragraph{Stand.}
-Kennwerttabelle und Kreuz-MAC sind im Code umgesetzt, ihre Referenzfälle laufen als automatisierte Tests, und die Oberfläche zeigt sie in Ansicht~6 \glqq Vergleich\grqq{} mit einem Hintergrundjob.
-Die Referenzfälle sind synthetisch.
-Eine Anwendung auf zwei reale Messdateien liegt nicht vor, und am Gerät ist nichts bestätigt.
+Kennwerttabelle und MAC sind an synthetischen Referenzfällen geprüft; eine Anwendung auf zwei reale Messdateien liegt nicht vor.
+% Nach der ersten Messreihe hier ergänzen: Vergleich zweier eigener Messungen (Kennwerttabelle, MAC).
+
+\subsection{Qualitätsmaße}
+\label{sec:ausw-qualitaet}
+
+Vier Maße beschreiben die Qualität und die innere Konsistenz einer Messung (R-079).
+Sie werden nur ausgegeben: Für keines liegt eine belegte Schwelle vor, deshalb nennt die Software weder einen Grenzwert noch ein Urteil.
+Definitionen und Referenzfälle sind eigene Herleitungen; Tabelle~\ref{tab:ausw-qualitaet} fasst sie mit den Werten der Beispieldatei zusammen.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Qualitätsmaße und Werte der Beispieldatei. Kein Maß hat einen Grenzwert}
+  \label{tab:ausw-qualitaet}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.2\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.34\textwidth}}
+    \toprule
+    Maß & Bedeutung & Beispieldatei \\
+    \midrule
+    Kohärenzkarte & Kohärenz je Punkt an der gewählten Linie, für 3D-Daten nach Gl.~\eqref{eq:kohaerenz-3d} & bei \SI{440,625}{\hertz} Median \num{0,991}, Minimum \num{0,287}; 20 von 135 Punkten unter \num{0,9} \\
+    Antriebspunkt & Anteil $r$ der Werte mit $\mathrm{Re}\{Y\} \ge 0$ für die Admittanz $Y$ am Impedanzkopf; Streuung $d_p$ dieser Übertragungsfunktion über die Dauer des Scans & $r = \SI{0,03}{\percent}$; $d_p$ im Median \SI{1,9}{\percent}, höchstens \SI{8,7}{\percent} (ganze Achse) \\
+    AutoMAC & MAC nach Gl.~\eqref{eq:mac} zwischen allen Spitzenformen einer Messung & größtes Nebenelement \num{0,982} zwischen \SI{105,0}{\hertz} und \SI{142,5}{\hertz} (zwölf höchste Spitzen) \\
+    Phasenkollinearität & $C_\phi = \lvert\phi^\mathsf{T}\phi\rvert^2/(\phi^\mathsf{H}\phi)^2$ einer Form $\phi$; $C_\phi = 1$, wenn alle Punkte in gleicher oder entgegengesetzter Phase schwingen & \num{0,162} bis \num{0,998}, Median \num{0,905} (alle 114 Spitzen) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Für 3D-Daten fasst die Kohärenzkarte die drei Komponenten $c$ zu dem Anteil der Antwortleistung zusammen, der mit der Referenz $b$ kohärent ist,
+\begin{equation}
+  \gamma^2_\mathrm{3D} = \frac{\sum_c\lvert\mathrm{CP}_{cb}\rvert^2}{\mathrm{AP}_b\sum_c\mathrm{AP}_c}.
+  \label{eq:kohaerenz-3d}
+\end{equation}
+Das ist das mit der Leistung gewichtete Mittel der drei Einzelkohärenzen und keine Größe von PSV.
+Abbildung~\ref{fig:ausw-kohaerenzkarte} zeigt die Karte.
+Niedrige Werte sind an Knotenlinien zu erwarten, weil die Antwort dort klein gegen das Rauschen ist; sie belegen keinen Messfehler.
+Bei reinem Rauschen beträgt der Erwartungswert $1/n_d$.
+
+% Erzeugt mit in_progress/thesis/abbildungen/messdatei.py (kohaerenzkarte.pdf)
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{../abbildungen/kohaerenzkarte.pdf}
+  \caption[Kohärenzkarte der Beispieldatei]{Kohärenzkarte der Beispieldatei: $\gamma^2_\mathrm{3D}$ nach Gl.~\eqref{eq:kohaerenz-3d} zu Ref1 bei \SI{440,625}{\hertz} an 135 Punkten.
+    Kreuze markieren die 20 Punkte unter \num{0,9}; die Grauskala beginnt bei \num{0,25}}
+  \label{fig:ausw-kohaerenzkarte}
+\end{figure}
+
+Der Antriebspunkt prüft die Kraft- und Beschleunigungsmessung.
+Für ein passives System ist $\mathrm{Re}\{Y\}$ nie negativ; bei vertauschter Polarität eines Kanals kehrt sich das Vorzeichen aller Werte um.
+In der Beispieldatei sind \SI{99,97}{\percent} der Werte negativ, was zur invertierten relativen Polarität der beiden Referenzkanäle passt (M8, Abschnitt~\ref{sec:unsicherheiten}).
+AutoMAC und Phasenkollinearität beschreiben Betriebsschwingformen: Überlagern sich benachbarte Moden, liegt der AutoMAC neben der Diagonale über null und $C_\phi$ unter eins, auch ohne Messfehler.
+Warum die Formen bei \SI{105,0}{\hertz} und \SI{142,5}{\hertz} einander so ähnlich sind, ist nicht untersucht.
 
 \subsection{Mehrere Messungen, eigene Diagramme und Achsenbereiche}
 \label{sec:ausw-mehrere}
 
-Drei Anforderungen betreffen die Darstellung mehrerer Messungen und die Einstellbarkeit der Achsen: R-058 (Messungen vergleichen und nebeneinander darstellen), R-059 (eigene Diagramme aus frei gewählten Größen, Messpunkten und Messungen) und R-073 (Achsenbereiche und Skalierung direkt einstellbar).
-Alle drei sind Muss-Anforderungen aus dem Betreuertermin vom 9.~November 2026.
-Die Entscheidungen zur Umsetzung fallen am 9.~November 2026 (Anhang~\ref{sec:ent-register}).
+Drei Anforderungen betreffen die Darstellung mehrerer Messungen und die Achsen: R-058 (Messungen nebeneinander darstellen), R-059 (eigene Diagramme aus frei gewählten Größen, Messpunkten und Messungen) und R-073 (Achsenbereiche und Skalierung einstellbar).
+Alle drei sind umgesetzt und mit automatisierten Tests geprüft, am Messrechner nicht (Tabelle~\ref{tab:ausw-ui-stand} in Anhang~\ref{sec:app-pr-darstellung}).
 
-\paragraph{Achsenbereiche und Skalierung (R-073).}
-Die Achsenoptionen gehören zu den Zeichenfunktionen der Schicht \texttt{darstellung} und nicht zur Oberfläche.
-Oberfläche, Arbeitsbild und Thesis-Skript steuern die Achsen deshalb über dieselbe Option: ein Bereich je Achse, bei dem jede Seite automatisch oder fest sein kann, sowie die Skala der Frequenzachse.
-Verworfen ist die Alternative, die fertige Figur in der Oberfläche nachzubearbeiten.
-Ob die Einstellung auch beim Wechsel des Messpunkts erhalten bleibt, wie es das Akzeptanzkriterium von R-073 verlangt, geht aus den Unterlagen nicht hervor \belegfehlt{Test oder Laborbucheintrag zum Erhalt der Achseneinstellung beim Messpunktwechsel (Akzeptanzkriterium R-073)}.
-Eingabe, Zoom und Anzeige der Grenzen beschreibt Anhang~\ref{sec:app-gui-diagramme}.
-Ohne Achsenoption (Voreinstellung) bleiben die Thesis-Abbildungen unverändert; ein Regressionstest vergleicht Struktur und PNG-Prüfsummen gegen den Stand vor der Änderung.
-
-\paragraph{Mehrere Messungen (R-058).}
-Der Reiter \glqq Auswerten\grqq{} hält mehrere geladene Messungen.
-Die Ansichten 1 bis 4 arbeiten auf der aktiven Messung; Ansicht~5 greift auf alle zu.
-Das Lastenheft verlangt bis zu vier gleichzeitig geöffnete Messdateien; die Umsetzung erlaubt höchstens vier.
-Die Grenze der Umsetzung geht auf eine Annahme zum Speicherbedarf zurück: Eine Messung mit zwei Kanalpaaren belegt etwa \SI{115}{\mebi\byte}, der Arbeitsspeicher des Messrechners ist nicht bekannt, und die Zahl soll nach einer Messung mit dem Skript \texttt{speicher\_messen.py} am Messrechner angepasst werden.
-
-\paragraph{Eigene Diagramme (R-058, R-059).}
-Ansicht~5 zeigt bis zu vier Serien.
-Eine Serie legt Messung, Messpunkt, Größe und bei Bedarf Komponente und Kanalpaar fest; die Serien erscheinen überlagert in einer Achse oder nebeneinander in höchstens vier Teilbildern.
-Ein Teilbild trägt genau eine Einheit; bei überlagerten Serien gilt die Einheit der ersten sichtbaren Serie, und für Serien anderer Einheit nennt die Oberfläche eine Begründung.
-Auswahl, Kopplung der Achsen und Legende beschreibt Anhang~\ref{sec:app-gui-diagramme}.
-
-\paragraph{Umsetzungsverlauf und Stand.}
-Alle drei Anforderungen sind in Kern und Oberfläche umgesetzt und mit automatisierten Tests (Zeichenschicht, Logik ohne Qt, Oberfläche ohne Bildschirm) geprüft, am Messrechner jedoch nicht.
-Den Umsetzungsverlauf beschreibt Anhang~\ref{sec:app-pr-darstellung}, den Stand je Anforderung nennt dort Tabelle~\ref{tab:ausw-ui-stand}.
+Der Reiter \glqq Auswerten\grqq{} hält bis zu vier geladene Messungen; vier Ansichten zeigen die aktive Messung, die Diagrammansicht greift auf alle zu.
+Dort legt der Anwender bis zu vier Serien aus Messung, Messpunkt und Größe fest, die überlagert in einer Achse oder nebeneinander in Teilbildern erscheinen; ein Teilbild trägt genau eine Einheit.
+Achsenbereich und Skala sind Optionen der gemeinsamen Zeichenfunktionen, sodass Oberfläche, Arbeitsbild und Thesis-Abbildung dieselbe Einstellung verwenden.
+Einzelheiten nennt Anhang~\ref{sec:app-gui-diagramme}.
 
 \subsection{Animation der Betriebsschwingform}
 \label{sec:ausw-animation}
 
-R-071 verlangt, dass sich Betriebsschwingformen als Animation darstellen lassen: Bei gewählter Frequenz zeigt die Software eine animierte Schwingform auf der Messgeometrie, und die Phase der Bewegung entspricht der dargestellten Phase.
-Der Verfasser wählt dafür eine dreidimensional drehbare Darstellung.
+Bei gewählter Frequenz zeigt die Software eine animierte Schwingform auf der drehbaren Messgeometrie; die Phase der Bewegung entspricht der dargestellten Phase (R-071).
+Die Animation verwendet \texttt{mplot3d} aus \texttt{matplotlib}.
+Dafür sprechen das geringste Risiko über Remotedesktop, keine neue Abhängigkeit und dieselbe Zeichenfunktion für Oberfläche und Standbild (Alternativen in Anhang~\ref{sec:ent-auswertung}).
 
-\paragraph{Technik.}
-Die Animation verwendet matplotlib \texttt{mplot3d} in einer \texttt{Figure} mit \texttt{FigureCanvasQTAgg} (Entscheidung vom 9.~November 2026).
-Dafür sprechen das geringste Risiko über Remotedesktop, keine neue Abhängigkeit und dieselbe Zeichenfunktion für Oberfläche und Thesis-Standbild; die Alternativen \texttt{pyqtgraph.opengl} und PyVista vergleicht Anhang~\ref{sec:ent-auswertung}.
-
-\paragraph{Größe und Zeitverlauf.}
-Das Vibrometer liefert die Schnelle $\hat v$.
-Die Animation zeigt standardmäßig die Auslenkung, die Schnelle ist eine Option.
-Mit der Zeitabhängigkeit $e^{+\mathrm{i}\omega t}$ gilt für die komplexe Auslenkungsamplitude
-\begin{equation}
-  \hat d = \frac{\hat v}{\mathrm{i}\omega} = -\mathrm{i}\,\frac{\hat v}{\omega},\qquad
-  \omega = 2\pi f_{k^\ast},
-  \label{eq:animation-auslenkung}
-\end{equation}
-wobei $f_{k^\ast}$ die Frequenz der gewählten Linie ist und nicht die eingegebene Frequenz.
-Die Auslenkung hat die Einheit \si{\metre}; bei der Quelle $H_1$ ist $\hat d$ die Auslenkung je Newton in \si{\metre\per\newton} und wird so beschriftet.
-Der Winkel $\theta = \omega t$ ist die Phase der Uhr.
-Der Ort eines animierten Punkts $p$ ist
-\begin{equation}
-  \vec x_p(\theta) = \vec X_p + s\sum_{j\in\{X,Y,Z\}} \vec e_j\,\mathrm{Re}\{\hat d_{pj}\,e^{\mathrm{i}\theta}\},
-  \label{eq:animation-ort}
-\end{equation}
-mit der Ruhelage $\vec X_p$ aus den gemessenen Koordinaten, den Achsenvektoren $\vec e_j$ und der Überhöhung $s$.
-Alle drei Komponenten eines Punkts laufen mit demselben $\theta$ und jeweils eigener Phase; ihre Bahn ist im Allgemeinen eine Ellipse.
-Die Herleitung ist eine eigene \belegfehlt{Lehrbuchbeleg für die Umrechnung Schnelle zu Auslenkung im Frequenzbereich; bisher nur eigene Herleitung in der Fachgrundlage}.
+Das Vibrometer liefert die Schnelle; die Animation zeigt standardmäßig die Auslenkung $\hat d = \hat v/(\mathrm{i}\omega)$ an der gewählten Linie, die Schnelle ist eine Option.
+Jeder Punkt bewegt sich in allen drei Komponenten mit eigener Phase um seine Ruhelage, im Allgemeinen auf einer Ellipse.
+Weil die Auslenkungen bei Punktabständen von Zentimetern unsichtbar klein sind, überhöht die Animation sie mit einem einzigen Faktor für alle Punkte, Komponenten und Bilder; Amplitudenverhältnisse und Richtungen bleiben so richtig.
+Jedes Bild nennt diesen Faktor, die größte Auslenkung, die Frequenz, die Größe und den Phasenbezug.
+Herleitung, Gleichungen und Voreinstellungen stehen in Anhang~\ref{sec:app-gui-animation}.
 
 \paragraph{Phasenbezug.}
-Als Prüfkriterium für \glqq Phase der Bewegung gleich dargestellter Phase\grqq{} dient der Zeitpunkt des positiven Maximums.
-Ein Punkt mit der Phase $\varphi_p=\arg\hat v_p$ erreicht ihn bei $\theta_{\max,p} = \pi/2 - \varphi_p$ (Auslenkung; bei der Schnelle $-\varphi_p$), und ein Punkt mit Phasenvorlauf $\Delta\varphi$ erreicht ihn um $\Delta\varphi/\omega$ früher.
-Beim absoluten Bezug ist $\theta=0$ der Zeitpunkt, an dem das Referenzsignal Ref1 sein positives Maximum hat; wegen der unbestätigten Polarität (Annahme M8) verschiebt eine Umkehr der Polarität die Bildfolge um eine halbe Periode.
+Beim absoluten Bezug beginnt die Bildfolge am positiven Maximum von Ref1; wegen der unbestätigten Polarität (Annahme M8) verschiebt eine Umkehr sie um eine halbe Periode.
 Beim relativen Bezug werden alle Amplituden um die Phase eines Bezugspunkts gedreht; dann ist die Animation unabhängig von M8 bildgleich.
-Die 14 Referenzfälle der Fachgrundlage sind als automatisierte Tests umgesetzt (Anhang~\ref{sec:app-pr-darstellung}).
+Punkte mit zu geringer Kohärenz oder ungültigem Status bleiben gekennzeichnet in der Ruhelage; ohne gültige Phase gibt es keine Animation.
 
-\paragraph{Überhöhung und Pflichtangaben.}
-Die reale Auslenkung ist bei Punktabständen von Zentimetern unsichtbar klein; $\lvert\hat v\rvert=\SI{1}{\milli\metre\per\second}$ bei \SI{100}{\hertz} ergibt nur \SI{1,59}{\micro\metre}.
-Die Animation überhöht daher mit einem einzigen Faktor $s$ für alle Punkte, Komponenten und Bilder, damit Amplitudenverhältnisse, Richtungen und Bahnellipsen richtig bleiben.
-Die Voreinstellung ist
-\begin{equation}
-  s = \alpha\,\frac{d_\mathrm{NN}}{D_\mathrm{ref}},\qquad \alpha = 0{,}25,
-  \label{eq:animation-ueberhoehung}
-\end{equation}
-mit dem Median $d_\mathrm{NN}$ der Abstände zum nächsten Nachbarn und der größten Spitzenauslenkung $D_\mathrm{ref}$ der animierten Punkte.
-Der Wert $\alpha$ ist ein Gestaltungsvorschlag und keine fachliche Größe; der Anwender kann $s$ einstellen.
-Jedes Bild nennt den Überhöhungsfaktor, $D_\mathrm{ref}$ mit Einheit, die Frequenz der Linie, die Größe (Auslenkung oder Schnelle, Quelle) sowie Referenz und Phasenbezug; ohne diese Angaben wäre das Bild eine falsche Aussage über die Verformung.
-
-\paragraph{Ungültige Punkte und Annahmen.}
-Punkte mit $\gamma^2<\gamma^2_\mathrm{min}$, Punkte, deren Status nach der Regel der Software nicht gültig ist, und Punkte mit nicht endlicher Amplitude stehen in der Ruhelage und tragen dasselbe Kennzeichen wie in der Phasenansicht; sie gehen nicht in $D_\mathrm{ref}$ ein.
-Ist $\gamma^2$ nur deshalb NaN, weil keine Mittelung vorliegt ($n_d = 1$), ist die Kohärenz nicht prüfbar: Der Punkt bewegt sich und wird in Legende und Tabelle als \glqq nicht prüfbar\grqq{} vermerkt.
-Bei NaN mit $n_d \ne 1$ (etwa Autospektrum null) steht der Punkt.
-\glqq Steht\grqq{} bedeutet dabei \glqq unbekannt\grqq{}, nicht \glqq Auslenkung null\grqq.
-Ein 3D-Punkt bewegt sich nur, wenn alle drei Komponenten gültig sind (Annahme der Fachgrundlage, vom Verfasser freigegeben).
-Ohne gültige Phase, also ohne Referenz, gibt es keine Animation; die Anfrage endet mit einem Fehler, und es werden keine Phasen erfunden.
-
-Bedienung, Zeichenstufen und Ausgabe der Animation beschreibt Anhang~\ref{sec:app-gui-animation}.
-
-\paragraph{Messung am Messrechner.}
-Am Messrechner erreicht die Wiedergabe ein Soll von 20 Bildern je Sekunde nicht, und die lokale Sichtprüfung ist nicht bestanden; Bildzeiten, Befunde und den offenen Teil über Remotedesktop berichtet Abschnitt~\ref{sec:erprobung-termin2}.
-
-\paragraph{Grenzen.}
+\paragraph{Stand und Grenzen.}
+Bedienung, Zeichenstufen und Ausgabe beschreibt Anhang~\ref{sec:app-gui-animation}.
+Am Messrechner erreicht die Wiedergabe ein Soll von 20 Bildern je Sekunde nicht, und die Sichtprüfung am 23.~November 2026 ist nicht bestanden (Abschnitt~\ref{sec:erprobung-termin2}).
 Die Animation ist die Rekonstruktion einer einzelnen Spektrallinie und enthält keine Anteile bei anderen Frequenzen.
 Ihre Referenzfälle sind synthetisch; ein Vergleich mit der Animation von PSV liegt nicht vor, weil die Größe und Skalierung in PSV nicht dokumentiert sind.
-Die Richtung der Komponenten im Geometriesystem (Annahme M12) ist am Gerät nicht bestätigt.
 
 \subsection{Gemeinsame Zeichenschicht und Abbildungserzeugung}
 \label{sec:ausw-zeichenschicht}
 
 Die Oberfläche und die Thesis-Abbildungen sollen dieselbe Darstellung verwenden.
-Die Entscheidung vom 3.~November 2026 fällt auf matplotlib \cite{hunter2007matplotlib} mit \texttt{Figure} und \texttt{FigureCanvasQTAgg}, ohne \texttt{pyplot} (Alternativen in Anhang~\ref{sec:ent-auswertung}).
+Gewählt ist \texttt{matplotlib} \cite{hunter2007matplotlib} ohne die Schnittstelle \texttt{pyplot} (Alternativen in Anhang~\ref{sec:ent-auswertung}).
 
 Die Zeichenfunktionen liegen in einer GUI-freien Schicht \texttt{darstellung}.
-Sie füllen eine übergebene \texttt{Figure}, setzen keinen globalen Zustand von \texttt{matplotlib}, importieren weder Qt noch \texttt{pyplot} (Importregel und Laufzeittest) und rechnen nichts selbst; Daten kommen aus dem Paket \texttt{auswertung}.
-Der Stil ist ein Parameter: Die Oberfläche übergibt Farben aus ihren Gestaltungsvorgaben, das Thesis-Skript den Stil \texttt{THESIS\_STIL} (Graustufen, \SI{9}{pt}).
-Die einzelnen Zeichenfunktionen und die Regeln für Abbildungen nennt Anhang~\ref{sec:app-gui-zeichenschicht}.
+Sie füllen eine übergebene \texttt{Figure}, setzen keinen globalen Zustand von \texttt{matplotlib}, importieren weder Qt noch \texttt{pyplot} und rechnen nichts selbst; Daten kommen aus dem Paket \texttt{auswertung}.
+Der Stil ist ein Parameter, sodass Oberfläche, Bericht und Thesis dieselben Funktionen nutzen (Anhang~\ref{sec:app-gui-zeichenschicht}).
+Die Abbildungen dieser Arbeit entstehen per Skript aus der gespeicherten Messdatei; ein Manifest neben den Abbildungen hält Skript, Prüfsumme der Messdatei und Git-Hash fest.
 
-Thesis-Abbildungen entstehen mit dem Skript \texttt{darstellung\_beispiel.py}, das dazu erweitert wird, statt ein neues anzulegen; das ist der kleinste Eingriff (Entscheidung vom 5.~November 2026, Anhang~\ref{sec:ent-register}).
-Je Abbildung entstehen PNG und PDF sowie ein Manifest mit Aufruf, SHA-256 der Messdatei und Git-Hash; bei unsauberem Git-Stand bricht das Skript ab.
-Die endgültigen Abbildungen entstehen in der Cloud aus der ins Repository gelegten Datei, am Messrechner nur Vorschauen.
+\subsection{Bericht und Export}
+\label{sec:ausw-bericht}
+
+Aus einer Messdatei erzeugt die Software einen Bericht als Jupyter-Notebook (R-074).
+Er enthält Herkunft und Einstellungen, den Stand der Annahmen, Spektren, Übertragungsfunktion, Kennwerte, Schwingformen, Qualitätsmaße und Prüfungen.
+Die Zellen rufen nur Funktionen des Pakets auf und laufen schon beim Erzeugen, sodass der Bericht Zahlen und Bilder enthält und sich mit dem Paket und der Messdatei erneut ausführen lässt.
+Zum Erzeugen ist keine zusätzliche Bibliothek nötig; das Ansehen setzt ein Programm voraus, das Notebooks öffnet.
+Der Anwender startet den Bericht in der Oberfläche, auf der Kommandozeile oder im Skript (Anhang~\ref{app:bedienung}).
+Nach einer Messung aus der Oberfläche entsteht er nicht automatisch, weil Rechnung und Speicherbedarf neben der laufenden PSV-Software anfallen.
+Laufzeit und Speicherbedarf am Messrechner sind nicht gemessen.
+% Nach dem Test am Messrechner hier ergänzen: Laufzeit und Speicherbedarf des Berichts.
+
+Ergebnisse lassen sich außerdem als Zahlenfelder (\texttt{.npz}) mit einer Beschreibung im Format JSON exportieren.
+Die Beschreibung nennt Herkunft, Konventionen und Annahmen jeder Messung.
+Ein Export mit Messungsvergleich, der nur als Python-Funktion vorliegt, ist an die beiden Auswertungen gebunden, aus denen er stammt: Passen Prüfsumme, Linienabstand, Annahmen oder Kanalpaar nicht zusammen, bricht er vor dem Schreiben ab.
 
 \subsection{Grenzen}
 \label{sec:ausw-grenzen}
 
-Welche Auswertefunktionen mit Referenzfällen, gegen PSV und am Gerät geprüft sind, hält Abschnitt~\ref{sec:validierung-psv} fest.
 Die Auswertung setzt lineares, zeitinvariantes Verhalten und schwache Dämpfung ($\zeta < 0{,}2$) voraus.
 Der Gültigkeitsbereich reicht bis zur Bandbreite der Messung, bei der Beispieldatei \SI{1000}{\hertz}; ob der Amplitudengang bis zur oberen Bandgrenze flach ist, ist nicht belegt.
-Der Abschnitt zeigt, welche Größen die Software berechnet, wie sie diese kennzeichnet und wo die Aussagen enden.
-Kapitel~\ref{chap:analyse} prüft sie gegen PSV und am Messrechner.
+Die eigene Berechnung von Spektren aus Zeitsignalen (R-056) und die Schätzung der Masse aus der Massenlinie (R-057) liegen nur als Rechenkern vor und sind an synthetischen Signalen geprüft.
+Ein Leser für Zeitdaten in \texttt{.svd}-Dateien fehlt, weil keine Messdatei mit Zeitdaten vorliegt; für beide Funktionen fehlt eine Bedienung in der Oberfläche.

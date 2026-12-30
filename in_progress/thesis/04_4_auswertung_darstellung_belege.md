@@ -249,3 +249,19 @@ Zu σ im Vergleich (FG-08 6: eigenes Δf je Messung, Faktor 0,0508, 0,5 bei `auf
 | „Punkte, deren Status nach der Regel der Software nicht gültig ist“ (Phasenansicht, Verformung) | FG-08 4.1: Overrange-Ausschluss ist eine eigene Regel der Software; PSV-Verhalten nicht belegt (`polytec2022psvpresentationen` S. 3-37 gilt nur als Merge-Kriterium); Text vorher „von PSV als ungültig markierte Punkte“ (ungenau) |
 
 Prüfstand der Quellen: `polytec2015theory`, `polytec2022psvsoftware`, `polytec2022psvpresentationen` „volltext teilweise“, `polytec2023messeinstellungen` „volltext“ (jeweils Herstellerangabe, nicht begutachtet).
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Qualitätsmaße und Werte der Beispieldatei | FG-09; abbildungen/messdatei_manifest.json (Kohärenzkarte 440,625 Hz, Median 0,991, Minimum 0,287, 20 Punkte unter 0,9) |
+| Spektrum, FRF, Spitzen, Schwingform | abbildungen/messdatei.py; 135 Punkte, 114 Spitzen |
+| Wortlaut der Spitzensuche | Fachabnahme FINAL, FG-02 |
+| Bericht | ADR-058; Paket bericht |
+| Export Version 3 und 4 | ADR-056 |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Nach Anhang H verschoben: Eigenschaften des MAC, Bildung der Kennwertzeilen, Gleichungen der Animation (sec:app-gui-animation), Achsen und Diagramme (sec:app-gui-diagramme). Phasenkollinearität als C_φ. Kohärenzkarte: Grauskala ab 0,25 (Minimum 0,287).

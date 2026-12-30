@@ -45,3 +45,15 @@ Abschnittsnummern nach Stand K2.
 - 5.3.5 ist Vollfassung des Gerätestands; aus 4.2.8 und 5.1.5 übernommen: R-IDs, R-003 (Auslösen offen), Anzeige im Hinweisband, R-024, R-025, Einheit einzelner COM-Größen, Stand der Prüfanleitungen.
 - 5.3.3 ist Vollfassung zu Bildzeiten und UI-38.
 - Betreuervorgaben nach 4.6.1 verschoben.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Ergebnisse der drei Termine unverändert | Terminprotokolle, Anhang C; Kommentar für den vierten Termin |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Stufen wie in 5.1.6; R-020/R-023 über das Trockenlaufprotokoll vom 23.11.2026 (Δf 12,5 Hz, 400 Linien, 5000 Hz).

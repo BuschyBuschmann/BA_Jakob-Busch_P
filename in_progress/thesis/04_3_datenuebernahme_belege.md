@@ -152,3 +152,16 @@ Abschnitt „Fenster“ (4.3.5) auf den Stand FG-08 gebracht; vorher: „W_RBW =
 ## Nachtrag THESIS-QUELLEN (2026-12-28)
 
 - Prüfstand von `polytec2015theory` ist „volltext teilweise“ (LIT-TM, LIT-K23, LIT-FG08): Abschn. 6.4 (S. 6-5), Gl. 3.14 bis 3.17 und Tab. 5.1 (S. 3-7, 3-8, 5-7) gelesen; die Formel W = N Σw²/(Σw)² steht nicht im Theory Manual (eigene Herleitung, FG-08 5.1). Der Text dieses Abschnitts wurde in diesem Paket nicht geändert.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| OLE2-Container | microsoft2018compoundfiles, microsoft2024mscfb, olefile2023 |
+| Fensterhinweis je Dateikanal | ADR-057 |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+4.3.6 (Stand) nach Anhang F, sec:app-geraet-daten; Rangfolge der Fensterquellen nach Anhang F, sec:app-geraet-fenster.

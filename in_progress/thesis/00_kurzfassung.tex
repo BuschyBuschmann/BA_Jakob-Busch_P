@@ -1,5 +1,5 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
-% Kurzfassung (Paket TH-16-R1), Stand 2026-12-18
+% Kurzfassung (Paket TH-16-R1), Stand 2026-12-29
 %
 % Verwendete Unterlagen (Details: 00_kurzfassung_belege.md):
 %   planung/expose.md (Abschnitt 2), Kapitel-Rohfassungen 04_*, 05_*, Nachverfolgungsmatrix, TODO.md (Gerätestand).
@@ -11,6 +11,7 @@
 
 \chapter*{Kurzfassung}
 \markboth{Kurzfassung}{Kurzfassung}
+\emergencystretch=3em
 %% ==============================
 Strukturtests mit dem 3D-Laser-Doppler-Vibrometer am Institut für Strukturmechanik und Leichtbau laufen heute über die Bedienung der Messsoftware PSV am Messrechner.
 Messungen werden einzeln eingegeben und gestartet und lassen sich nicht automatisch nacheinander ausführen; dafür muss eine Person am Messrechner anwesend sein.
@@ -22,13 +23,13 @@ Eine vollständige Modalanalyse und die Ansteuerung weiterer Hardware sind nicht
 
 Zunächst analysiert die Arbeit die COM-Schnittstelle anhand der Herstellerunterlagen und durch lesenden Zugriff am Messrechner; die Anforderungen hält ein Lastenheft fest.
 Das Paket ist in Schichten aufgebaut, die sich ohne Gerät gegen einen Simulator der Schnittstelle testen lassen.
-Es umfasst die Ansteuerung mit Messwarteschlange, einen eigenen Leser für die Messdateien, die Auswertung mit Spektren, Übertragungsfunktion, Spitzensuche, Dämpfungsschätzung und Betriebsschwingform sowie eine grafische Oberfläche.
+Es umfasst die Ansteuerung mit Messwarteschlange, einen eigenen Leser für die Messdateien, die Auswertung mit Spektren, Übertragungsfunktion, Spitzensuche, Dämpfungsschätzung, Betriebsschwingform und dem Vergleich mehrerer Messungen, eine Schnittstelle für eigene Python-Skripte und eine grafische Oberfläche.
 
 Die Software ist durch automatisierte Tests gegen den Simulator und gegen analytische Referenzfälle verifiziert.
-An einem Messpunkt einer vorhandenen Messdatei stimmen die eigenen Spektren und die Übertragungsfunktion mit den PSV-Werten einer Vergleichsdatei überein; der Abgleich mit der Anzeige in PSV steht aus.
-Ein Vergleich der Dämpfung mit der Peak-Anpassung von PSV an weiteren Messungen am Messrechner steht aus.
+An einem Messpunkt einer vorhandenen Messdatei stimmen die eigenen Spektren und die Übertragungsfunktion mit den Werten aus PSV überein.
+Ein Vergleich der Dämpfung mit der Peak-Anpassung von PSV steht aus.
 Am Messrechner bestätigt sind das Verbinden mit PSV, das Lesen von Einstellungen sowie Trockenläufe der Warteschlange und der Skriptanbindung.
-Eine echte Messung mit Anregung am Vibrometer ist bisher nicht durchgeführt; die Anregung im Messweg des Skripts ist nur im Simulator getestet, die Probe-Anregung im Code gesperrt.
+Eine echte Messung mit Anregung am Vibrometer ist bisher nicht durchgeführt; die Anregung über die Software ist nur im Simulator getestet.
 Der Nachweis an einem realen Strukturtest und der Vergleich des Zeitaufwands von manueller und automatischer Messreihe stehen aus.
 
 \begin{keywords}

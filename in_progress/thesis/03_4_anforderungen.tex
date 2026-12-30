@@ -11,19 +11,17 @@
 %   gliederung.md (Zeile 3.4); KONVENTIONEN.md (Thesis-Formalien).
 %
 % Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt booktabs und
-% tabularx. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen und vor Abgabe zu
-% entfernen. Anforderungs-IDs (R-...) stehen in der Spalte Kennung der Tabellen; das Lastenheft steht im Anhang.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+% tabularx.
+% Anforderungs-IDs (R-...) stehen in der Spalte Kennung der Tabellen; das Lastenheft steht im Anhang.
+% Überarbeitet im Paket FINAL-TH-2 (2026-12-29): Stand der Kann-Anforderungen nachgezogen.
 % K1a (2026-12-22): gekürzt; Ausgelagertes steht in projekt/APPENDIX/anhang_b.tex (Anhang B), Labels sind mitgenommen.
 
 \section{Anforderungen an das Softwarepaket}
 \label{sec:anforderungen}
 
 Dieser Abschnitt fasst das Lastenheft des Softwarepakets zusammen.
-Er nennt die Quellen der Anforderungen, ihre Gliederung nach Priorität und die prägenden Anforderungen sowie die Abgrenzung dessen, was nicht Teil der Arbeit ist.
-Anhang~\ref{app:lastenheft} fasst die Muss-Anforderungen in Gruppen mit Prüfkriterium (Kurzform) und Quelle zusammen und nennt die Soll- und Kann-Anforderungen einzeln mit ihrem Umsetzungsstand; die Kennungen R-nnn sind die Nummern der Anforderungen dort.
+Jede Anforderung trägt dort eine Kennung aus dem Buchstaben R und einer laufenden Nummer, etwa R-010; die Arbeit verweist mit diesen Kennungen auf die Anforderungen.
+Anhang~\ref{app:lastenheft} führt die Muss-Anforderungen in Gruppen mit Prüfkriterium und Quelle auf, die Soll- und Kann-Anforderungen einzeln mit ihrem Umsetzungsstand.
 Die Umsetzung der Anforderungen beschreibt Kapitel~\ref{chap:umsetzung}, ihre Prüfung Kapitel~\ref{chap:analyse}.
 
 \subsection{Quellen, Gliederung und prägende Anforderungen}
@@ -31,16 +29,17 @@ Die Umsetzung der Anforderungen beschreibt Kapitel~\ref{chap:umsetzung}, ihre Pr
 \label{sec:anf-uebersicht}
 
 Die Aufgabe geht von der Ausschreibung aus: Das Paket soll ein 3D-Laser-Doppler-Vibrometer über die vorhandene COM-Schnittstelle ansteuern sowie die Messdaten auswerten und visualisieren.
-Dieser Rahmen wird im Verlauf der Arbeit durch Entscheidungen des Verfassers, Beobachtungen am Messrechner und Vorgaben der Betreuer ergänzt (Tabelle~\ref{tab:anf-quellen}).
-Die Betreuer geben ihre Vorgaben mündlich; sie liegen als Notizen des Verfassers vor.\belegfehlt{schriftliche Bestätigung der Betreuervorgaben oder Terminprotokoll}
-Das Lastenheft trägt den Status Entwurf zur Abstimmung mit den Betreuern; eine Freigabe ist nicht dokumentiert.
-Die Priorität jeder Anforderung legt der Verfasser fest.
+Entscheidungen des Verfassers, Beobachtungen am Messrechner und Vorgaben der Betreuer ergänzen diesen Rahmen (Tabelle~\ref{tab:anf-quellen}).
+Die Vorgaben der Betreuer sind mündlich und liegen als Notizen des Verfassers vor.
+Eine förmliche Freigabe des Lastenhefts durch die Betreuer ist nicht dokumentiert; die Prioritäten legt der Verfasser fest.
 
-Das Lastenheft führt jede Anforderung mit Priorität, Quelle, Akzeptanzkriterium und Status.
-Die Prioritäten bedeuten:
+Zu jeder Anforderung gehören Priorität, Quelle, Akzeptanzkriterium und Status.
 Muss bezeichnet den Kern der Arbeit, Soll wichtige Funktionen, Kann Funktionen, die nur bei verbleibender Zeit umgesetzt werden.
 Jedes Akzeptanzkriterium beschreibt ein beobachtbares Ergebnis, etwa dass eine Warteschlange mit mindestens drei Messungen ohne Eingriff vollständig durchläuft.
 Das Lastenheft enthält 55 gültige Anforderungen: 40 Muss-, vier Soll- und zehn Kann-Anforderungen sowie die gestufte Anforderung zur weitergehenden Auswertung (R-054), die keiner Priorität zugeordnet ist (Tabelle~\ref{tab:anf-uebersicht}).
+Von den Kann-Anforderungen sind der automatische Bericht als Jupyter-Notebook (R-074) und die Qualitätsmaße (R-079) umgesetzt; am Messrechner sind beide nicht geprüft.
+Das Auslösen des Abgleichs in PSV (R-003c) ist zurückgestellt.
+Nicht umgesetzt sind die Nachbildung der PSV-Ansichten (R-072), die Gegenprobe der Dämpfung mit einer externen Bibliothek (R-077), der Vergleich vor und nach einem Test (\mbox{R-078}), die Starrkörperanalyse (R-082) und der UFF-Export (R-083); der Ausblick nimmt sie auf (Abschnitt~\ref{sec:ausblick}).
 Tabelle~\ref{tab:anf-praegend} nennt eine Auswahl von acht Muss-Anforderungen, die Architektur und Ablauf des Pakets prägen.
 
 \begin{table}[htbp]
@@ -68,12 +67,9 @@ Tabelle~\ref{tab:anf-praegend} nennt eine Auswahl von acht Muss-Anforderungen, d
 
 Das Lastenheft nennt fünf Punkte, die nicht Teil der Arbeit sind:
 die Bedienung von einem anderen Rechner über eine eigene Netzsteuerung (Fernbedienung erfolgt über Remotedesktop), ein KI-Assistent für Warteschlangen, Statistik über Wiederholmessungen als eigene Funktion, der Abgleich mit einem Finite-Elemente-Modell und die Summen- und Indikatorfunktion CMIF, die nur als Ausblick benannt wird.
-Die Liste ist, wie das Lastenheft selbst vermerkt, noch nicht mit den Betreuern abgestimmt.
-Der Umfang der Anforderungen wächst im Verlauf der Arbeit; die Anforderung zum KI-Assistenten ist gestrichen (Tabelle~\ref{tab:anf-aenderungen}).
+Diese Abgrenzung ist eine Festlegung des Verfassers und mit den Betreuern nicht abgestimmt.
+Die ursprüngliche Anforderung zum KI-Assistenten (R-040) ist gestrichen; diese und weitere Änderungen zeigt Tabelle~\ref{tab:anf-aenderungen}.
 
-Mehrere Anforderungen sind am Stand des Lastenhefts noch offen oder nicht beantwortet.
-Dazu gehören die Amplitudengrenzen der Anregung, die Laserregeln und der Inhalt des Jupyter-Berichts.
-Die Probe-Anregung bleibt im Code gesperrt (Abschnitt~\ref{sec:ansteuerung-probe}), und eine Anregung aus dem Skript verlangt eine Pflichtgrenze in der Freigabe (Abschnitt~\ref{sec:ansteuerung-ohne-person}).
-Eine echte Messung mit Scan steht mit dieser Software noch aus; den Stand am Gerät führt Abschnitt~\ref{sec:erprobung-geraetestand} zusammen.
-
-Damit sind die Anforderungen festgelegt, die das Softwarekonzept in Abschnitt~\ref{sec:softwarekonzept} in eine Architektur überführt.
+Offen sind die zulässigen Amplituden der Anregung und die Regeln für den Laserbetrieb, weil Vorgaben der Betreuer dazu fehlen.
+Wie die Software damit umgeht, beschreiben die Abschnitte~\ref{sec:ansteuerung-probe} und~\ref{sec:ansteuerung-ohne-person}.
+Eine Messung mit Scan ist mit dieser Software am Vibrometer nicht ausgeführt; den Stand am Gerät führt Abschnitt~\ref{sec:erprobung-geraetestand} zusammen.

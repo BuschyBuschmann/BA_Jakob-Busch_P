@@ -67,3 +67,16 @@ Abschnittsnummern nach Stand K2.
 - `tab:konzept-sicherheit` entfällt: Festlegungen vollständig in 4.2.7, verworfene Alternativen jetzt in Anhang I.3 (`sec:ent-skript`). Die Tabelle schrieb, Sicherheitsfehler brächen den Durchgang ab; die genauere Fassung in 4.2.7 bleibt (bei „Überspringen“ und „Anhalten“ wartet der Durchgang).
 - 3.5.6: Prüfkette, Abdeckung, Marker und Hardwaretest-Regel vollständig in 5.1.1 und 5.1.5; hier bleibt die Folge für die Architektur.
 - Importregeln bleiben hier (3.5.2) vollständig.
+
+## Nachtrag FINAL-TH-2 (2026-12-29)
+
+Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) dieser Datei sind geschlossen. Fundstellen nach `../literatur/2026-12-29_belegliste_final.md`, an den Quellen gegengelesen.
+
+- Schichtentabelle: `software/tests/test_importrichtung.py`, `REGELN`; Zeile Bericht nach `software/src/ldv_automation/bericht/__init__.py`.
+- Abbildung `fig:konzept-schichten`: `abbildungen/schichten.py` liest `REGELN`; gezeigt ist die transitive Reduktion ohne Hilfsmodule. Nach jeder Änderung der Regeln neu erzeugen.
+- Mutationsprobe Direktimport Ablauf → Auswertung: ADR-049; am 2026-12-29 in einer Kopie wiederholt (`test_importrichtung.py`: unverändert 118 bestanden, mit eingebautem Import 2 fehlgeschlagen).
+- Offen außerhalb des Texts: Wortlaut der ADR-042 bis -044 und -049 hat der Verfasser nicht gesichtet.
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Tabellen der Entwurfsgrundsätze und der Schichten nach Anhang I (sec:ent-schichten) verschoben; Schichten bericht und ausgabe ergänzt, Beleg REGELN in software/tests/test_importrichtung.py. Alternativen zum Achsenleser nach sec:ent-skript. 3.5.6 in 3.5.5 aufgenommen (Label sec:konzept-tests bleibt).

@@ -20,3 +20,22 @@ Ergebnis der Prüfung des Windows-Wheels 6.11.3 am Messrechner.
 Abschnittsnummern nach Stand K2.
 
 - I.3: verworfene Alternativen zu Freischaltung, Fehlerstrategie und Generator-Sperre aus `tab:konzept-sicherheit` übernommen (ADR-042, ADR-043, ADR-051).
+
+## Nachtrag FINAL-TH-1 (2026-12-29)
+
+Geht den Angaben oben vor.
+
+- `\belegfehlt` jetzt 0. PySide6 6.11.3 am Messrechner: Laborbuch 23.11., Zeile A1 (installiert, Oberfläche startet, Beispieldatei lädt); Referenzzählertest dort nicht verzeichnet, so im Text.
+- Register Stand 29.12.2026, ADR-054 bis ADR-057 aus deren Kopfzeilen. Zusatz „Wortlaut nicht gesichtet“ (ADR-042 bis -044, -048 bis -050) aus dem Text genommen; die Sichtung durch den Verfasser ist weiter offen.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| ADR-058 bis ADR-060 | entscheidungen/ |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Aufgenommen: Entwurfsgrundsätze, Schichten mit erlaubten Importen, Alternativen zum Achsenleser (aus 3.5).

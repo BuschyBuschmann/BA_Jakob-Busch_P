@@ -56,3 +56,15 @@ Abschnittsnummern nach Stand K2.
 
 - 4.6.1 ist Vollfassung der Betreuervorgaben vom 4.12.2026 (früher `sec:erprobung-vorgaben` in 5.3, Label entfallen; Verweise in 5.5, 6 und Anhang B umgestellt). Zwei `\belegfehlt` (Wiedergabe der Antworten, Datenblatt PCB) aus 5.3 übernommen.
 - 4.6.4: Termine nur noch Verweis auf 5.3.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Foto des Aufbaus vom 2.11.2026 | versuche/2026-11-02_prototyp/fotos, foto_06; abbildungen/foto.py (Metadaten entfernt); Freigabe durch den Verfasser offen |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Angaben der Betreuer nach Anhang F, Versuchsplanung nach Anhang G (sec:app-pr-plan).

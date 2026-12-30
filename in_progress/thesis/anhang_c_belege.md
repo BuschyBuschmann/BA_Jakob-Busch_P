@@ -65,3 +65,16 @@ L1: Lizenz und Optionen, Fotos, Erkenntnis des Nutzers (Z. 41), Vermutung zum Vo
 - Rohdaten, Erkundungsberichte, Fotos und Screenshots der Termine sind nicht eingebunden (Abbildungen nur per Skript, siehe KONVENTIONEN); Fotos des Aufbaus vom 2.11. sind vorhanden (`versuche/2026-11-02_prototyp/fotos/`; L1 Schritt 4), aber nicht ausgewählt und nicht eingebunden; der Anhang nennt sie in einem Satz (`\xrefoffen` in `04_6_versuchsaufbau.tex` bleibt Sache des Verfassers).
 - Nicht im Laborbuch: Wer oder wann die COM-Registrierung zwischen 2.11. und 23.11. durchgeführt hat (siehe `04_1_com_schnittstelle.tex`).
 - Daten des 3.12. (`termin_2026-12-03\daten`, `daten_skript`) waren laut Laborbuch (L3 Z. 47) noch nicht gesichert; der Verfasser sollte das ergänzen oder streichen.
+
+## Nachtrag FINAL-TH-1 (2026-12-29)
+
+Geht den Angaben oben vor.
+
+- `\todo` am Anfang gestrichen, `\todo` und `\belegfehlt` im Anhang jetzt 0. Die Prüfung der Protokolle durch den Verfasser ist weiter offen.
+- Rechnername, `git_dirty`, Git-Hash der Selbsttests und Repository-Stand gestrichen (stehen in L1 bis L3); Build-Kennungen der installierten Pakete bleiben.
+- Ergebnistabellen aus Anhang G entfallen; `sec:app-pr-termine`, `tab:erprobung-23-11` und `tab:erprobung-03-12` sind Zweitlabels in diesem Anhang.
+- Kürzel O13, X1, B5, AV gestrichen und im Text ausgeschrieben, UI-38 ergänzt.
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Hinweis zum Stand der Annahmen M7, M3 und M9 ergänzt.

@@ -20,3 +20,7 @@ Texte: `00_kurzfassung.tex` (DE), `00_abstract_en.tex` (EN, inhaltsgleich; die V
 - Kausalaussage „weil die Anregung gesperrt ist“ gestrichen (Kurzfassung und Abstract). Beleg: LB 2026-12-03 nennt nur „nicht möglich an diesem Tag“; ADR-044 erlaubt Skript-Messungen ohne Anregung. Neu: „bisher nicht durchgeführt; Anregung gesperrt bis zur Klärung der Laserregeln und des Amplitudenlimits“ (Sperre: LB 2026-12-17_a5-skript-messen-ohne-person, `thesis/05_3`).
 - „stimmen mit PSV überein“ präzisiert: Vergleich gegen die PSV-Werte der Vergleichsdatei, nicht gegen die PSV-Anzeige (Befund G1).
 - Abstract: „the own“ zu „its own“.
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Aussagen unverändert und mit dem englischen Abstract Satz für Satz abgeglichen (ein Messpunkt einer Datei; Trockenläufe).

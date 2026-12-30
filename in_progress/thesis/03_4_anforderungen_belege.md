@@ -58,3 +58,10 @@ Zeile 1 R-001 · 2 R-003a/b · 3 R-011–R-016 · 4 R-017, R-018 · 5 R-019 · 6
 Abschnittsnummern nach Stand K2.
 
 - Sperrgrund der Probe-Anregung nur noch Verweis auf 4.2.6 (`sec:ansteuerung-probe`), 10-V-Pflichtgrenze auf 4.2.7.
+
+## Nachtrag FINAL-TH-2 (2026-12-29)
+
+Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) dieser Datei sind geschlossen. Fundstellen nach `../literatur/2026-12-29_belegliste_final.md`, an den Quellen gegengelesen.
+
+- Betreuervorgaben: mündlich, Notizen des Verfassers; keine Freigabe des Lastenhefts dokumentiert (als Grenze im Text).
+- Kann-Stand: R-074 und R-079 umgesetzt, am Messrechner nicht geprüft (Paketauftrag FINAL-TH-2; Code `software/src/ldv_automation/bericht`); R-072, R-077, R-078, R-082, R-083 Ausblick; R-003c zurückgestellt; R-040 gestrichen (Lastenheft).

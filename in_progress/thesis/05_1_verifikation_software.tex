@@ -16,59 +16,43 @@
 %   (Verzeichnisse, Kopfkommentare der Testmodule test_aw_rf_*.py, test_aw_golden_datei.py, test_importrichtung.py,
 %   geraet_com/fake_psv_com.py, gui/conftest.py).
 %
-% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx (in der
-% SLA-Vorlage geladen), booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen
-% und vor Abgabe zu entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
-% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang G (Prüfungen) ausgelagert (Wortlaut dort unverändert); offene
-% Abschnittsverweise auf vorhandene Labels aufgelöst.
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29); zusätzlich ecss2023glossary (S. 46), FG-09.
+% Überarbeitet im Paket FINAL-TH-4 (2026-12-29): Stufen in tab:verif-stand, Kürzungen; Werkzeugliste in Anhang G.
+% Testzahlen stehen in den Makros \testsstandard, \testsgui, \testabdeckung, \softwareversion (Preambel_main.tex).
+% Vorlagenneutral: ein Abschnitt in einer Datei. Tabellen stehen in Anhang G.
 
 \section{Verifikation der Software}
 \label{sec:verifikation-software}
 
 Dieser Abschnitt zeigt, wie geprüft wird, ob die Software ihre Spezifikation erfüllt.
-Maßstab sind analytische Referenzfälle aus den Fachgrundlagen, die aus dem Lastenheft abgeleiteten Anforderungen und das Verhalten gegenüber einem Simulator des Vibrometers.
-Das ist Verifikation im engeren Sinn: Der Code rechnet, was die Festlegung verlangt.\belegfehlt{Definition von Verifikation und Validierung (V\&V): Quelle noch zu belegen (Norm oder Lehrbuch)}
-Ob die Festlegung selbst zu den Ergebnissen der Messsoftware PSV passt, ist eine andere Frage; diese Validierung steht in Abschnitt~\ref{sec:validierung-psv}.
-Hier folgen die Teststrategie, die Referenzfälle, die dokumentierten Testläufe, die Mutationsproben und die Grenzen dessen, was ohne das Vibrometer prüfbar ist.
+Verifikation ist nach dem Glossar der europäischen Raumfahrtnormen der Nachweis, dass ein Produkt seinen Spezifikationen entspricht; Validierung ist der Nachweis, dass es den vorgesehenen Einsatz in der vorgesehenen Umgebung erfüllt \cite[2.3.245 und~2.3.246, S.~46]{ecss2023glossary}.
+Der Vergleich der Ergebnisse mit PSV in Abschnitt~\ref{sec:validierung-psv} ist damit ein Teil der Validierung; der Einsatz in einer echten Messung fehlt.
 
 \subsection{Teststrategie}
 \label{sec:verif-strategie}
 
-Jede Änderung am Code unter \texttt{software/} durchläuft dieselbe Prüfkette: Lint und Formatprüfung mit \texttt{ruff}, statische Typprüfung mit \texttt{mypy~-{}-strict} und \texttt{pytest} mit Zweigabdeckung (\texttt{pytest-cov}).
-Die Mindestabdeckung legt der Verfasser auf \SI{90}{\percent} fest.
-Ausnahmen sind nur für dünnen Code direkt an der Hardware (COM-Adapter) und am Bildschirm (Qt-Widgets) zulässig und stehen jeweils mit Begründung als Kommentar an der Stelle bzw.\ in der Konfiguration.
-Die Logik der Oberfläche liegt deshalb Qt-frei in eigenen Modulen und wird im Standardlauf voll gemessen; die Widget-Module laufen nur in den Oberflächentests und werden dort getrennt gemessen.
+Jede Änderung am Code durchläuft dieselbe Prüfkette aus Formatprüfung, statischer Typprüfung und automatisierten Tests; die Tests müssen mindestens \SI{90}{\percent} der Anweisungen und Zweige abdecken.
+Der Standardlauf braucht weder Vibrometer noch Anzeige; die Tests der Oberfläche laufen getrennt und ohne Bildschirm.
+Werkzeuge, Ausnahmen von der Mindestabdeckung und die Regeln für Toleranzen und Zufallszahlen nennt Anhang~\ref{sec:app-pr-regeln}.
+Alle automatisierten Tests laufen gegen Simulator, Attrappen und Dateien; Tests am Vibrometer sind nicht automatisiert.
 
-Die Tests gliedern sich nach den Schichten des Pakets: \texttt{domaene}, \texttt{ablauf}, \texttt{geraet} (Simulator), \texttt{geraet\_com} (COM-Adapter), \texttt{protokoll}, \texttt{persistenz}, \texttt{sitzung}, \texttt{skript}, \texttt{benachrichtigung}, \texttt{hintergrund}, \texttt{auswertung}, \texttt{darstellung}, \texttt{gui} und \texttt{integration}.
-Zwei Marker trennen Tests mit besonderen Voraussetzungen vom Standardlauf: \texttt{hardware} für Tests, die den Messrechner brauchen, und \texttt{gui} für Oberflächentests mit Qt.
-Die pytest-Voreinstellung wählt beide ab (\texttt{-m 'not hardware and not gui'}), sodass der Standardlauf ohne Vibrometer und ohne Anzeige läuft.
-Die Oberflächentests laufen mit \texttt{pytest-qt} ohne Bildschirm (\texttt{QT\_QPA\_PLATFORM=offscreen}) und setzen die Qt-Systembibliotheken voraus; sie verwenden die matplotlib-Standardwerte unabhängig von einer \texttt{matplotlibrc} des Rechners.
-Das Testverzeichnis enthält keinen Test mit dem Marker \texttt{hardware}; der Marker ist definiert, der Standardlauf prüft also ausschließlich gegen Simulator und Attrappen.
-
-Toleranzen stehen in den Tests explizit und mit Begründung, Zufall entsteht nur über einen übergebenen Seed, und ein eigener Test erzwingt die Importrichtung der Schichten; die Regeln nennt Anhang~\ref{sec:app-pr-regeln}.
-
-\subsubsection{Simulator und COM-Fake}
+\subsubsection{Simulator und nachgebildetes COM-Objekt}
 \label{sec:verif-simulator}
 
-Der Simulator bildet das Gerät auf der Ebene der Geräteschnittstelle nach (Abschnitt~\ref{sec:konzept-geraet}), liefert Verhalten statt eines nachgebauten Objektgraphen und liegt im Paket selbst; der Adapter zur COM-Schnittstelle von PSV wird mit einem COM-Fake geprüft, der nur im Testverzeichnis liegt.
-% Entscheidung: ADR-009
-Die Alternative, das COM-Objektmodell vollständig nachzubauen, ist wegen des Aufwands verworfen.
-Der Fake bildet unter anderem Zustände, den Scan mit Abfrage des Endes, den Abbruch, den Validator der Einstellungen, das Laden und Speichern von Einstellungsdateien, COM-Ausnahmen mit Fehlercode und hängende Aufrufe nach.
-Erfundene Gerätewerte in Simulator und Testständen sind nur als ausdrücklich gekennzeichnete Platzhalter zulässig.
+Der Simulator bildet das Gerät auf der Ebene der Geräteschnittstelle nach (Abschnitt~\ref{sec:konzept-geraet}); er liefert Verhalten statt eines nachgebauten Objektgraphen und liegt im Paket selbst.
+Der Adapter zur COM-Schnittstelle von PSV wird mit einem nachgebildeten COM-Objekt geprüft, das nur im Testverzeichnis liegt.
+Es ahmt unter anderem Zustände, den Scan mit Abfrage des Endes, den Abbruch, die Prüfung und das Laden von Einstellungen, COM-Ausnahmen mit Fehlercode und hängende Aufrufe nach.
+Erfundene Gerätewerte sind als Platzhalter gekennzeichnet.
 
-Daraus folgt eine Grenze: Simulator und Fake prüfen die Logik der Software, nicht das Verhalten des Geräts.
-Der COM-Fake bildet etwa den Aufruf eines \texttt{CDispatch}-Objekts nicht ab; das Laborbuch hält fest, dass dies am Gerät zu beobachten ist (Eintrag vom 2.~November 2026).
-Auch der Achsenabgleich nach einem Scan ist nur im Simulator getestet, der keine \texttt{.svd}-Datei erzeugt (Abschnitt~\ref{sec:ansteuerung-achse}).
+Daraus folgt eine Grenze: Beide Nachbildungen prüfen die Logik der Software, nicht das Verhalten des Geräts.
+Das COM-Objekt bildet etwa den Aufruf eines \texttt{CDispatch}-Objekts nicht ab, und der Simulator erzeugt keine \texttt{.svd}-Datei (Abschnitt~\ref{sec:ansteuerung-achse}).
 
 \subsection{Referenzfälle aus den Fachgrundlagen}
 \label{sec:verif-referenz}
 
 Für jede Stufe der Auswertung liegt eine Fachgrundlage vor, deren Abschnitt \glqq Referenzfälle\grqq{} Eingang, Sollwert und Toleranz mit Begründung festlegt.
 Die Referenzfälle werden zu Tests; die Kopfkommentare der Testmodule nennen die zugehörigen Fälle.
-Tabelle~\ref{tab:verif-module} in Anhang~\ref{sec:app-pr-referenz} ordnet elf Gegenstände der Auswertung ihren Referenzfällen und Testmodulen zu, Tabelle~\ref{tab:verif-faelle} dort zeigt ausgewählte Fälle mit Sollwert und Toleranz.
+Tabelle~\ref{tab:verif-module} in Anhang~\ref{sec:app-pr-referenz} ordnet die Gegenstände der Auswertung ihren Referenzfällen und Testmodulen zu, Tabelle~\ref{tab:verif-faelle} dort zeigt ausgewählte Fälle mit Sollwert und Toleranz.
 
 Die Fachgrundlagen unterscheiden drei Arten von Sollwerten, und die Toleranz folgt der Art.
 Exakte Sollwerte aus einer geschlossenen Form lassen nur die Gleitkommarundung zu, Algorithmus-Sollwerte folgen aus der Vorschrift des Verfahrens, und eine physikalische Wahrheit dient dem Vergleich, wenn die Diskretisierung eine bekannte Abweichung erzeugt (Anhang~\ref{sec:app-pr-referenz}).
@@ -76,62 +60,66 @@ Exakte Sollwerte aus einer geschlossenen Form lassen nur die Gleitkommarundung z
 Die Fälle RF-P3, RF-F1 und RF-M1 halten auch Grenzen der Verfahren fest, etwa die überschätzte Dämpfung bei einer Breite unterhalb des Linienabstands und zwei enge Moden, die als eine Spitze erscheinen (Abschnitte~\ref{sec:ods-spitzen} und~\ref{sec:ods-fit}; Sollwerte in Tabelle~\ref{tab:verif-faelle}).
 Die Beschreibung der Verfahren steht in Abschnitt~\ref{sec:auswertung-darstellung}.
 
-\paragraph{Synthetische Raster.}
-Die gemeinsamen Testdaten der ersten Fachgrundlage verwenden $\Delta f = \SI{1,5625}{\hertz}$ bei $n_\mathrm{FFT} = 1600$, also das Raster einer früheren Fehldeutung der Beispieldatei (Abschnitt~\ref{sec:fehler-achse}).
-Sie sind in sich stimmig, und die Sollwerte bleiben gültig, weil die Referenzfälle Algorithmen prüfen und nicht die Datei.
-Aus demselben Grund zeigen synthetische Referenzfälle eine falsche Rasterannahme nicht (Einschätzung des Verfassers).
+Synthetische Referenzfälle prüfen Algorithmen und nicht die Datei; eine falsche Annahme über das Raster der Datei zeigen sie deshalb nicht (Abschnitt~\ref{sec:fehler-achse}).
 
 \subsection{Dokumentierte Testläufe}
 \label{sec:verif-laeufe}
 
-Das Laborbuch hält zu jedem abgeschlossenen Paket fest, welche Prüfungen mit welchem Ergebnis liefen.
-Tabelle~\ref{tab:verif-laeufe} in Anhang~\ref{sec:app-pr-laeufe} gibt neun dieser Stände wieder.
-Die Zahlen sind Angaben \emph{laut Laborbuch}; der Text wiederholt keinen Lauf.
-Die Zeilen stammen aus verschiedenen Läufen mit verschiedenem Umfang und teils verschiedenen Berichtenden und sind deshalb nicht als Messreihe lesbar.
-Insbesondere hängt die Abdeckung davon ab, welche Teile mitgemessen werden (Abschnitt~\ref{sec:verif-strategie}).
-Der Standardlauf vom 21.~Dezember 2026 umfasst \num{5232} Tests bei \SI{93,26}{\percent} Abdeckung und liegt vor der letzten Nachbesserung; in den Teilläufen vom 22.~Dezember 2026 schlugen vier Darstellungstests fehl.
-Der Standardlauf vom 23.~Dezember 2026 umfasst \num{5244} bestandene Tests, einen übersprungenen Test und \SI{93,29}{\percent} Abdeckung.
-Er wurde in Abschnitten gefahren, weil ein Container-Neustart Läufe unterbrach; unterbrochene Abschnitte wurden vollständig wiederholt.
-Ursache der vier Fehlschläge ist eine Matplotlib-Einstellung des Entwicklungsrechners (\texttt{text.hinting: no\_hinting}) bei einem Test außerhalb des Stilkontexts der Software.
-Behoben ist das nur im Test; der Lauf vom 23.~Dezember 2026 besteht alle vier Darstellungstests (Anhang~\ref{sec:app-pr-laeufe}).
-Nach dem Gesamtreview der Software läuft die Suite am 25.~Dezember 2026 in Teilmengen und ohne Gesamtlauf der Tests mit Oberflächen-Marker: Im Lauf bestehen \num{5495} Tests, ein Test wird wegen root-Rechten übersprungen, und \num{935} Tests mit Oberflächen-Marker sind abgewählt und nicht ausgeführt.
-\texttt{ruff check}, \texttt{ruff format --check} und \texttt{mypy --strict} melden keinen Befund.
-Die Abdeckung ist in diesem Lauf nicht neu gemessen; der Wert von \SI{93,29}{\percent} gehört zum Lauf vom 23.~Dezember 2026.
-In zwei Paketen vom Dezember liegt die Abdeckung mit \SI{88,3}{\percent} unter der Mindestabdeckung, weil die Oberflächentests in der Cloud-Umgebung nicht laufen; Abweichungen zwischen Berichten nennt der Anhang.
+Der abschließende Lauf mit Version \softwareversion{} umfasst \testsstandard{} bestandene Tests im Standardlauf mit einer Abdeckung von Anweisungen und Zweigen von \testabdeckung\,\% und \testsgui{} bestandene Tests der Oberfläche.
+Welche Bereiche die Tests abdecken und welche Zwischenstände unter der Mindestabdeckung lagen, nennt Anhang~\ref{sec:app-pr-laeufe}.
 
 \subsection{Mutationsproben}
 \label{sec:verif-mutation}
 
-Dass die Tests Fehler auch finden, wird gelegentlich durch gezielte Änderungen des Codes (Mutationen) geprüft; ein Werkzeug zur systematischen Mutationsprüfung der gesamten Suite wird nicht eingesetzt, die Proben sind Einzelprüfungen in den Paketen.
-Das Laborbuch führt fünf Proben (Anhang~\ref{sec:app-pr-mutation}); in den beiden zu Einstellungsdateien und Probe-Anregung bleiben Mutanten unentdeckt.
-Die Proben sagen etwas über die Wirksamkeit der Tests an diesen Stellen, nicht über die gesamte Suite.
-Ein Anteil erkannter Mutanten für das Gesamtpaket liegt nicht vor.
+Dass die Tests Fehler auch finden, prüfen fünf Proben mit gezielten Änderungen des Codes (Mutationen); in zwei davon bleiben Änderungen unentdeckt (Anhang~\ref{sec:app-pr-mutation}).
+Die Proben gelten nur für diese Stellen; ein Anteil erkannter Mutationen für das Gesamtpaket liegt nicht vor.
 
 \subsection{Prüfung gegen das Gerät}
 \label{sec:verif-geraet}
 
-Code, der das Vibrometer anspricht, ist ohne Gerät nur gegen Simulator und Fake prüfbar.
 Ein Hardwaretest gilt erst als bestanden, wenn der Verfasser ihn am Gerät bestätigt hat.
 % K2: Einzelergebnisse und Gerätestand vollständig in 5.3, Bandbreitenbefund in 5.4.2.
 Was an den Terminen am Messrechner geprüft und bestätigt ist, berichtet Abschnitt~\ref{sec:erprobung-messrechner}; eine echte Messung gehört nicht dazu.
 Ein Simulator bildet nur bekanntes Verhalten nach und hätte den Befund zur Bandbreite vom 23.~November 2026 (Abschnitt~\ref{sec:fehler-psv}) nicht geliefert; der Befund zeigt den Wert der Gerätetermine neben den Tests.
 
-Das Laborbuch belegt auch einen Fall, in dem grüne Einzeltests einen echten Fehler verdecken: Bei der Integration der Sperren (10.~Dezember 2026) bleibt ein falscher Gerätestand nach dem Laden einer Einstellungsdatei unentdeckt, weil kein Einzeltest den Stand nach dem Laden prüft; der Fehler fällt erst bei der Integrationsprüfung auf.
-Die Integrationsprüfung ergänzt die Einzeltests daher als eigener Schritt.
+Auch bestandene Einzeltests können einen Fehler verdecken: Einen falschen Gerätestand nach dem Laden einer Einstellungsdatei findet erst die Integrationsprüfung, die die Einzeltests daher als eigener Schritt ergänzt.
 
 \subsection{Rückverfolgung der Anforderungen}
 \label{sec:verif-rueckverfolgung}
 
 Jede Anforderung des Lastenhefts ist in einer Nachverfolgungsmatrix mit Umsetzung, Test, Nachweis und Stand verknüpft.
-Der Stand unterscheidet \glqq offen\grqq, \glqq in Arbeit\grqq, \glqq umgesetzt\grqq, \glqq getestet\grqq, \glqq am Gerät bestätigt\grqq{} und \glqq dokumentiert\grqq.
-Er unterscheidet damit ausdrücklich, ob eine Anforderung gegen den Simulator getestet oder am Gerät bestätigt ist; Beispiele sind R-016 und R-017 (\glqq getestet (Simulator)\grqq) gegenüber R-003a (\glqq am Gerät bestätigt\grqq).
-Die Testspalte nennt je Anforderung die Testmodule; für die Frequenzachse und die Dämpfung (R-023) etwa den Protokolltest und den Akzeptanztest des Ablaufs, mit dem Stand \glqq getestet (Simulator), am Gerät offen\grqq.
-\belegfehlt{Quantitative Übersicht (Anzahl der Anforderungen je Stand): nicht ausgezählt; Auszählung der Nachverfolgungsmatrix und Abgleich mit dem Lastenheft nötig, bevor eine Zahl in den Text kommt}
+Tabelle~\ref{tab:verif-stand} zählt die 55 gültigen Anforderungen nach ihrem Stand; Anhang~\ref{app:lastenheft} nennt ihn je Anforderung.
+Gezählt ist jede Anforderung einmal in der höchsten Stufe, für die ein Nachweis vorliegt; ein Trockenlauf oder ein Vergleich mit PSV belegt nur den geprüften Teil der Anforderung.
+R-003 zählt mit seinen drei Teilen R-003a bis R-003c, die gestrichene Anforderung R-040 zählt nicht.
+
+% Auszählung aus in_progress/anforderungen/nachverfolgung.md (Stand 29.12.2026) mit den Belegen aus Laborbuch 23.11., 3.12.
+% und Abschnitt 5.2 (R-017, R-020, R-023, R-050, R-051, R-053); R-032 teilweise umgesetzt, weil das Fenster nicht lesbar ist.
+% „am Gerät bestätigt“ nur nach Bestätigung durch den Verfasser.
+% Nach dem Test am Messrechner: Zahlen und Kennungen hier und in Anhang B anpassen; Summe 55.
+\begin{table}[htbp]
+  \centering
+  \caption{Anforderungen nach Stand der Umsetzung und des Nachweises (Dezember 2026)}
+  \label{tab:verif-stand}
+  \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.3\textwidth}r>{\raggedright\arraybackslash}X}
+    \toprule
+    Stand & Anzahl & Anforderungen \\
+    \midrule
+    am Gerät bestätigt & 2 & R-003a, R-003b \\
+    im Trockenlauf am Gerät oder durch Vergleich mit PSV belegt & 12 & R-001, R-010, R-011, R-017, R-020, R-022, R-023, R-030, R-050, R-051, R-053, R-080 \\
+    am Gerät geprüft, nicht bestanden & 1 & R-071 \\
+    umgesetzt, geprüft nur ohne Gerät & 30 & R-002, R-012 bis R-016, R-018, R-019, R-021, R-024 bis R-026, R-031, R-052, R-055, R-058 bis R-062, R-070, R-073 bis R-076, R-079, R-081, R-090 bis R-092 \\
+    teilweise umgesetzt & 4 & R-032, R-054, R-056, R-057 \\
+    nicht umgesetzt & 6 & R-003c, R-072, R-077, R-078, R-082, R-083 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Die sechs nicht umgesetzten Anforderungen sind Kann-Anforderungen.
+Mehr als die Hälfte der Anforderungen (30 von 55) ist umgesetzt, aber nur ohne Gerät geprüft; das begrenzt die Aussagekraft der Verifikation stärker als die Zahl der Tests.
 
 \subsection{Grenzen der Verifikation}
 \label{sec:verif-grenzen}
 
 Die Referenzfälle prüfen, ob der Code die Festlegung der Fachgrundlage umsetzt; sie prüfen nicht, ob die Festlegung die Messwirklichkeit trifft (Abschnitt~\ref{sec:validierung-psv}).
-Die Eingänge sind synthetisch, und die Sollwerte stammen aus Prüfskripten im Anhang der Fachgrundlagen, die dieselbe Arbeitsgruppe geschrieben hat; eine unabhängige Zweitimplementierung liegt nicht vor.
-Hinzu kommen die Grenzen, die die Abschnitte~\ref{sec:verif-simulator}, \ref{sec:verif-laeufe} und~\ref{sec:verif-mutation} für Simulator und Fake, für die berichteten Testläufe und für die Mutationsproben nennen.
-Am Gerät ist die Prüfung auf Lesen und Trockenläufe beschränkt; eine echte Messung mit der Software am Messrechner ist nicht bestätigt.
+Die Eingänge sind synthetisch, und die Sollwerte stammen aus denselben Fachgrundlagen wie die Umsetzung; eine unabhängige Zweitimplementierung liegt nicht vor.
+Hinzu kommen die Grenzen, die die Abschnitte~\ref{sec:verif-simulator}, \ref{sec:verif-laeufe} und~\ref{sec:verif-mutation} für Simulator und nachgebildetes COM-Objekt, für die Testläufe und für die Mutationsproben nennen.

@@ -16,22 +16,14 @@
 %   Abschn. 6.4, S. 6-5, und Tab. 5.1, S. 5-7); polytecpfa, polytecbem, olefile2023, harris2020numpy
 %   (nur Verweise ohne inhaltliche Aussage; Prüfstände siehe Belegliste).
 %
-% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx
-% (in der SLA-Vorlage geladen), amsmath, booktabs, tabularx. Die Hilfsbefehle unten sind
-% nur Markierungen für offene Stellen und vor Abgabe zu entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
-% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang F (Gerätestand) und I (Entscheidungen) ausgelagert (Wortlaut dort unverändert); offene
-% Abschnittsverweise auf vorhandene Labels aufgelöst.
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29); zusätzlich ADR-057, microsoft2018compoundfiles, microsoft2024mscfb (nur Verweis).
+% Vorlagenneutral: ein Abschnitt in einer Datei. Tabellen und Einzelheiten stehen in Anhang F und I.
 
 \section{Datenübernahme}
 \label{sec:datenuebernahme}
 
 Dieser Abschnitt beschreibt, wie die Messdaten aus einer Messdatei (\texttt{.svd}) der Herstellersoftware PSV des Vibrometers in das Softwarepaket gelangen (R-022).
-Er legt dar, welchen Weg das Paket wählt und warum, wie die Datei aufgebaut ist und wie die Dekodierung abgesichert ist.
-Danach folgen der Datenvertrag zur Auswertung, die Einstellungen, die der Leser aus der Datei übernimmt, und der Stand von Fenster und Mittelung.
-Der Abschnitt schließt mit dem Stand der Erprobung und den Grenzen.
+Er behandelt den Datenweg, den Aufbau der Datei, die Absicherung der Dekodierung und die Übergabe an die Auswertung.
 Die Berechnung der Spektralgrößen steht in Abschnitt~\ref{sec:auswertung-darstellung}, der Vergleich mit der PSV-Anzeige in Abschnitt~\ref{sec:validierung-psv}.
 
 \subsection{Datenweg}
@@ -44,21 +36,19 @@ Der erste nutzt Polytec File Access, die Programmierschnittstelle des Hersteller
 Der zweite liest die Datei mit einem eigenen Leser, der den Aufbau des Dateiformats selbst auswertet.
 Verglichen werden drei Alternativen: der eigene Leser als Hauptweg mit File Access als Gegenprobe (A), File Access als Hauptweg (B) und beide Wege gleichberechtigt (C); Tabelle~\ref{tab:daten-alternativen} in Anhang~\ref{sec:ent-auswertung} stellt sie gegenüber.
 
-Der Verfasser entscheidet sich für Alternative A (ADR-020).
-Ausschlaggebend sind die Plattformunabhängigkeit der Auswertung, ihre Testbarkeit ohne Messrechner und ein belegter Gleichstand mit PSV an einem Messpunkt (Abschnitt~\ref{sec:val-datenweg}).
-File Access dient am Messrechner weiterhin als Gegenprobe, ausschließlich lesend.
-Ein solcher Abgleich ist für jede neue PSV-Version und jede neue Messkonfiguration vorgesehen.
+Gewählt ist Alternative A.
+Ausschlaggebend sind die Plattformunabhängigkeit der Auswertung, ihre Testbarkeit ohne Messrechner und die Übereinstimmung mit PSV an einem Messpunkt (Abschnitt~\ref{sec:val-datenweg}).
+File Access dient am Messrechner als Gegenprobe, ausschließlich lesend.
+Sie ist für jede neue PSV-Version und jede neue Messkonfiguration vorgesehen.
 
-Der Leser liegt im Hauptpaket und nicht in einem Hilfsverzeichnis für Werkzeuge.
-Nur so kann das installierte Paket am Messrechner die Datei lesen.
-Er benötigt neben NumPy~\cite{harris2020numpy} nur die Bibliothek \texttt{olefile}~\cite{olefile2023}, die Verbunddokumente im Format Compound File Binary liest \belegfehlt{Quelle für die Spezifikation Compound File Binary fehlt}.
-Beide sind Hauptabhängigkeiten des Pakets; \texttt{matplotlib} kommt für die Darstellung hinzu (Abschnitt~\ref{sec:ausw-zeichenschicht}).
+Der Leser benötigt neben NumPy~\cite{harris2020numpy} nur die Bibliothek \texttt{olefile}, die Dateien im Format Compound File Binary mit ihren Streams und Storages liest \cite{olefile2023}.
+Windows stellt dieses Format als „Compound Files“ über COM bereit \cite{microsoft2018compoundfiles}; die Spezifikation veröffentlicht Microsoft~\cite{microsoft2024mscfb}.
 
 \subsection{Aufbau der Messdatei und Dekodierung}
 \label{sec:daten-aufbau}
 
 Die untersuchte Messdatei stammt aus einer am 12.~Oktober 2026 aufgenommenen Messung mit \num{135} Punkten und umfasst \num{27115520}~Byte.
-Sie ist ein OLE-Verbunddokument (Object Linking and Embedding; Verbunddatei im Format Compound File Binary) mit \num{282} Streams in \num{62} Storages.
+Sie ist eine Verbunddatei im Format Compound File Binary (auch OLE2-Datei genannt) mit \num{282} Streams in \num{62} Storages.
 Die Kodierung ist am Beispiel erschlossen; der Hersteller dokumentiert sie nicht.
 Aus ihr verwendet der Leser die Spektren je Punkt, die Signalformeln, die von PSV gespeicherten Punktmittel und Banddaten, die Erfassungseinstellungen und die Geometrie (Tabelle~\ref{tab:daten-inhalt} in Anhang~\ref{sec:app-geraet-datei}).
 Die Spektren sind gemittelt gespeichert; die Beispieldatei enthält weder Zeitdaten noch gespeicherte Übertragungsfunktionen oder Kohärenzspektren je Punkt.
@@ -87,21 +77,20 @@ Die zweite Ebene ist der Vergleich mit File Access und dem PSV-Export am Messrec
 
 Die dritte Ebene ist die strikte Prüfung beim Lesen.
 Weicht eine Datei vom erschlossenen Layout ab, bricht der Leser mit einer Fehlermeldung ab, statt einen Wert zu raten.
-Eine Ausnahme bildet die Mittelung, die bei abweichendem Layout keinen Wert liefert (Abschnitt~\ref{sec:daten-fenster-mittelung}).
+Nur die Mittelung liefert bei abweichendem Layout keinen Wert, statt das Lesen abzubrechen (Abschnitt~\ref{sec:daten-fenster-mittelung}).
 
 Dass die Absicherung notwendig ist, zeigt der Fehler der Frequenzachse, der erst auf der zweiten Ebene auffällt (Abschnitt~\ref{sec:fehler-achse}).
 Als Folge liest der Leser die Achse stets aus der Datei, und die Software gleicht sie nach jedem Scan mit der Einstellung ab (R-024, Abschnitt~\ref{sec:ansteuerung-achse}).
+
 \subsection{Datenvertrag und Laden}
 \label{sec:daten-laden}
 
-Zwischen Leser und Rechenkern steht ein schmaler Adapter.
-Der Adapter bildet das Leserergebnis auf die Eingangsdaten der Auswertung ab.
+Ein schmaler Adapter bildet das Leserergebnis auf die Eingangsdaten der Auswertung ab.
 Diese enthalten die Frequenzachse nach Gl.~\eqref{eq:sv-achse} in \si{\hertz}, die Autospektren, Betragsspektren, Kreuzspektren und Antwortspektren je Kanal bzw.\ Kanalpaar, die Einheit je Kanal und die Messpunkte mit Index, Label und Koordinaten in \si{\metre}.
 Zu den Eingangsdaten gehört die Herkunft der Daten: der Pfad, die SHA-256-Prüfsumme der Datei und die Dateizeit.
 Die Prüfsumme wird vor dem Lesen gebildet; die Datei wird nur lesend geöffnet und bleibt unverändert, was ein Test an der Beispieldatei prüft.
 
-Beim Laden fasst eine Funktion folgende Schritte zusammen: Prüfsumme bilden, Datei lesen, über den Adapter die Eingangsdaten bilden und die Einstellungen der Datei zusammenstellen.
-Die Einstellungen speisen die Parameterzeile der Auswertungsoberfläche (R-032).
+Die Einstellungen der Datei speisen die Parameterzeile der Auswertungsoberfläche (R-032).
 Fehler beim Laden meldet das Paket als eigene Fehlerart mit lesbarem Text und dem Dateipfad: Datei fehlt, keine gültige PSV-Datei, Abweichung vom Layout oder Verletzung des Datenvertrags.
 Einen Ersatzwert setzt es nie.
 Form, Datentypen und Inhalt des Datenvertrags beschreibt Anhang~\ref{sec:app-geraet-leser}.
@@ -125,36 +114,11 @@ Der Leser prüft Länge, Version, Art und Anzahl streng; bei Abweichung liefert 
 Der Grad bleibt \glqq plausibel\grqq, weil nur eine Datei mit nur einer Einstellung vorliegt.
 
 \paragraph{Fenster.}
-Für das Fenster hat der Leser kein Feld.
-Der Leser liefert daher keinen Wert, und die Parameterzeile zeigt \glqq –\grqq{} mit einem erklärenden Hinweis.
-Die Anforderung R-032 ist damit für das Fenster in der Parameterzeile nicht erfüllt.
+Für das Fenster hat der Leser kein Feld; die Parameterzeile zeigt \glqq –\grqq{} mit einem erklärenden Hinweis, und die Anforderung R-032 ist in diesem Punkt nicht erfüllt.
 Dass die Beispieldatei mit einem Rechteckfenster aufgenommen wurde, ist durch Polytec File Access am Messrechner belegt (Code~0 der Aufzählung \texttt{PTCWindowFunction}~\cite{polytecbem}); der eigene Leser liest das Fenster nicht.
-Die Auswertung bestimmt das Fenster deshalb je Datei und Kanal aus einer anderen Quelle, in dieser Reihenfolge:
-\begin{enumerate}
-  \item Das Messprotokoll der eigenen Software nennt je aktivem Kanal den vor der Messung am Gerät gelesenen Fenstercode (\texttt{k<i>.fensterfunktion}). Es gilt nur, wenn seine SHA-256-Prüfsumme der Messdatei zur Datei passt; der Status lautet \glqq bestätigt (Messprotokoll)\grqq.
-  \item Für die Beispieldatei (Prüfsumme der Datei) gilt das Rechteckfenster mit dem Status \glqq bestätigt am 2026-11-02\grqq; das gilt nur für diese Datei.
-  \item Die Angabe des Nutzers trägt den Status \glqq Angabe des Nutzers\grqq{} und nicht \glqq bestätigt\grqq. Sie ist nur über den Parameter \texttt{fenster\_nutzer} der Python-Funktion \texttt{lade\_svd} erreichbar; die Oberfläche bietet keine Eingabe dafür, und eine Datei ohne eigenes Messprotokoll, außer der Beispieldatei, zeigt deshalb dort immer \glqq $\le \dots$, Fenster unbekannt\grqq. Das ist eine Grenze des Stands.
-  \item Fehlt jede dieser Angaben, gilt das Fenster als unbekannt (Status \glqq Annahme (Fenster nicht aus der Datei lesbar)\grqq).
-\end{enumerate}
-Bei unbekanntem Fenster rechnet die Auswertung mit $W_\mathrm{RBW} = 1{,}0$ nach Gl.~\eqref{eq:sv-wrbw} und führt den Wert mit diesem Status in der Liste der Annahmen (vgl.\ Abschnitt~\ref{sec:ausw-konventionen}).
-Wegen $(\sum_n w_n)^2 \le N\sum_n w_n^2$ (Ungleichung von Cauchy-Schwarz) gilt $W_\mathrm{RBW} \ge 1$ für jedes Fenster; der so gerechnete Effektivwert eines Bandes ist daher eine obere Grenze, und die Software weist ihn als \glqq $\le \dots$, Fenster unbekannt\grqq{} aus.
-Frequenzgang, Kohärenz und Punktmittel hängen nicht vom Faktor $W_\mathrm{RBW}$ ab.
-Haben Antwort und Referenz verschiedene Fenster, kürzt sich der Fenstereinfluss im Frequenzgang nicht, und die Software warnt davor.
-Beim Fenster Tapered Hanning bleibt der Wert eine Obergrenze (Status \glqq Annahme (Fensterparameter unbekannt)\grqq), und für Exponential und Force gibt es keinen Effektivwert; er ist NaN.
-Halbwertsbreite und Dämpfung können bei unbekanntem oder nicht rechteckigem Fenster zu groß sein; die Software weist darauf hin, geprüft ist das nicht.
-Die Zuordnung über das Messprotokoll ist bisher nur in Tests mit synthetischen Protokollen geprüft; eine Datei aus einer Messung der eigenen Software mit passendem Protokoll liegt nicht vor.
+Die Auswertung bestimmt das Fenster deshalb je Datei und Kanal zuerst aus dem Messprotokoll der eigenen Software, sofern dessen Prüfsumme zur Datei passt, dann aus der bestätigten Angabe zur Beispieldatei und zuletzt aus einer Angabe des Nutzers.
+Fehlen alle drei, gilt das Fenster als unbekannt: Die Software rechnet mit $W_\mathrm{RBW} = 1$ nach Gl.~\eqref{eq:sv-wrbw} und weist den Effektivwert eines Bands als obere Grenze aus.
+Frequenzgang, Kohärenz und Punktmittel hängen nicht von $W_\mathrm{RBW}$ ab.
+Rangfolge, Statusangaben und Sonderfälle nennt Anhang~\ref{sec:app-geraet-fenster}.
 
-Der Versuchsplan sieht Prüfdateien vor, die das Fenster-Feld und das Mittelungs-Feld identifizieren sollen (Tabelle~\ref{tab:daten-pruefdateien} in Anhang~\ref{sec:app-geraet-fenster}); sie sind nicht gemessen.
-
-\subsection{Stand und Grenzen}
-\label{sec:daten-stand}
-
-Tabelle~\ref{tab:daten-stand} in Anhang~\ref{sec:app-geraet-daten} fasst zusammen, was für die Datenübernahme belegt ist und was nicht.
-Am Gerät belegt ist ausschließlich der Leser an einer einzigen Beispieldatei; die Anforderung R-022 ist damit teilweise erfüllt, der Vergleich mit der Anzeige von PSV ist offen.
-
-Mehrere Grenzen folgen daraus.
-Das Dateiformat ist undokumentiert; eine neue PSV-Version kann den Leser brechen, und die strikte Prüfung meldet das nur, wenn sich das Layout sichtbar ändert.
-Alle Aussagen zur Dekodierung stützen sich auf eine Datei desselben Aufbaus, mit einem 3D-Vibrometer, einer Kraftreferenz und einer Beschleunigungsreferenz.
-Messungen ohne Referenz, mit anderer Kanalbelegung oder mit anderem Fenster sind nicht geprüft.
-Die Datenübernahme aus einer von der Software selbst gesteuerten Messung ist offen; sie hängt an der ersten echten Messung (Abschnitt~\ref{sec:ansteuerung-warteschlange}).
-Das Gleiche gilt für den Abgleich der Frequenzachse nach dem Scan, der bisher nur im Simulator läuft.
+Prüfdateien, mit denen sich das Fenster-Feld und das Mittelungs-Feld im Dateiinhalt bestimmen lassen, sind geplant, aber nicht gemessen (Anhang~\ref{sec:app-geraet-fenster}).

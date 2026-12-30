@@ -12,48 +12,43 @@
 %   KONVENTIONEN.md (Abschnitte Hardware, Polytec-Konventionen).
 % Interne Unterlagen sind hier nicht als Quelle zitiert; Verweise auf Anhang und Abbildungen sind Platzhalter.
 %
-% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx (in der
-% SLA-Vorlage geladen), booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen
-% und vor Abgabe zu entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
-% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang F (Gerätestand) und G (Prüfungen) ausgelagert (Wortlaut dort unverändert); offene
-% Abschnittsverweise auf vorhandene Labels aufgelöst.
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29). Foto: abbildungen/foto.py (Ausschnitt aus foto_06 vom 2.11.2026, ohne Metadaten).
+% Vorlagenneutral: ein Abschnitt in einer Datei. Tabellen stehen in Anhang F und G.
 
 \section{Versuchsaufbau und Durchführung der Strukturtests}
 \label{sec:versuchsaufbau}
 
 Dieser Abschnitt beschreibt den Aufbau, an dem die Software am Messrechner erprobt wird, und die geplante Durchführung der Strukturtests.
-Er nennt Prüfling, Lagerung, Anregung, Messgitter und Messparameter in Tabellen und grenzt ab, was von der Durchführung tatsächlich stattgefunden hat.
-% OPUS-C: Satz zur Rohfassung als Kommentar erhalten (Prozesshinweis, kein Inhalt der Arbeit):
-% „Aufbau und Parameter sind nur so angegeben, wie sie die Unterlagen des Verfassers belegen; fehlende Angaben sind markiert.“
+Tabellen mit allen Angaben stehen in Anhang~\ref{sec:app-geraet-aufbau}.
 
 \subsection{Prüfling, Lagerung und Anregung}
 \label{sec:aufbau-pruefling}
 
 Der Prüfling ist ein Blech, das frei an zwei Seilen hängt und unten weder Tisch noch Unterlage berührt.
-Der Verfasser hält den Aufbau am ersten Termin am Messrechner am 2.~November 2026 fest (Fotos: \xrefoffen{Abbildung Versuchsaufbau, Foto vom 2.\,11.\,2026}).
-Die Anregung erfolgt mit einem TMS Mini SmartShaker mit eingebautem Verstärker.
-Zwischen Shaker und Blech sitzt ein richtig montierter Impedanzkopf PCB~288D01 (Seriennummer 3853), der Kraft und Beschleunigung am Anregungspunkt misst.
-Drei Scanköpfe des Vibrometers erfassen die Oberfläche; daraus entsteht an jedem Messpunkt ein dreidimensionaler Geschwindigkeitsvektor.
-\autoref{tab:aufbau-komponenten} in Anhang~\ref{sec:app-geraet-aufbau} stellt die Komponenten und die belegten Angaben zusammen; Material, Maße und Masse des Blechs sowie das Datenblatt des Impedanzkopfs liegen nicht vor.
-\belegfehlt{Datenblatt des Impedanzkopfs PCB 288D01 und Typschild des Shakers liegen nicht vor; Empfindlichkeiten (40,31\,N/V, 97,85\,(m/s²)/V) sind nur als Laborbucheintrag belegt}
+Abbildung~\ref{fig:versuchsaufbau} zeigt den Aufbau am 2.~November 2026.
 
-% K2: Betreuervorgaben aus 5.3 (früher sec:erprobung-vorgaben) hier zusammengeführt.
-Die Vorgaben der Betreuer zu Lagerung und Anregungspegel stammen aus ihren Antworten vom 4.~Dezember 2026, wie sie der Verfasser wiedergibt.
-\belegfehlt{Die Antworten sind nur als Wiedergabe des Verfassers belegt, nicht gegengeprüft (schriftlicher Beleg oder Terminprotokoll des Betreuers)}
-Die Lagerung richtet sich nach den abzubildenden Randbedingungen (Aufhängung, ein- oder mehrseitige Einspannung, Aufstellen oder Auflegen); ein festes Kriterium gibt es nicht, die Software setzt daher keine bestimmte Lagerung voraus.
+% Erzeugt mit in_progress/thesis/abbildungen/foto.py aus dem Foto foto_06 des Termins
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\textwidth]{../abbildungen/versuchsaufbau.jpg}
+  \caption[Versuchsaufbau am 2.~November 2026]{Versuchsaufbau am 2.~November 2026: drei Scanköpfe des Vibrometers auf Stativen, dahinter das frei hängende Blech und der Tisch mit dem Shaker}
+  \label{fig:versuchsaufbau}
+\end{figure}
+
+Die Anregung erfolgt mit einem TMS Mini SmartShaker mit eingebautem Verstärker.
+Zwischen Shaker und Blech sitzt ein Impedanzkopf PCB~288D01, der Kraft und Beschleunigung am Anregungspunkt misst.
+Drei Scanköpfe des Vibrometers erfassen die Oberfläche; daraus entsteht an jedem Messpunkt ein dreidimensionaler Geschwindigkeitsvektor.
+\autoref{tab:aufbau-komponenten} in Anhang~\ref{sec:app-geraet-aufbau} nennt die Komponenten.
+Die Angaben zu Impedanzkopf und Shaker stammen aus dem Laborbuch und vom teilweise lesbaren Typschild; Datenblätter liegen nicht vor.
+Material, Maße und Masse des Blechs sind nicht bestimmt.
+
 Die frei hängende Lagerung ist der einzige Aufbau, an dem die Arbeit Messdaten verwendet; ihr Einfluss auf die Moden ist nicht untersucht (Abschnitt~\ref{sec:unsicherheiten}).
+Die Software setzt keine bestimmte Lagerung voraus.
 
 Die Anregung wird über den Generator von PSV gespeist.
 Die Beispielmessung vom 12.~Oktober 2026 verwendet den Generator mit einer Amplitude von \SI{0,02}{\volt}; die Signalform und die Burst-Parameter sind über die Dateischnittstelle nicht lesbar.
-Ein höherer Pegel als für ein klares Signal nötig bringt nach Aussage der Betreuer bis auf Ausnahmen keinen Nutzen.
-Eine Linearitätsprüfung über den Anregungspegel ist nicht unbedingt nötig; die Linearität eines einzelnen Tests lässt sich über die Kohärenz bestimmen.
-Eine Pegelreihe wäre mit geringem Aufwand möglich und erwünscht; Zahl der Pegel, Bereich und Wiederholung sind nicht festgelegt.
-Amplitudengrenzen der Anregung, Laserregeln und die Prüflingsmasse sind nicht beantwortet.
-Die Probe-Anregung bleibt im Code gesperrt (Abschnitt~\ref{sec:ansteuerung-probe}); die Anregung aus dem Skript verlangt eine vom Anwender gesetzte Pflichtgrenze, höchstens \SI{10}{\volt} (Abschnitt~\ref{sec:ansteuerung-ohne-person}).
-Laserschutz und Shakerbetrieb richten sich nach den Vorgaben des Instituts; der Versuchsplan ersetzt sie nicht.
+Amplitudengrenzen für den Prüfling und Laserregeln legen die Betreuer nicht fest (Angaben der Betreuer in Anhang~\ref{sec:app-geraet-aufbau}).
+Die Software verlangt deshalb bei jeder Anregung eine vom Anwender gesetzte Grenze (Abschnitt~\ref{sec:ansteuerung-probe}); Laserschutz und Shakerbetrieb richten sich nach den Vorgaben des Instituts.
 
 \subsection{Messgitter und Koordinatensystem}
 \label{sec:aufbau-gitter}
@@ -67,19 +62,13 @@ Der Abgleich ist am Gerät gelesen und ausgewertet; die Bedeutung der gelesenen 
 \label{sec:aufbau-parameter}
 
 Die Parameter der Beispielmessung gelten als Ausgangsstand.
-Der Versuchsplan sieht vor, deren Einstellungsdatei als Kopie zu laden, auf das $3 \times 3$-Raster zu reduzieren und unter neuem Namen zu speichern; das Original bleibt unverändert.
 Die Beispielmessung hat eine Bandbreite von \SI{1000}{\hertz} mit 1600 Linien ($\Delta f = \SI{0,625}{\hertz}$, Blockdauer \SI{1,6}{\second}), ein Rechteckfenster und sieben komplexe Mittelungen; \autoref{tab:aufbau-parameter} in Anhang~\ref{sec:app-geraet-aufbau} nennt alle Parameter mit Einheit.
 Welche Bandbreiten die Software zulässt, regelt Abschnitt~\ref{sec:ansteuerung-com}.
 
 \subsection{Durchführung}
 \label{sec:aufbau-durchfuehrung}
 
-Die Durchführung folgt dem Versuchsplan für die Prüfdateien und die Messung über die Warteschlange.
-Die Schritte R, A und B sind drei Prüfdateien, die direkt in PSV entstehen; T4 bis T6 sind drei Tests, die Messungen über die Warteschlange der Software ausführen.
-\autoref{tab:aufbau-ablauf} in Anhang~\ref{sec:app-pr-plan} nennt die Schritte im Einzelnen.
-
-Die Schritte T4 bis T6 setzen voraus, dass die Anregung freigegeben ist.
-Eine Durchführung der Schritte R bis T6 ist nicht dokumentiert: Der Termin am 9.~November 2026 fällt aus, weil der Messrechner nicht verfügbar ist, und an den beiden folgenden Terminen wird die Software nur im Lesemodus und im Trockenlauf erprobt (Abschnitt~\ref{sec:erprobung-messrechner}).
-Die Ergebnisse der Strukturtests sind deshalb nicht Teil dieser Arbeit.
-
-Aufbau und Parameter der Strukturtests sind damit aus einer vorhandenen Messung und aus den Beobachtungen vom 2.~November 2026 belegt; die Messreihen selbst stehen aus.
+Geplant sind Prüfdateien zur Klärung des Dateiformats und Messungen über die Warteschlange der Software (\autoref{tab:aufbau-ablauf} in Anhang~\ref{sec:app-pr-plan}); keine davon ist durchgeführt.
+Am 9.~November 2026 ist der Messrechner nicht verfügbar, und an den beiden folgenden Terminen wird die Software nur im Lesemodus und im Trockenlauf erprobt (Abschnitt~\ref{sec:erprobung-messrechner}).
+Aufbau und Parameter sind deshalb aus einer vorhandenen Messung und aus den Beobachtungen vom 2.~November 2026 belegt; Ergebnisse eigener Strukturtests liegen nicht vor.
+% Nach der ersten eigenen Messreihe hier ergänzen: Datum, Prüfling, Messgitter, Parameter, Anregung und Zahl der Messungen.

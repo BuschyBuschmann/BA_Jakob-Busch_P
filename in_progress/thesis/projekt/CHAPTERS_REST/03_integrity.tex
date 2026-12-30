@@ -4,17 +4,38 @@
 
 Hiermit versichere ich, dass ich KI-gestützte Werkzeuge zu Text- oder Bildgenerierung in der vorliegenden Arbeit ausschließlich in den in der folgenden Tabelle gekennzeichneten Bereichen zu den jeweils angegebenen Zwecken verwendet habe. Ausgenommen von dieser Erklärung ist der Einsatz von KI-gestützten Werkzeugen für Zwecke, die sich nicht auf den wissenschaftlichen Inhalt der Arbeit auswirken (bspw. Grammatik-, Stil-, Rechtschreibprüfung und  Übersetzungsprogramme).
 
-\vspace*{1cm}
-\begin{minipage}{\textwidth}
-\centering
-\begin{tabularx}{\textwidth-4em}{Xl}
-\toprule	
-Abschnitt der Arbeit & Einsatzzweck \\ 
-\midrule	
-\textit{Seitenzahlen/ Unterkapitel / Abbildungen}& \textit{Art der Bearbeitung}\\%Hier werden Seitenzahlen/ Unterkapitel / Abbildungen genannt, die mit KI-gestützten Tools erstellt/bearbeitet wurden und die Art der Bearbeitung genannt. 		
-\bottomrule	
-\end{tabularx}
-\end{minipage}
+\vspace*{1ex}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.40\textwidth}>{\raggedright\arraybackslash}p{0.54\textwidth}@{}}
+\toprule
+Abschnitt der Arbeit & Einsatzzweck \\
+\midrule
+\endfirsthead
+\toprule
+Abschnitt der Arbeit & Einsatzzweck \\
+\midrule
+\endhead
+Kapitel~1 bis 6, Kurzfassung und Abstract & Erstellen der Rohfassungen aus Laborbuch, Entscheidungsprotokollen, Versuchsnotizen, Fachgrundlagen und geprüften Quellen; Kürzen, Korrigieren und sprachliches Überarbeiten; Einbau in die Institutsvorlage \\
+Anhänge~A bis I, Symbol- und Abkürzungsverzeichnis & Erstellen aus den Projektunterlagen, Zusammenfassen, Korrigieren \\
+Abschnitte~\ref{sec:signalverarbeitung} und~\ref{sec:ods-daempfung}, Anhang~\ref{app:fachgrundlagen} & Herleiten der Formeln, Festlegen und Nachrechnen der analytischen Referenzfälle \\
+Kapitel~2, Literaturverzeichnis & Suchen von Quellen, Prüfen der bibliographischen Angaben, Auswerten bereitgestellter Volltexte \\
+Abschnitt~\ref{sec:com-analyse}, Anhang~\ref{app:com} & Auswerten der Herstellerunterlagen und der Protokolle vom Messrechner \\
+Abschnitt~\ref{sec:anforderungen}, Anhang~\ref{app:lastenheft} & Strukturieren der Anforderungen nach Vorgaben der Betreuer und Angaben des Verfassers \\
+Abschnitte~\ref{sec:softwarekonzept} bis~\ref{sec:benutzeroberflaeche}, Anhang~\ref{app:entscheidungen} & Entwerfen von Architektur, Plänen und Oberfläche; Gegenüberstellen der Alternativen für die Entscheidungen des Verfassers \\
+Softwarepaket (Quelltext, Simulator, Oberfläche, Hilfsprogramme, Bedien- und Prüfanleitungen) & Programmieren, Fehlersuche, Dokumentation \\
+Kapitel~5, Anhang~\ref{app:pruefung} & Schreiben und Ausführen der automatisierten Tests, Code-Reviews und Prüfung der Oberfläche gegen den Entwurf \\
+Abbildungen & Schreiben der Skripte, die Diagramme aus gespeicherten Daten zeichnen; keine Bildgenerierung \\
+Abschnitt~\ref{sec:versuchsaufbau}, Anhang~\ref{app:protokolle} & Vorbereiten der Versuchspläne und Zusammenfassen der Notizen des Verfassers von den Terminen \\
+Gesamter Text & Gutachten zu Belegen, Widersprüchen, Sprache und Form \\
+\bottomrule
+\end{longtable}
+
+% Grundlage: in_progress/ki-nutzung.md und Laborbuecher, Stand 29.12.2026. Vor der Abgabe mit dem Register abgleichen.
+Verwendet wird das Werkzeug Claude Code (Anthropic) mit Sprachmodellen der Klassen Opus, Sonnet und Haiku im Zeitraum von Oktober bis Dezember 2026.
+Es arbeitet mit getrennten Rollen für Programmierung, Fachgrundlagen, Recherche, Text und Prüfung.
+Aufgaben, Pläne, Fachgrundlagen und Entwurfsentscheidungen gibt der Verfasser vor oder frei; die Termine am Messrechner führt er selbst durch.
+Code und Text prüfen zusätzlich automatisierte Tests sowie Reviews und Gutachten, die ebenfalls das KI-Werkzeug erstellt.
+Diese Prüfungen ersetzen die eigene Prüfung durch den Verfasser nicht.
+\eingabefeld{Umfang und Ergebnis der eigenen Prüfung von Text, Quellen und Code}
 
 \vspace*{1cm}
 Mir ist bekannt, dass ich dazu verpflichtet bin, Ergebnisse von generativen KI-Modellen immer gründlich zu prüfen. Ich übernehme die Verantwortung für alle Ergebnisse, die ich in meine Arbeit einschließe. Weiterhin ist mir bewusst, dass die ungeprüfte Übernahme von Halluzinationen einer generativen KI in meine Arbeit als Täuschungsversuch interpretiert werden muss.
@@ -22,6 +43,6 @@ Mir ist bekannt, dass ich dazu verpflichtet bin, Ergebnisse von generativen KI-M
 %I hereby assure that I composed the thesis at hand self-reliantly.
 \selectlanguage{ngerman}
 \vspace*{1cm}\begin{tabular}{p{7cm}p{5cm}}
-Aachen, den \today & $\rule{5cm}{0.01cm}$ \\
+Aachen, den \eingabefeld{Datum} & $\rule{5cm}{0.01cm}$ \\
 & (Unterschrift)
 \end{tabular}

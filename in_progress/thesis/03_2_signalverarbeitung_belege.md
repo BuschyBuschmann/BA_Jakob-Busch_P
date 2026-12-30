@@ -69,3 +69,9 @@ Abschnittsnummern nach Stand K2.
 ## Nachtrag THESIS-QUELLEN (2026-12-28)
 
 - Gl. 3.17 (Effektivwert aus AP, S. 3-8) und Tab. 5.1 (S. 5-7) sind am Seitenbild gelesen (`polytec2015theory`, volltext teilweise); Gl. 3.6 bis 3.13 sind nicht gelesen. Die Formel von W_RBW ist keine Handbuchformel (eigene Herleitung, FG-08 5.1). Der Text dieses Abschnitts wurde in diesem Paket nicht geändert.
+
+## Nachtrag FINAL-TH-2 (2026-12-29)
+
+Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) dieser Datei sind geschlossen. Fundstellen nach `../literatur/2026-12-29_belegliste_final.md`, an den Quellen gegengelesen.
+
+- H1, H2, Kohärenz: `polytec2015theory` Gl. 3.7 bis 3.11, S. 3-5; Kohärenz zusätzlich `ecss2008modalsurvey` 3.2.4, S. 10.

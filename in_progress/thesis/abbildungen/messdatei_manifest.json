@@ -1,0 +1,43 @@
+{
+  "skript": "in_progress/thesis/abbildungen/messdatei.py",
+  "erzeugt_utc": "2026-12-30T00:44:10Z",
+  "git_hash": "d6a117f63ef494cebd0c04038642d2fe84a50aae",
+  "git_dirty": true,
+  "paket_version": "0.4.0",
+  "quellen": [
+    {
+      "datei": "Input/20261012_ref_Mitte.svd",
+      "sha256": "7ef46262df0055f5a45470ae0fc5e6bde547624cdee6b5dc3838060a452e790b"
+    }
+  ],
+  "dateien": [
+    "spektrum.pdf",
+    "frf.pdf",
+    "spitzen.pdf",
+    "schwingform.pdf",
+    "kohaerenzkarte.pdf"
+  ],
+  "zahlen": {
+    "punkte": 135,
+    "linien": 1600,
+    "delta_f_hz": 0.625,
+    "paar": "Vib Z/Ref1",
+    "spektrum_mittel": "Betragsmittel |CPH| über 135 Punkte",
+    "spitzen_gesamt": 114,
+    "spitzen_im_ausschnitt": 51,
+    "spitze_gewaehlt_hz": 160.6270769445164,
+    "ausschnitt_hz": [
+      50.0,
+      300.0
+    ],
+    "schwingform_linie_hz": 160.625,
+    "schwingform_bezug_label": 302,
+    "schwingform_unter_gamma2_min": 1,
+    "kohaerenz_linie_hz": 440.625,
+    "kohaerenz_median": 0.991282867070047,
+    "kohaerenz_minimum": 0.2868538482897496,
+    "kohaerenz_minimum_label": 308,
+    "kohaerenz_unter_grenze": 20,
+    "kohaerenz_grenze": 0.9
+  }
+}

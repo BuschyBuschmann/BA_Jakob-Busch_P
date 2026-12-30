@@ -40,3 +40,16 @@ Abschnittsnummern nach Stand K2.
 ## Nachtrag THESIS-FG08 (2026-12-28)
 
 - Tabelle Zielerreichung (Zeile Verifikation) und Fazit: statt 5244 (Standardlauf 23.12.) jetzt 5495 bestanden, 1 übersprungen, Lauf vom 25.12.2026 in Teilmengen ohne Gesamtlauf der Oberflächentests (LB 2026-12-25_gesamtreview-software „Verifikation“). Die Aussage zu den vier Darstellungstests (22.12. fehlgeschlagen, am 23.12. bestanden) bleibt. Abdeckung steht im Schlusskapitel nicht.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Antwort auf die Leitfrage | Abschnitte 5.1, 5.3, 5.5 |
+| Kann-Anforderungen im Ausblick | anforderungen/nachverfolgung.md (R-003c, 072, 077, 078, 082, 083) |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Tabelle tab:ausblick-offen entfernt, Inhalt in tab:bew-grenzen (5.5.3).

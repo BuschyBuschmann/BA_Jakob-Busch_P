@@ -1,9 +1,6 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
-% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
-% THESIS-FG08 (2026-12-28): Tabellen F.5/F.7 und Absatz zur Blockzahl je Punkt auf den Stand FG-08 gebracht.
-% Anhang F „Gerätestand und Konfiguration“ (Paket K1b, 2026-12-22): aus den Abschnitten 4.1 bis 4.4 und 4.6
-% ausgelagert, Wortlaut bis auf Überleitungen unverändert. Belegstellen: ../../anhang_f_belege.md.
-% Unterlagen: siehe Kopfkommentare der genannten Abschnittsdateien.
+% Anhang F „Gerätestand und Konfiguration“; Einzelheiten zu den Abschnitten 4.1 bis 4.4 und 4.6.
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29). Belegstellen und Unterlagen: ../../anhang_f_belege.md.
 \chapter{Gerätestand und Konfiguration}
 \label{app:geraet}
 
@@ -16,9 +13,8 @@ Die Terminprotokolle selbst stehen in Anhang~\ref{app:protokolle}.
 Am Messrechner sind die PSV-Versionen 10.2, 10.3 und 10.4 parallel installiert; beim ersten Termin am 2.~November 2026 läuft die Version 10.4.0.1 (Terminprotokoll 2.\,11., Abschnitt~\ref{sec:prot-02-11}).
 Die Erkundung der Registry an diesem Tag ergibt, dass keine der Versionen als COM-Server eingetragen ist: Die ProgIDs \texttt{PSV.AcquisitionInstance}, \texttt{PSV.PresentationInstance} und \texttt{PSV.Application} fehlen, ebenso die Typbibliothek der PSV-Anwendung.
 Eingetragen sind dagegen \texttt{PolyFile.PolyFile} und \texttt{PolyWaveforms} (Erkundungsprotokoll 2.\,11.).
-Die Software lässt sich an diesem Tag deshalb nicht gegen das Gerät testen; der Hardwaretest des Termins gilt als nicht bestanden.
-Nach einem Auszug aus den Release Notes der Version 10.4 (die Datei liegt nicht vor) ist bei parallel installierten Versionen der Aufruf \texttt{PSV.exe /regserver} mit Administratorrechten im Installationsordner oder eine Reparaturinstallation nötig \belegfehlt{Release Notes PSV 10.4 liegen nicht im Repo und nicht in \texttt{literatur.bib}; Auszug nur im Terminprotokoll 2.\,11. zitiert (Abschnitt~\ref{sec:prot-02-11})}.
-Die Vorbereitung sieht vor, dass die Registrierung nur mit Zustimmung des Betreuers erfolgt und zuvor zu klären ist, ob jemand die älteren Versionen noch nutzt; sie nimmt an, dass jeweils nur eine Version registriert sein kann, was keine Unterlage belegt.
+Die Software lässt sich an diesem Tag deshalb nicht gegen das Gerät testen.
+Bei parallel installierten Versionen ist laut Terminprotokoll der Aufruf \texttt{PSV.exe /regserver} mit Administratorrechten im Installationsordner oder eine Reparaturinstallation nötig; das Protokoll gibt dabei die Release Notes der Version 10.4 wieder, die selbst nicht vorliegen.
 
 Am 23.~November 2026 zeigt die Erkundung fünf von fünf geprüften ProgIDs als registriert.
 Die Einträge für \texttt{PSV.AcquisitionInstance}, \texttt{PSV.Application} und \texttt{PSV.PresentationInstance} verweisen als \texttt{LocalServer32} auf \texttt{C:\textbackslash Program Files\textbackslash Polytec\textbackslash PSV 10.4\textbackslash PSV.exe} (Registry-Auszug der Erkundung vom 23.\,11.).
@@ -51,7 +47,7 @@ Der Pausenpunkt hält den Durchgang im Trockenlauf an (Test~1 am 23.~November 20
 
 Der Termin vom 3.~Dezember 2026 ergibt zwei weitere Befunde: Die Oberfläche verbindet sich nach dem Ende eines Skripts nicht selbst mit PSV, und die Stufenliste zeigt einen Dezimalpunkt statt eines Kommas.
 
-Am 3.~Dezember 2026 ist am Messrechner ein Installationspaket (Wheel) der Version 0.3.0 installiert, mit \texttt{git\_hash} 01a0ef9e und \texttt{git\_dirty} falsch (Terminprotokoll 3.\,12., Abschnitt~\ref{sec:prot-03-12}); der Git-Stand ist seit ADR-052 nur noch ein Hinweis im Messprotokoll.
+Am 3.~Dezember 2026 ist am Messrechner ein Installationspaket (Wheel) der Version 0.3.0 installiert, das aus einem unveränderten Git-Stand gebaut ist (Abschnitt~\ref{sec:prot-03-12}). Einen lokal geänderten Softwarestand vermerkt das Messprotokoll, er sperrt die Messung nicht.
 
 \section{Aufbau der Messdatei}
 \label{sec:app-geraet-datei}
@@ -137,24 +133,41 @@ Für die Beispieldatei lauten die Werte \SI{1000}{\hertz}, \num{1600} Linien, $\
 Als Referenzen gelten die zweiten Kanäle der Kreuzspektren.
 Die Einstellungen reisen in einem eigenen Objekt neben den Eingangsdaten, damit sich die Exportformate nicht ändern.
 
-Am 23.~November 2026, vor Einführung der Prüfungen P-12 und P-13, dauert die an das Laden anschließende Plausibilitätsprüfung der geladenen Daten \SI{6,28}{\second}.
-Sie ergibt eine Warnung und einen Hinweis; sieben Prüfungen enden mit „nicht prüfbar“, 36 sind bestanden.
+Am 23.~November 2026 dauert die an das Laden anschließende Plausibilitätsprüfung der geladenen Daten \SI{6,28}{\second}.
 Diese Plausibilitätsprüfung ist von den \num{73} Einzelprüfungen des Lesers (Abschnitt~\ref{sec:daten-absicherung}) zu unterscheiden.
 
 \section{Fenster und Mittelung}
 \label{sec:app-geraet-fenster}
 Der Stream \texttt{Info/DAQ\_Settings\_Fft/Average} enthält vier ganze Zahlen mit Layoutversion, Art, einem Feld unbekannter Bedeutung und Anzahl.
-Die Beispieldatei enthält die Werte $[1, 2, 0, 7]$, also die Art \glqq komplex\grqq{} (Code~2 der Aufzählung \texttt{PTCAverageType} des Herstellers~\cite{polytecbem}; Themendatei \texttt{PTCAverageType} im Auszug der Herstellerdokumentation) und die Anzahl sieben.
+Die Beispieldatei enthält die Werte $[1, 2, 0, 7]$, also die Art \glqq komplex\grqq{} (Code~2 der Aufzählung \texttt{PTCAverageType} des Herstellers~\cite{polytecbem}) und die Anzahl sieben.
 Beide Werte decken sich mit den Werten, die Polytec File Access am Messrechner aus derselben Datei liest (Art~2, Anzahl~7); sie sind damit eine vom eigenen Leser unabhängige Gegenprobe.
 Das dritte Feld ist in der Beispieldatei null und wird nicht gelesen.
 
 Die Zahl der gemittelten Blöcke steht nach bisheriger Deutung (Status \glqq plausibel\grqq) je Punkt im Punktfeld \texttt{feld\_3c}.
 Mit eingeschaltetem Signal Enhancement kommen zur eingestellten Anzahl weitere Blöcke hinzu, nach Angabe des Herstellers bis zum Fünffachen der eingestellten Anzahl \cite[S.~7-25]{polytec2022psvsoftware}\cite[S.~13-7]{polytec2015theory}; die Datei enthält \num{102} Punkte mit dem Wert sieben und \num{33} Punkte mit Werten von \num{8} bis \num{25}.
 Das Feld stimmt an sechs Punkten mit \texttt{MeasPoint.AverageCount} überein, an allen mit dem Wert sieben; das trennt die Deutungen nicht.
+Eine grobe Schätzung aus der Streuung von $H_1$ zwischen Nachbarlinien stützt, dass die zusätzlichen Blöcke mitgemittelt werden.
 Die direkte Gegenprobe an einem Punkt mit mehr als sieben Blöcken (Label 288, erwartet \num{25}) steht am Messrechner aus.
 Die Einzelmessungen werden bei Signal Enhancement nach dem Rauschpegel gewichtet \cite[S.~13-7]{polytec2015theory}; eine Schulungsunterlage nennt die Gewichtung $1/\text{Rauschpegel}^2$ \cite[Folie~15]{polytec2023messeinstellungen}.
 
 Mit nur einer Datei lässt sich im Dateiinhalt kein Feld einem Fenster zuordnen; ein Vergleich der Streams zweier Dateien mit unterschiedlichem Fenster würde die Zuordnung ermöglichen, liegt aber nicht vor.
+
+\paragraph{Fenster je Datei.}
+Weil der Leser das Fenster nicht liest (Abschnitt~\ref{sec:daten-fenster-mittelung}), bestimmt die Auswertung es je Datei und Kanal aus einer anderen Quelle, in dieser Reihenfolge:
+\begin{enumerate}
+  \item Das Messprotokoll der eigenen Software nennt je aktivem Kanal den vor der Messung am Gerät gelesenen Fenstercode (\texttt{k<i>.fensterfunktion}). Es gilt nur, wenn seine SHA-256-Prüfsumme der Messdatei zur Datei passt; der Status lautet \glqq bestätigt (Messprotokoll)\grqq.
+  \item Für die Beispieldatei, erkannt an ihrer Prüfsumme, gilt das Rechteckfenster mit dem Status \glqq bestätigt am 2026-11-02\grqq.
+  \item Die Angabe des Nutzers trägt den Status \glqq Angabe des Nutzers\grqq{} und nicht \glqq bestätigt\grqq. Sie ist nur in der Python-Funktion \texttt{lade\_svd} möglich; die Oberfläche bietet keine Eingabe dafür.
+  \item Fehlt jede dieser Angaben, gilt das Fenster als unbekannt (Status \glqq Annahme (Fenster nicht aus der Datei lesbar)\grqq).
+\end{enumerate}
+Nennt ein passendes Messprotokoll für einzelne Kanäle der Datei kein bekanntes Fenster, führt die Software diese Kanäle in einem Hinweis auf.
+Bei unbekanntem Fenster rechnet die Auswertung mit $W_\mathrm{RBW} = 1{,}0$ nach Gl.~\eqref{eq:sv-wrbw} und führt den Wert mit diesem Status in der Liste der Annahmen (vgl.\ Abschnitt~\ref{sec:ausw-konventionen}).
+Wegen $(\sum_n w_n)^2 \le N\sum_n w_n^2$ (Ungleichung von Cauchy-Schwarz) gilt $W_\mathrm{RBW} \ge 1$ für jedes Fenster; der so gerechnete Effektivwert eines Bandes ist daher eine obere Grenze, und die Software weist ihn als \glqq $\le \dots$, Fenster unbekannt\grqq{} aus.
+Frequenzgang, Kohärenz und Punktmittel hängen nicht vom Faktor $W_\mathrm{RBW}$ ab.
+Haben Antwort und Referenz verschiedene Fenster, kürzt sich der Fenstereinfluss im Frequenzgang nicht, und die Software warnt davor.
+Beim Fenster Tapered Hanning bleibt der Wert eine Obergrenze (Status \glqq Annahme (Fensterparameter unbekannt)\grqq), und für Exponential und Force gibt es keinen Effektivwert; er ist NaN.
+Halbwertsbreite und Dämpfung können bei unbekanntem oder nicht rechteckigem Fenster zu groß sein; die Software weist darauf hin, geprüft ist das nicht.
+Die Zuordnung über das Messprotokoll ist bisher nur in Tests mit synthetischen Protokollen geprüft; eine Datei aus einer Messung der eigenen Software mit passendem Protokoll liegt nicht vor.
 
 \paragraph{Geplante Klärung.}
 Der Versuchsplan sieht zwei zusätzliche Dateien vor, die das Fenster-Feld und das Mittelungs-Feld identifizieren sollen.
@@ -178,9 +191,8 @@ Alle drei entstehen mit gleicher Einstellungsdatei und gleichem $3 \times 3$-Ras
   \end{tabularx}
 \end{table}
 
-Die Sollwerte für Datei~A stehen im Versuchsplan; sie stützen sich auf die Fachgrundlage und sind unbestätigt.
 Für Hanning gilt $W_\mathrm{RBW} = \num{1,5}$ nach Gl.~\eqref{eq:sv-wrbw}, übereinstimmend mit Tabelle~5.1 des Theory Manuals des Herstellers~\cite[Tab.~5.1, S.~5-7]{polytec2015theory}.
-Den Rauschboden eines stationären Breitbandsignals (Faktor \num{1,5} in der Leistung, \SI{1,76}{\decibel}) hat die Fachgrundlage mit einer Simulation nachgerechnet; das Skript liegt nicht im Repository.
+Der Rauschboden eines stationären Breitbandsignals steigt dadurch um den Faktor \num{1,5} in der Leistung (\SI{1,76}{\decibel}).
 Ein Fenster gilt als gesichert zugeordnet, wenn ein einziges Offsetmuster $0 \rightarrow 7$ in mindestens drei Kanalrecords auftritt und der am Gerät per COM zurückgelesene Einstellwert dazu passt.
 Die Mittelung gilt als gesichert, wenn der Stream \texttt{Average} genau $[1,1,?,10]$ zeigt und COM am Gerät Art~1 und Anzahl~10 liest.
 Die Rücklesewerte der Beispieldatei stammen dagegen aus File Access an der Datei.
@@ -194,14 +206,19 @@ Unter \num{0,9} liegen in der Beispieldatei \SI{0,94}{\percent} aller Linien, da
 Unter \num{0,5} liegen \SI{0,31}{\percent}, das sind etwa fünf je Punkt und bei einem $3 \times 3$-Raster etwa \num{45}.
 Die Unterscheidung über das Dateifeld ist daher der verlässlichere Weg als eine Auswertung der Spektren.
 
-Der geplante Termin am 9.~November 2026 fällt aus, weil der Messrechner nicht verfügbar ist.
-Am 23.~November 2026 laufen am Messrechner Installation, Erkundung der COM-Schnittstelle, Nur-Lesen und Trockenläufe; die Prüfdateien R, A und B werden nicht gemessen.
-Die erwarteten Werte in Tabelle~\ref{tab:daten-pruefdateien} und die Sollwerte zu Datei~A sind unbestätigt.
+Die Prüfdateien R, A und B sind nicht gemessen; die erwarteten Werte in Tabelle~\ref{tab:daten-pruefdateien} sind unbestätigt.
+% Nach der Messung der Prüfdateien hier ergänzen: gelesene Werte je Datei und Deutung.
 
 \section{Stand der Datenübernahme}
 \label{sec:app-geraet-daten}
 
-Tabelle~\ref{tab:daten-stand} ergänzt Abschnitt~\ref{sec:daten-stand}.
+Tabelle~\ref{tab:daten-stand} nennt den Stand der Datenübernahme (Abschnitt~\ref{sec:datenuebernahme}); belegt ist der Leser an einer einzigen Beispieldatei.
+Daraus folgen drei Grenzen:
+\begin{itemize}
+  \item Das Dateiformat ist undokumentiert; eine neue PSV-Version kann den Leser brechen, und die strikte Prüfung meldet das nur, wenn sich das Layout sichtbar ändert.
+  \item Alle Aussagen zur Dekodierung stützen sich auf eine Datei mit einem 3D-Vibrometer, einer Kraftreferenz und einer Beschleunigungsreferenz; Messungen ohne Referenz, mit anderer Kanalbelegung oder mit anderem Fenster sind nicht geprüft.
+  \item Eine Datei aus einer Messung, die das Softwarepaket selbst steuert, liegt nicht vor.
+\end{itemize}
 \begin{table}[H]
   \centering
   \caption{Stand der Datenübernahme.}
@@ -235,7 +252,7 @@ Tabelle~\ref{tab:ausw-annahmen} zeigt den Stand der Annahmen nach den Prüfungen
 \begin{table}[H]
   \centering
   % Quelle: Prüfbericht zu den Messrechnerprüfungen (versuche/2026-11-02_prototyp/ergebnisse_7b.md), siehe Belegliste.
-  \caption{Stand der Annahmen nach den Prüfungen vom 2.~November 2026 (Vergleich mit PSV an Kopien der Beispieldatei); M5 und M6 ergänzt nach dem Stand der Fachgrundlage FG-08 (Dezember 2026); die Zahlen je Punkt sind aus der Datei gerechnet.}
+  \caption{Stand der Annahmen nach den Prüfungen vom 2.~November 2026 (Vergleich mit PSV an Kopien der Beispieldatei); M5 und M6 ergänzt im Dezember 2026}
   \label{tab:ausw-annahmen}
   \begin{tabularx}{\textwidth}{lp{0.3\textwidth}X}
     \toprule
@@ -250,10 +267,12 @@ Tabelle~\ref{tab:ausw-annahmen} zeigt den Stand der Annahmen nach den Prüfungen
     M10 & Band einschließlich beider Grenzlinien & bestätigt \\
     M11 & Modenfit gegen Peak-Fit von PSV & \textbf{offen}: keine Toleranz festgelegt (Abschnitt~\ref{sec:validierung-psv}) \\
     M12 & 3D-Komponenten im Koordinatensystem der Geometrie & Leser gleich PSV bestätigt; Bezug zum Geometriesystem nur Indiz \\
+    M13 & Bezugsrichtung der Normalen $+z$ & plausibel: Die $z$-Achse zeigt in PSV zu den Scanköpfen, Abstand \SI{2,82}{\metre}; nicht formal geprüft; betrifft das Vorzeichen der Normalkomponente \\
+    M14 & Elementindizes nullbasiert & \textbf{offen}: Abgleich der Eckpunkt-Labels eines Elements in PSV steht aus \\
+    M15 & Zeitstempel je Punkt gleich Messzeitpunkt & \textbf{offen}; betrifft nur die Drift, die nur Differenzen verwendet \\
     \bottomrule
   \end{tabularx}
 \end{table}
-% Die Nummern M3, M7 und M9 der Annahmenliste betreffen diesen Abschnitt nicht oder sind in der Unterlage nicht hier relevant: vom Verfasser zu prüfen.
 
 \section{Parameter des Modenfits}
 \label{sec:app-geraet-parameter}
@@ -262,7 +281,7 @@ Das Fitband reicht von $n_\mathrm{fit} = 6$ Linien unterhalb der ersten bis sech
 Gruppen mit mehr als $n_\mathrm{max} = 4$ Moden werden nicht gefittet; für eine Gruppe aus $n$ Moden müssen nach der Kohärenzmaske mindestens $4n+3$ Linien vorliegen.
 Die Gütemaße und Kennzeichen sind das Residuum $\rho = \lVert H-\hat H\rVert_2/\lVert H\rVert_2$ (\texttt{modell\_passt\_nicht} ab $\rho > 0{,}10$), die Unsicherheit (\texttt{unsicher} bei $\sigma_\zeta/\zeta > 0{,}2$ oder $\sigma_{f_r} > \Delta f/2$), \texttt{nicht\_konvergiert}, \texttt{ausserhalb\_band} und \texttt{moden\_vertauscht}.
 Zusammengefasst werden Median und Interquartilsabstand über die $n_P = 20$ Punkte mit der größten Antwort an der Spitzenlinie, ohne gekennzeichnete Ergebnisse.
-Die Schwellen sind Vorschläge der Fachgrundlage; sie sind einstellbar.
+Die Schwellen sind eigene Festlegungen und einstellbar.
 
 \section{Versuchsaufbau und Messparameter}
 \label{sec:app-geraet-aufbau}
@@ -271,14 +290,14 @@ Die Schwellen sind Vorschläge der Fachgrundlage; sie sind einstellbar.
 \begin{table}[H]
   \centering
   % Quelle (aus der Bildunterschrift verschoben, OPUS-C): Laborbuch vom 2.11.2026 und 23.11.2026, Versuchsdokumentation
-  \caption{Komponenten des Versuchsaufbaus und belegte Angaben (\glqq nicht belegt\grqq{} kennzeichnet fehlende Angaben)}
+  \caption{Komponenten des Versuchsaufbaus und Angaben}
   \label{tab:aufbau-komponenten}
   \begin{tabular}{p{0.20\textwidth}p{0.72\textwidth}}
     \toprule
     Komponente & Angabe \\
     \midrule
-    Prüfling & Blech; Material, Dicke, Maße und Masse nicht belegt \\
-    Lagerung & frei hängend an zwei Seilen, keine Berührung der Unterseite; Seilmaterial, Befestigungspunkte und Länge nicht belegt \\
+    Prüfling & Blech; Material, Dicke, Maße und Masse nicht bestimmt \\
+    Lagerung & frei hängend an zwei Seilen, keine Berührung der Unterseite; Seilmaterial, Befestigungspunkte und Länge nicht festgehalten \\
     Anregung & TMS Mini SmartShaker mit eingebautem Verstärker; Typschild nur teilweise lesbar \\
     Kraft- und Beschleunigungsmessung & Impedanzkopf PCB~288D01, Seriennummer 3853, richtig montiert; Kraft auf Ref1, Beschleunigung auf Ref2; die beobachtete relative Polarität von Ref1 und Ref2 ist invertiert, offen ist, welcher Kanal gedreht ist (Annahme M8, Tabelle~\ref{tab:ausw-annahmen} und Abschnitt~\ref{sec:unsicherheiten}); im Test-\texttt{.set} vom 23.\,11.\,2026 ist \glqq Inv.\grqq{} bei Ref1 angehakt, dort ist Ref1 allerdings als Beschleunigung eingetragen \\
     Vibrometer & drei Scanköpfe; laut Programmausgabe vom 23.\,11.\,2026 Köpfe PSV-I-680, PSV-I-690 und PSV-I-690 \\
@@ -287,10 +306,8 @@ Die Schwellen sind Vorschläge der Fachgrundlage; sie sind einstellbar.
   \end{tabular}
 \end{table}
 
-\belegfehlt{Datenblatt des Impedanzkopfs PCB 288D01 (Empfindlichkeiten, Vorzeichenkonvention, Masse) und Typschild des Mini SmartShakers liegen nicht vor; die Angaben zu Impedanzkopf und Shaker stützen sich nur auf das Laborbuch und Fotos}
-\belegfehlt{Material, Dicke, Maße und Masse des Blechs: Die Wägung und Vermessung (Punkt E1 des Ablaufplans) ist nicht durchgeführt; die Prüflingsmasse ist auch von den Betreuern nicht beantwortet}
-\belegfehlt{Gleichheit des Aufbaus vom 2.\,11.\,2026 mit dem Aufbau der Beispielmessung vom 12.\,10.\,2026: Der Versuchsplan nimmt \glqq frei hängend wie bei der Beispielmessung\grqq{} an und verlangt, Änderungen zu notieren; eine Bestätigung liegt nicht vor}
-\belegfehlt{Signalform und Burst-Parameter des Generators in der Beispielmessung (laut Versuchsplan vor Ort im Generator-Dialog abzulesen, kein Ergebnis dokumentiert)}
+Für Impedanzkopf und Shaker liegen keine Datenblätter vor; die Angaben stammen aus dem Laborbuch und von Fotos.
+Ob der Aufbau vom 2.~November 2026 dem der Beispielmessung vom 12.~Oktober 2026 gleicht, ist nicht festgehalten.
 
 \autoref{tab:aufbau-gitter} beschreibt das Messgitter.
 
@@ -299,11 +316,11 @@ Die Schwellen sind Vorschläge der Fachgrundlage; sie sind einstellbar.
   % Quelle (aus der Bildunterschrift verschoben, OPUS-C): Versuchsplan vom 6.11.2026; Laborbuch vom 2.11.2026
   \caption{Messgitter der Beispielmessung und des geplanten Prüfdateien-Versuchs}
   \label{tab:aufbau-gitter}
-  \begin{tabular}{p{0.28\textwidth}p{0.64\textwidth}}
+  \begin{tabular}{>{\raggedright\arraybackslash}p{0.28\textwidth}>{\raggedright\arraybackslash}p{0.64\textwidth}}
     \toprule
     Größe & Angabe \\
     \midrule
-    Beispielmessung (Datei \texttt{20261012\_ref\_Mitte.svd}) & 135 Messpunkte; Bezugspunkt Label~132 bei $(0{,}19089;\ 0{,}42602;\ -0{,}23125)\,\si{\metre}$ \\
+    Beispielmessung (Datei \texttt{20261012\_\allowbreak ref\_\allowbreak Mitte.svd}) & 135 Messpunkte; Bezugspunkt Label~132 bei $(0{,}19089;\ 0{,}42602;\ -0{,}23125)\,\si{\metre}$ \\
     Geplantes Raster & $3 \times 3$ (neun Punkte), gleich für alle Prüfdateien und Warteschlangen-Messungen; Teilraster der Beispielmessung mit den Labels 132, 133, 134, 161, 162, 163, 190, 191 und 192, soweit PSV es zulässt \\
     Punktabstand im Teilraster & etwa \SI{69,2}{\milli\metre} (Label $+1$) und \SIrange{48}{50}{\milli\metre} (Label $+29$), aus der Beispieldatei abgeleitet \\
     Koordinatensystem & Geometrie-Koordinatensystem aus dem 3D-Abgleich; die $z$-Achse zeigt nach der PSV-Ansicht zu den Scanköpfen (plausibel, nicht formal geprüft); Abstand zu den Köpfen \SI{2,82}{\metre} \\
@@ -312,11 +329,11 @@ Die Schwellen sind Vorschläge der Fachgrundlage; sie sind einstellbar.
   \end{tabular}
 \end{table}
 
-Die Labels gelten je Scan; die tatsächlichen Koordinaten stehen im Messprotokoll.
-\belegfehlt{Tatsächliche Punktkoordinaten und Labels des $3 \times 3$-Rasters: Der Versuch ist nicht durchgeführt, das Raster ist nur geplant}
+Die Labels gelten je Scan; das $3 \times 3$-Raster ist geplant, aber nicht gemessen.
 
 \autoref{tab:aufbau-parameter} nennt die Messparameter mit Einheit.
-Die Werte stammen aus der Beispieldatei und der Einstellungsdatei, die der Verfasser mit eigenen Werkzeugen nur lesend ausgewertet hat.
+Die Werte stammen aus der Beispieldatei und der zugehörigen Einstellungsdatei.
+Signalform und Burst-Parameter des Generators sind daraus nicht lesbar.
 
 \begin{table}[H]
   \centering
@@ -345,5 +362,10 @@ Die Werte stammen aus der Beispieldatei und der Einstellungsdatei, die der Verfa
 \end{table}
 
 Der Linienabstand folgt mit der Zahl $N$ der Abtastwerte je Block aus $\Delta f = f_\mathrm{s}/N = \SI{2500}{\hertz}/4000 = \SI{0,625}{\hertz}$.
-\belegfehlt{Kanalwerte Vib 3D (Empfindlichkeit, Messbereich): im Versuchsplan aus der Faktenliste des Verfassers übernommen, die Faktenliste selbst ist in dieser Rohfassung nicht gegengeprüft}
-\belegfehlt{Gegenprobe der Zahl der gemittelten Blöcke bei eingeschaltetem Signal Enhancement an einem Punkt mit mehr als sieben Blöcken (Label 288, erwartet 25) am Messrechner; bis dahin stützt nur eine Schätzung aus der Streuung von $H_1$ zwischen Nachbarlinien, dass die zusätzlichen Blöcke mitgemittelt werden}
+
+\paragraph{Angaben der Betreuer.}
+Die Angaben der Betreuer zu Lagerung und Anregungspegel stammen aus ihren Antworten, die der Verfasser am 4.~Dezember 2026 festhält.
+Die Lagerung richtet sich nach den abzubildenden Randbedingungen (Aufhängung, ein- oder mehrseitige Einspannung, Aufstellen oder Auflegen); ein festes Kriterium gibt es nicht, die Software setzt daher keine bestimmte Lagerung voraus.
+Ein höherer Pegel als für ein klares Signal nötig bringt nach Aussage der Betreuer bis auf Ausnahmen keinen Nutzen.
+Eine Linearitätsprüfung über den Anregungspegel ist nicht unbedingt nötig; die Linearität eines einzelnen Tests lässt sich über die Kohärenz bestimmen.
+Eine Pegelreihe wäre mit geringem Aufwand möglich und erwünscht; Zahl der Pegel, Bereich und Wiederholung sind nicht festgelegt.

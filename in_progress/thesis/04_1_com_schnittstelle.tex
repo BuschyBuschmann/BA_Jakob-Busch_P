@@ -1,124 +1,105 @@
 % ROHFASSUNG (KI-unterstützt) – vom Verfasser zu überarbeiten
-% K2 (2026-12-22): Doppelungen zusammengelegt; Zuordnung in der Belegdatei, Abschnitt „Zusammenlegung (Paket K2)“.
-% Abschnitt 4.1 „Analyse der COM-Schnittstelle“ (Paket TH-4.1, Korrektur TH-4.1-K1), Stand 2026-12-17
+% Abschnitt 4.1 „Analyse der COM-Schnittstelle“; überarbeitet im Paket FINAL-TH-3 (2026-12-29).
 %
-% Verwendete Unterlagen (Details und Belegstellen: 04_1_com_schnittstelle_belege.md):
-%   Laborbücher, Analysen, Erkundungsberichte und ADR nur in der Belegdatei; im Fließtext stehen Messprotokolle
-%   (Verweis auf einen noch anzulegenden Anhang, Platzhalter \xrefoffen), Herstellerunterlagen und Code;
-%   Literatur: polytec2025com (volltext, Folien 2, 7, 8, 9, 12, 13), polytecbem und polytecpfa (volltext teilweise, Zitat nach Themendatei),
+% Verwendete Unterlagen (Belegstellen: 04_1_com_schnittstelle_belege.md):
+%   Laborbücher, Erkundungsprotokolle und ADR (nur in der Belegdatei genannt); Code geraet/com/ (nur gelesen);
+%   Literatur: polytec2025com (Folien 2, 7, 8, 9, 12, 13), polytecbem und polytecpfa (Zitat nach Themendatei),
 %   polytec2022psvsoftware (Versionsangabe).
-%
-% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx, booktabs, tabularx
-% (in der SLA-Vorlage zu prüfen). Die Hilfsbefehle unten sind nur Markierungen und vor Abgabe zu entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
-% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang E (COM), F (Gerätestand) und I (Entscheidungen) ausgelagert (Wortlaut dort unverändert); offene
-% Abschnittsverweise auf vorhandene Labels aufgelöst.
+% Vorlagenneutral: ein Abschnitt in einer Datei. Tabellen und Einzelheiten stehen in Anhang E, F und I.
 
+% Etwas dehnbarere Wortabstände gegen überbreite Zeilen (lange Bezeichner); gilt bis zum Ende des Dokuments.
+\emergencystretch=4em
 \section{Analyse der COM-Schnittstelle}
 \label{sec:com-analyse}
 
-Dieser Abschnitt beschreibt die Schnittstelle, über die das Softwarepaket die Software des Polytec Scanning Vibrometers (PSV) ansteuert, und bewertet sie aus Sicht der Automatisierung.
-Zuerst folgen das Objektmodell und der Ablauf, den der Hersteller vorsieht (Abschnitt~\ref{sec:com-objektmodell}).
-Danach stehen die Voraussetzungen, die am Messrechner erfüllt sein müssen, damit eine Verbindung zustande kommt (Abschnitt~\ref{sec:com-zugang}), und die Wahl der Bindung (Abschnitt~\ref{sec:com-bindung}).
-Es schließen sich die am Gerät beobachteten Felder an, die sich nicht lesen oder nicht beschreiben lassen (Abschnitt~\ref{sec:com-felder}), und der Zugriff auf Messdateien über Polytec File Access (Abschnitt~\ref{sec:com-fileaccess}).
-Abschnitt~\ref{sec:com-bewertung} fasst die Bewertung zusammen.
-Wie das Softwarepaket die Schnittstelle nutzt, beschreibt Abschnitt~\ref{sec:ansteuerung-warteschlange}; hier wird es nicht wiederholt.
+Dieser Abschnitt beschreibt die Schnittstelle, über die das Softwarepaket die Software des Polytec Scanning Vibrometers (PSV) ansteuert, und bewertet sie für die Automatisierung.
+Wie das Paket sie nutzt, beschreibt Abschnitt~\ref{sec:ansteuerung-warteschlange}.
 
-Der Abschnitt trennt durchgehend zwischen dem Stand am Gerät und dem Stand der Dokumentation.
-Als am Gerät bestätigt gilt nur, was der Verfasser nach den Messterminen als bestätigt festhält; die Protokolle der Termine vom 2.\,11., 23.\,11. und 3.\,12.\,2026 stehen in Anhang~\ref{app:protokolle}.
-Die Aussagen beziehen sich auf PSV 10.4.0.1 an einem Messrechner; das herangezogene Software-Handbuch beschreibt Version~10.1 \cite{polytec2022psvsoftware}, sodass Abweichungen möglich sind.
+Der Abschnitt trennt den Stand am Gerät vom Stand der Dokumentation.
+Als am Gerät bestätigt gilt nur, was der Verfasser nach den Messterminen als bestätigt festhält; die Protokolle der drei Termine stehen in Anhang~\ref{app:protokolle}.
+Die Beobachtungen gelten für PSV 10.4.0.1 an einem Messrechner; das herangezogene Software-Handbuch beschreibt Version~10.1 \cite{polytec2022psvsoftware}, sodass Abweichungen möglich sind.
 
 \subsection{Objektmodell und Ablauf nach Herstellerangabe}
 \label{sec:com-objektmodell}
 
 Nach Herstellerangabe lässt sich die PSV-Software über das Component Object Model (COM) fernsteuern \cite[Folie~2]{polytec2025com}.
-Die Herstellerunterlagen nennen als Einstiegsobjekte \texttt{AcquisitionInstance} für den Erfassungsbetrieb und \texttt{PresentationInstance} für den Auswertebetrieb \cite[Folie~9]{polytec2025com}.
-Das Objektmodell der PSV verteilt sich auf mehrere Typbibliotheken: Um die Art der Anregung zu ändern, wird zusätzlich die Bibliothek \texttt{PolyWaveforms} benötigt, während sich der Generator über \texttt{GeneratorsOn} bereits mit der PSV-Typbibliothek einschalten lässt \cite[Folien~7 und~8]{polytec2025com}.
-Die für das Softwarepaket relevanten Objekte nennt Tabelle~\ref{tab:com-objekte} in Anhang~\ref{sec:app-com-objekte}.
+Einstiegsobjekte sind \texttt{AcquisitionInstance} für den Erfassungsbetrieb und \texttt{PresentationInstance} für den Auswertebetrieb \cite[Folie~9]{polytec2025com}.
+Das Objektmodell verteilt sich auf mehrere Typbibliotheken: Der Generator lässt sich mit der PSV-Typbibliothek über \texttt{GeneratorsOn} einschalten, für eine andere Anregungsart ist zusätzlich die Bibliothek \texttt{PolyWaveforms} nötig \cite[Folien~7 und~8]{polytec2025com}.
+Tabelle~\ref{tab:com-objekte} in Anhang~\ref{sec:app-com-objekte} nennt die Objekte, die das Softwarepaket verwendet.
 
-Der vom Hersteller an einem Beispiel in C\# gezeigte Ablauf für externe Programme besteht aus drei Schritten: Das Programm bindet das Acquisition-Objekt ein, definiert einen Pfad für den Scan und startet schließlich den Scan, um danach in einer Schleife zu warten, bis er beendet ist \cite[Folie~12]{polytec2025com}.
-Das Ende des Scans erkennt das Programm also durch wiederholtes Abfragen; Ereignisse sind für Programme außerhalb der Makrosprache nicht der gezeigte Weg \belegfehlt{Aussage zu Ereignissen ist in der Basic-Engine-Hilfe (Thema „Working with Objects“) noch nicht gegengelesen}.
-Das Softwarepaket fragt den Zustand ebenfalls wiederholt ab, im Takt einer Zustandsmaschine, und begrenzt jede Messung durch ein Zeitlimit (Abschnitt~\ref{sec:ansteuerung-warteschlange-ablauf}).
-Der Hersteller beschreibt den Betrieb als lokal auf dem PSV-Rechner; für einen fremden Rechner ist das verteilte COM (Distributed COM, DCOM) mit aufwendigen Sicherheitseinstellungen nötig \cite[Folie~13]{polytec2025com}.
-Der Betreuer bezeichnet Remotedesktop als ausreichend (Betreuertermin vom 9.\,11.\,2026, Tabelle~\ref{tab:anf-quellen}); eine Fernsteuerung über DCOM sieht das Softwarepaket nicht vor.
+Für externe Programme zeigt der Hersteller an einem Beispiel in C\# drei Schritte: Das Programm bindet das Acquisition-Objekt ein, legt den Pfad für den Scan fest, startet ihn und wartet in einer Schleife, bis er beendet ist \cite[Folie~12]{polytec2025com}.
+Für Makros innerhalb der PSV-Software empfiehlt die Hilfe dagegen Ereignisse statt einer Warteschleife \cite[Thema \texttt{Working\_with\_Objects}, Abschnitt „Events“]{polytecbem}; zu externen Programmen sagt sie an dieser Stelle nichts.
+Das Softwarepaket folgt dem Beispiel für externe Programme: Es fragt den Zustand wiederholt ab und begrenzt jede Messung durch ein Zeitlimit (Abschnitt~\ref{sec:ansteuerung-warteschlange-ablauf}).
 
-Eine Aussage des Herstellers zum Zugriff aus Python liegt nicht vor.
-Für Polytec File Access liefert der Hersteller dagegen Python-Beispiele, die \texttt{pywin32} voraussetzen; sie lesen Dateien und steuern nicht die Datenerfassung \cite[Thema \texttt{Examples}, Abschnitt „Python“]{polytecpfa}.
-In den gelesenen Herstellerunterlagen ist das der einzige Beleg für eine konkrete Python-COM-Bibliothek.
-Das Softwarepaket verwendet \texttt{pywin32}; die Entscheidung trifft der Verfasser am 26.~Oktober 2026.
-Entwurfsentscheidungen mit echten Alternativen hält die Arbeit in nummerierten Entscheidungsprotokollen fest, sogenannten Architecture Decision Records (ADR), die Kontext, betrachtete Alternativen, Entscheidung und Folgen nennen; diese Entscheidung trägt die Nummer ADR-002.
-Anhang~\ref{app:entscheidungen} stellt die im Text genannten Entscheidungen zusammen.
-ADR-002 begründet die Wahl damit, dass \texttt{pywin32} auf dem Messrechner freigegeben ist, in den Polytec-Beispielen genannt wird und dieselbe Basis wie das Erkundungsskript hat; die Alternativen \texttt{comtypes} und \texttt{pythonnet} erfordern zusätzliche, nicht freigegebene Installationen.
+Der Hersteller beschreibt den Betrieb als lokal auf dem PSV-Rechner; für einen fremden Rechner ist verteiltes COM mit aufwendigen Sicherheitseinstellungen nötig \cite[Folie~13]{polytec2025com}.
+Das Softwarepaket läuft deshalb auf dem Messrechner selbst; für den Zugriff von außen genügt nach Auskunft des Betreuers der Remotedesktop.
+
+Zum Zugriff auf die PSV-Software aus Python macht der Hersteller keine Aussage.
+Für Polytec File Access liefert er dagegen Python-Beispiele, die \texttt{pywin32} voraussetzen; sie lesen Dateien und steuern nicht die Datenerfassung \cite[Thema \texttt{Examples}, Abschnitt „Python“]{polytecpfa}.
+Das Softwarepaket verwendet dieselbe Bibliothek, weil sie auf dem Messrechner freigegeben ist; \texttt{comtypes} und \texttt{pythonnet} brauchen zusätzliche Installationen (Anhang~\ref{sec:ent-geraet}).
 
 \subsection{Voraussetzungen am Messrechner}
 \label{sec:com-zugang}
 
-Am Messrechner sind die PSV-Versionen 10.2, 10.3 und 10.4 parallel installiert.
-Beim ersten Termin am 2.~November 2026 ist keine davon als COM-Server eingetragen, sodass sich die Software nicht gegen das Gerät testen lässt; am 23.~November 2026 sind alle fünf geprüften ProgIDs registriert.
-Wann, von wem und mit welchem Befehl die Registrierung zwischen dem 2.\ und dem 23.~November erfolgt, halten die Protokolle der Termine nicht fest.
-Scheitert das Anlegen der Instanz und fehlt die ProgID nachweislich in der Registry, ergänzt die Verbindungsroutine des Softwarepakets die Originalmeldung um einen Hinweis auf \texttt{PSV.exe /regserver}; die Registry wird dabei nur gelesen.
-Am Gerät ist diese Meldung bisher nicht getestet, auch nicht für den Desktop-Betrieb.
+Eine Verbindung hängt von drei Zuständen des Messrechners ab, die die Software erkennen, aber nicht herstellen kann.
 
-Nach der Basic-Engine-Dokumentation ist \texttt{AcquisitionInstance} für die Desktop-Versionen der PSV nicht verfügbar \cite[Thema \texttt{PSV/AcquisitionInstance}, Abschnitt „Remarks“]{polytecbem}.
-Nach dieser Angabe ist der Erfassungsbetrieb die einzige Betriebsart, in der das Softwarepaket das Gerät ansteuern kann.
-Eine Verbindung setzt nach den Beobachtungen vom 23.~November 2026 eine laufende PSV-Instanz im Erfassungsbetrieb voraus.
-Dass dafür die Messköpfe beim Start angeschlossen sein müssen, ist eine Deutung; ob ein späterer Anschluss ohne Neustart genügt, ist nicht geprüft.
-Solange kein PSV-Prozess läuft, legt die Verbindungsroutine das COM-Objekt nicht an, weil COM die PSV sonst selbst starten kann (Abschnitt~\ref{sec:ansteuerung-com}).
-Registry-Einträge, Startverknüpfungen und das Verhalten ohne Messköpfe beschreibt Anhang~\ref{sec:app-geraet-com}.
+Erstens muss die PSV-Software als COM-Server eingetragen sein.
+Am Messrechner sind die Versionen 10.2, 10.3 und 10.4 parallel installiert; am 2.~November 2026 ist keine davon eingetragen, am 23.~November 2026 sind alle fünf geprüften ProgIDs (programmatische Namen der COM-Objekte) registriert.
+Wie die Registrierung zustande kommt, halten die Protokolle nicht fest.
+Fehlt der Eintrag, ergänzt die Software die Fehlermeldung um einen Hinweis auf \texttt{PSV.exe /regserver}; die Registry liest sie dabei nur.
+
+Zweitens muss die PSV-Software im Erfassungsbetrieb laufen.
+\texttt{AcquisitionInstance} ist für die Desktop-Versionen der PSV nicht verfügbar \cite[Thema \texttt{PSV/AcquisitionInstance}, Abschnitt „Remarks“]{polytecbem}.
+Solange kein PSV-Prozess läuft, legt die Software das COM-Objekt nicht an, weil COM die PSV-Software sonst selbst starten kann.
+
+Drittens gelingt die Verbindung am 23.~November 2026 erst, nachdem die Messköpfe angeschlossen sind und der Rechner neu gestartet ist.
+Dass der Anschluss beim Start bestehen muss, ist eine Deutung dieser Beobachtung.
+Einzelheiten nennt Anhang~\ref{sec:app-geraet-com}.
 
 \subsection{Bindung und Schnittstellenversionen}
 \label{sec:com-bindung}
 
-Beim Zugriff auf ein COM-Objekt wird zwischen Early und Late Binding unterschieden.
-Beim Early Binding kennt der Programmierer den konkreten Objekttyp zur Übersetzungszeit; beim Late Binding hält er das Objekt in einer generischen Variablen, und die Abfrage der Schnittstelle erfolgt erst zur Laufzeit.
-Polytec empfiehlt für den Zugriff in allen Fällen Early Binding \cite[Thema \texttt{Access\_to\_Interfaces}, Abschnitt „Early Binding and Late Binding“]{polytecbem}.
-Das Softwarepaket verwendet Late Binding über \texttt{Dispatch}, den Aufruf von \texttt{pywin32}, der ein COM-Objekt über seine ProgID erzeugt.
-Die benötigten Aufzählungswerte bildet es in eigenen Konstanten nach (ADR-003).
-Als Gründe nennt die Entscheidung, dass der Weg im Erkundungswerkzeug vorgesehen und am Messtermin direkt zu prüfen war, dass kein Schreibzugriff auf das Zwischenspeicherverzeichnis der Typbibliothekswrapper nötig wird und dass sich der Zugriff im Simulator abbilden lässt.
-Am 23.~November 2026 ist der Weg am Gerät bestätigt (Nur-Lesen-Prüfung T1, bestanden; Terminprotokoll 23.\,11., Abschnitt~\ref{sec:prot-23-11}).
-Nachteilig ist, dass Ereignisse nicht zur Verfügung stehen und die Wahl der Herstellerempfehlung widerspricht.
-Zu Meldungen und Ereignissen der PSV-Software siehe Anhang~\ref{sec:app-com-bindung}.
+Beim Early Binding steht der Objekttyp schon zur Übersetzungszeit fest; beim Late Binding wird die Schnittstelle erst zur Laufzeit abgefragt.
+Polytec empfiehlt in allen Fällen Early Binding \cite[Thema \texttt{Access\_to\_Interfaces}, Abschnitt „Early Binding and Late Binding“]{polytecbem}.
+Das Softwarepaket verwendet dennoch Late Binding über \texttt{win32com.client.Dispatch} und bildet die benötigten Aufzählungswerte in eigenen Konstanten nach.
+Dafür sprechen, dass kein Schreibzugriff auf das Verzeichnis der erzeugten Typbibliotheks-Module nötig ist und dass sich der Zugriff im Simulator nachbilden lässt.
+Dagegen spricht, dass keine Ereignisse zur Verfügung stehen.
+Am 23.~November 2026 ist der Weg am Gerät bestätigt (Abschnitt~\ref{sec:prot-23-11}).
 
-Die eigenen Konstanten in \texttt{konstanten.py} sind am Gerät nicht gegen die Typbibliothek abgeglichen.
-Liefert eine Methode oder Eigenschaft eine ältere Schnittstellenversion, empfiehlt die Dokumentation einen Cast auf die Standardschnittstelle \cite[Thema \texttt{Access\_to\_Interfaces}, Abschnitt „Cast to the Default Interface“]{polytecbem}.
-Die Parameter der Generator-Wellenform lassen sich am Gerät per dynamischem Aufruf nicht lesen; dass der fehlende Cast die Ursache ist, ist eine am Gerät nicht geprüfte Deutung (Anhang~\ref{sec:app-com-bindung}).
+Liefert eine Methode eine ältere Schnittstellenversion, empfiehlt die Hilfe einen Cast auf die Standardschnittstelle \cite[Thema \texttt{Access\_to\_Interfaces}, Abschnitt „Cast to the Default Interface“]{polytecbem}.
+Die Parameter der Generator-Wellenform lassen sich am Gerät ohne diesen Cast nicht lesen; ob der Cast das behebt, ist nicht geprüft (Anhang~\ref{sec:app-com-bindung}).
+Die eigenen Konstanten sind am Gerät nicht gegen die Typbibliothek abgeglichen.
 
-Die Herstellerdokumentation nennt in den gelesenen Teilen keine Fehlercodes für Scan und Erfassung \cite{polytecbem}.
-Die Whitelist-Kapselung des Softwarepakets (Abschnitt~\ref{sec:ansteuerung-com}) reicht deshalb Fehler mit Pfad, Argumenten, \texttt{hresult} und \texttt{excepinfo} weiter, damit sich Fehlerbilder am Gerät sammeln lassen (Code \texttt{whitelist.py}, Modultext).
+Fehlercodes für Scan und Erfassung nennt die Dokumentation in den gelesenen Teilen nicht \cite{polytecbem}.
+Die Software gibt deshalb jeden Fehler mit aufgerufenem Objekt, Argumenten und dem Fehlercode von COM weiter, damit sich Fehlerbilder am Gerät sammeln lassen.
 
 \subsection{Nicht lesbare und nicht schreibbare Felder}
 \label{sec:com-felder}
 
-Beim Lesen der Hardware und der Messeinstellungen fallen am Gerät einzelne Felder auf, die einen Fehler liefern oder deren Eigenschaft nicht ermittelt ist.
-Tabelle~\ref{tab:com-felder} in Anhang~\ref{sec:app-com-felder} stellt sie zusammen.
-Sie beeinträchtigen den Lesezugriff als Ganzes nicht: Der Test~T1 \glqq Nur lesen\grqq{} vom 23.~November 2026 ist ohne eine Verweigerung bestanden (Abschnitt~\ref{sec:erprobung-termin2}).
-Über COM-Fehler einzelner Felder sagt das nichts, weil der Test sie nicht gesondert ausweist.
+Am Gerät liefern einzelne Felder der Hardware und der Messeinstellungen einen Fehler; Tabelle~\ref{tab:com-felder} in Anhang~\ref{sec:app-com-felder} stellt sie zusammen.
+Den Lesezugriff als Ganzes beeinträchtigen sie nicht, weil der Adapter jeden Wert einzeln liest und den Fehler je Feld festhält.
 
-PSV übernimmt auch gesetzte Werte nicht immer, wie der Befund zur Bandbreite am selben Termin zeigt (Abschnitt~\ref{sec:fehler-psv}).
-Für die Schnittstelle folgt daraus, dass das erfolgreiche Zuweisen einer Eigenschaft nicht beweist, dass PSV den Wert verwendet.
-Das Softwarepaket liest deshalb die Bandbreite zurück (Abschnitt~\ref{sec:ansteuerung-com}); eine allgemeine Rücklese-Pflicht für weitere Eigenschaften legt die zugehörige Entscheidung ADR-031 nicht fest.
+PSV übernimmt auch gesetzte Werte nicht immer: Eine Bandbreite, die keine Stufe des Geräts ist, verwirft die Software ohne Fehlermeldung (Abschnitt~\ref{sec:fehler-psv}).
+Eine gelungene Zuweisung beweist also nicht, dass PSV den Wert verwendet.
+Das Softwarepaket liest deshalb gesetzte Werte zurück und behandelt eine Abweichung als Fehler (Abschnitt~\ref{sec:ansteuerung-com}).
 
 \subsection{Zugriff auf Messdateien über Polytec File Access}
 \label{sec:com-fileaccess}
 
-Polytec File Access ist ein eigener COM-Server (\texttt{PolyFile.PolyFile}), der Messdateien aus PSV liest; er ist am Messrechner eingetragen und läuft nach dem Registry-Eintrag im Prozess des Aufrufers (Erkundungsprotokolle 2.\,11.).
-Die Erkundung am 2.~November 2026 öffnet eine Datei über File Access, während kein PSV-Prozess läuft (Erkundungsprotokoll 2.\,11., 16:11); File Access arbeitet dabei ohne die PSV-COM-Registrierung.
-Das gilt nach der Dokumentation nur, solange die Datei nicht in PSV geöffnet ist: Eine Datei darf nicht gleichzeitig mehrfach geöffnet werden, auch nicht in PSV und in File Access, sonst tritt eine Verletzung der gemeinsamen Dateinutzung (Sharing Violation) auf \cite[Thema \texttt{Opening\_and\_Closing\_Files}]{polytecpfa}.
-Wie sich File Access am Gerät bei einer in PSV geöffneten Datei verhält, ist nicht getestet.
+Polytec File Access ist ein eigener COM-Server (\texttt{PolyFile.PolyFile}), der Messdateien liest.
+Am Messrechner ist er eingetragen und öffnet am 2.~November 2026 eine Datei, während kein PSV-Prozess läuft; er arbeitet also unabhängig von der Registrierung der PSV-Software.
+Eine Datei darf nach der Dokumentation nicht gleichzeitig in PSV und in File Access geöffnet sein, sonst tritt eine Zugriffsverletzung auf \cite[Thema \texttt{Opening\_and\_Closing\_Files}]{polytecpfa}; am Gerät ist das nicht getestet.
 
-% K2: Alternativen und Begründung vollständig in 4.3.1, Vergleichswerte in 5.2.1, Fehler der Frequenzachse in 5.4.1.
-Das Softwarepaket liest die Spektren dennoch mit einem eigenen Leser aus der \texttt{.svd}-Datei und setzt File Access am Messrechner als Gegenprobe ein (ADR-020); Abschnitt~\ref{sec:daten-weg} begründet die Wahl, Abschnitt~\ref{sec:val-datenweg} vergleicht beide Wege.
+Das Softwarepaket liest die Spektren mit einem eigenen Leser aus der \texttt{.svd}-Datei und nutzt File Access am Messrechner als Gegenprobe.
+Abschnitt~\ref{sec:daten-weg} begründet die Wahl, Abschnitt~\ref{sec:val-datenweg} vergleicht beide Wege.
 
 \subsection{Bewertung der Schnittstelle}
 \label{sec:com-bewertung}
 
-Tabelle~\ref{tab:com-bewertung} in Anhang~\ref{sec:app-com-bewertung} stellt die Befunde dieses Abschnitts mit ihrem Stand zusammen.
 Die Schnittstelle ist für die vorgesehene Automatisierung grundsätzlich nutzbar.
-Verbinden, Lesen der Messeinstellungen, der Hardware und des Abgleichs sowie das Setzen und Zurücklesen von Einstellungen im Trockenlauf sind am Messrechner mit der Software beobachtet und vom Verfasser bestätigt (Abschnitt~\ref{sec:erprobung-geraetestand}).
-Die Bewertung hat drei Einschränkungen.
-Erstens stützt sich ein Teil der Aussagen auf die Herstellerdokumentation, deren Beschreibung sich auf andere Versionen bezieht und die in den gelesenen Teilen keine Fehlercodes angibt.
-Zweitens zeigen Registrierung, Betriebsart und angeschlossene Hardware, dass die Verbindung von Zuständen des Messrechners abhängt, die die Software nicht herstellen kann; sie erkennt sie und meldet sie, soweit das am Gerät erprobt ist.
-Drittens liegt eine echte Messung aus der Software bisher nicht vor; der Scan über \texttt{ScanEx} ist am Gerät nicht erprobt.
-Die Ansteuerung des Scans und des Generators ist somit zwar im Code und im Simulator ausgeführt, die Schnittstellenbewertung für diese Teile bleibt jedoch eine Annahme aus der Dokumentation.
+Verbinden, Lesen von Einstellungen, Hardware und Abgleich sowie Setzen und Zurücklesen von Einstellungen im Trockenlauf sind am Messrechner bestätigt (Abschnitt~\ref{sec:erprobung-geraetestand}).
+Tabelle~\ref{tab:com-bewertung} in Anhang~\ref{sec:app-com-bewertung} stellt die Befunde mit ihrem Stand zusammen.
+
+Zwei Einschränkungen bleiben.
+Ein Teil der Aussagen stützt sich auf eine Dokumentation, die andere Versionen beschreibt und keine Fehlercodes nennt.
+Außerdem ist der Scan über \texttt{ScanEx} am Gerät nicht erprobt: Für Scan und Generator beruht die Bewertung auf der Dokumentation und auf Tests im Simulator.

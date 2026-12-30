@@ -33,7 +33,24 @@
 \newglossaryentry{SEins}{name={$S_1$}, text={$S_1$}, symbol={\ensuremath{\mathrm{[m^2/s^2]}}}, description={$\sum_j \lvert\hat v_j\rvert^{2}$ über die drei Komponenten eines Punktes}, sort=ROMANS1, type={notation}}
 \newglossaryentry{SZwei}{name={$S_2$}, text={$S_2$}, symbol={\ensuremath{\mathrm{[m^2/s^2]}}}, description={$\sum_j \hat v_j^{2}$ über die drei Komponenten eines Punktes}, sort=ROMANS2, type={notation}}
 
+% ---- Ergänzt aus Abschnitt 3.2 und 3.3 (FINAL-TH-1)
+\newglossaryentry{Nblock}{name={$N$}, text={$N$}, symbol={\ensuremath{[1]}}, description={Blocklänge (Zahl der Abtastwerte je Block)}, sort=ROMANN, type={notation}}
+\newglossaryentry{fs}{name={$f_s$}, text={$f_s$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={Abtastfrequenz}, sort=ROMANfs, type={notation}}
+\newglossaryentry{BWsym}{name={$BW$}, text={$BW$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={Bandbreite der Messung}, sort=ROMANBW, type={notation}}
+\newglossaryentry{nfft}{name={$n_\mathrm{FFT}$}, text={$n_\mathrm{FFT}$}, symbol={\ensuremath{[1]}}, description={Zahl der Linien des Spektrums}, sort=ROMANnFFT, type={notation}}
+\newglossaryentry{fkLinie}{name={$f_k$}, text={$f_k$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={Frequenz der Linie $k$, $f_k=k\,\Delta f$}, sort=ROMANfk, type={notation}}
+\newglossaryentry{vhat}{name={$\hat v$}, text={$\hat v$}, symbol={\ensuremath{\mathrm{[m/s]}}}, description={komplexe Spitzenamplitude der Schwinggeschwindigkeit}, sort=ROMANvhat, type={notation}}
+\newglossaryentry{ABSsym}{name={$\mathrm{ABS}$}, text={$\mathrm{ABS}$}, symbol={\ensuremath{[a]}}, description={Mittel der Beträge der Blöcke, $\langle\lvert\hat A\rvert\rangle$}, sort=ROMANABS, type={notation}}
+\newglossaryentry{Rmodal}{name={$R_r$}, text={$R_r$}, symbol={\ensuremath{[\cdot]}}, description={Modalkonstante der Mode $r$ im Modenfit}, sort=ROMANRr, type={notation}}
+
+% ---- Ergänzt in FINAL-TH-4
+\newglossaryentry{fD}{name={$f_\mathrm{D}$}, text={$f_\mathrm{D}$}, symbol={\ensuremath{\mathrm{[Hz]}}}, description={Doppler-Verschiebung}, sort=ROMANfD, type={notation}}
+\newglossaryentry{Cnull}{name={$C_0$}, text={$C_0$}, symbol={\ensuremath{\mathrm{[m/(s\,N)]}}}, description={konstantes Restglied des Modenfits (Moden außerhalb des Fitbands)}, sort=ROMANC0, type={notation}}
+\newglossaryentry{Cphi}{name={$C_\phi$}, text={$C_\phi$}, symbol={\ensuremath{[1]}}, description={Phasenkollinearität einer Form $\phi$}, sort=ROMANCphi, type={notation}}
+
 % ---- Griechische Zeichen
+\newglossaryentry{omega}{name={$\omega$}, text={$\omega$}, symbol={\ensuremath{\mathrm{[rad/s]}}}, description={Kreisfrequenz, $\omega=2\pi f$}, sort=GREEKomega, type={notation}}
+\newglossaryentry{thetaPh}{name={$\theta$}, text={$\theta$}, symbol={\ensuremath{\mathrm{[rad]}}}, description={Phasenwinkel der Darstellung der Momentanauslenkung}, sort=GREEKtheta, type={notation}}
 \newglossaryentry{gammasq}{name={$\gamma^2$}, text={$\gamma^2$}, symbol={\ensuremath{[1]}}, description={Kohärenz}, sort=GREEKgamma, type={notation}}
 \newglossaryentry{gamma}{name={$\gamma$}, text={$\gamma$}, symbol={\ensuremath{[1]}}, description={Betrag der Kohärenz, $\gamma=\sqrt{\gamma^2}$; $\lvert\mathrm{CPH}\rvert=\gamma\sqrt{\mathrm{AP}_a}$}, sort=GREEKgammaB, type={notation}}
 \newglossaryentry{eps}{name={$\varepsilon$}, text={$\varepsilon$}, symbol={\ensuremath{[1]}}, description={Zufallsfehler (relativ) der Betragsschätzung $\lvert\hat H_1\rvert$ nach Näherungsformel}, sort=GREEKepsilon, type={notation}}
@@ -54,11 +71,33 @@
 \newacronym{RMS}{RMS}{Root Mean Square (Effektivwert)}
 % ---- Ergänzt (TH-LATEX-3): Bedeutungen wie in den Kapiteln eingeführt
 \newacronym{SLA}{SLA}{Institut für Strukturmechanik und Leichtbau}
-\newacronym{LDV}{LDV}{3D-Laser-Doppler-Vibrometer}
+\newacronym{LDV}{LDV}{Laser-Doppler-Vibrometer bzw.\ Laser-Doppler-Vibrometrie}
 \newacronym{COM}{COM}{Component Object Model}
 \newacronym{DCOM}{DCOM}{Distributed COM}
 \newacronym{FFT}{FFT}{Fast-Fourier-Transformation}
 \newacronym{UFF}{UFF}{Universal File Format}
-\newacronym{VDD}{VDD}{PC-basierte digitale Demodulation}
+\newacronym{VDD}{VDD}{PC-basierte digitale Demodulation (Bezeichnung von Polytec)}
 \newacronym{ODS}{ODS}{operating deflection shape (Betriebsschwingform)}
 \newacronym{FG}{FG}{Fachgrundlage}
+% ---- Ergänzt (FINAL-TH-1): im Text verwendete Abkürzungen
+\newacronym{ADR}{ADR}{Architecture Decision Record (Protokoll einer Entwurfsentscheidung)}
+\newacronym{CHM}{CHM}{Compiled HTML Help (Hilfedatei von Windows)}
+\newacronym{CMIF}{CMIF}{Complex Mode Indicator Function}
+\newacronym{ECSS}{ECSS}{European Cooperation for Space Standardization}
+\newacronym{GUI}{GUI}{Graphical User Interface (grafische Oberfläche)}
+\newacronym{HDF5}{HDF5}{Hierarchical Data Format, Version~5}
+\newacronym{IEPE}{IEPE}{Integrated Electronics Piezo-Electric (Speisung piezoelektrischer Sensoren)}
+\newacronym{JSON}{JSON}{JavaScript Object Notation}
+\newacronym{JSONL}{JSONL}{JSON Lines (eine JSON-Angabe je Zeile)}
+\newacronym{KI}{KI}{Künstliche Intelligenz}
+\newacronym{KS}{KS}{Koordinatensystem}
+\newacronym{NTFS}{NTFS}{New Technology File System (Dateisystem von Windows)}
+\newacronym{OLE}{OLE}{Object Linking and Embedding}
+\newacronym{PCA}{PCA}{Principal Component Analysis (Hauptkomponentenanalyse)}
+\newacronym{PDF}{PDF}{Portable Document Format}
+\newacronym{PID}{PID}{Process Identifier (Prozesskennung)}
+\newacronym{PNG}{PNG}{Portable Network Graphics}
+\newacronym{SE}{SE}{Signal Enhancement (Option der Mittelung in PSV)}
+\newacronym{SHA}{SHA}{Secure Hash Algorithm (Prüfsummenverfahren)}
+\newacronym{STA}{STA}{Single-Threaded Apartment (Threadmodell von COM)}
+\newacronym{SVG}{SVG}{Scalable Vector Graphics}

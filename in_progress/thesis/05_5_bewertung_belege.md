@@ -63,3 +63,15 @@ Abschnittsnummern nach Stand K2.
 ## Nachtrag THESIS-FG08-K2 (2026-12-28)
 
 - R4: Fazitsatz in drei Sätze geteilt (Verifikation, Einschränkung Oberfläche, Erprobung am Gerät), Inhalt unverändert.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Wiederholbarkeit und Zeitaufwand nicht nachgewiesen | keine Messung vorhanden; Tabelle der Zeiten entfällt, LaTeX-Kommentare markieren die Stellen für Ergebnisse |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Tabelle der Grenzen um die Spalte „offener Nachweis“ ergänzt; sie ersetzt die Ausblickstabelle in Kapitel 6.

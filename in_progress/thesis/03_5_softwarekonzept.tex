@@ -7,151 +7,87 @@
 %   ADR-002, ADR-003, ADR-007, ADR-008, ADR-009, ADR-011, ADR-021, ADR-022, ADR-024, ADR-032, ADR-033;
 %   ADR-042 bis ADR-044 und ADR-049 (Status „angenommen“; der Wortlaut ist ein Entwurf des
 %   Assistenzsystems, den der Verfasser nicht gesichtet hat; die Entscheidungen dahinter hat er getroffen;
-%   im Text so gekennzeichnet); ADR-001 nur als Verweis auf Abschnitt 4.5;
+%   seit FINAL-TH-2 nur noch hier und in der Belegdatei vermerkt); ADR-001 nur als Verweis auf Abschnitt 4.5;
 %   Code (nur gelesen, nichts ausgeführt): software/src/ldv_automation (Paketstruktur),
 %   software/tests/test_importrichtung.py (Importregeln);
 %   kapitel-map.md (Zeile 3.5 und Nachtrag 2026-12-17); gliederung.md (Zeile 3.5);
 %   Nachverfolgungsmatrix (nur Spalte Stand); Laborbuch 2026-11-23_betreuertermin-daniel-florian.
 %
 % Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt booktabs,
-% tabularx. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen und vor Abgabe zu
-% entfernen. ADR-Nummern stehen bewusst nur in der Belegdatei, nicht im Text.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
+% tabularx.
+% ADR-Nummern stehen bewusst nur in der Belegdatei, nicht im Text.
 
+% Überarbeitet im Paket FINAL-TH-2 (2026-12-29): Schichtentabelle nach den Importregeln, Abbildung per Skript.
 % K1a (2026-12-22): nur eindeutige Doppelungen zu 4.2.5, 4.2.7 und 4.4.8 gekürzt (Tabelle der Achsenleser-
 % Alternativen, Liste der Startbedingungen, Hinweis zum Werkzeugskript).
 % K1b (2026-12-22): Entscheidungstabellen nach Anhang I ausgelagert (Wortlaut dort unverändert).
 \section{Softwarekonzept}
 \label{sec:softwarekonzept}
 
-Dieser Abschnitt beschreibt die Architektur des Softwarepakets und die Entscheidungen, die sie bestimmen: die Entwurfsgrundsätze aus den Anforderungen (Abschnitt~\ref{sec:anforderungen}), die Schichten mit ihren Importregeln, die Anbindung des Geräts, Auswertung und Darstellung, die Skript-Schnittstelle mit ihrer Sicherheitsschicht und die Teststrategie, die auf einem Simulator des Geräts beruht.
-Die Umsetzung im Einzelnen steht in Kapitel~\ref{chap:umsetzung}.
-
-\todo{Die Entscheidungen zur Sicherheitsschicht (Freischaltmodell, Fehlerstrategie, Generator-Sperre) und zur Importerlaubnis für den Achsenleser hat der Verfasser getroffen; der schriftliche Wortlaut dieser Entscheidungen ist ein Entwurf, den er noch nicht gesichtet hat. Die Abschnitte~\ref{sec:konzept-ausnahme} und~\ref{sec:konzept-skript} sind nach der Sichtung abzugleichen.}
+Dieser Abschnitt beschreibt die Architektur des Softwarepakets und die Entscheidungen, die sie bestimmen.
+Jede Entscheidung mit echten Alternativen ist als Architecture Decision Record (ADR) festgehalten (Anhang~\ref{app:entscheidungen}); die Umsetzung beschreibt Kapitel~\ref{chap:umsetzung}.
 
 \subsection{Entwurfsgrundsätze}
 \label{sec:konzept-grundsaetze}
 
-Aus den Anforderungen und den Projektkonventionen folgen Grundsätze, die für alle Schichten gelten.
-Tabelle~\ref{tab:konzept-grundsaetze} nennt sie mit ihrer Wirkung auf die Architektur.
-
-\begin{table}[htbp]
-  \centering
-  \caption{Entwurfsgrundsätze und ihre Wirkung}
-  \label{tab:konzept-grundsaetze}
-  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.38\textwidth}>{\raggedright\arraybackslash}X@{}}
-    \toprule
-    Grundsatz & Wirkung auf die Architektur \\
-    \midrule
-    Zugriff auf das Vibrometer nur über eine abstrakte Schnittstelle & Der COM-Adapter und der Simulator erfüllen dieselbe Geräteschnittstelle; der übrige Code kennt COM nicht \\
-    Ein Simulator der Schnittstelle ist Pflicht & Alle Funktionen außer dem Gerätezugriff sind ohne Vibrometer testbar \\
-    Tests setzen keine Hardware voraus & Tests mit Gerät oder Oberfläche tragen einen Marker; der Standardlauf wählt sie ab \\
-    Rohdaten werden nie überschrieben & Dateinamen sind je Messung eindeutig; vorhandene Dateien werden nicht ersetzt \\
-    Messdaten tragen die Softwareversion & Jedes Protokoll und jeder Export nennt den Git-Hash \\
-    Benachrichtigungen blockieren nie & Ein Zustellfehler hält weder Messung noch Durchgang an \\
-    Hintergrundrechnungen der Oberfläche laufen in eigenen Prozessen & Die Oberfläche startet Aufträge nur über ein eigenes Hintergrundmodul \\
-    Im Zweifel nicht messen (fail-closed) & Unklare Gerätezustände verhindern den Start, statt ihn mit einer Annahme zu erlauben \\
-    \bottomrule
-  \end{tabularx}
-\end{table}
+Drei Grundsätze bestimmen die Architektur.
+Der Zugriff auf das Vibrometer läuft nur über eine abstrakte Schnittstelle, die COM-Adapter und Simulator gleichermaßen erfüllen, sodass alles außer dem Gerätezugriff ohne Vibrometer testbar ist.
+Rohdaten werden nie überschrieben, und jedes Protokoll und jeder Export nennt den Softwarestand.
+Im Zweifel misst die Software nicht: Unklare Gerätezustände verhindern den Start.
+Tabelle~\ref{tab:konzept-grundsaetze} in Anhang~\ref{sec:ent-schichten} nennt alle Grundsätze und ihre Wirkung.
 
 \subsection{Schichten und Importregeln}
 \label{sec:konzept-schichten}
 
 Das Paket gliedert sich in Schichten, deren Importrichtung festgelegt ist.
-Ein Test liest die Importe aller Module per Syntaxbaum und prüft sie gegen diese Regeln.
-Tabelle~\ref{tab:konzept-schichten} nennt je Schicht die Aufgabe und die Schichten, die sie importieren darf.
-Der Ablauf steuert ein Gerät, das ihm nur als Schnittstelle bekannt ist; Auswertung und Darstellung sind davon getrennt und laufen ohne Qt und ohne Gerät (zur Zeichenschicht Abschnitt~\ref{sec:ausw-zeichenschicht}).
+Ein Test liest die Importe aller Module aus dem Syntaxbaum des Quelltexts und prüft sie gegen diese Regeln.
+Abbildung~\ref{fig:konzept-schichten} zeigt die Schichten und die erlaubten Importrichtungen, Tabelle~\ref{tab:konzept-schichten} in Anhang~\ref{sec:ent-schichten} nennt je Schicht die Aufgabe und alle erlaubten Importe.
+Kein Pfeil führt nach oben: Die messenden Schichten hängen nicht von der Bedienung ab.
+Der Ablauf steuert ein Gerät, das ihm nur als Schnittstelle bekannt ist.
+Auswertung und Darstellung sind davon getrennt und laufen ohne die Oberflächenbibliothek Qt und ohne Gerät (Abschnitt~\ref{sec:ausw-zeichenschicht}).
 
-% OPUS-C: als longtable gesetzt, weil die vervollständigten Importlisten die Gleitumgebung sprengen.
-  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.43\textwidth}>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
-  \caption{Schichten des Softwarepakets und erlaubte Importe}
-  \label{tab:konzept-schichten} \\
-    \toprule
-    Schicht & Aufgabe & importiert nur \\
-    \midrule
-    \endfirsthead
-    \toprule
-    Schicht & Aufgabe & importiert nur \\
-    \midrule
-    \endhead
-    Domäne (\texttt{domaene}) & Messeinträge, Warteschlange, Parameter, Einstellungskatalog, Dateinamen & Domäne \\
-    Gerät (\texttt{geraet}) & abstrakte Geräteschnittstelle; Simulator; COM-Adapter mit Whitelist und Richtlinie & Domäne, Geräteschnittstelle \\
-    Protokoll und Ablage (\texttt{protokoll}, \texttt{persistenz}) & Messprotokoll, Ablage der Dateien, Softwareversion; Speichern und Laden der Warteschlange & Domäne, Geräteschnittstelle (Protokoll) \\
-    Ablauf (\texttt{ablauf}) & Messablauf, Fehlerstrategie, Freigabe, Abgleich, Achsenabgleich, Anregung, Probe, Einstellungen & Domäne, Geräteschnittstelle, Protokoll, Persistenz, Benachrichtigung \\
-    Sitzung (\texttt{sitzung}) & Fassade zwischen Bedienung und Ablauf; Betriebssperre; Prozesserkennung & Domäne, Gerät, Ablauf, Protokoll, Persistenz, Benachrichtigung, Betriebssperre, Prozesserkennung \\
-    Benachrichtigung (\texttt{benachrichtigung}) & E-Mail-Kanal, Adressbuch, Ereignismodell & nur Standardbibliothek \\
-    Auswertung (\texttt{auswertung}) & Datei lesen, Spektren, FRF, Spitzen, Schwingform, Vergleich, Export; ohne Qt & NumPy, \texttt{olefile}, Standardbibliothek, Softwareversion \\
-    Darstellung (\texttt{darstellung}) & Zeichenfunktionen für Oberfläche und Thesis; \texttt{matplotlib} ohne \texttt{pyplot} und ohne Qt & Auswertung, NumPy, \texttt{matplotlib} \\
-    Hintergrund (\texttt{hintergrund}) & Hintergrundprozess für Aufträge der Oberfläche & nur Standardbibliothek \\
-    Oberfläche (\texttt{gui}) & Fenster, Editor, Auswertungsansichten (PySide6) & Domäne, Sitzung, Auswertung, Darstellung, Hintergrund \\
-    Skript (\texttt{skript}) & Python-Schnittstelle für Anwender, dünne Hülle über die Sitzung & Sitzung, Ablauf, Domäne, Protokoll, Zusammenbau, Konfiguration, Betriebssperre, Benachrichtigung \\
-    Zusammenbau (\texttt{zusammenbau}, Einstieg) & Kompositionswurzel: setzt Simulator oder COM-Adapter in die Sitzung ein & Sitzung, Gerät, Konfiguration, Benachrichtigung, Prozesserkennung (Ausnahme: Abschnitt~\ref{sec:konzept-ausnahme}) \\
-    \bottomrule
-  \end{longtable}
+% Erzeugt mit in_progress/thesis/abbildungen/schichten.py aus software/tests/test_importrichtung.py (REGELN)
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{../abbildungen/schichten.pdf}
+  \caption[Schichten des Softwarepakets und Importrichtungen]{Schichten des Softwarepakets und Importrichtungen, erzeugt aus den Importregeln des Tests.
+    Ein Pfeil bedeutet \glqq darf importieren\grqq{}; gestrichelt sind Importe, die auf einzelne Module des Ziels begrenzt sind.
+    Importe, die sich bereits über andere Schichten ergeben, und Importe der Hilfsmodule sind der Übersicht halber weggelassen}
+  \label{fig:konzept-schichten}
+\end{figure}
 
-% Importlisten nach software/tests/test_importrichtung.py (REGELN), abgeglichen in OPUS-C am 2026-12-18.
-% Betriebssperre (sperre), Prozesserkennung (psv_prozesse) und Konfiguration (konfig) sind kleine
-% Module ohne eigene Tabellenzeile.
-\todo{Abbildung der Schichten und Importrichtungen als Skript-Abbildung ergänzen (Quelle: Importregeln des Tests); bis dahin ersetzt Tabelle~\ref{tab:konzept-schichten} die Abbildung.}
+Die Bibliothek für Windows-Automatisierung pywin32 darf nur im COM-Bindungsmodul des Geräts und im Modul des E-Mail-Kanals vorkommen.
+Die Oberflächentechnologie behandelt Abschnitt~\ref{sec:ui-technologie}.
 
-Die Bibliothek für Windows-Automatisierung pywin32 darf nur in zwei Modulen vorkommen: im COM-Bindungsmodul des Geräts und im Modul des E-Mail-Kanals.
-Die Oberfläche bleibt damit eine dünne Schicht über einem Kern, der ohne Anzeige und ohne Gerät läuft.
-Die Wahl der Oberflächentechnologie und ihre Alternativen stehen in Abschnitt~\ref{sec:ui-technologie}.
-
-\subsubsection{Ausnahme: Achsenleser im Zusammenbau}
-\label{sec:konzept-ausnahme}
-
-Die Importregeln schützen die Trennung zwischen Messablauf und Auswertung: Der Ablauf darf die Auswertung nicht importieren.
-Der Abgleich der Frequenzachse nach jedem Scan (Abschnitt~\ref{sec:ansteuerung-achse}) braucht aber den Kopf der Messdatei, und der Lesebaustein dafür liegt in der Auswertung.
-Gewählt ist die Injektion: Der Zusammenbau importiert den Kopfleser und reicht ihn als Aufrufbares an den Ablauf.
-Der Ablauf bleibt damit ohne Import der Auswertung, und der Leser ist per Fake ersetzbar; dafür wird die Importregel für den Zusammenbau gelockert.
-Die verworfenen Alternativen nennt Anhang~\ref{sec:ent-skript}.
-Der Zusammenbau darf deshalb genau zwei Module importieren: den Kopfleser der Auswertung und den Datentyp des Achsenabgleichs aus dem Ablauf.
-Die Erlaubnis ist im Importtest auf diese zwei Module begrenzt, nicht auf das Paket \texttt{auswertung}.
-Nach dem Umsetzungsbericht färbt eine Mutationsprobe, die einen Direktimport vom Ablauf in die Auswertung einbaut, den Importtest rot (Abschnitt~\ref{sec:verif-mutation}).
-Die Anordnung ist nur im Simulator geprüft; der Leser an einer echten Messdatei vom Messrechner ist nicht bestätigt.
+\paragraph{Ausnahme: Achsenleser im Zusammenbau.}
+\phantomsection\label{sec:konzept-ausnahme}%
+Der Ablauf darf die Auswertung nicht importieren, braucht für den Abgleich der Frequenzachse nach jedem Scan (Abschnitt~\ref{sec:ansteuerung-achse}) aber den Kopf der Messdatei, dessen Lesebaustein dort liegt.
+Der Zusammenbau importiert deshalb den Kopfleser und übergibt ihn dem Ablauf als aufrufbares Objekt; die Erlaubnis ist im Importtest auf zwei einzelne Module begrenzt (Alternativen und Probe in Anhang~\ref{sec:ent-skript}).
 
 \subsection{Anbindung des Geräts}
 \label{sec:konzept-geraet}
 
 Das Gerät wird über die COM-Schnittstelle der PSV-Software angesprochen (Abschnitt~\ref{sec:com-objektmodell}).
-Für die Anbindung sind mehrere Entscheidungen mit echten Alternativen getroffen; Tabelle~\ref{tab:konzept-geraet} in Anhang~\ref{sec:ent-geraet} stellt sie mit Vor- und Nachteilen zusammen.
-Gewählt sind pywin32 mit Late Binding und eigenen Aufzählungskonstanten, ein eigener Whitelist-Proxy mit dem Standard \glqq verboten\grqq, ein einziger COM-Geräte-Thread, ein Simulator auf Ebene der Geräteschnittstelle und die Ablage in einem Ordner je Durchgang.
+Gewählt sind Late Binding über pywin32 mit eigenen Aufzählungskonstanten, ein eigener Whitelist-Proxy mit dem Standard \glqq verboten\grqq{}, ein einziger COM-Geräte-Thread, ein Simulator auf Ebene der Geräteschnittstelle und die Ablage in einem Ordner je Durchgang (Alternativen mit Vor- und Nachteilen in Tabelle~\ref{tab:konzept-geraet}, Anhang~\ref{sec:ent-geraet}).
 
 Aus dem Zusammenspiel ergibt sich der Weg eines Aufrufs: Der Ablauf ruft eine Methode der Geräteschnittstelle auf, der COM-Adapter prüft sie gegen die Whitelist und die Betriebsart und reicht sie an PSV weiter.
-Die Betriebsarten und ihre Wirkung beschreibt Abschnitt~\ref{sec:ansteuerung-com}.
-Die Entscheidung zur Ablage ist als vorläufig gekennzeichnet, weil Benennung und Ablage der Messdateien zu diesem Zeitpunkt mit den Betreuern noch zu klären waren; die Benennung ist inzwischen festgelegt (R-026, Anhang~\ref{sec:anf-soll-kann}).
+Die Betriebsarten beschreibt Abschnitt~\ref{sec:ansteuerung-com}, die Benennung der Messdateien legt R-026 fest (Anhang~\ref{sec:anf-soll-kann}).
 
 \subsection{Auswertung und Darstellung}
 \label{sec:konzept-auswertung}
 
-Die Auswertung soll die Oberfläche beim Laden nicht einfrieren, und Oberfläche und Thesis sollen dieselben Zeichenfunktionen nutzen.
-Daraus folgen drei Entscheidungen: \texttt{matplotlib} ohne \texttt{pyplot} als Plot-Bibliothek, das Laden in einem eigenen, abbrechbaren Prozess und eine gemeinsame Zeichenschicht ohne Qt; Alternativen und Begründungen stehen in Tabelle~\ref{tab:konzept-auswertung} (Anhang~\ref{sec:ent-auswertung}).
+Das Laden einer Messdatei soll die Oberfläche nicht einfrieren, und Oberfläche, Bericht und Thesis sollen dieselben Zeichenfunktionen nutzen.
+Daraus folgen drei Entscheidungen: Die Plot-Bibliothek \texttt{matplotlib} wird ohne ihr Modul \texttt{pyplot} genutzt, das Laden läuft in einem eigenen, abbrechbaren Prozess, und eine gemeinsame Zeichenschicht kommt ohne Qt aus (Abschnitt~\ref{sec:auswertung-darstellung}; Alternativen in Tabelle~\ref{tab:konzept-auswertung}, Anhang~\ref{sec:ent-auswertung}).
 
-Die Darstellung der Ergebnisse beschreibt Abschnitt~\ref{sec:ausw-zeichenschicht}, die Auswertung Abschnitt~\ref{sec:auswertung-darstellung}.
-
-\subsection{Skript-Schnittstelle und Sicherheitsschicht}
+\subsection{Skript-Schnittstelle und Teststrategie}
 \label{sec:konzept-skript}
 
 Anwender steuern das Paket aus eigenen Python-Skripten.
 Die Schnittstelle ist eine dünne Hülle über der Sitzung, damit Skript und Oberfläche denselben Ablauf und dieselben Prüfungen nutzen (Abschnitt~\ref{sec:ansteuerung-skript}).
 
-% K2: Tabelle tab:konzept-sicherheit entfällt; Festlegungen vollständig in 4.2.7 (sec:ansteuerung-ohne-person),
-% verworfene Alternativen in Anhang I.3 (sec:ent-skript).
-Bei der Messung aus dem Skript ohne anwesende Person entfällt die Bestätigung durch eine Person.
-An ihre Stelle treten drei Maßnahmen: ein Pflicht-Freigabeobjekt mit zehn Bedingungen vor dem Start, eine Fehlerstrategie, die Sicherheitsfehler nie wiederholt, und eine Generator-Sperre vor jedem Scan, von der nur eine ausdrücklich erklärte Anregung mit Pflichtgrenze ohne Standardwert (höchstens \SI{10}{\volt}) ausnimmt.
-Sie schränken das Risiko ein und schützen vor Versehen, nicht vor Absicht.
-Festlegungen, Grenzen und den Stand am Gerät beschreibt Abschnitt~\ref{sec:ansteuerung-ohne-person}; Anhang~\ref{sec:ent-skript} nennt die verworfenen Alternativen zu Schnittstelle, Betriebssperre und Schutzmaßnahmen.
+% K2: Festlegungen vollständig in 4.2.7 (sec:ansteuerung-ohne-person), verworfene Alternativen in Anhang I (sec:ent-skript).
+Bei einer Messung ohne anwesende Person ersetzen eine Freigabe mit festen Bedingungen, eine Generatorprüfung vor jedem Scan und eine eingeschränkte Fehlerstrategie die Bestätigung durch eine Person (Abschnitt~\ref{sec:ansteuerung-ohne-person}; Alternativen in Anhang~\ref{sec:ent-skript}).
 
-\subsection{Teststrategie mit Simulator}
-\label{sec:konzept-tests}
-
-Die Architektur ist so angelegt, dass alles außer dem Gerätezugriff ohne Vibrometer prüfbar ist: Der Ablauf läuft gegen den Simulator, der COM-Adapter gegen einen COM-Fake und die Auswertung gegen analytische Referenzfälle.
-Daraus folgt eine Grenze des Konzepts: Der Standardlauf belegt, dass der Code der Festlegung entspricht und gegen den Simulator funktioniert, nicht, dass das Gerät sich so verhält.
-Prüfkette, Mindestabdeckung und Testläufe sind Gegenstand von Abschnitt~\ref{sec:verifikation-software}.
-
-Das Konzept setzt damit die Anforderungen aus Abschnitt~\ref{sec:anforderungen} in eine geschichtete Architektur um, deren Gerätezugriff austauschbar ist und deren Sicherheitsgrenzen vor jedem Scan geprüft werden.
-Die folgenden Kapitel zeigen, wie die einzelnen Schichten umgesetzt sind und was davon am Gerät geprüft ist.
+\phantomsection\label{sec:konzept-tests}%
+Alles außer dem Gerätezugriff ist ohne Vibrometer prüfbar: Der Ablauf läuft gegen den Simulator, der COM-Adapter gegen ein nachgebildetes COM-Objekt und die Auswertung gegen analytische Referenzfälle.
+Das belegt, dass der Code der Festlegung entspricht, nicht, dass das Gerät sich so verhält (Abschnitt~\ref{sec:verifikation-software}).

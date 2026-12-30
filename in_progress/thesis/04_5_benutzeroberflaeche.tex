@@ -12,50 +12,39 @@
 %   Code software/src/ldv_automation/gui, tests/test_importrichtung.py, gui/hauptfenster.py, gui/tokens.py (nur gelesen);
 %   Querverweise auf 04_4_auswertung_darstellung.tex (Darstellung, Diagramme, Animation, lokales KS).
 %
-% Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx,
-% booktabs, tabularx, graphicx. LaTeX-Voraussetzung: Die Einheit Pixel (\px) ist im Projekt in
-% projekt/SETTINGS/better_units.sty deklariert (Stand BUILD_BERICHT.md); ohne sie \DeclareSIUnit{\px}{px} ergänzen.
-% Überarbeitung OPUS-E (2026-12-18): Tempus, Formulierung, interne Kennungen (ADR, Pakete, Commits, Pfade) in
-%   Kommentare verschoben; Befunde: analyse_opus/OPUS-E_befunde.md. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen
-% und vor Abgabe zu entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
-% K1b (2026-12-22): Tabellen und Einzelheiten nach Anhang G (Prüfungen), H (Oberfläche) und I (Entscheidungen) ausgelagert (Wortlaut dort unverändert); offene
-% Abschnittsverweise auf vorhandene Labels aufgelöst.
+% Überarbeitet im Paket FINAL-TH-3 (2026-12-29); zusätzlich ADR-055, ADR-058, ADR-059.
+% Abbildungen: in_progress/thesis/abbildungen/oberflaeche.py (Aufnahmen gegen den Simulator).
+% Vorlagenneutral: ein Abschnitt in einer Datei. Einzelheiten stehen in Anhang A (Bedienung), G, H und I.
 
 \section{Benutzeroberfläche}
 \label{sec:benutzeroberflaeche}
 
-Dieser Abschnitt beschreibt die grafische Oberfläche des Softwarepakets: die gewählte Technologie, ihre Einbindung in die Paketarchitektur, den Aufbau des Hauptfensters und die Reiter für Messen, Auswerten und Einstellungen.
-Die Darstellung der Messdaten selbst (Diagramme, Schwingform, Animation, Vergleich) ist Gegenstand von Abschnitt~\ref{sec:auswertung-darstellung}; hier stehen nur die Bedienung und die Entscheidungen der Oberfläche.
-Zum Schluss folgen das Vorgehen bei Entwurf und Abnahme und der Prüfstand.
-Der Abschnitt hält ausdrücklich fest, was an der Oberfläche bisher nur ohne Bildschirm oder gegen den Simulator geprüft ist.
+Dieser Abschnitt beschreibt die grafische Oberfläche des Softwarepakets: Technologie, Hauptfenster und die Reiter für Messen, Auswerten und Einstellungen.
+Die Darstellung der Messdaten ist Gegenstand von Abschnitt~\ref{sec:auswertung-darstellung}, die Bedienung Schritt für Schritt steht in Anhang~\ref{app:bedienung}.
 
 \subsection{Technologie und Einbindung in die Architektur}
 \label{sec:ui-technologie}
 
-Am 26.~Oktober 2026 entscheidet sich der Verfasser für PySide6 mit Qt Widgets als dünne Schicht über einem Kern ohne Oberfläche.
-% ADR-001.
-Betrachtet werden außerdem NiceGUI und Tkinter (Tabelle~\ref{tab:ui-alternativen} in Anhang~\ref{sec:ent-oberflaeche}).
-Die Entscheidung folgt der Empfehlung der Entscheidungsvorlage; Größenangaben und Eigenschaften stammen aus dieser Vorlage und sind hier nicht erneut geprüft.
-Wegen eines Referenzzählerfehlers der Version 6.12.0 unter Python~3.11 ist PySide6 auf Version 6.11.3 festgelegt (Anhang~\ref{sec:ent-oberflaeche}).
+Die Oberfläche verwendet PySide6 mit Qt Widgets als dünne Schicht über einem Kern ohne Oberfläche.
+Betrachtet sind außerdem NiceGUI und Tkinter (Tabelle~\ref{tab:ui-alternativen} in Anhang~\ref{sec:ent-oberflaeche}).
 
 \paragraph{Schichten und Importregeln.}
-Die Oberfläche liegt im Paket \texttt{gui} und ist als oberste Schicht gebaut; die geprüften Importregeln nennt Abschnitt~\ref{sec:konzept-schichten}, Einzelheiten zur Oberfläche Anhang~\ref{sec:app-gui-schichten}.
+Die Oberfläche ist die oberste Schicht (Abschnitt~\ref{sec:konzept-schichten}, Einzelheiten in Anhang~\ref{sec:app-gui-schichten}).
 Für den Messbetrieb gilt $\texttt{gui} \to \texttt{sitzung} \to \texttt{ablauf}$: Der Zugriff auf das Gerät läuft nie an der Sitzung vorbei, und die Oberfläche enthält weder COM- noch Whitelist-Logik.
 
 \paragraph{Zustandsmodule ohne Qt.}
 Die Logik jeder Ansicht steht in Modulen, die Qt nicht laden, und die Widgets verdrahten sie nur.
-Der Vorteil ist, dass sich Zustände, Texte und Sperrgründe ohne Bildschirm testen lassen; das gilt für den größten Teil der Oberfläche.
+Zustände, Texte und Sperrgründe lassen sich dadurch ohne Bildschirm testen.
 
 \paragraph{Hintergrundrechnung.}
-Rechenintensive Aufträge der Oberfläche laufen nur über das Paket \texttt{hintergrund} in einem eigenen Prozess (\texttt{spawn}), nie in einem \texttt{QThread}.
+Rechenintensive Aufträge laufen in einem eigenen Prozess, damit die Oberfläche bedienbar bleibt.
+Auch die Suche nach laufenden PSV-Prozessen vor dem Start läuft im Hintergrund, mit einer Frist von \SI{8}{\second}; das Skript wartet dagegen auf ihr Ergebnis.
+Am Messrechner ist diese Prüfung nicht getestet.
 
 \subsection{Aufbau des Hauptfensters}
 \label{sec:ui-hauptfenster}
 
-Das Hauptfenster trägt drei Reiter (Tabelle~\ref{tab:ui-uebersicht}).
+Das Hauptfenster trägt drei Reiter (Tabelle~\ref{tab:ui-uebersicht}); Abbildung~\ref{fig:ui-warteschlange} zeigt den Reiter „Messen“.
 
 \begin{table}[htbp]
   \centering
@@ -67,84 +56,57 @@ Das Hauptfenster trägt drei Reiter (Tabelle~\ref{tab:ui-uebersicht}).
     \midrule
     Messen & Messungen und Pausenpunkte der Warteschlange anlegen, ordnen und als Durchgang starten & Anhang~\ref{sec:app-gui-messen} \\
     Auswerten & sechs Ansichten: Spektrum, FRF mit Kohärenz, Spitzen und Bänder, Schwingform mit Animation, eigene Diagramme, Vergleich & Abschnitt~\ref{sec:auswertung-darstellung}, Anhang~\ref{sec:app-gui-auswerten} \\
-    Einstellungen & Messeinstellungen in neun Unterreitern mit Soll, Ist und Status; Anregungsleiste für die Probe-Anregung & Abschnitt~\ref{sec:ui-anregung}, Anhang~\ref{sec:app-gui-einstellungen} \\
+    Einstellungen & Messeinstellungen in neun Bereichen mit Soll, Ist und Status; Anregungsleiste für die Probe-Anregung & Abschnitt~\ref{sec:ui-anregung}, Anhang~\ref{sec:app-gui-einstellungen} \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Ein Befehl, der zum Zustand der Sitzung nicht passt, ist gesperrt; die Sperre trägt eine Revision aus der Sitzung, sodass ein ausstehender Start an den Schnappschuss und die Betriebsart gebunden bleibt.
-% Korrektur K-U4.
+% Erzeugt mit in_progress/thesis/abbildungen/oberflaeche.py
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{../abbildungen/ui_warteschlange.png}
+  \caption[Oberfläche: Warteschlange]{Reiter „Messen“ gegen den Simulator: Zwei Messungen sind fertig, der Durchgang wartet an einem Pausenpunkt auf die Bestätigung.
+    Rechts der Editor der nächsten Messung}
+  \label{fig:ui-warteschlange}
+\end{figure}
+
+Ein Befehl, der zum Zustand der Sitzung nicht passt, ist gesperrt.
+Ändert sich die Warteschlange nach dem Klick auf „Start“, verfällt der ausstehende Start.
 Alle Reiter teilen eine Statuszeile und ein Hinweisband, das nur den ranghöchsten Hinweis zeigt; jeder Hinweis trägt Symbol und Text, nie nur Farbe.
-Im Reiter \glqq Messen\grqq{} kommen der Dateiname je Messung (R-026) und die Benachrichtigung (R-025) hinzu (Anhang~\ref{sec:app-gui-messen}).
+Den Dateinamen je Messung (R-026) und die Benachrichtigung (R-025) beschreibt Anhang~\ref{sec:app-gui-messen}.
 
 \subsection{Reiter \glqq Einstellungen\grqq{} (R-090, R-091)}
 \label{sec:ui-einstellungen}
 
 Die Messeinstellungen sind nicht gleichartig: Es gibt Schalter, Stufenlisten, Kanaltabellen mit Kanalindex und Abhängigkeiten zwischen Feldern (Modus, Bandbreite, Linien, Von und Bis, Messbereich).
-Die Entscheidung vom 4.~Dezember 2026 (Anhang~\ref{sec:ent-register}) ersetzt vier fest verdrahtete Schlüssel durch einen datengetriebenen Einstellungskatalog, den Oberfläche und Skript gemeinsam nutzen.
-% ADR-034.
-Der bestehende Editor lässt sich dafür nicht erweitern, weil sein Modell Schalter, Kanaltabellen und Abhängigkeiten nicht abbildet.
-Die Oberfläche entsteht deshalb als neues Widget; der Editor bleibt unverändert und für die Warteschlange zuständig.
+Oberfläche und Skript nutzen deshalb gemeinsam einen Einstellungskatalog, der jedes Feld mit Typ, Einheit und Abhängigkeiten beschreibt (Abbildung~\ref{fig:ui-einstellungen} in Anhang~\ref{sec:app-gui-einstellungen}).
 
-Jedes Feld zeigt Soll, Ist und Status.
-Eine Eingabe ändert nur den Sollwert im Widget und markiert das Feld als \glqq geändert\grqq; erst \glqq Einstellungen übernehmen\grqq{} schreibt in fester Reihenfolge, liest den Gesamtstand zurück und füllt Ist und Status.
-Die Oberfläche schreibt nie selbst, sondern ruft die Fachlogik über die Fassade auf.
+Eine Eingabe ändert nur den Sollwert im Widget und markiert das Feld als geändert; erst \glqq Einstellungen übernehmen\grqq{} schreibt in fester Reihenfolge, liest den Gesamtstand zurück und füllt Ist und Status.
 Ein Teilfehler stoppt das Übernehmen nicht: Geschriebene Felder bleiben, fehlerhafte werden rot und tragen einen Klartext, und der Gesamtzustand nennt die Zahl der Fehler.
 Eine Gesamtsperre aller Eingaben gilt bei offenem PSV-Einstellungsdialog, laufender Messung, laufender Anregung oder fehlender Verbindung.
 Eine Messung ist auch ohne \texttt{.set}-Datei möglich (R-091, Abschnitt~\ref{sec:ansteuerung-warteschlange-ablauf}).
-Die Seite ist gegen Attrappen und den Simulator geprüft; bestätigt ist am Gerät nichts (Anhang~\ref{sec:app-pr-ui}).
 
 \subsection{Anregungsleiste (R-092)}
 \label{sec:ui-anregung}
 
-Die Anregungsleiste steht am unteren Rand des Reiters \glqq Einstellungen\grqq{} und bleibt in jedem Unterreiter sichtbar.
-% Paket M10; Akzeptanzkriterien UI-18 bis UI-30 des Briefs UI-K1.
-Sie dient einer Probe-Anregung: Der Anwender wählt einen Messpunkt, startet die Anregung, liest die Aussteuerung der drei Vibrometerkanäle (Top, Left, Right) und stoppt.
-Die Fachentscheidung, ob ein Start zulässig ist, trifft ausschließlich die Funktion \texttt{probe\_\allowbreak moeglich()} der Fachlogik; die Oberfläche zeigt deren Ergebnis.
-Die Sicherheitsschicht dahinter beschreibt Abschnitt~\ref{sec:ansteuerung-probe}.
-
-Die Leiste listet jede der sieben Bedingungen aus Abschnitt~\ref{sec:ansteuerung-probe} mit Häkchen oder Kreuz und bei einem Kreuz den Grund im Klartext.
-Der Softwarestand ist seit dem 21.~Dezember 2026 keine Bedingung mehr (ADR-052).
+Die Anregungsleiste steht am unteren Rand des Reiters \glqq Einstellungen\grqq{} und bleibt in jedem Bereich sichtbar.
+Sie dient der Probe-Anregung: Der Anwender wählt einen Messpunkt, gibt die Amplitudengrenze ein, startet die Anregung, liest die Aussteuerung der drei Vibrometerkanäle (Top, Left, Right) und stoppt.
+Ob ein Start zulässig ist, entscheidet allein die Fachlogik (Abschnitt~\ref{sec:ansteuerung-probe}); die Leiste zeigt jede Bedingung und die Grenze mit Häkchen oder Kreuz und bei einem Kreuz den Grund.
 
 Der Start verlangt eine bewusste Handlung.
-Die Wahl eines Messpunkts bewegt den Laser nicht; der Start-Knopf trägt die Beschriftung \glqq Anregung starten (Laser fährt, Laser an)\grqq, und über der Leiste steht ein Warnband.
-Ein Tastaturkürzel zum Starten existiert nicht, der Start ist nur per Klick oder Leertaste auf dem fokussierten Knopf möglich.
+Das Feld für die Amplitudengrenze ist leer und muss vor jedem Start ausgefüllt werden.
+Ein Warnband nennt die Pflichten des Anwenders: Messpunkt und Laser stellt er in PSV selbst ein, die Software setzt beides nicht.
+Ein Tastaturkürzel zum Starten existiert nicht, der Start ist nur per Klick oder Leertaste auf dem fokussierten Knopf \glqq Anregung starten\grqq{} möglich.
 Stopp ist in jedem Zustand bedienbar, auch nach einem Fehler; Esc in der Leiste löst ihn aus.
 Wird der Generator nicht als aus bestätigt, erscheint ein roter, nicht schließbarer Alarm \glqq Generator nicht bestätigt aus -- Shaker prüfen\grqq{} bis zur Quittierung.
 Die Anzeige der Aussteuerung und das Verhalten beim Schließen beschreibt Anhang~\ref{sec:app-gui-einstellungen}.
 
-Die Leiste ist nur gegen den Simulator getestet, der Hardwaretest der Probe-Anregung steht aus.
-Der Start bleibt im Code gesperrt, weil die beschlossene Freigabe mit Pflichtgrenze nicht umgesetzt ist (Grenze ohne Wert, Laserprüfung nicht eingebunden); die Leiste nennt diesen Grund.
-% Hardwaretest V7.
-
 \subsection{Reiter \glqq Auswerten\grqq}
 \label{sec:ui-auswerten}
 
-Was die sechs Ansichten zeigen, wie der Reiter mehrere Messungen hält und wie sich Achsen, Phase und Animation bedienen lassen, beschreibt Abschnitt~\ref{sec:auswertung-darstellung}.
-Hintergrundaufträge des Reiters starten erst, wenn er zum ersten Mal aktiviert wird; rechenintensive wie der Vergleich in Ansicht~6 sind abbrechbar.
+Der Reiter stellt die Ergebnisse aus Abschnitt~\ref{sec:auswertung-darstellung} in sechs Ansichten dar und hält bis zu vier Messungen geladen (Abbildung~\ref{fig:ui-auswerten} in Anhang~\ref{sec:app-gui-auswerten}).
+Eine Parameterzeile nennt die Einstellungen der Datei, ein Prüfdialog die Plausibilitätsprüfungen und die Werte des Antriebspunkts, und der Knopf „Bericht~\dots“ erzeugt das Notebook (Abschnitt~\ref{sec:ausw-bericht}).
+
+Rechnungen des Reiters sind abbrechbar.
 Spitzentabelle, Vergleichsansicht und die Anbindung des lokalen Koordinatensystems beschreibt Anhang~\ref{sec:app-gui-auswerten}.
-
-\subsection{Vorgehen bei Entwurf, Umsetzung und Abnahme}
-\label{sec:ui-vorgehen}
-
-Jede größere Oberflächenänderung durchläuft denselben Ablauf.
-Ein Grunddesign und ein Design-Brief mit nummerierten Akzeptanzkriterien (UI-1, UI-2, \dots) entstehen vor der Umsetzung und werden vom Verfasser freigegeben.
-Danach folgt die Umsetzung gegen den Brief mit Tests ohne Bildschirm, dann eine Design-Abnahme gegen den Brief und ein Code-Review, jeweils unabhängig von der Umsetzung.
-Befunde der Schwere BLOCKER und MAJOR führen zu einer Korrektur und einem Re-Review; über MINOR- und NITPICK-Befunde entscheidet der Verfasser.
-Entwurfsentscheidungen mit echten Alternativen sind mit Begründung im Anhang~\ref{app:entscheidungen} festgehalten.
-Diese unabhängige Prüfung deckt mehrere Fehler auf, die danach behoben sind (Anhang~\ref{sec:app-pr-ui}).
-
-\subsection{Prüfstand und Grenzen}
-\label{sec:ui-stand}
-
-Tabelle~\ref{tab:ui-stand} in Anhang~\ref{sec:app-pr-ui} fasst den Prüfstand je Bestandteil zusammen: Alle Bestandteile sind mit automatisierten Tests ohne Bildschirm gegen den Simulator oder Attrappen geprüft.
-Am Messrechner bestätigt ist nur ein Teil des Reiters \glqq Messen\grqq: Nur lesen, Trockenlauf, Pausenpunkt und Freischaltung bis zum Startdialog (23.~November 2026, Abschnitt~\ref{sec:erprobung-geraetestand}).
-Das Messen selbst ist offen, und für die übrigen Bestandteile führt die Tabelle keine Bestätigung am Gerät.
-Ein Test der Oberfläche prüft Logik, Zustände und Texte, aber nicht, wie die Oberfläche am Bildschirm aussieht.
-Die Design-Abnahme ist keine Prüfung am Gerät, und kein Prüfpunkt dieses Abschnitts gilt als bestanden, solange der Verfasser ihn nicht bestätigt hat.
-
-Die Oberfläche hat folgende Grenzen.
-Sie ist auf einen Desktop-Bildschirm in deutscher Sprache ausgelegt, ohne Mobil- oder Touchansicht.
-Der Prüfpunkt UI-38 zur Animation ist nicht bestanden (Abschnitt~\ref{sec:erprobung-termin2}).
-Dateizugriffe der Oberfläche setzen lokale Pfade voraus; ob Netzpfade im GUI-Takt tragen, ist am Messrechner zu prüfen.
-Alle Aussagen über die Anbindung des Geräts gelten nur für den Simulator, solange keine Prüfung am Messrechner vorliegt.
+Wie die Oberfläche geprüft ist, nennt Anhang~\ref{sec:app-pr-ui}.

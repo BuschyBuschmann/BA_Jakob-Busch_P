@@ -26,3 +26,23 @@ Typen der Objekttabelle nicht je Themendatei der CHM gegengelesen; Zuordnung der
 Abschnittsnummern nach Stand K2.
 
 - Verweise auf `sec:val-datenweg` und `sec:erprobung-geraetestand` umgestellt.
+
+## Nachtrag FINAL-TH-1 (2026-12-29)
+
+Geht den Angaben oben vor.
+
+- `\belegfehlt` jetzt 0. Tabelle `tab:com-objekte` je Zeile gegen `analysen/polytec-chm-text/basic-engine-manual/PSV/` gelesen: `AcquisitionInstance.md` (GetApplication, IsRunning, nicht für Desktop-Versionen), `PresentationInstance.md`, `Application.md` (Version, Mode, Documents, Settings, Acquisition, SuppressMessagesForAutomation), `Acquisition.md` (State, ScanEx, Stop, ScanFileName, ActiveProperties), `Settings.md` (Load, Save), `AcquisitionProperties.md` (General, Average, Fft, Channels, Vibrometers, Generators, Trigger).
+- Cast-Empfehlung: `IApplication5.md`, `IExporter.md`, `POLYWAVEFORMSLib/IWaveform.md`, `PSV/GeneratorAcqProperties.md` (Waveform liefert das Basisobjekt), `_Konzept/Access_to_Interfaces.md`. Halbsatz „der nur die neuere Schnittstelle bietet“ (Exporter) nicht belegt, gestrichen.
+- Achsenabgleich: Commit 8497183 nur noch im Kommentar.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Anlauffrist und Pflichtgrenze | ADR-059, ADR-060 |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Nummerierung und Wortlaut angepasst; Satz zur ausstehenden Bestätigung als sachliche Aussage formuliert.

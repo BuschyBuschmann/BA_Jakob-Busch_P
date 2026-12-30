@@ -6,7 +6,7 @@
 \chapter{Lastenheft}
 \label{app:lastenheft}
 
-Dieser Anhang fasst das Lastenheft zusammen, auf das Abschnitt~\ref{sec:anforderungen} verweist; der vollständige Wortlaut ist nicht wiedergegeben.
+Dieser Anhang fasst das Lastenheft zusammen, auf das Abschnitt~\ref{sec:anforderungen} verweist.
 
 \section{Quellen der Anforderungen}
 \label{sec:anf-quellenliste}
@@ -49,7 +49,7 @@ Sie steht daher in keiner der drei Spalten.
 
 \begin{table}[H]
   \centering
-  \caption{Anforderungen nach Themengruppe und Priorität (Stand Lastenheft 16.\,12.\,2026)}
+  \caption{Anforderungen nach Themengruppe und Priorität (Stand 29.\,12.\,2026)}
   \label{tab:anf-uebersicht}
   \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}Xrrr@{}}
     \toprule
@@ -75,7 +75,7 @@ Sie steht daher in keiner der drei Spalten.
 Tabelle~\ref{tab:anf-muss} fasst die 40 Muss-Anforderungen zu Gruppen zusammen und nennt das jeweilige Prüfkriterium in Kurzform.
 Die Gruppen folgen dem Ablauf einer Messkampagne: Gerät ansteuern, Messungen planen und ausführen, Daten festhalten, auswerten, darstellen.
 
-  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.11\textwidth}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}@{}}
+  \begin{longtable}{@{}>{\raggedright\arraybackslash\hspace{0pt}}p{0.11\textwidth}>{\raggedright\arraybackslash\hspace{0pt}}p{0.27\textwidth}>{\raggedright\arraybackslash\hspace{0pt}}p{0.34\textwidth}>{\raggedright\arraybackslash\hspace{0pt}}p{0.14\textwidth}@{}}
   \caption{Muss-Anforderungen (zusammengefasst)}
   \label{tab:anf-muss} \\
     \toprule
@@ -146,31 +146,32 @@ Das Lastenheft leitet sie aus dem Termin am Messrechner am 2.~November 2026 ab; 
 \section{Soll- und Kann-Anforderungen}
 \label{sec:anf-soll-kann}
 
-Tabelle~\ref{tab:anf-soll-kann} nennt die vier Soll- und die zehn Kann-Anforderungen mit ihrem Umsetzungsstand.
+Tabelle~\ref{tab:anf-soll-kann} nennt die vier Soll- und die zehn Kann-Anforderungen mit ihrem Umsetzungsstand am 29.~Dezember 2026.
 Die Spalte Stand trennt Simulator oder Datei von der Bestätigung am Gerät.
 
 \begin{table}[H]
   \centering
   \caption{Soll- und Kann-Anforderungen mit Stand der Umsetzung}
   \label{tab:anf-soll-kann}
-  \begin{tabularx}{\textwidth}{@{}lp{0.10\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.30\textwidth}@{}}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lp{0.09\textwidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{0.38\textwidth}@{}}
     \toprule
     Priorität & Kennung & Anforderung & Stand \\
     \midrule
-    Soll & R-002 & Warnung vor dem Start, wenn mehr als ein PSV-Prozess läuft; Prozesskennungen im Protokoll & umgesetzt; am Gerät nicht bestätigt \\
+    Soll & R-002 & Warnung vor dem Start, wenn mehr als ein PSV-Prozess läuft; Prozesskennungen im Protokoll & umgesetzt, in der Oberfläche als Prüfung im Hintergrund; am Gerät nicht bestätigt \\
     Soll & R-021 & Warteschlange als Datei speichern und wieder laden & getestet ohne Oberfläche \\
     Soll & R-026 & frei wählbarer Dateiname, Standard mit Datum, nie überschreiben & umgesetzt und im Simulator getestet; am Gerät nicht bestätigt \\
-    Soll & R-032 & Auswertungsoberfläche zeigt nach dem Öffnen direkt das Spektrum mit Parameterzeile & getestet an Datei, offscreen; am Messrechner offen \\
+    Soll & R-032 & Auswertungsoberfläche zeigt nach dem Öffnen direkt das Spektrum mit Parameterzeile & teilweise umgesetzt: Das Fenster ist nicht lesbar; getestet an einer Datei ohne Bildschirm, am Messrechner offen \\
     Kann & R-003c & 2D- und 3D-Abgleich in PSV auslösen & zurückgestellt (Abgleich ohne Priorität, 3.\,12.\,2026) \\
     Kann & R-056 & Spektren und H1 aus gespeicherten Zeitdaten unabhängig von PSV berechnen & Rechenkern umgesetzt; Leser für Zeitdaten offen \\
     Kann & R-057 & Plausibilitätsprüfung: Masse aus der Massenlinie gegen gewogene Masse & Rechenkern umgesetzt; Eingabe der Masse in der Oberfläche und Gegenprobe offen \\
-    Kann & R-072 & Visualisierungen der PSV-Software nachbilden, soweit sinnvoll & eingeschränkt (3.\,12.\,2026), offen \\
-    Kann & R-074 & automatischer Bericht als Jupyter-Notebook & offen \\
-    Kann & R-077 & Gegenprobe der Dämpfung mit einer externen Modalanalyse-Bibliothek & offen \\
-    Kann & R-078 & Vorher/Nachher-Vergleich mit Normwerten als Bezug, ohne Urteil & offen \\
-    Kann & R-079 & Qualitäts- und Konsistenzmaße (Kohärenzkarte, Antriebspunkte, AutoMAC, Phasenkollinearität) & offen \\
-    Kann & R-082 & Starrkörperanalyse und Lagerungsgüte, nur berichtet & offen \\
-    Kann & R-083 & UFF-Export für Fremdsoftware zur Modalanalyse & offen \\
+    Kann & R-072 & Visualisierungen der PSV-Software nachbilden, soweit sinnvoll & nicht umgesetzt; Ausblick \\
+    Kann & R-074 & automatischer Bericht als Jupyter-Notebook & umgesetzt; am Messrechner nicht geprüft \\
+    Kann & R-077 & Gegenprobe der Dämpfung mit einer externen Modalanalyse-Bibliothek & nicht umgesetzt; Ausblick \\
+    Kann & R-078 & Vorher/Nachher-Vergleich mit Normwerten als Bezug, ohne Urteil & nicht umgesetzt; Ausblick \\
+    Kann & R-079 & Qualitäts- und Konsistenzmaße (Kohärenzkarte, Antriebspunkte, AutoMAC, Phasenkollinearität) & umgesetzt; am Messrechner nicht geprüft \\
+    Kann & R-082 & Starrkörperanalyse und Lagerungsgüte, nur berichtet & nicht umgesetzt; Ausblick \\
+    Kann & R-083 & UFF-Export für Fremdsoftware zur Modalanalyse & nicht umgesetzt; Ausblick \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -194,12 +195,15 @@ Tabelle~\ref{tab:anf-aenderungen} zeigt die Änderungen, soweit sie Priorität, 
     23.\,11.\,2026 & Skriptsteuerung und Messung ohne Person als Muss, automatischer Bericht als Kann \\
     3.\,12.\,2026 & Messeinstellungen, Probe-Anregung, Kennwerttabelle, MAC als Muss; Dateiname als Soll; Abgleich auslösen und PSV-Visualisierung auf Kann; KI-Assistent gestrichen \\
     16.\,12.\,2026 & Vorher/Nachher-Vergleich, Qualitätsmaße, Starrkörperanalyse und UFF-Export als Kann \\
+    21.\,12.\,2026 & bis zu vier statt drei gleichzeitig geöffnete Messdateien beim Vergleich (R-058); die Vergleichsansicht zeigt weiter höchstens drei \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 \section{Zuordnung zu Umsetzung und Prüfung}
 \label{sec:anf-zuordnung}
+
+Den Stand aller Anforderungen zählt Tabelle~\ref{tab:verif-stand}; zwölf davon sind im Trockenlauf am Gerät oder durch Vergleich mit PSV belegt.
 
 Tabelle~\ref{tab:anf-zuordnung} ordnet die Themengruppen den Abschnitten zu, in denen Umsetzung, Prüfung und Stand am Gerät behandelt werden.
 

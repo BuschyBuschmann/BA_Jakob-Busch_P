@@ -135,3 +135,28 @@ Abschnittsnummern nach Stand K2.
 
 - Absatz 5.1.3: Lauf vom 25.12.2026 ergänzt (5495 bestanden, 1 übersprungen wegen root-Rechten, 935 GUI-markierte Tests abgewählt, ruff/mypy sauber, Abdeckung nicht neu gemessen). Beleg: LB 2026-12-25_gesamtreview-software „Verifikation“. Die 5244 vom 23.12. bleiben als Zeile der Reihe stehen.
 - Anzahl der Tabellenzeilen in `tab:verif-laeufe`: neun.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Verifikation und Validierung | ecss2023glossary |
+| Testzahlen und Version | Makros in SETTINGS, füllt der Schlusslauf |
+| Anforderungen je Stand: 2 am Gerät bestätigt (R-003a, R-003b); 6 teilweise am Gerät oder gegen PSV (R-001, 010, 011, 022, 030, 080); 1 am Gerät nicht bestanden (R-071); 37 umgesetzt, nur ohne Gerät geprüft; 3 teilweise umgesetzt (R-054, 056, 057); 6 nicht umgesetzt (R-003c, 072, 077, 078, 082, 083); Summe 55 | anforderungen/nachverfolgung.md, von Hand ausgezählt; Regel: jede Anforderung einmal, beim höchsten Stand; R-074, R-079 und R-092 nach Stand 0.4.0 |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Neue Zählregel für Tabelle tab:verif-stand (ersetzt die Zahlen aus FINAL-TH-3): Die Stufe „im Trockenlauf am Gerät oder durch Vergleich mit PSV belegt“ ist von „am Gerät bestätigt“ getrennt; dieser Stand bleibt den vom Verfasser bestätigten Tests vorbehalten.
+
+| Stand | Anzahl | Beleg |
+|---|---|---|
+| am Gerät bestätigt | 2 (R-003a, R-003b) | nachverfolgung.md |
+| Trockenlauf oder Vergleich mit PSV | 12 (R-001, 010, 011, 017, 020, 022, 023, 030, 050, 051, 053, 080) | Laborbuch 23.11. (Test 1) und 3.12.2026 (SK14, SK15, SK17); Trockenlaufprotokoll 23.11.2026; Vergleich mit PSV in 5.2 |
+| am Gerät geprüft, nicht bestanden | 1 (R-071) | Laborbuch 23.11.2026 |
+| umgesetzt, nur ohne Gerät geprüft | 30 | nachverfolgung.md |
+| teilweise umgesetzt | 4 (R-032, 054, 056, 057) | nachverfolgung.md |
+| nicht umgesetzt | 6 (R-003c, 072, 077, 078, 082, 083) | nachverfolgung.md |
+
+Summe 55. Werkzeugliste, Ausnahmen, Marker und synthetische Raster nach Anhang G verschoben.

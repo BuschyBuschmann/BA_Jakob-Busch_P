@@ -143,3 +143,15 @@ Abschnittsnummern nach Stand K2.
 - Bandbreitenbefund: Verweis auf 5.4.2; hier bleibt die Folgerung für die Schnittstelle (ADR-031 ohne allgemeine Rücklese-Pflicht).
 - ADR-020: Gründe in 4.3.1, Vergleichswerte in 5.2.1, Achsenfehler in 5.4.1.
 - T1 mit 318 Zugriffen in 5.3.3 und Anhang G.9.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Verhalten von ScanEx, Late Binding, fehlende Felder | polytecbem (gelesene Themen), Erkundungsprotokolle 2.11. und 23.11.; unverändert gegenüber der Tabelle oben, nur gekürzt |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Wortlaut zur COM-Registrierung: nach Neustart des Rechners (Laborbuch 23.11.2026).

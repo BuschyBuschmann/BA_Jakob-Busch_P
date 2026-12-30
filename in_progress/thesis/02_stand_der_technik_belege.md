@@ -54,3 +54,27 @@ Abschnittsnummern nach Stand K2.
 
 - 2.2: Umrechnung in x, y, z und Geometriepflicht vollständig in 3.1 (`sec:mp-3d`), Zitat dorthin übernommen.
 - 2.3: Einstiegsobjekte, DCOM, Python-Beispiele und Sharing Violation vollständig in 4.1; hier nur Fernsteuerung per COM, Beispiel eines Scans, File Access, Matlab/Excel. Kein bibkey entfällt.
+
+## Nachtrag FINAL-TH-2 (2026-12-29)
+
+Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) dieser Datei sind geschlossen. Fundstellen nach `../literatur/2026-12-29_belegliste_final.md`, an den Quellen gegengelesen.
+
+- Gestrichen, weil nicht gelesen: `goege2007gvt`, `castellini2006ldv`, `polytecaerospace`, `starkey2013labscript`, `weber2021pymodaq`. Nur Verweis ohne Inhaltsaussage: `rothberg2017ldvreview`, `imecpolytec`.
+- Flattern, Standschwingungsversuch: `volkmar2025ama` Kurzfassung, `tang2024flutter` S. 1, `boeswald2011solar` S. 5. Keine Aussage, dass eine Vorschrift den Versuch verlangt.
+- LDV: `zettel2023ldvdic` S. 1 f. Gerät: `polytec2023qtec3d` S. 2-1, 2-6, 3-2.
+- PSV-Funktionen (Tabelle): `polytec2022psvhandbuch`, `polytec2022psvdesktop`, Seiten in der Tabelle.
+- Automatisierung: `winter2019a400m` S. 8121 f., `fuchs2024camels` S. 1 f., `rohe2024rattlesnake` S. 3, 41, `rohe2026sdynpy` (Quelltext des Moduls `sdynpy_psv`: COM-Objekt von Polytec File Access, kein Messaufruf).
+- Lücke (2.4): eigene Folgerung, auf die ausgewerteten Quellen begrenzt.
+
+## Nachtrag FINAL-TH-2b (2026-12-29)
+
+Ersetzt die Angabe zu `imecpolytec` im Nachtrag FINAL-TH-2.
+
+- PolytecController: `../literatur/imecpolytec.md` (Commit 2119224, Quelltext gelesen, nicht ausgeführt). Verbindung, `.set`, Einzelscan, Warten: `polysoft.py:73-108`; Protokoll nur auf Aufruf: `polysoft.py:131-136`; kein Zeitlimit, keine Warteschlange, keine Generatorsteuerung, kein Simulator: Tabelle der Notiz.
+- `rohe2015polytecscripts`: nur Metadaten; im Text nur als vorhanden genannt, Gegenstand nach dem Titel.
+- Lücke (2.4) auf die Verbindung der vier Punkte und die ausgewerteten Quellen begrenzt; kein Vorteil im Messbetrieb behauptet. Herstellerprodukte (z. B. RoboVib) nicht untersucht.
+- Einleitung, Kurzfassung, Abstract: keine Neuheitsaussage gefunden, nicht geändert.
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Tabelle der Ansätze entfernt, Inhalt steht im Text von 2.3. Schlusssatz (COM-Schnittstelle, PSV nicht ersetzt) in 2.4 eingefügt.

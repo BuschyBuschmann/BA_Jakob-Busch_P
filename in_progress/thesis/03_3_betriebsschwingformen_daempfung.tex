@@ -9,14 +9,14 @@
 %   in_progress/literatur/2026-12-18_kapitel23_quellen.md (Abschnitt 3.3);
 %   literatur.bib: polytec2022psvhandbuch (volltext teilweise, S. 9-10/9-11), polytec2015theory (volltext
 %   teilweise, Abschn. 14.5, S. 14-8); KONVENTIONEN.md (Vorzeichen, Phasenkonvention, Dämpfungsangaben).
-%   Fachbücher zur Modalanalyse (Ewins, Maia u. a.) sind nicht gelesen und nur in \belegfehlt genannt.
+%   Fachbücher zur Modalanalyse (Ewins, Maia u. a.) sind nicht gelesen und nicht zitiert.
+%
+% Überarbeitet im Paket FINAL-TH-2 (2026-12-29); neu: winter2019a400m (S. 8122), polytec2023psvaufbau
+%   (Folie 5), ecss2008modalsurvey (3.2.34, B.3.1.1, B.3.2.1), volkmar2025ama (S. 8).
 %
 % Vorlagenneutral: ein Abschnitt in einer Datei, keine eigenen Layout-Pakete. Benötigt siunitx, amsmath
 % und booktabs. Die drei Hilfsbefehle unten sind nur Markierungen für offene Stellen und vor Abgabe zu
 % entfernen.
-\providecommand{\todo}[1]{\textbf{[TODO: #1]}}
-\providecommand{\belegfehlt}[1]{\textbf{[BELEG FEHLT: #1]}}
-\providecommand{\xrefoffen}[1]{\textbf{[Verweis: #1]}}
 % K1a (2026-12-22): gekürzt; Ausgelagertes steht in projekt/APPENDIX/anhang_d.tex (Anhang D), Labels sind mitgenommen.
 
 \section{Betriebsschwingformen und Dämpfungsschätzung}
@@ -30,8 +30,10 @@ Herleitungen und Tabellen zu den Verfahrensgrenzen stehen in Anhang~\ref{sec:fg-
 \label{sec:ods-schwingform}
 
 Die Betriebsschwingform (englisch operating deflection shape, ODS) bezeichnet in dieser Arbeit die Verteilung der komplexen Schwingungsamplitude über die Messpunkte bei einer festen Frequenz unter der Anregung des Versuchs.
-Sie ist keine Eigenform: Sie enthält neben der Antwort der Struktur den Einfluss der Anregung.
-\belegfehlt{Allgemeine Definition der Betriebsschwingform aus der Fachliteratur: Schwarz und Richardson 1999 (als unsicher geführt) und Ewins 2000 nicht gelesen; das Theory Manual definiert den Begriff nicht}
+Betriebsschwingformen dienen dazu, die Antwort einer Struktur im Betrieb oder unter einer betriebsähnlichen Anregung zu untersuchen \cite[S.~8122]{winter2019a400m}.
+Ein scannendes Vibrometer gewinnt sie, indem es Betrag und Phase der Schwingung an vielen Punkten gegenüber demselben Referenzsignal misst \cite[Folie~5]{polytec2023psvaufbau}.
+Eine Eigenform ist dagegen die Bewegungsform, mit der die Struktur bei der zugehörigen Eigenfrequenz schwingt \cite[Abschn.~3.2.34]{ecss2008modalsurvey}.
+Beide sind nicht gleichzusetzen: Die Betriebsschwingform hängt von der Anregung ab und kann Beiträge mehrerer Eigenformen enthalten.
 
 Für eine gewählte Frequenz $f_\mathrm{wahl}$ ist die Linie $k^{\ast} = \arg\min_k \lvert f_k - f_\mathrm{wahl}\rvert$ maßgeblich; bei Gleichstand gilt die kleinere Linie.
 Die komplexe Amplitude an Punkt $p$ und Komponente $j$ ist das kohärente Spektrum $\hat{v}_{pj} = \mathrm{CPH}_{pj,k^{\ast}}$ in \si{\metre\per\second} mit dem Spitzenwert als Betrag; alternativ der Frequenzgang $\hat{v}_{pj} = H_{1,pj,k^{\ast}}$ in $(\si{\metre\per\second})/\si{\newton}$, was sich bei von Punkt zu Punkt schwankender Anregung empfiehlt.
@@ -63,42 +65,45 @@ Aus der Halbwertsbreite $B$ folgen Gütefaktor und Dämpfungsgrad
   \label{eq:ods-zeta}
 \end{equation}
 wobei $f_l$ und $f_r$ die Frequenzen sind, bei denen $y$ unter $\hat{y}/\sqrt{2}$ fällt, linear zwischen den Linien interpoliert.
+Die Norm ECSS-E-ST-32-11C führt diese Schätzung aus den Halbwertsfrequenzen in ihrem informativen Anhang; sie hält sie bei gut getrennten Moden für brauchbar, sofern die Dämpfung weder extrem klein noch sehr groß ist \cite[Abschn.~B.3.1.1, S.~68 f.]{ecss2008modalsurvey}.
 Für die Mobilität eines Einmassenschwingers mit der Eigenfrequenz $f_n$ sind $f_\mathrm{sp} = f_n$ und $B = 2\zeta f_n$ exakt; Fehler entstehen nur aus Diskretisierung, Nachbarmoden, Rauschen und Leckage (Herleitung in Anhang~\ref{sec:fg-halbwert}).
 Für Rezeptanz und Akzeleranz gilt die Beziehung nur näherungsweise.
 Die Spitzensuche läuft deshalb immer auf dem Frequenzgang in der gemessenen Form, also der Mobilität.
 
-Die Software PSV definiert dieselben Größen, bestimmt sie aber aus einer Peak-Anpassung nach der Methode der kleinsten Quadrate: Die „Dämpfung (\SI{-3}{\decibel})“ des Band-Cursors ist die volle Breite der angepassten Kurve bei \SI{3}{\decibel} unter dem Maximum, der Gütefaktor ist $Q = f_\mathrm{max}/\text{Dämpfung}$ (Gl.~9.1), der Dämpfungsgrad ist $\zeta = \text{Dämpfung}/(2f_\mathrm{max})$ (Gl.~9.2), und Letzterer gilt nur für kleine Dämpfungen \cite[S.~9-10 f.]{polytec2022psvhandbuch}.
-Der Ausdruck „Dämpfung“ der Software bezeichnet also eine Breite in \si{\hertz} und nicht den Dämpfungsgrad; im Softwarepaket heißt die Größe zur Abgrenzung \texttt{breite\_3db\_hz}.
+Die Software PSV definiert dieselben Größen, bestimmt sie aber aus einer Peak-Anpassung nach der Methode der kleinsten Quadrate.
+Die \glqq Dämpfung (\SI{-3}{\decibel})\grqq{} des Band-Cursors ist die volle Breite der angepassten Kurve bei \SI{3}{\decibel} unter dem Maximum.
+Der Gütefaktor ist $Q = f_\mathrm{max}/\text{Dämpfung}$ (Gl.~9.1), der Dämpfungsgrad ist $\zeta = \text{Dämpfung}/(2f_\mathrm{max})$ (Gl.~9.2), und Letzterer gilt nur für kleine Dämpfungen \cite[S.~9-10 f.]{polytec2022psvhandbuch}.
+Der Ausdruck \glqq Dämpfung\grqq{} der Software bezeichnet also eine Breite in \si{\hertz} und nicht den Dämpfungsgrad; im Softwarepaket heißt die Größe zur Abgrenzung \texttt{breite\_3db\_hz}.
 
 Das Verfahren setzt genügend Linien, getrennte Spitzen und eine im Messfenster abgeklungene Antwort voraus.
 Ab $B \ge 3\Delta f$ beträgt der Fehler von $B$ höchstens \SI{5,21}{\percent}; darunter ist die Breite stark verzerrt (Tabelle~\ref{tab:ods-diskret}).
 Spitzen mit $B/\Delta f < 3$ kennzeichnet die Auswertung deshalb (Abschnitt~\ref{sec:ausw-kennzeichen}).
-Bei einem Modenabstand von $0{,}5\,B$ erscheinen zwei Moden als eine einzige Spitze, und die Breite ist nach einem Referenzfall der Fachgrundlage um \SI{52}{\percent} zu groß.
+Bei einem Modenabstand von $0{,}5\,B$ erscheinen zwei Moden als eine einzige Spitze, und die Breite ist in einem gerechneten Referenzfall (Anhang~\ref{sec:fg-daempfung}) um \SI{52}{\percent} zu groß.
 Leckage erkennt das Verfahren nicht.
-\belegfehlt{Halbwertsbreiten-Methode und ihre Gültigkeit (kleine Dämpfung, getrennte Moden) aus der Fachliteratur (Ewins 2000; Maia und Silva 1997): Volltexte fehlen; belegt ist nur die Definition der PSV-Software}
 
 \subsection{Parametrische Anpassung von Moden}
 \label{sec:ods-fit}
 
 Bei $B/\Delta f < 3$ ist die Breite aus Abschnitt~\ref{sec:ods-daempfung-3db} stark verzerrt (bis \SI{+178}{\percent}).
 Ein komplexer Fit nutzt Betrag und Phase aller Linien eines Fitbands.
+Solche Verfahren passen ein Modalmodell nach kleinsten Quadraten an den gemessenen Frequenzgang an, fassen Moden außerhalb des Bands in Restgliedern zusammen und hängen von den Startwerten ab \cite[Abschn.~B.3.2.1, S.~69 f.]{ecss2008modalsurvey}; ein Modalmodell mit unterem und oberem Restglied gibt auch \textcite[S.~8]{volkmar2025ama} an.
+Die Arbeit verwendet eine eigene, auf wenige Moden begrenzte Fassung mit einem einzigen konstanten Restglied.
 Für die Mobilität $Y$ in $(\si{\metre\per\second})/\si{\newton}$ gilt nahe den Resonanzen
 \begin{equation}
-  \hat{Y}(\omega) = \sum_{r=1}^{n} \frac{\mathrm{i}\omega\,R_r}{\omega_r^{2} - \omega^{2} + 2\mathrm{i}\zeta_r\omega_r\omega} + C ,
+  \hat{Y}(\omega) = \sum_{r=1}^{n} \frac{\mathrm{i}\omega\,R_r}{\omega_r^{2} - \omega^{2} + 2\mathrm{i}\zeta_r\omega_r\omega} + C_0 ,
   \label{eq:ods-modell}
 \end{equation}
-mit $\omega_r = 2\pi f_r$ in \si{\radian\per\second}, dem dimensionslosen $\zeta_r$, der komplexen Modalkonstanten $R_r$ in \si{\per\kilo\gram} und dem komplexen konstanten Residuum $C$, das die Moden außerhalb des Bands aufnimmt.
+mit $\omega_r = 2\pi f_r$ in \si{\radian\per\second}, dem dimensionslosen $\zeta_r$, der komplexen Modalkonstanten $R_r$ in \si{\per\kilo\gram} und dem komplexen konstanten Restglied $C_0$, das die Moden außerhalb des Bands aufnimmt.
 Für den Einmassenschwinger ist $R = 1/m$.
-Für feste $f_r$ und $\zeta_r$ sind $R_r$ und $C$ linear; sie folgen aus einem komplexen Kleinste-Quadrate-Problem.
+Für feste $f_r$ und $\zeta_r$ sind $R_r$ und $C_0$ linear; sie folgen aus einem komplexen Kleinste-Quadrate-Problem.
 Die nichtlinearen Parameter $f_r$ und $\ln\zeta_r$ bestimmt das Levenberg-Marquardt-Verfahren, indem es die Residuenquadratsumme minimiert (Variablenprojektion).
-Ist die Modellform exakt, liefert der Fit $\zeta$ auch bei $B/\Delta f = 0{,}64$ exakt (Referenzfall der Fachgrundlage).
+Ist die Modellform exakt, liefert der Fit $\zeta$ auch bei $B/\Delta f = 0{,}64$ exakt (gerechneter Referenzfall, Anhang~\ref{sec:fg-fit}).
 Das Gütemaß ist $\rho = \lVert H - \hat{H}\rVert_2 / \lVert H\rVert_2$ über die Linien des Fitbands; ein Wert über \num{0,10} kennzeichnet, dass das Modell nicht zu den Daten passt.
 
 Der Fit gilt für ein lineares System mit schwacher Dämpfung ($\zeta < \num{0,2}$) und ein Fitband, das nur die Moden der Gruppe enthält; für das Hann-Fenster auf transienten Daten ist die Modellform nicht geprüft.
 Moden, die die Spitzensuche nicht als getrennte Spitzen findet, erkennt auch der Fit nicht; $\rho$ zeigt einen solchen Fall nur, wenn das Modell merklich abweicht.
 Den Einfluss von Rauschen, Burst-Anregung und eng liegenden Moden beziffert Anhang~\ref{sec:fg-fit}.
 Die Umsetzung beschreibt Abschnitt~\ref{sec:ausw-modenfit}, den ausstehenden Vergleich mit der Peak-Anpassung von PSV Abschnitt~\ref{sec:val-spitzen}.
-Weitere Verfahren der Modalparameterschätzung gehen über die Arbeit hinaus, siehe zur Vertiefung \cite{allemang1998unified,peeters2004polymax}.
+Zu weiteren Verfahren der Modalparameterschätzung sei auf die Literatur verwiesen \cite{allemang1998unified,peeters2004polymax}.
 
 Aus diesen Grundlagen der Auswertung leitet Abschnitt~\ref{sec:anforderungen} die Anforderungen an das Softwarepaket ab.
-% OPUS-B: Zusammenfassender Satz mit Aufzählung (Abschnittszusammenfassung) auf eine Überleitung gekürzt.

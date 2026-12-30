@@ -48,3 +48,17 @@ Text: `in_progress/thesis/03_1_messprinzip.tex`. Pfade relativ zu `in_progress/`
 Abschnittsnummern nach Stand K2.
 
 - 3.1: Geometriepflicht des 3D-Modus aus 2.2 aufgenommen (Theory Manual, Abschn. 14.1, S. 14-1).
+
+## Nachtrag FINAL-TH-2 (2026-12-29)
+
+Geht den Angaben oben vor. Alle Marker (`\belegfehlt`, `\todo`, `\xrefoffen`) dieser Datei sind geschlossen. Fundstellen nach `../literatur/2026-12-29_belegliste_final.md`, an den Quellen gegengelesen.
+
+- Wellenlänge 1549,7 nm, Träger 40 MHz: `polytec2023qtec3d` S. 3-2. 1,29 kHz je mm/s: eigene Rechnung 2v/λ.
+- Quadratursignale, Phase: `polytec2015theory` Gl. 12.1 bis 12.5; Ableitung nach der Zeit ist eigene Umformung. Heterodyn: `kohlenberg2026helmholtz` S. 64.
+- Demodulationsverfahren des QTec: in den Unterlagen nicht angegeben, als Grenze formuliert.
+- Gl. `eq:mp-rauschen`: eigene Herleitung aus D^T D; ersetzt den Hinweis auf ein nicht abgelegtes Skript, Tabellenwerte damit nachgerechnet (unverändert).
+- Winkelfehler: `polytec2022psvhandbuch` S. 5-47, `polytec2023abgleich` Folie 22. Fortpflanzung auf die Komponenten: nicht untersucht, so im Text.
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Formelzeichen der Doppler-Frequenz einheitlich f_D; Glossareintrag fD.

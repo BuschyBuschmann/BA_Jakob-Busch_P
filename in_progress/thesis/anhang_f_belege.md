@@ -41,3 +41,17 @@ Abschnittsnummern nach Stand K2.
 ## Nachtrag THESIS-QUELLEN (2026-12-28)
 
 - F.5, Absatz zur Blockzahl: Obergrenze Fünffaches der eingestellten Anzahl (`polytec2022psvsoftware` S. 7-25, `polytec2015theory` S. 13-7) und Gewichtung nach Rauschpegel (TM S. 13-7; 1/Rauschpegel² nach `polytec2023messeinstellungen` Folie 15) zitiert. Dass die Zahl in `feld_3c` steht, bleibt „nach bisheriger Deutung (plausibel)“ und ist nicht zitiert. `\belegfehlt` zu Label 288 unverändert.
+
+## Überarbeitung im Paket FINAL-TH-3 (2026-12-29)
+
+Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenangaben in den Abschnitten oben beziehen sich auf den Stand davor.
+
+| Aussage | Beleg |
+|---|---|
+| Registrierung bei parallelen Versionen | Terminprotokoll 2.11.; Release Notes liegen nicht vor, im Text so benannt |
+| Fehlende Datenblätter, Material, Gleichheit der Aufbauten | keine Unterlage; im Text als nicht festgehalten benannt |
+| Kontrollmessung Label 288 | steht aus |
+
+## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
+
+Aufgenommen: Stand der Datenübernahme, Rangfolge der Fensterquellen, Angaben der Betreuer (aus 4.3 und 4.6).
