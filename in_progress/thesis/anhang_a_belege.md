@@ -13,3 +13,7 @@ Pfade ohne Zusatz liegen unter `software/src/ldv_automation`, `software/` oder `
 | Skriptbeispiel echte Messung | docs/skript.md Abschnitt 13; am Gerät nicht ausgeführt |
 | Bericht | ADR-058; Befehl am 2026-12-29 an der Beispieldatei ausgeführt (Entwicklungsrechner) |
 | Meldungen und Sperre | sperre.py, ablauf/scan_anlauf.py, ablauf/achsenabgleich.py, docs/skript.md Abschnitte 5 und 7 |
+
+## FINAL-TH-6 (2026-12-30)
+
+Amplitudengrenze im Startdialog: ADR-061, gui/dialoge.py; Zahleneingabe: gui/einstellungen_modell.py (_parse_zahl).

@@ -67,3 +67,7 @@ Aufgenommen: Werkzeuge und Regeln, Stand der Darstellungen, Pr체fung der Oberfl�
 ## FINAL-TH-5 (2026-12-30)
 
 Pr체fanleitung f체r den n채chsten Termin: versuche/naechster-termin_messrechner/gesamttest_0.4.0.md, Teile 0 bis 10, nicht durchgef체hrt.
+
+## FINAL-TH-6 (2026-12-30)
+
+Zeile zur Anregung 체ber die Oberfl채che; Test test_integration_messen_generator_oberflaeche.py.

@@ -46,3 +46,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Nummerierung und Wortlaut angepasst; Satz zur ausstehenden Bestätigung als sachliche Aussage formuliert.
+
+## FINAL-TH-6 (2026-12-30)
+
+Messablauf um Generatorprüfung vor und nach dem Scan ergänzt: ablauf/steuerung.py.

@@ -59,3 +59,7 @@ Aufgenommen: Stand der Datenübernahme, Rangfolge der Fensterquellen, Angaben de
 ## FINAL-TH-5 (2026-12-30)
 
 Wiederholten Satz zu W_RBW gestrichen (steht in 4.3); M11 präzisiert.
+
+## FINAL-TH-6 (2026-12-30)
+
+Stufenliste mit Dezimalkomma: gui/anzeige.py (wert_text); am Messrechner nicht geprüft.

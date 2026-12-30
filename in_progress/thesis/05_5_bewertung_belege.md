@@ -75,3 +75,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Tabelle der Grenzen um die Spalte „offener Nachweis“ ergänzt; sie ersetzt die Ausblickstabelle in Kapitel 6.
+
+## FINAL-TH-6 (2026-12-30)
+
+Zeile Anregung und Laser um den Weg über die Oberfläche ergänzt (ADR-061, Konsequenzen).

@@ -179,11 +179,13 @@ Der Messablauf besteht aus folgenden Schritten:
   \item Setzen der Parameter (Bandbreite, Linien, Mittelung), atomar über den Validator der FFT-Eigenschaften, soweit vorhanden.
   \item Zurücklesen aller gesetzten Werte und des Modus; eine Abweichung zwischen Soll und Ist ist ein Fehler vor dem Scan. Ganzzahlen werden exakt, Gleitkommazahlen mit der relativen Toleranz \num{e-9} verglichen, weil die Toleranz nur Darstellungsunterschiede abfangen soll.
   \item Optional Sichern der Einstellungen als \texttt{.einstellungen.set} im Durchgangsordner (Standard an, ADR-039).
+  \item Prüfung des Generators bei echten Messungen aus Skript und Oberfläche: Der Stand wird frisch gelesen. Zulässig ist der Scan nur bei gelesenem \glqq aus\grqq{} oder bei aktivem Generator innerhalb der angegebenen Amplitudengrenze (ADR-044, ADR-051, ADR-061).
   \item Prüfung der Messfreigabe; ohne sie verweigert der COM-Adapter den Scan.
   \item Setzen und Zurücklesen des Dateinamens, danach Start des Scans.
   \item Abfrage des Zustands im Takt von \SI{0,5}{\second} bis zum Scanende, mit Zeitlimit. Das Scanende zählt erst, wenn der Anlauf nachgewiesen ist (Abschnitt~\ref{sec:ansteuerung-warteschlange-ablauf}); fehlt der Nachweis bis zum Ablauf der Anlauffrist, folgen Stopp und \texttt{geraet\_unklar}.
   \item Bei Abbruch oder Zeitlimit Stoppen, nur wenn die eigene Sitzung den Scan gestartet hat; kommt der Zustand nicht innerhalb der Frist auf \texttt{gestoppt}, folgt \texttt{geraet\_unklar}.
   \item Prüfung, dass die Zieldatei existiert; zusätzlich wird ihr Hashwert gebildet; scheitert das, gilt die Messung deshalb nicht als fehlerhaft.
+  \item Nach einer Messung mit aktivem Generator, auch nach Abbruch, Zeitlimit und Fehler: Zurücklesen, dass der Generator aus ist, sonst Abschalten und erneutes Lesen; ohne Bestätigung folgen \texttt{geraet\_unklar} und ein Alarm.
   \item Schreiben des Messprotokolls, immer, auch bei Fehler und Abbruch (R-020).
 \end{enumerate}
 Standardwerte der Fristen sind: Anlauffrist \SI{10}{\second}, Stoppfrist \SI{10}{\second}, Warnschwelle für Aufrufe \SI{5}{\second}, Grenze für einen einzelnen Aufruf \SI{60}{\second} und Zeitlimit je Messung \SI{600}{\second}.

@@ -38,3 +38,7 @@ Aufgenommen: Animation, MAC-Eigenschaften, Kennwertzeilen, Diagramme, zwei Abbil
 ## FINAL-TH-5 (2026-12-30)
 
 Sätze gestrichen, die schon in 4.4.5 stehen (MAC-Schwelle, Frequenznähe, gemischte Methoden).
+
+## FINAL-TH-6 (2026-12-30)
+
+Paragraph Startdialog: gui/dialoge.py, gui/anzeige.py.

@@ -197,6 +197,11 @@ Ein Schalter in der Konfigurationsdatei mit Ablaufdatum, ein Trockenlauf aller M
 Zur Fehlerstrategie sind das Wiederholen ohne Unterscheidung der Fehlerart, eine unbegrenzte Wiederholung und der Standard „anhalten“ verworfen, der das Gerät ohne Person belegt hielte.
 Zur Generator-Sperre sind eine Prüfung nur in der Oberfläche und das Warten des gesamten Pakets auf die Amplitudengrenze verworfen.
 
+\paragraph{Anregung bei Messungen über die Oberfläche.}
+Bei aktivem Generator in der Einstellungsdatei gilt in der Oberfläche dieselbe Absicherung wie im Skript (ADR-061).
+Verworfen sind zwei kleinere Lösungen: Eine Sperre nur über \SI{10}{\volt} schützt allein den Generator und prüft nach dem Scan nichts, und eine bloße Warnung mit Anzeige der Amplitude hängt allein daran, dass der Anwender sie liest.
+Der Preis sind eine zusätzliche Eingabe beim Start und gesperrte Messungen, falls PSV die Generatorwerte nicht lesbar meldet.
+
 \section{Oberfläche}
 \label{sec:ent-oberflaeche}
 
@@ -290,7 +295,7 @@ Der Status \glqq angenommen\grqq{} sagt nichts über eine Bestätigung am Gerät
     ADR-048 & GUI lokales KS (G1): gemeinsame Stufe-2-Annahmen, KS-Punkt = Punkt der Punktliste, kein stiller Rückfall & 16.\,12.\,2026 & angenommen \\
     ADR-049 & Importerlaubnis für den Achsenleser im Zusammenbau (Injektion des Dateilesers) & 17.\,12.\,2026 & angenommen \\
     ADR-050 & Soll-Größe und Toleranz des Achsenabgleichs ($\Delta f$ aus Bandbreite/Linien, relative Toleranz $10^{-6}$) & 17.\,12.\,2026 & angenommen \\
-    ADR-051 & Anregung im Messweg des Skripts, Pflichtgrenze je Freigabe, feste Obergrenze \SI{10}{\volt} & 21.\,12.\,2026 & angenommen \\
+    ADR-051 & Anregung im Messweg des Skripts, Pflichtgrenze je Freigabe, feste Obergrenze \SI{10}{\volt} & 21.\,12.\,2026 & angenommen; für die Oberfläche durch ADR-061 teilweise ersetzt \\
     ADR-052 & Sperren-Umbau der Skriptanbindung (Git-Stand, Messen ohne vorherigen Trockenlauf) & 21.\,12.\,2026 & angenommen \\
     ADR-053 & Betriebsartwechsel durch \texttt{lade\_\allowbreak set\_\allowbreak datei} (NUR\_\allowbreak LESEN nach TROCKENLAUF, Sitzung bleibt dort) & 21.\,12.\,2026 & angenommen \\
     ADR-054 & Anzeigeform der Phase im FRF-Diagramm (Randpunkte an Sprüngen) & 29.\,12.\,2026 & angenommen \\
@@ -300,6 +305,7 @@ Der Status \glqq angenommen\grqq{} sagt nichts über eine Bestätigung am Gerät
     ADR-058 & Jupyter-Bericht ohne neue Laufzeitabhängigkeit & 29.\,12.\,2026 & angenommen \\
     ADR-059 & Probe-Anregung mit Pflichtgrenze je Start und ohne Laserprüfung & 29.\,12.\,2026 & angenommen \\
     ADR-060 & Scanende erst nach nachgewiesenem Anlauf & 29.\,12.\,2026 & angenommen \\
-    % Weitere Entscheidungen (ab ADR-061) hier als Zeile anfügen: ADR-0nn & Gegenstand & Datum & Status \\
+    ADR-061 & Generatorabsicherung bei Messungen über die Oberfläche wie im Skript & 30.\,12.\,2026 & angenommen \\
+    % Weitere Entscheidungen (ab ADR-062) hier als Zeile anfügen: ADR-0nn & Gegenstand & Datum & Status \\
     \bottomrule
   \end{longtable}

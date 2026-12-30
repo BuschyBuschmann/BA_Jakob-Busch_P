@@ -42,6 +42,13 @@ Ein gewählter Name, der bereits existiert, wird in der Vorprüfung abgewiesen, 
 Die Namensregeln stehen in \texttt{domaene/dateiname.py}: erlaubt sind Buchstaben, Ziffern, Leerzeichen und \texttt{\_ - . + ( ) ,}, höchstens 100 Zeichen, keine reservierten Windows-Namen; eine Endung \texttt{.svd} wird entfernt.
 Zeichensatz und Längengrenze sind eigene Festlegungen; das Verhalten an der Grenze \texttt{MAX\_PATH} von Windows ist nicht geprüft.
 
+\paragraph{Startdialog.}
+Der Startdialog listet je Messung Einstellungsdatei, Zieldatei, Messpunkte und Generatorstand (\glqq aus\grqq, \glqq AKTIV\grqq{} oder \glqq unbekannt\grqq); eine Warnzeile nennt bei aktivem Generator Amplitude und Offset, soweit bekannt.
+Ist ein Generator aktiv oder sein Stand unbekannt, erscheint das leere Feld \glqq Amplitudengrenze (V)\grqq.
+Bei aktivem Generator ist es Pflicht; bei unbekanntem Stand bedeutet ein leeres Feld, dass keine Anregung vorgesehen ist.
+Eine ungültige Eingabe und eine Grenze unter der bekannten Amplitude sperren den Start mit einer Meldung neben dem Feld.
+Der Dialog ist nur ohne Gerät geprüft.
+
 \paragraph{Benachrichtigung (R-025).}
 Eine Schaltfläche in der Statuszeile zeigt den Zustand der Benachrichtigung immer als Symbol und Wort an und öffnet einen nicht modalen Dialog.
 Der Dialog bietet die Empfängerwahl aus dem lokalen Adressbuch (nur Namen, nie Adressen), eine Testnachricht an alle gewählten Empfänger, den Kanalstatus und die Liste der letzten Zustellungen (höchstens 20).

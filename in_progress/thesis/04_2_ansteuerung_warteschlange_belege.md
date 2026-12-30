@@ -166,3 +166,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Bestätigungswort MESSEN gilt nur im Startdialog der Oberfläche (gui/dialoge.py, BESTAETIGUNGSWORT). 4.2.8 (Stand) entfernt, Stand steht in 5.1.6 und Anhang G.
+
+## FINAL-TH-6 (2026-12-30)
+
+Generatorprüfung in der Oberfläche: ADR-061; ablauf/steuerung.py (_uebernimm_set_anregung, _pruefe_generator_vor_scan, _beende_messanregung), fehlerstrategie.py (IMMER_ANHALTEN enthält VERWEIGERT). Der Nachlauf läuft nur bei Messungen mit aktivem Generator.

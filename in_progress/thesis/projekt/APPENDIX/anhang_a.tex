@@ -89,6 +89,7 @@ Eine Warteschlange besteht aus Messungen und Pausenpunkten, die der Reihe nach l
   \item Die Pfeilknöpfe ordnen wartende Einträge um, „Speichern~\dots“ (Strg+S) und „Laden~\dots“ (Strg+O) sichern und öffnen die Warteschlange.
   \item „Start“ (F5) beginnt den Durchgang.
         In der Betriebsart MESSEN öffnet sich zuvor der Startdialog mit Einstellungen, Messpunkten und Generatorzustand je Messung.
+        Ist ein Generator aktiv oder sein Stand unbekannt, erscheint das Feld „Amplitudengrenze (V)“ (Abschnitt~\ref{sec:bed-anregung}).
         Der Start verlangt die Eingabe des Wortes \texttt{MESSEN}.
   \item Während des Durchgangs pausiert F6 nach der laufenden Messung, F7 bestätigt einen Pausenpunkt, und F8 bricht ab.
 \end{enumerate}
@@ -106,6 +107,7 @@ Vorhandene Dateien überschreibt die Software nicht.
 \label{sec:bed-einstellungen}
 Der Reiter „Einstellungen“ zeigt die Einstellungen in neun Bereichen mit Sollwert, gelesenem Istwert und Status (Abbildung~\ref{fig:ui-einstellungen}).
 „Aus PSV zurücklesen“ holt den aktuellen Stand, „Laden“ öffnet eine \texttt{.set}-Datei, und „Als .set speichern“ legt den Stand ab.
+Zahlen werden mit Dezimalkomma eingegeben; ein Dezimalpunkt ist erlaubt, außer die Eingabe ist mehrdeutig: \texttt{1.234} lehnt die Software ab, weil 1,234 oder 1234 gemeint sein kann.
 Eine Eingabe wirkt erst mit „Einstellungen übernehmen“.
 Danach liest die Software alle Werte zurück; der Status zeigt, ob PSV einen Wert übernommen, auf eine Stufe gerundet oder abgelehnt hat.
 Felder mit Schloss kann die Software nicht schreiben, sie werden in PSV eingestellt.
@@ -140,7 +142,15 @@ Dabei gelten folgende Regeln:
 \end{itemize}
 
 Eine Messung in der Oberfläche schaltet den Generator nicht selbst ein.
-Ist er in der Einstellungsdatei aktiv, startet ihn vermutlich der Scan; der Startdialog warnt davor.
+Ist er in der Einstellungsdatei aktiv, startet ihn vermutlich der Scan.
+Für das Feld „Amplitudengrenze (V)“ im Startdialog gilt:
+\begin{itemize}
+  \item Generator aktiv: Die Eingabe ist Pflicht und beträgt höchstens \SI{10}{\volt}; ein kleinerer Wert in der Konfiguration des Messrechners gilt zusätzlich.
+  \item Stand unbekannt: Bleibt das Feld leer, ist keine Anregung vorgesehen. Ist der Generator vor dem Scan doch aktiv, misst die Software nicht. Ein Trockenlauf vorab macht den Stand bekannt.
+\end{itemize}
+Vor jedem Scan liest die Software Amplitude und Offset aus PSV.
+Liegen Amplitude und Betrag des Offsets zusammen über der Grenze oder ist ein Wert nicht lesbar, verweigert sie den Scan und hält an, auch mit dem Haken „bei Fehler überspringen“.
+Nach der Messung prüft sie, ob der Generator aus ist; kann sie das nicht bestätigen, meldet sie „Gerätezustand unklar“ mit einem Alarm, und der Generator ist in PSV von Hand auszuschalten.
 
 \section{Auswerten}
 \label{sec:bed-auswerten}

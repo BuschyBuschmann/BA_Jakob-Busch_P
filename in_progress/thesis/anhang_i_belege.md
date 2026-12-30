@@ -39,3 +39,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 Aufgenommen: Entwurfsgrundsätze, Schichten mit erlaubten Importen, Alternativen zum Achsenleser (aus 3.5).
+
+## FINAL-TH-6 (2026-12-30)
+
+ADR-061 mit Alternativen aufgenommen; ADR-051 als teilweise ersetzt gekennzeichnet.

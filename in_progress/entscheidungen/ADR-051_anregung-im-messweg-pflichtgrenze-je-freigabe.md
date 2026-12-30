@@ -48,3 +48,6 @@ Die Entscheide betreffen Befunde M1, M2, M4 und ein überholtes „pause“ aus 
 - **Frist beim Beenden:** `abbruch_frist_s()` rechnet zweimal `stop_frist_s` (Stop-Phase und Warten im Nachlauf), bei unbestätigtem Generator zusätzlich `aufruf_grenze_s`; wer wartet, fragt den Wert laufend neu ab. Der Zahlenwert der Fristen steht in der Konfiguration, nicht hier.
 - **Letzte Prüfung vor `ScanEx`:** Nach `Settings.Save` wird der Generatorzustand (ohne Anregung: „aus“, mit Anregung: genau wie im Auftrag) frisch gelesen und danach sofort `ScanEx` aufgerufen (`_pruefe_generator_vor_scan`).
 - **Offen (M5, Gerätehypothese):** Ob `ScanEx` blockiert und ob `Acquisition.State` nach `ScanEx` noch „Stopped“ meldet (Stop-Recht erlischt dann), ist nur am Gerät klärbar; Prüfpunkt vor dem ersten Gerätetest (Prüfanleitung `software/docs/pruefanleitung_skript_messen.md`).
+
+## Nachtrag 2026-12-30
+Die Aussage, dass die Oberfläche unverändert bleibt (S-33), ist durch ADR-061 ersetzt.

@@ -72,3 +72,7 @@ Marker sind geschlossen: belegt oder als nüchterne Grenze formuliert. Zeilenang
 ## FINAL-TH-4 (2026-12-30): Korrektur nach Re-Gutachten
 
 4.5.6 und 4.5.7 nach Anhang G (sec:app-pr-ui); Abbildungen ui_auswerten und ui_einstellungen nach Anhang H.
+
+## FINAL-TH-6 (2026-12-30)
+
+Startdialog mit Amplitudengrenze: gui/dialoge.py, gui/anzeige.py (grenze_hinweis, generator_warnung); ADR-061.

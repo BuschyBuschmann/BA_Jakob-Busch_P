@@ -203,12 +203,16 @@ Startet ein Scan über die Oberfläche der PSV-Software, beginnt bei aktivem Fun
 Ob das für \texttt{ScanEx} ebenso gilt, ist nicht belegt; die Hilfe nennt dazu nur Scanmodus und Scanoptionen \cite[Thema \texttt{ScanEx}]{polytecbem}.
 Die Software nimmt es vorsorglich an: Ohne erklärte Anregung liest sie vor jedem Skript-Scan den Generatorstand frisch und lässt den Scan nur zu, wenn der Generator ausdrücklich als ausgeschaltet gelesen wird.
 Ein aktiver oder unbekannter Zustand führt zum Abbruch.
-In der Oberfläche warnt der Startdialog bei aktivem oder unbekanntem Generator, sperrt den Start aber nicht, weil dort eine Person entscheidet.
+Für Messungen aus der Oberfläche gelten dieselben Regeln, obwohl dort eine Person startet.
+Ist der Generator in der Einstellungsdatei aktiv, verlangt der Startdialog eine Amplitudengrenze (Abschnitt~\ref{sec:ui-hauptfenster}).
+Die Software schreibt in diesem Fall keine Generatorwerte, sondern liest Amplitude und Offset vor jedem Scan zurück.
+Sie verweigert den Scan, wenn die Grenze fehlt, Amplitude und Betrag des Offsets zusammen darüber liegen oder der Stand nicht lesbar ist; der Durchgang hält dann auch mit dem Haken „bei Fehler überspringen“ an.
 
 \paragraph{Anregung im Messweg.}
 Eine Messung mit Anregung setzt voraus, dass die Freigabe sie ausdrücklich erlaubt und eine Grenze in Volt nennt, wie bei der Probe ohne Standardwert und höchstens \SI{10}{\volt}.
 Je Messung lädt die Software die Einstellungen, schreibt Amplitude und Offset, liest sie vor dem Scan zurück und startet erst dann.
-Nach dem Scan und auf jedem Fehlerpfad bestätigt sie, dass Generator und Gerät gestoppt sind; gelingt das nicht, endet die Messung mit \emph{Gerät unklar} und einem Alarm.
+Nach dem Scan, bei Abbruch und Zeitlimit sowie auf jedem Fehlerpfad bestätigt sie, auch bei einer Messung aus der Oberfläche, dass Generator und Gerät gestoppt sind; gelingt das nicht, endet die Messung mit \emph{Gerät unklar} und einem Alarm.
+Die Absicherung ist auf beiden Wegen nur gegen den Simulator und das nachgebildete COM-Objekt geprüft.
 
 \paragraph{Fehlerpolitik.}
 Wiederholt wird höchstens zweimal je Messung und nur bei Gerätefehlern, abgelaufenem Zeitlimit und fehlender Messdatei.
